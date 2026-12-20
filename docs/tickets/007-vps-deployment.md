@@ -1,0 +1,32 @@
+# 007: VPS deployment and Vikunja
+
+- **Phase:** 1, Foundations
+- **Status:** todo
+- **Depends on:** 006
+- **Spec:** §3.1, §11
+
+## Goal
+
+Donna and Vikunja running on the VPS, deployed by the release workflow, reachable over TLS, and able to reach the home server over Tailscale.
+
+## Scope
+
+- `deploy/Dockerfile`: multi-stage build of the Go binary, Atlas binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running).
+- `deploy/docker-compose.yml`: `donna` (host networking, `config.yaml` and `backend/.env` mounted read-only, attachment storage volume), `vikunja` (official image, its own Postgres database on the host, file storage volume). Leave a commented placeholder for the `livesync-cli` service added in 035.
+- `scripts/ci-deploy.sh` and `scripts/deploy.sh` completing the tag pipeline from 006: pull `ghcr.io/<owner>/donna:<version>` on the host over SSH and restart. Host, user, path and domains come from Woodpecker secrets or the host's own files; the compose file and runbook in the repository use placeholders only (spec §2.4).
+- `deploy/README.md` runbook: host prerequisites (Postgres with pgvector, Tailscale, reverse proxy with TLS for `donna` and Vikunja), creating the `donna` database and role, first deploy, creating a device API key, creating a dedicated Vikunja user and API token for Donna, and setting up mDone on the iPhone against Vikunja.
+- `/health` reports database reachability.
+
+## Out of scope
+
+Home server services (014, 037). Obsidian mirror (035).
+
+## Acceptance criteria
+
+- [ ] `docker compose build` succeeds locally and the container starts against a local Postgres, applying migrations.
+- [ ] Runbook steps are complete enough to deploy from scratch; anything that needs the user (DNS, secrets, host access) is listed as a manual step.
+- [ ] The user has confirmed (or the ticket records as pending) that the phase 1 exit test works: a capture made in flight mode appears on the server after landing. If pending, note it here and in the README.
+
+## Notes
+
+- Deploying to the real VPS needs the user's secrets and access; prepare everything and ask them to run the manual steps.

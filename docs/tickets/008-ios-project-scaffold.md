@@ -1,0 +1,30 @@
+# 008: iOS project scaffold
+
+- **Phase:** 1, Foundations
+- **Status:** todo
+- **Depends on:** 003
+- **Spec:** §12
+
+## Goal
+
+An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features.
+
+## Scope
+
+- `ios/project.yml` (XcodeGen): app target `Donna` (iOS 26), share extension, widget extension, shared Swift package or framework `DonnaKit` for code used by every target, App Group shared container, Keychain sharing group, Swift Testing test target.
+- `DonnaKit`: GRDB database in the App Group container with a migrator; tables mirroring server records (`captures`, `attachments`; later tickets add more), `sync_state` (cursor), and `outbox` (op_id, type, payload JSON, created_at, attempts, last_error). Record types are generic where the server is generic: actions, lookups and context are rendered from `display` fields, never per integration.
+- API client generated with Swift OpenAPI Generator from `backend/openapi.yaml` (symlink or copy step in `project.yml`; document which).
+- Settings screen: server URL, API key stored in the shared Keychain, a "Test connection" button calling `/health` with auth.
+- App shell: tab or sidebar navigation with placeholder screens (Inbox, Approvals, Memory, Settings).
+
+## Out of scope
+
+Sync engine (009), capture UI (010 onwards).
+
+## Acceptance criteria
+
+- [ ] `xcodegen && xcodebuild build` succeeds for all targets; tests run on a simulator.
+- [ ] Database tests: migrations apply on a fresh store; the database is readable from the share extension's container path.
+- [ ] The settings screen saves the key to the Keychain and "Test connection" reports success against a local backend.
+
+## Notes
