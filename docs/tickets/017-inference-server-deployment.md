@@ -27,3 +27,4 @@ Choosing or installing hardware. Integration services, including SearXNG.
 ## Notes
 
 - Needs the user's server; prepare configs and ask them to run the steps that need hardware access. Keep hardware details out of the repository (spec §2.4).
+- The VPS Donna stack reaches this server through the VPS Tailscale install. Point `inference.llm.base_url` and `inference.embedding.base_url` at the home server's tailnet name or Tailscale IP.

@@ -1,7 +1,9 @@
 # VPS stack. On the host this file sits next to config.yaml, .env and
 # backend/.env. Keep real host names and secrets off git.
-# donna uses host networking so it can reach Compose Postgres and RustFS
-# on localhost and the home server over Tailscale.
+# Postgres and RustFS stay on the Compose network and publish no host ports.
+# Donna joins that network, publishes only its HTTP port on localhost, and
+# reaches the tailnet through the VPS Tailscale install.
+# host.docker.internal reaches services published on the VPS.
 # Integration services (Vikunja, LiveSync, SearXNG, and so on) are hosted
 # separately and reached through config.yaml.
 
@@ -15,9 +17,6 @@ services:
       POSTGRES_USER: donna
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: donna
-    # Bind on the host only. Do not publish Postgres through the reverse proxy.
-    ports:
-      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U donna -d donna"]
       interval: 5s
@@ -31,7 +30,6 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    network_mode: host
     restart: unless-stopped
     env_file:
       - ./backend/.env
@@ -39,6 +37,12 @@ services:
       DONNA_CONFIG: /config/config.yaml
       DONNA_MIGRATIONS_DIR: /app/database/migrations
       DONNA_WEB_DIST: /app/web/dist
+      DONNA_STORAGE_ENDPOINT: http://rustfs:9000
+      DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${DONNA_PORT:-8080}:8080"
     volumes:
       - ./config.yaml:/config/config.yaml:ro
       - ./backend/.env:/app/backend/.env:ro
@@ -58,10 +62,6 @@ services:
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
       RUSTFS_CONSOLE_ENABLE: "true"
-    # Bind on the host only. Do not publish these ports through the reverse proxy.
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:9000/health"]
       interval: 5s
