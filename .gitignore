@@ -1,6 +1,9 @@
 # Local configuration and secrets (spec §2.4)
 config.yaml
 backend/.env
+deploy/.env
+deploy/config.yaml
+deploy/backend/.env
 
 # Air live reload
 backend/tmp/

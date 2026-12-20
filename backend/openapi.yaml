@@ -7,11 +7,17 @@ paths:
     get:
       operationId: getHealth
       summary: Service health
-      description: Returns whether the process is up. Later tickets add dependency checks.
+      description: Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
       security: []
       responses:
         "200":
-          description: Service is up
+          description: Service is up and the database is reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: The database is unreachable
           content:
             application/json:
               schema:
@@ -322,9 +328,14 @@ components:
       type: object
       required:
         - status
+        - database
       properties:
         status:
           type: string
+          example: ok
+        database:
+          type: string
+          description: ok when Postgres answers a ping, otherwise unreachable
           example: ok
     Error:
       type: object

@@ -27,6 +27,8 @@ import { customInstance } from './mutator';
 import type { ErrorType , BodyType } from './mutator';
 export interface Health {
   status: string;
+  /** ok when Postgres answers a ping, otherwise unreachable */
+  database: string;
 }
 
 export interface Error {
@@ -353,7 +355,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
 export const getHealth = (
@@ -375,11 +377,11 @@ export const getGetHealthQueryKey = () => {
     const queryKey = [
     `/health`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHealth>>, ErrorType<unknown>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHealth>>, ErrorType<Health>>;
     }
 
 
-export const getGetHealthQueryOptions = <TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetHealthQueryOptions = <TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -398,14 +400,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getHealth>>>
-export type GetHealthQueryError = ErrorType<unknown>
+export type GetHealthQueryError = ErrorType<Health>
 
 
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getHealth>>,
@@ -416,10 +418,10 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getHealth>>,
@@ -430,18 +432,18 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> } {

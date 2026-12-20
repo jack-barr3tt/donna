@@ -24,7 +24,7 @@ steps:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
-      REGISTRY: ghcr.io/${CI_REPO_OWNER}
+      REGISTRY: ghcr.io/jack-barr3tt
       REGISTRY_USER:
         from_secret: registry_user
       REGISTRY_TOKEN:
@@ -34,10 +34,6 @@ steps:
       - echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
       - test -f .release/publish
       - |
-        if [ ! -f deploy/Dockerfile ]; then
-          echo "deploy/Dockerfile is added in ticket 010; skipping image publish"
-          exit 0
-        fi
         if ! grep -qx image .release/publish; then
           echo "image unchanged since the previous tag; skipping"
           exit 0
@@ -68,10 +64,16 @@ steps:
     image: alpine:3.21
     depends_on:
       - github-release
+    environment:
+      DEPLOY_SSH_KEY:
+        from_secret: deploy_ssh_key
+      DEPLOY_HOST:
+        from_secret: deploy_host
+      DEPLOY_USER:
+        from_secret: deploy_user
+      DEPLOY_PATH:
+        from_secret: deploy_path
+      VERSION: ${CI_COMMIT_TAG##v}
     commands:
-      - |
-        if [ -x scripts/ci-deploy.sh ]; then
-          scripts/ci-deploy.sh
-        else
-          echo "deploy is completed in ticket 010"
-        fi
+      - apk add --no-cache openssh-client
+      - scripts/ci-deploy.sh

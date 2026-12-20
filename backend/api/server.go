@@ -10,6 +10,10 @@ import (
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
 
+type dbPinger interface {
+	Ping(ctx context.Context) error
+}
+
 var _ ServerInterface = (*Server)(nil)
 
 type deviceStore interface {
@@ -22,9 +26,15 @@ type Server struct {
 	devices     deviceStore
 	sync        *syncsvc.Service
 	attachments *attachments.Service
+	db          dbPinger
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
 func NewServer(svc *captures.Service, devices deviceStore, syncSvc *syncsvc.Service, atts *attachments.Service) *Server {
 	return &Server{captures: svc, devices: devices, sync: syncSvc, attachments: atts}
+}
+
+// SetDatabase sets the pool used by GET /health to report database reachability.
+func (s *Server) SetDatabase(db dbPinger) {
+	s.db = db
 }

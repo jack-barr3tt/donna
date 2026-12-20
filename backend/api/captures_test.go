@@ -40,7 +40,9 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 
 	app := api.NewApp()
 	app.Use(auth.Middleware(store))
-	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
+	srv := api.NewServer(svc, store, nil, nil)
+	srv.SetDatabase(pool)
+	api.RegisterHandlers(app, srv)
 
 	if status := request(t, app, http.MethodGet, "/health", "", nil).StatusCode; status != http.StatusOK {
 		t.Fatalf("health = %d", status)
