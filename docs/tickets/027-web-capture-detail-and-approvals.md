@@ -29,3 +29,4 @@ See what Donna planned for each capture and approve or reject its actions in the
 ## Notes
 
 - Replace the Approvals placeholder from ticket 008. Add or change screens in `web/src/router.tsx`. Do not use an API path such as `/captures/{id}` as a browser route. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.
+- The inbox is a chronological thread, not grouped by status. Add the "needs approval" count without restoring status groups unless the spec changes again. `GET /captures` and `GET /captures/{id}` already return attachment metadata.

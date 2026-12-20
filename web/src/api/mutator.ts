@@ -1,6 +1,6 @@
 import Axios, { AxiosError } from "axios";
 import type { AxiosRequestConfig } from "axios";
-import { apiBaseUrl, loadSettings } from "../settings";
+import { apiBaseUrl, loadSettings } from "../lib/settings";
 
 export const AXIOS_INSTANCE = Axios.create();
 

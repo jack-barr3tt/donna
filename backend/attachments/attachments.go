@@ -55,6 +55,37 @@ type Attachment struct {
 	PurgedAt    *time.Time
 }
 
+// ListByCaptureIDs returns attachment metadata for the given captures.
+func (s *Service) ListByCaptureIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
+	if len(ids) == 0 {
+		return []Attachment{}, nil
+	}
+	rows, err := s.pool.Query(ctx, attachmentSelect+`
+		WHERE deleted_at IS NULL AND capture_id = ANY($1)
+		ORDER BY capture_id, id
+	`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list attachments: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Attachment
+	for rows.Next() {
+		att, err := scanAttachment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, att)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list attachments: %w", err)
+	}
+	if out == nil {
+		out = []Attachment{}
+	}
+	return out, nil
+}
+
 // Service stores attachment bytes in a BlobStore and updates rows.
 type Service struct {
 	pool        *pgxpool.Pool
@@ -325,6 +356,10 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
 func (s *Service) get(ctx context.Context, q querier, id uuid.UUID) (Attachment, error) {
 	return scanAttachment(q.QueryRow(ctx, attachmentSelect+` WHERE id = $1 AND deleted_at IS NULL`, id))
 }
@@ -339,7 +374,7 @@ const attachmentSelect = `
 	FROM attachments
 `
 
-func scanAttachment(row pgx.Row) (Attachment, error) {
+func scanAttachment(row rowScanner) (Attachment, error) {
 	var att Attachment
 	err := row.Scan(
 		&att.ID, &att.CaptureID, &att.Kind, &att.ContentType, &att.Bytes, &att.SHA256,

@@ -176,6 +176,40 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Capture, error) {
 	return getTx(ctx, s.pool, id)
 }
 
+// List returns captures whose captured_at is in [since, until), oldest first.
+// A nil bound leaves that side open.
+func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Capture, error) {
+	if since != nil && until != nil && !since.Before(*until) {
+		return nil, fmt.Errorf("%w: since must be before until", ErrInvalid)
+	}
+	rows, err := s.pool.Query(ctx, captureSelect+`
+		WHERE deleted_at IS NULL
+		  AND ($1::timestamptz IS NULL OR captured_at >= $1)
+		  AND ($2::timestamptz IS NULL OR captured_at < $2)
+		ORDER BY captured_at ASC, created_at ASC, id ASC
+	`, since, until)
+	if err != nil {
+		return nil, fmt.Errorf("list captures: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Capture
+	for rows.Next() {
+		cap, err := scanCapture(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, cap)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list captures: %w", err)
+	}
+	if out == nil {
+		out = []Capture{}
+	}
+	return out, nil
+}
+
 // Transition moves a capture to to, enforcing the §5.2 state machine.
 func (s *Service) Transition(ctx context.Context, id uuid.UUID, to Status, reason *string) error {
 	tx, err := s.pool.Begin(ctx)
@@ -433,6 +467,10 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
 func getTx(ctx context.Context, q querier, id uuid.UUID) (Capture, error) {
 	return scanCapture(q.QueryRow(ctx, captureSelect+` WHERE id = $1 AND deleted_at IS NULL`, id))
 }
@@ -447,7 +485,7 @@ const captureSelect = `
 	FROM captures
 `
 
-func scanCapture(row pgx.Row) (Capture, error) {
+func scanCapture(row rowScanner) (Capture, error) {
 	var cap Capture
 	var meta []byte
 	var status string

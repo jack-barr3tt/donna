@@ -1,7 +1,8 @@
 import { Alert, Button, Label, TextInput } from "flowbite-react";
 import { useState, type SubmitEvent } from "react";
 import { testConnection } from "../api/connection";
-import { loadSettings, saveSettings } from "../settings";
+import { Page } from "../components/Page";
+import { loadSettings, saveSettings } from "../lib/settings";
 
 export function Settings() {
   const initial = loadSettings();
@@ -35,6 +36,7 @@ export function Settings() {
   }
 
   return (
+    <Page>
     <main className="max-w-xl">
       <h1 className="mb-2 text-[1.6rem]">Settings</h1>
       <p className="mb-4">
@@ -77,5 +79,6 @@ export function Settings() {
         </Alert>
       ) : null}
     </main>
+    </Page>
   );
 }
