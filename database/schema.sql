@@ -84,5 +84,6 @@ CREATE TABLE devices (
   api_key_hash text NOT NULL UNIQUE,
   apns_token text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  last_seen_at timestamptz
+  last_seen_at timestamptz,
+  revoked_at timestamptz
 );

@@ -32,3 +32,5 @@ Executing actions (021), clarifications (029), approval rules (032), memory (035
 - [ ] The plan schema sent to the model contains only enabled action types.
 
 ## Notes
+
+- Replace the placeholder worker in `backend/captures/worker.go` (registered from `main.go`). It currently marks every queued capture `no_action` with reason "triage not implemented".

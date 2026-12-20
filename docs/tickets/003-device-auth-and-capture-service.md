@@ -1,7 +1,7 @@
 # 003: Device auth and capture service
 
 - **Phase:** 1, Foundations
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 002
 - **Spec:** §5.1, §5.2, §7
 
@@ -23,11 +23,17 @@ Sync ops (005), attachments upload (006).
 
 ## Acceptance criteria
 
-- [ ] Requests without a valid key get 401; a revoked key stops working.
-- [ ] Table-driven tests cover every legal and illegal transition in §5.2, including `resolved_at` set on final states and cleared on requeue.
-- [ ] `POST /captures` twice with the same ID creates one capture and one job.
-- [ ] A voice capture with an empty body goes to `awaiting_transcript`; a capture listing image attachments not yet uploaded goes to `awaiting_attachments`; others enqueue triage.
+- [x] Requests without a valid key get 401; a revoked key stops working.
+- [x] Table-driven tests cover every legal and illegal transition in §5.2, including `resolved_at` set on final states and cleared on requeue.
+- [x] `POST /captures` twice with the same ID creates one capture and one job.
+- [x] A voice capture with an empty body goes to `awaiting_transcript`; a capture listing image attachments not yet uploaded goes to `awaiting_attachments`; others enqueue triage.
 
 ## Notes
 
 - River refuses `Start` until at least one worker is registered. After adding the placeholder triage worker, start the client from `main.go` and stop it on shutdown.
+- `donna apikey revoke` takes `--id` or `--name` and sets `devices.revoked_at`. Spec §5.1 and §7 were updated.
+- `POST /captures` accepts optional `attachments` (`kind`, `content_type`, optional `id`) so a capture can enter `awaiting_attachments` before ticket 006. Ticket 006 still owns upload and creating rows from `capture.create`.
+- `GET /captures/{id}` returns the capture row. Rounds, lookups, actions and clarifications are added by 020 and 029.
+- Requeue notes live in `metadata.notes[]` until 029.
+- River UI is mounted at `/river` behind the same bearer auth. The UI's own frontend does not send that header, so a browser needs a client that can add `Authorization: Bearer …`.
+- HTTP errors use Fiber's `ErrorHandler`: handlers and auth middleware return `fiber.NewError`, and the handler writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.

@@ -29,14 +29,15 @@ Don't work around a blocker silently or implement something the spec contradicts
 
 ## Repository layout
 
-See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose migrations), `ios/` (Swift), `deploy/`, `scripts/`, `evals/`, `docs/`.
+See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose migrations), `ios/` (Swift), `web/` (TypeScript), `deploy/`, `scripts/`, `evals/`, `docs/`. Ticket 004 adds `DEV.md` with local run instructions.
 
 ## Backend conventions
 
 - Go, current stable release; Fiber v3 for HTTP; pgx (`pgxpool`) for Postgres, no ORM; `log/slog` for logging; errors wrapped with `fmt.Errorf("…: %w", err)`.
 - **OpenAPI first.** `backend/openapi.yaml` is the source of truth for the HTTP API. Run `go generate ./...` in `backend/` to regenerate `backend/api/gen.go` (config in `backend/server.cfg.yaml`). Never edit generated files. Handlers are methods on the API server type, one file per area.
+- **HTTP errors.** Handlers and auth middleware return `fiber.NewError`. `api.NewApp` installs an `ErrorHandler` that writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.
 - **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New settings get a field, a default, validation and an entry in `config.example.yaml`. Secrets come only from the environment. Locally, `backend/.env` is loaded with godotenv; a variable already set in the environment is left unchanged.
-- **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails). Only `main.go` registers integrations. The iOS app and the eval case format follow the same rule.
+- **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails). Only `main.go` registers integrations. The iOS app, the web app and the eval case format follow the same rule.
 - **Jobs** use River, only through `backend/jobs/`. Enqueue in the same transaction as the write that causes the job.
 - **Time**: store `timestamptz`, compute in the capture's IANA zone, never let the model do date arithmetic (spec §8.2).
 - **Tests**: standard `testing` package. Tests that need Postgres use the shared helper (testcontainers-go with the pgvector image), never a developer database. The LLM, embeddings and integrations are faked in tests; nothing external is called.
@@ -52,6 +53,12 @@ Goose through the `./migrate-local` wrapper, which loads `backend/.env`. The goo
 
 Never edit an applied migration; write a new one. The dev database image must include pgvector. River's tables live in the `river` schema and are managed by `rivermigrate`, not goose.
 
+## Web conventions
+
+- TypeScript, Vite and React in `web/`. The API client is generated from `backend/openapi.yaml`.
+- The web app is online-first and talks only to the HTTP API. No per-integration UI code; render from `display` fields, the same rule as iOS.
+- Tests and lint live in `web/`. Until ticket 014 exists, skip the web check and say so.
+
 ## iOS conventions
 
 - Swift 6, SwiftUI, minimum iOS 26. The Xcode project is generated with XcodeGen from `ios/project.yml`; don't commit hand edits to `.xcodeproj`.
@@ -66,6 +73,7 @@ Run before finishing any change:
 - Backend: `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...`
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
 - iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed
+- Web: `cd web && npm ci && npm test && npm run build` when web code changed
 - Evals: `cd backend && go run ./cmd/eval` when prompts, plan schema, validation or an integration's lookups or actions changed (needs a reachable model; say so if you couldn't run it)
 
 These commands are created by the early tickets; until a ticket exists, skip its check and say so.
@@ -76,4 +84,4 @@ The repository is public on GitHub under Apache-2.0 (spec §2.4); don't add GPL 
 
 ## Git and CI
 
-Don't commit or push unless the user asks. CI is Woodpecker (`.woodpecker/`); releases go to GitHub Releases and GHCR (see `RELEASING.md` once ticket 006 exists). Pull requests carry exactly one change-type label: `security`, `feature`, `fix`, `docs`, `test`, `deps` or `chore`.
+Don't commit or push unless the user asks. CI is Woodpecker (`.woodpecker/`); releases go to GitHub Releases and GHCR (see `RELEASING.md` once ticket 007 exists). Pull requests carry exactly one change-type label: `security`, `feature`, `fix`, `docs`, `test`, `deps` or `chore`.

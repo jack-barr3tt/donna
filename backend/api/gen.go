@@ -4,8 +4,97 @@
 package api
 
 import (
+	"fmt"
+	"time"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for CreateAttachmentKind.
+const (
+	Audio CreateAttachmentKind = "audio"
+	File  CreateAttachmentKind = "file"
+	Image CreateAttachmentKind = "image"
+)
+
+// Valid indicates whether the value is a known member of the CreateAttachmentKind enum.
+func (e CreateAttachmentKind) Valid() bool {
+	switch e {
+	case Audio:
+		return true
+	case File:
+		return true
+	case Image:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateCaptureRequestTranscriptSource.
+const (
+	Device CreateCaptureRequestTranscriptSource = "device"
+)
+
+// Valid indicates whether the value is a known member of the CreateCaptureRequestTranscriptSource enum.
+func (e CreateCaptureRequestTranscriptSource) Valid() bool {
+	switch e {
+	case Device:
+		return true
+	default:
+		return false
+	}
+}
+
+// Capture defines model for Capture.
+type Capture struct {
+	Body             string              `json:"body"`
+	CapturedAt       time.Time           `json:"captured_at"`
+	CapturedTz       string              `json:"captured_tz"`
+	CreatedAt        time.Time           `json:"created_at"`
+	Id               openapi_types.UUID  `json:"id"`
+	Metadata         map[string]any      `json:"metadata"`
+	ParentCaptureId  *openapi_types.UUID `json:"parent_capture_id"`
+	ResolvedAt       *time.Time          `json:"resolved_at"`
+	Source           string              `json:"source"`
+	Status           string              `json:"status"`
+	StatusReason     *string             `json:"status_reason"`
+	TranscriptSource *string             `json:"transcript_source"`
+	Trust            string              `json:"trust"`
+	UpdatedAt        time.Time           `json:"updated_at"`
+}
+
+// CreateAttachment defines model for CreateAttachment.
+type CreateAttachment struct {
+	ContentType string               `json:"content_type"`
+	Id          *openapi_types.UUID  `json:"id,omitempty"`
+	Kind        CreateAttachmentKind `json:"kind"`
+}
+
+// CreateAttachmentKind defines model for CreateAttachment.Kind.
+type CreateAttachmentKind string
+
+// CreateCaptureRequest defines model for CreateCaptureRequest.
+type CreateCaptureRequest struct {
+	Attachments      *[]CreateAttachment                   `json:"attachments,omitempty"`
+	Body             *string                               `json:"body,omitempty"`
+	CapturedAt       time.Time                             `json:"captured_at"`
+	CapturedTz       string                                `json:"captured_tz"`
+	Id               *openapi_types.UUID                   `json:"id,omitempty"`
+	Metadata         *map[string]any                       `json:"metadata,omitempty"`
+	Source           string                                `json:"source"`
+	TranscriptSource *CreateCaptureRequestTranscriptSource `json:"transcript_source,omitempty"`
+}
+
+// CreateCaptureRequestTranscriptSource defines model for CreateCaptureRequest.TranscriptSource.
+type CreateCaptureRequestTranscriptSource string
+
+// Error defines model for Error.
+type Error struct {
+	Error string `json:"error"`
+}
 
 // Health defines model for Health.
 type Health struct {
@@ -13,8 +102,40 @@ type Health struct {
 	Status string `json:"status"`
 }
 
+// RegisterDeviceRequest defines model for RegisterDeviceRequest.
+type RegisterDeviceRequest struct {
+	ApnsToken string `json:"apns_token"`
+}
+
+// CaptureId defines model for CaptureId.
+type CaptureId = openapi_types.UUID
+
+// NotFound defines model for NotFound.
+type NotFound = Error
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = Error
+
+// CreateCaptureJSONRequestBody defines body for CreateCapture for application/json ContentType.
+type CreateCaptureJSONRequestBody = CreateCaptureRequest
+
+// RegisterDeviceJSONRequestBody defines body for RegisterDevice for application/json ContentType.
+type RegisterDeviceJSONRequestBody = RegisterDeviceRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// CreateCapture Create a capture
+	// (POST /captures)
+	CreateCapture(c fiber.Ctx) error
+	// GetCapture Get a capture
+	// (GET /captures/{id})
+	GetCapture(c fiber.Ctx, id CaptureId) error
+	// RetryCapture Retry a failed capture
+	// (POST /captures/{id}/retry)
+	RetryCapture(c fiber.Ctx, id CaptureId) error
+	// RegisterDevice Register an APNs token
+	// (POST /devices)
+	RegisterDevice(c fiber.Ctx) error
 	// GetHealth Service health
 	// (GET /health)
 	GetHealth(c fiber.Ctx) error
@@ -28,6 +149,100 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc fiber.Handler
 type HandlerMiddlewareFunc func(c fiber.Ctx, next fiber.Handler) error
+
+// CreateCapture operation middleware
+func (siw *ServerInterfaceWrapper) CreateCapture(c fiber.Ctx) error {
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.CreateCapture(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetCapture operation middleware
+func (siw *ServerInterfaceWrapper) GetCapture(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CaptureId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Params("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter id: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.GetCapture(c, id)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// RetryCapture operation middleware
+func (siw *ServerInterfaceWrapper) RetryCapture(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CaptureId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Params("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter id: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.RetryCapture(c, id)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// RegisterDevice operation middleware
+func (siw *ServerInterfaceWrapper) RegisterDevice(c fiber.Ctx) error {
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.RegisterDevice(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(c fiber.Ctx) error {
@@ -71,5 +286,13 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 	}
 
 	router.Get(options.BaseURL+"/health", wrapper.GetHealth)
+
+	router.Post(options.BaseURL+"/captures", wrapper.CreateCapture)
+
+	router.Get(options.BaseURL+"/captures/:id", wrapper.GetCapture)
+
+	router.Post(options.BaseURL+"/captures/:id/retry", wrapper.RetryCapture)
+
+	router.Post(options.BaseURL+"/devices", wrapper.RegisterDevice)
 
 }

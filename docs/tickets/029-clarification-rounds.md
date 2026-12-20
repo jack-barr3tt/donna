@@ -32,3 +32,5 @@ iOS UI (030). Web UI (031). Rejection-triggered runs (032).
 - [ ] Concurrent answers from two devices: the first received wins.
 
 ## Notes
+
+- Ticket 003 stores `capture.requeue` notes in `captures.metadata.notes[]` because `clarifications` does not exist yet. This ticket must migrate those notes onto synthetic `free_text` clarifications and stop writing `metadata.notes[]`.

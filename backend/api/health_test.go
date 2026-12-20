@@ -6,13 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestGetHealth(t *testing.T) {
-	app := fiber.New()
-	RegisterHandlers(app, NewServer())
+	app := NewApp()
+	RegisterHandlers(app, NewServer(nil, nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	resp, err := app.Test(req)

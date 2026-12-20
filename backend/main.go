@@ -8,10 +8,15 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/backend/api"
+	"github.com/jack-barr3tt/donna/backend/auth"
+	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/jobs"
@@ -33,6 +38,10 @@ func run() error {
 		return err
 	}
 
+	if len(os.Args) > 1 && os.Args[1] == "apikey" {
+		return runAPIKey(secrets, os.Args[2:])
+	}
+
 	configFlag := flag.String("config", "", "path to config.yaml")
 	flag.Parse()
 
@@ -50,27 +59,40 @@ func run() error {
 	}
 	defer pool.Close()
 
-	migrationsDir, err := db.MigrationsDir()
-	if err != nil {
-		return err
-	}
-	if err := db.CheckCurrent(ctx, secrets.DatabaseURL, migrationsDir); err != nil {
-		return err
-	}
-	if err := jobs.Migrate(ctx, pool); err != nil {
+	if err := prepareDB(ctx, secrets.DatabaseURL, pool); err != nil {
 		return err
 	}
 
+	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
+	captures.AddWorker(workers, svc)
 	jobClient, err := jobs.New(pool, workers)
 	if err != nil {
 		return err
 	}
-	// River refuses Start until at least one worker is registered. Ticket 003 adds the triage worker.
-	_ = jobClient
+	svc.SetJobs(jobClient)
+	if err := jobClient.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := jobClient.Stop(stopCtx); err != nil {
+			slog.Error("stop river", "err", err)
+		}
+	}()
 
-	app := fiber.New()
-	api.RegisterHandlers(app, api.NewServer())
+	ui, err := jobClient.UIHandler(ctx, logger, "/river")
+	if err != nil {
+		return err
+	}
+
+	devices := auth.NewStore(pool)
+	app := api.NewApp()
+	app.Use(auth.Middleware(devices))
+	api.RegisterHandlers(app, api.NewServer(svc, devices))
+	app.All("/river", adaptor.HTTPHandler(ui))
+	app.All("/river/*", adaptor.HTTPHandler(ui))
 
 	slog.Info("listening", "addr", cfg.Server.Listen)
 	if err := app.Listen(cfg.Server.Listen, fiber.ListenConfig{
@@ -80,5 +102,32 @@ func run() error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	slog.Info("shutdown complete")
+	return nil
+}
+
+func runAPIKey(secrets config.Secrets, args []string) error {
+	ctx := context.Background()
+	pool, err := db.Connect(ctx, secrets.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := prepareDB(ctx, secrets.DatabaseURL, pool); err != nil {
+		return err
+	}
+	return auth.RunCLI(ctx, pool, args, os.Stdout)
+}
+
+func prepareDB(ctx context.Context, databaseURL string, pool *pgxpool.Pool) error {
+	migrationsDir, err := db.MigrationsDir()
+	if err != nil {
+		return err
+	}
+	if err := db.CheckCurrent(ctx, databaseURL, migrationsDir); err != nil {
+		return err
+	}
+	if err := jobs.Migrate(ctx, pool); err != nil {
+		return err
+	}
 	return nil
 }

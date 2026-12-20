@@ -8,6 +8,7 @@ paths:
       operationId: getHealth
       summary: Service health
       description: Returns whether the process is up. Later tickets add dependency checks.
+      security: []
       responses:
         "200":
           description: Service is up
@@ -15,7 +16,129 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /captures:
+    post:
+      operationId: createCapture
+      summary: Create a capture
+      description: Simple capture for scripts, Shortcuts and n8n. The server generates the ID if absent. Repeating the same ID returns the existing capture.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCaptureRequest"
+      responses:
+        "200":
+          description: Capture already existed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capture"
+        "201":
+          description: Capture created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capture"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /captures/{id}:
+    get:
+      operationId: getCapture
+      summary: Get a capture
+      description: Returns the capture. Later tickets add rounds, lookups, actions and clarifications.
+      parameters:
+        - $ref: "#/components/parameters/CaptureId"
+      responses:
+        "200":
+          description: The capture
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capture"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /captures/{id}/retry:
+    post:
+      operationId: retryCapture
+      summary: Retry a failed capture
+      parameters:
+        - $ref: "#/components/parameters/CaptureId"
+      responses:
+        "200":
+          description: Capture requeued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capture"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Capture is not failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /devices:
+    post:
+      operationId: registerDevice
+      summary: Register an APNs token
+      description: Stores the APNs token for the calling device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDeviceRequest"
+      responses:
+        "204":
+          description: Token stored
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+security:
+  - bearerAuth: []
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    CaptureId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Capture not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     Health:
       type: object
@@ -25,3 +148,113 @@ components:
         status:
           type: string
           example: ok
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+    CreateCaptureRequest:
+      type: object
+      required:
+        - source
+        - captured_at
+        - captured_tz
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        source:
+          type: string
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        transcript_source:
+          type: string
+          enum: [device]
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAttachment"
+    CreateAttachment:
+      type: object
+      required:
+        - kind
+        - content_type
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [audio, image, file]
+        content_type:
+          type: string
+    Capture:
+      type: object
+      required:
+        - id
+        - source
+        - body
+        - captured_at
+        - captured_tz
+        - metadata
+        - trust
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        transcript_source:
+          type: string
+          nullable: true
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        trust:
+          type: string
+        parent_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        status_reason:
+          type: string
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RegisterDeviceRequest:
+      type: object
+      required:
+        - apns_token
+      properties:
+        apns_token:
+          type: string

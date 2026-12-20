@@ -222,6 +222,7 @@ donna/
     main.go
     config/                 # Config struct, Viper loading, validation
     api/                    # generated gen.go + handlers
+    auth/                   # device API keys and bearer middleware
     captures/               # capture creation and status transitions
     sync/                   # push/pull implementation, op and pull registries
     triage/                 # context assembly, lookup passes, plan schema, validation, approval, executor
@@ -381,7 +382,7 @@ Integration-owned tables live in a Postgres schema named after the integration (
 
 `applied_ops`: idempotency for sync pushes. Columns: `op_id` (pk), `type`, `applied_at`, `result` (jsonb).
 
-`devices`: one row per device: name, API key hash, APNs token, last seen.
+`devices`: one row per device: name, API key hash, APNs token, last seen, `revoked_at` (set by `donna apikey revoke`; a revoked key is rejected).
 
 ### 5.2 Capture lifecycle
 
@@ -409,7 +410,7 @@ stateDiagram-v2
   dismissed --> [*]
 ```
 
-`actioned`, `no_action` and `dismissed` are final; entering one sets `resolved_at`. The user can dismiss a capture from any non-final state, or send any capture back to `queued` with a free-text note (stored as an answer on a synthetic `free_text` clarification), which clears `resolved_at`.
+`actioned`, `no_action` and `dismissed` are final; entering one sets `resolved_at`. The user can dismiss a capture from any non-final state, or send any capture back to `queued` with a free-text note (stored as an answer on a synthetic `free_text` clarification), which clears `resolved_at`. Until clarification rounds exist, that note is appended to `metadata.notes[]`.
 
 Images are needed for triage, so a photo capture waits for its upload. Audio is not: triage uses the device transcript.
 
@@ -477,7 +478,7 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored hashed.
+Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored hashed. Every route except `GET /health` requires it, including River UI at `/river`. Keys are created with `donna apikey create --name <device>` and revoked with `donna apikey revoke`. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
 | Path | Purpose |
 | --- | --- |

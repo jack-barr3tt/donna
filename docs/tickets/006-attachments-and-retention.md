@@ -30,3 +30,5 @@ Image resizing for the model (045).
 - [ ] Large uploads stream without loading the whole file into memory (test with a body larger than a small configured buffer).
 
 ## Notes
+
+- Ticket 003's `captures.Create` already inserts attachment rows listed at creation (`kind`, `content_type`, optional `id`) and sets `awaiting_attachments` when any image is present. Reuse that path from `capture.create`; this ticket adds the upload that releases the wait.

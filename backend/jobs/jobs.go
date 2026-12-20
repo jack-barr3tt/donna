@@ -5,19 +5,23 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
+	"riverqueue.com/riverui"
 )
 
 const (
 	schemaName     = "river"
-	queueTriage    = "triage"
 	defaultWorkers = 10
 )
+
+// QueueTriage is the single-worker queue used for triage jobs.
+const QueueTriage = "triage"
 
 // River types re-exported so other packages do not import River directly.
 type (
@@ -70,7 +74,7 @@ func New(pool *pgxpool.Pool, workers *Workers) (*Client, error) {
 		Schema:  schemaName,
 		Workers: workers,
 		Queues: map[string]river.QueueConfig{
-			queueTriage:        {MaxWorkers: 1},
+			QueueTriage:        {MaxWorkers: 1},
 			river.QueueDefault: {MaxWorkers: defaultWorkers},
 		},
 		Logger: slog.Default(),
@@ -105,4 +109,32 @@ func (c *Client) Stop(ctx context.Context) error {
 	return nil
 }
 
-// TODO(003): mount River UI under /river behind device auth.
+// TriageInsertOpts returns insert options for a triage job, unique by args
+// while the job is still pending or running.
+func TriageInsertOpts() *InsertOpts {
+	return &InsertOpts{
+		Queue: QueueTriage,
+		UniqueOpts: river.UniqueOpts{
+			ByArgs: true,
+		},
+	}
+}
+
+// UIHandler starts the River UI and returns an http.Handler mounted at prefix.
+func (c *Client) UIHandler(ctx context.Context, logger *slog.Logger, prefix string) (http.Handler, error) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	handler, err := riverui.NewHandler(&riverui.HandlerOpts{
+		Endpoints: riverui.NewEndpoints(c.inner, nil),
+		Logger:    logger,
+		Prefix:    prefix,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("river ui: %w", err)
+	}
+	if err := handler.Start(ctx); err != nil {
+		return nil, fmt.Errorf("start river ui: %w", err)
+	}
+	return handler, nil
+}

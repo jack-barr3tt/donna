@@ -35,6 +35,6 @@ Tables owned by later tickets (they add their own). Captures logic (003).
 - Atlas was dropped: without a Pro login it skips extensions, sequences, functions and triggers, and `migrate lint` requires Pro. Goose is MIT-licensed and applies hand-written SQL, including those objects.
 - `./migrate-local` with no arguments runs `status`. Apply with `./migrate-local up`. `DONNA_MIGRATIONS_DIR` overrides the migrations path; otherwise the service walks up from the working directory to `database/migrations`.
 - Startup requires `DATABASE_URL`, checks goose is current, then runs `rivermigrate` into schema `river`. It does not apply goose migrations.
-- River refuses `Start` until a worker is registered. `main.go` constructs the client; ticket 003 starts it after adding the triage worker.
+- River refuses `Start` until a worker is registered. Ticket 003 registers the placeholder triage worker and starts the client from `main.go`.
 - Tests that need Postgres call `testdb.Open(t)` (migrated clone) or `testdb.OpenEmpty(t)`. Each test package starts its own pgvector container.
 - PL/pgSQL in goose files must be wrapped in `-- +goose StatementBegin` / `-- +goose StatementEnd`.
