@@ -8,6 +8,8 @@ import (
 
 func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("server", "listen"), ":8080")
+	v.SetDefault(key("sync", "push_batch_limit"), 100)
+	v.SetDefault(key("sync", "pull_limit"), 500)
 
 	v.SetDefault(key("inference", "llm", "base_url"), "http://inference:8080/v1")
 	v.SetDefault(key("inference", "llm", "model"), "bonsai-27b")

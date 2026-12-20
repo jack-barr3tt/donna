@@ -1,7 +1,7 @@
 # 005: Sync push and pull
 
 - **Phase:** 1, Foundations
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 003
 - **Spec:** §6, §6.1, §6.3, §6.4
 
@@ -22,10 +22,16 @@ Attachments (006). Ops for later features.
 
 ## Acceptance criteria
 
-- [ ] Pushing the same batch twice applies once; the second response marks every op `duplicate` with the original result.
-- [ ] A rejected op does not stop later ops in the batch.
-- [ ] Pull pagination returns every row exactly once across pages, including tombstones.
-- [ ] A concurrency test (two transactions committing out of `seq` order) shows no row is missed by a client pulling in between.
-- [ ] OpenAPI documents every op payload and record type.
+- [x] Pushing the same batch twice applies once; the second response marks every op `duplicate` with the original result.
+- [x] A rejected op does not stop later ops in the batch.
+- [x] Pull pagination returns every row exactly once across pages, including tombstones.
+- [x] A concurrency test (two transactions committing out of `seq` order) shows no row is missed by a client pulling in between.
+- [x] OpenAPI documents every op payload and record type.
 
 ## Notes
+
+- Pull uses `pg_snapshot_xmin` tracking rather than assigning `seq` at commit. `seq` is still set by the existing insert/update trigger. A pull runs in one `REPEATABLE READ` snapshot and returns only rows whose `xmin::text::bigint` is less than `pg_snapshot_xmin(pg_current_snapshot())::text::bigint` (`xid` has no `<` operator; the cast is safe until xid wraparound, which this single-tenant database will not hit in practice). A row written by a transaction that is not older than the oldest in-flight transaction is withheld, so a client pulling between two out-of-order commits cannot skip the lower `seq`. Spec §6.3 records this.
+- Phase 1 ops and the `captures` pull source are registered from `main.go` via `sync.RegisterCaptures`. Later tickets add their own `RegisterOp` / `RegisterPull` calls without changing push or pull.
+- `capture.create` takes `attachments` (`id`, `kind`, `content_type`), matching `POST /captures`. Ticket 006 still owns upload.
+- Config: `sync.push_batch_limit` (default 100) and `sync.pull_limit` (default 500).
+- `captures.CreateTx`, `DismissTx`, `RequeueTx` and `SetTranscriptTx` apply on the push transaction so the capture write and `applied_ops` row commit together.

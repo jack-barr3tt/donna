@@ -6,6 +6,7 @@ import "time"
 // Config is the typed form of config.yaml (spec §2.3). Secrets are not part of this struct.
 type Config struct {
 	Server           Server            `mapstructure:"server"`
+	Sync             Sync              `mapstructure:"sync"`
 	Inference        Inference         `mapstructure:"inference"`
 	Triage           Triage            `mapstructure:"triage"`
 	Memory           Memory            `mapstructure:"memory"`
@@ -18,6 +19,12 @@ type Config struct {
 // Server holds HTTP listen settings.
 type Server struct {
 	Listen string `mapstructure:"listen"`
+}
+
+// Sync holds push and pull limits.
+type Sync struct {
+	PushBatchLimit int `mapstructure:"push_batch_limit"`
+	PullLimit      int `mapstructure:"pull_limit"`
 }
 
 // Inference holds LLM and embedding server settings.

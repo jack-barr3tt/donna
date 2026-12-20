@@ -20,6 +20,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
 
 func main() {
@@ -88,9 +89,12 @@ func run() error {
 	}
 
 	devices := auth.NewStore(pool)
+	reg := syncsvc.NewRegistry()
+	syncsvc.RegisterCaptures(reg, svc)
+	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewApp()
 	app.Use(auth.Middleware(devices))
-	api.RegisterHandlers(app, api.NewServer(svc, devices))
+	api.RegisterHandlers(app, api.NewServer(svc, devices, syncService))
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))
 

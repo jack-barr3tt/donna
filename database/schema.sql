@@ -56,6 +56,8 @@ CREATE TRIGGER captures_set_sync_seq
   FOR EACH ROW
   EXECUTE FUNCTION set_sync_seq();
 
+CREATE INDEX captures_seq_idx ON captures (seq);
+
 CREATE TABLE attachments (
   id uuid PRIMARY KEY,
   capture_id uuid NOT NULL REFERENCES captures (id),

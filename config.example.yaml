@@ -1,6 +1,10 @@
 server:
   listen: ":8080"
 
+sync:
+  push_batch_limit: 100
+  pull_limit: 500
+
 inference:
   llm:
     base_url: http://inference:8080/v1

@@ -89,6 +89,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /sync/push:
+    post:
+      operationId: syncPush
+      summary: Push client ops
+      description: Applies ops in order. Each op runs in its own transaction. A repeated op_id returns duplicate with the stored result. A rejected op does not stop later ops.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncPushRequest"
+      responses:
+        "200":
+          description: Per-op results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncPushResponse"
+        "400":
+          description: Invalid request or batch too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /sync/pull:
+    get:
+      operationId: syncPull
+      summary: Pull records since a cursor
+      description: Returns typed records with seq greater than since, including tombstones, ordered by seq. Rows written by transactions that are not older than the oldest in-flight transaction are withheld so a client cannot skip a lower seq that has not committed yet.
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: integer
+            format: int64
+            default: 0
+            minimum: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: A page of records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncPullResponse"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /devices:
     post:
       operationId: registerDevice
@@ -251,6 +310,226 @@ components:
         updated_at:
           type: string
           format: date-time
+    SyncPushRequest:
+      type: object
+      required:
+        - ops
+      properties:
+        ops:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncOp"
+    SyncOp:
+      type: object
+      required:
+        - op_id
+        - type
+        - client_time
+        - payload
+      properties:
+        op_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          description: Registered op type. Phase 1 accepts capture.create, capture.transcript, capture.dismiss and capture.requeue.
+        client_time:
+          type: string
+          format: date-time
+        payload:
+          description: Op payload. Shape depends on type.
+          oneOf:
+            - $ref: "#/components/schemas/CaptureCreatePayload"
+            - $ref: "#/components/schemas/CaptureTranscriptPayload"
+            - $ref: "#/components/schemas/CaptureDismissPayload"
+            - $ref: "#/components/schemas/CaptureRequeuePayload"
+    CaptureCreatePayload:
+      type: object
+      required:
+        - id
+        - source
+        - captured_at
+        - captured_tz
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        transcript_source:
+          type: string
+          enum: [device]
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAttachment"
+    CaptureTranscriptPayload:
+      type: object
+      required:
+        - id
+        - body
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        transcript_source:
+          type: string
+          enum: [device]
+    CaptureDismissPayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    CaptureRequeuePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+    SyncPushResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncOpResult"
+    SyncOpResult:
+      type: object
+      required:
+        - op_id
+        - status
+      properties:
+        op_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [applied, duplicate, rejected]
+        reason:
+          type: string
+          enum: [unknown_reference, invalid_state, validation]
+        result:
+          $ref: "#/components/schemas/SyncStoredResult"
+    SyncStoredResult:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [applied, rejected]
+        reason:
+          type: string
+          enum: [unknown_reference, invalid_state, validation]
+    SyncPullResponse:
+      type: object
+      required:
+        - records
+        - next
+        - has_more
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncRecord"
+        next:
+          type: integer
+          format: int64
+        has_more:
+          type: boolean
+    SyncRecord:
+      oneOf:
+        - $ref: "#/components/schemas/CaptureSyncRecord"
+      discriminator:
+        propertyName: type
+        mapping:
+          capture: "#/components/schemas/CaptureSyncRecord"
+    CaptureSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - source
+        - body
+        - captured_at
+        - captured_tz
+        - metadata
+        - trust
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [capture]
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        transcript_source:
+          type: string
+          nullable: true
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        trust:
+          type: string
+        parent_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        status_reason:
+          type: string
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
     RegisterDeviceRequest:
       type: object
       required:

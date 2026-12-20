@@ -27,3 +27,5 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 - [ ] Dismiss and requeue round-trip to the server.
 
 ## Notes
+
+- Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Prefer that for the inbox so the web app stays on the same records as iOS.

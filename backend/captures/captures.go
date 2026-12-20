@@ -83,6 +83,24 @@ func (s *Service) SetJobs(jobsClient *jobs.Client) {
 
 // Create inserts a capture, then waits or enqueues triage. Creation is idempotent on ID.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Capture{}, false, fmt.Errorf("begin create: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	cap, created, err := s.CreateTx(ctx, tx, in)
+	if err != nil {
+		return Capture{}, false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Capture{}, false, fmt.Errorf("commit create: %w", err)
+	}
+	return cap, created, nil
+}
+
+// CreateTx inserts a capture on tx. Creation is idempotent on ID.
+func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capture, bool, error) {
 	if err := validateCreate(in); err != nil {
 		return Capture{}, false, err
 	}
@@ -96,17 +114,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, er
 		in.Metadata = map[string]any{}
 	}
 
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return Capture{}, false, fmt.Errorf("begin create: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
 	existing, err := getTx(ctx, tx, in.ID)
 	if err == nil {
-		if err := tx.Commit(ctx); err != nil {
-			return Capture{}, false, fmt.Errorf("commit existing capture: %w", err)
-		}
 		return existing, false, nil
 	}
 	if !errors.Is(err, ErrNotFound) {
@@ -159,9 +168,6 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, er
 	if err != nil {
 		return Capture{}, false, err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return Capture{}, false, fmt.Errorf("commit create: %w", err)
-	}
 	return cap, true, nil
 }
 
@@ -193,13 +199,18 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("begin dismiss: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := s.transitionTx(ctx, tx, id, StatusDismissed, nil, kindDismiss); err != nil {
+	if err := s.DismissTx(ctx, tx, id); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit dismiss: %w", err)
 	}
 	return nil
+}
+
+// DismissTx marks a non-final capture dismissed on tx.
+func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	return s.transitionTx(ctx, tx, id, StatusDismissed, nil, kindDismiss)
 }
 
 // Requeue sends any capture back to queued and stores note in metadata.notes[].
@@ -210,7 +221,17 @@ func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error 
 		return fmt.Errorf("begin requeue: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := s.RequeueTx(ctx, tx, id, note); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit requeue: %w", err)
+	}
+	return nil
+}
 
+// RequeueTx sends any capture back to queued on tx and stores note in metadata.notes[].
+func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note string) error {
 	cap, err := getForUpdate(ctx, tx, id)
 	if err != nil {
 		return err
@@ -232,10 +253,56 @@ func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error 
 	if err := s.enqueueTx(ctx, tx, id); err != nil {
 		return err
 	}
+	return nil
+}
+
+// SetTranscript stores a device transcript and queues the capture for triage.
+func (s *Service) SetTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin transcript: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := s.SetTranscriptTx(ctx, tx, id, body, transcriptSource); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit requeue: %w", err)
+		return fmt.Errorf("commit transcript: %w", err)
 	}
 	return nil
+}
+
+// SetTranscriptTx stores a device transcript on tx and queues the capture for triage.
+func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, body, transcriptSource string) error {
+	body = strings.TrimSpace(body)
+	if body == "" {
+		return fmt.Errorf("%w: body is required", ErrInvalid)
+	}
+	if transcriptSource == "" {
+		transcriptSource = "device"
+	}
+	if transcriptSource != "device" {
+		return fmt.Errorf("%w: transcript_source", ErrInvalid)
+	}
+
+	cap, err := getForUpdate(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if cap.Status != StatusAwaitingTranscript {
+		return fmt.Errorf("%w: transcript requires awaiting_transcript, got %s", ErrIllegalTransition, cap.Status)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE captures
+		SET body = $2, transcript_source = $3, updated_at = now()
+		WHERE id = $1
+	`, id, body, transcriptSource); err != nil {
+		return fmt.Errorf("store transcript: %w", err)
+	}
+	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
+		return err
+	}
+	return s.enqueueTx(ctx, tx, id)
 }
 
 // Retry requeues a failed capture.

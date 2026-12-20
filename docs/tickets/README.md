@@ -12,7 +12,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 002 | [Database, migrations and job queue](002-database-migrations-and-job-queue.md) | 001 | done |
 | 003 | [Device auth and capture service](003-device-auth-and-capture-service.md) | 002 | done |
 | 004 | [Local Makefile and tmux](004-local-makefile-and-tmux.md) | 003 | done |
-| 005 | [Sync push and pull](005-sync-push-pull.md) | 003 | todo |
+| 005 | [Sync push and pull](005-sync-push-pull.md) | 003 | done |
 | 006 | [Attachments and retention](006-attachments-and-retention.md) | 005 | todo |
 | 007 | [CI and releases](007-ci-and-releases.md) | 002 | todo |
 | 008 | [VPS deployment and Vikunja](008-vps-deployment.md) | 007 | todo |

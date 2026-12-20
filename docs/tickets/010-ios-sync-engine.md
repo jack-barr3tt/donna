@@ -28,3 +28,5 @@ Capture UI (011). Push notification registration (039).
 - [ ] With the network off, enqueued ops stay in the outbox; turning it on flushes them without user action.
 
 ## Notes
+
+- Ticket 005: `POST /sync/push` results are `applied`, `duplicate` (with the original stored result) or `rejected` with `unknown_reference`, `invalid_state` or `validation`. `GET /sync/pull` records are a `oneOf` with a `type` discriminator; phase 1 emits `capture`, including `seq` and `deleted_at`.

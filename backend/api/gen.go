@@ -4,13 +4,61 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for CaptureCreatePayloadTranscriptSource.
+const (
+	CaptureCreatePayloadTranscriptSourceDevice CaptureCreatePayloadTranscriptSource = "device"
+)
+
+// Valid indicates whether the value is a known member of the CaptureCreatePayloadTranscriptSource enum.
+func (e CaptureCreatePayloadTranscriptSource) Valid() bool {
+	switch e {
+	case CaptureCreatePayloadTranscriptSourceDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CaptureSyncRecordType.
+const (
+	CaptureSyncRecordTypeCapture CaptureSyncRecordType = "capture"
+)
+
+// Valid indicates whether the value is a known member of the CaptureSyncRecordType enum.
+func (e CaptureSyncRecordType) Valid() bool {
+	switch e {
+	case CaptureSyncRecordTypeCapture:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CaptureTranscriptPayloadTranscriptSource.
+const (
+	CaptureTranscriptPayloadTranscriptSourceDevice CaptureTranscriptPayloadTranscriptSource = "device"
+)
+
+// Valid indicates whether the value is a known member of the CaptureTranscriptPayloadTranscriptSource enum.
+func (e CaptureTranscriptPayloadTranscriptSource) Valid() bool {
+	switch e {
+	case CaptureTranscriptPayloadTranscriptSourceDevice:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for CreateAttachmentKind.
 const (
@@ -35,13 +83,94 @@ func (e CreateAttachmentKind) Valid() bool {
 
 // Defines values for CreateCaptureRequestTranscriptSource.
 const (
-	Device CreateCaptureRequestTranscriptSource = "device"
+	CreateCaptureRequestTranscriptSourceDevice CreateCaptureRequestTranscriptSource = "device"
 )
 
 // Valid indicates whether the value is a known member of the CreateCaptureRequestTranscriptSource enum.
 func (e CreateCaptureRequestTranscriptSource) Valid() bool {
 	switch e {
-	case Device:
+	case CreateCaptureRequestTranscriptSourceDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncOpResultReason.
+const (
+	SyncOpResultReasonInvalidState     SyncOpResultReason = "invalid_state"
+	SyncOpResultReasonUnknownReference SyncOpResultReason = "unknown_reference"
+	SyncOpResultReasonValidation       SyncOpResultReason = "validation"
+)
+
+// Valid indicates whether the value is a known member of the SyncOpResultReason enum.
+func (e SyncOpResultReason) Valid() bool {
+	switch e {
+	case SyncOpResultReasonInvalidState:
+		return true
+	case SyncOpResultReasonUnknownReference:
+		return true
+	case SyncOpResultReasonValidation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncOpResultStatus.
+const (
+	SyncOpResultStatusApplied   SyncOpResultStatus = "applied"
+	SyncOpResultStatusDuplicate SyncOpResultStatus = "duplicate"
+	SyncOpResultStatusRejected  SyncOpResultStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the SyncOpResultStatus enum.
+func (e SyncOpResultStatus) Valid() bool {
+	switch e {
+	case SyncOpResultStatusApplied:
+		return true
+	case SyncOpResultStatusDuplicate:
+		return true
+	case SyncOpResultStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncStoredResultReason.
+const (
+	SyncStoredResultReasonInvalidState     SyncStoredResultReason = "invalid_state"
+	SyncStoredResultReasonUnknownReference SyncStoredResultReason = "unknown_reference"
+	SyncStoredResultReasonValidation       SyncStoredResultReason = "validation"
+)
+
+// Valid indicates whether the value is a known member of the SyncStoredResultReason enum.
+func (e SyncStoredResultReason) Valid() bool {
+	switch e {
+	case SyncStoredResultReasonInvalidState:
+		return true
+	case SyncStoredResultReasonUnknownReference:
+		return true
+	case SyncStoredResultReasonValidation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SyncStoredResultStatus.
+const (
+	SyncStoredResultStatusApplied  SyncStoredResultStatus = "applied"
+	SyncStoredResultStatusRejected SyncStoredResultStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the SyncStoredResultStatus enum.
+func (e SyncStoredResultStatus) Valid() bool {
+	switch e {
+	case SyncStoredResultStatusApplied:
+		return true
+	case SyncStoredResultStatusRejected:
 		return true
 	default:
 		return false
@@ -65,6 +194,66 @@ type Capture struct {
 	Trust            string              `json:"trust"`
 	UpdatedAt        time.Time           `json:"updated_at"`
 }
+
+// CaptureCreatePayload defines model for CaptureCreatePayload.
+type CaptureCreatePayload struct {
+	Attachments      *[]CreateAttachment                   `json:"attachments,omitempty"`
+	Body             *string                               `json:"body,omitempty"`
+	CapturedAt       time.Time                             `json:"captured_at"`
+	CapturedTz       string                                `json:"captured_tz"`
+	Id               openapi_types.UUID                    `json:"id"`
+	Metadata         *map[string]any                       `json:"metadata,omitempty"`
+	Source           string                                `json:"source"`
+	TranscriptSource *CaptureCreatePayloadTranscriptSource `json:"transcript_source,omitempty"`
+}
+
+// CaptureCreatePayloadTranscriptSource defines model for CaptureCreatePayload.TranscriptSource.
+type CaptureCreatePayloadTranscriptSource string
+
+// CaptureDismissPayload defines model for CaptureDismissPayload.
+type CaptureDismissPayload struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// CaptureRequeuePayload defines model for CaptureRequeuePayload.
+type CaptureRequeuePayload struct {
+	Id   openapi_types.UUID `json:"id"`
+	Note *string            `json:"note,omitempty"`
+}
+
+// CaptureSyncRecord defines model for CaptureSyncRecord.
+type CaptureSyncRecord struct {
+	Body             string                `json:"body"`
+	CapturedAt       time.Time             `json:"captured_at"`
+	CapturedTz       string                `json:"captured_tz"`
+	CreatedAt        time.Time             `json:"created_at"`
+	DeletedAt        *time.Time            `json:"deleted_at"`
+	Id               openapi_types.UUID    `json:"id"`
+	Metadata         map[string]any        `json:"metadata"`
+	ParentCaptureId  *openapi_types.UUID   `json:"parent_capture_id"`
+	ResolvedAt       *time.Time            `json:"resolved_at"`
+	Seq              int64                 `json:"seq"`
+	Source           string                `json:"source"`
+	Status           string                `json:"status"`
+	StatusReason     *string               `json:"status_reason"`
+	TranscriptSource *string               `json:"transcript_source"`
+	Trust            string                `json:"trust"`
+	Type             CaptureSyncRecordType `json:"type"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+}
+
+// CaptureSyncRecordType defines model for CaptureSyncRecord.Type.
+type CaptureSyncRecordType string
+
+// CaptureTranscriptPayload defines model for CaptureTranscriptPayload.
+type CaptureTranscriptPayload struct {
+	Body             string                                    `json:"body"`
+	Id               openapi_types.UUID                        `json:"id"`
+	TranscriptSource *CaptureTranscriptPayloadTranscriptSource `json:"transcript_source,omitempty"`
+}
+
+// CaptureTranscriptPayloadTranscriptSource defines model for CaptureTranscriptPayload.TranscriptSource.
+type CaptureTranscriptPayloadTranscriptSource string
 
 // CreateAttachment defines model for CreateAttachment.
 type CreateAttachment struct {
@@ -107,6 +296,71 @@ type RegisterDeviceRequest struct {
 	ApnsToken string `json:"apns_token"`
 }
 
+// SyncOp defines model for SyncOp.
+type SyncOp struct {
+	ClientTime time.Time          `json:"client_time"`
+	OpId       openapi_types.UUID `json:"op_id"`
+
+	// Payload Op payload. Shape depends on type.
+	Payload SyncOp_Payload `json:"payload"`
+
+	// Type Registered op type. Phase 1 accepts capture.create, capture.transcript, capture.dismiss and capture.requeue.
+	Type string `json:"type"`
+}
+
+// SyncOp_Payload Op payload. Shape depends on type.
+type SyncOp_Payload struct {
+	union json.RawMessage
+}
+
+// SyncOpResult defines model for SyncOpResult.
+type SyncOpResult struct {
+	OpId   openapi_types.UUID  `json:"op_id"`
+	Reason *SyncOpResultReason `json:"reason,omitempty"`
+	Result *SyncStoredResult   `json:"result,omitempty"`
+	Status SyncOpResultStatus  `json:"status"`
+}
+
+// SyncOpResultReason defines model for SyncOpResult.Reason.
+type SyncOpResultReason string
+
+// SyncOpResultStatus defines model for SyncOpResult.Status.
+type SyncOpResultStatus string
+
+// SyncPullResponse defines model for SyncPullResponse.
+type SyncPullResponse struct {
+	HasMore bool         `json:"has_more"`
+	Next    int64        `json:"next"`
+	Records []SyncRecord `json:"records"`
+}
+
+// SyncPushRequest defines model for SyncPushRequest.
+type SyncPushRequest struct {
+	Ops []SyncOp `json:"ops"`
+}
+
+// SyncPushResponse defines model for SyncPushResponse.
+type SyncPushResponse struct {
+	Results []SyncOpResult `json:"results"`
+}
+
+// SyncRecord defines model for SyncRecord.
+type SyncRecord struct {
+	union json.RawMessage
+}
+
+// SyncStoredResult defines model for SyncStoredResult.
+type SyncStoredResult struct {
+	Reason *SyncStoredResultReason `json:"reason,omitempty"`
+	Status SyncStoredResultStatus  `json:"status"`
+}
+
+// SyncStoredResultReason defines model for SyncStoredResult.Reason.
+type SyncStoredResultReason string
+
+// SyncStoredResultStatus defines model for SyncStoredResult.Status.
+type SyncStoredResultStatus string
+
 // CaptureId defines model for CaptureId.
 type CaptureId = openapi_types.UUID
 
@@ -116,11 +370,199 @@ type NotFound = Error
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
+// SyncPullParams defines parameters for SyncPull.
+type SyncPullParams struct {
+	Since *int64 `form:"since,omitempty" json:"since,omitempty"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // CreateCaptureJSONRequestBody defines body for CreateCapture for application/json ContentType.
 type CreateCaptureJSONRequestBody = CreateCaptureRequest
 
 // RegisterDeviceJSONRequestBody defines body for RegisterDevice for application/json ContentType.
 type RegisterDeviceJSONRequestBody = RegisterDeviceRequest
+
+// SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
+type SyncPushJSONRequestBody = SyncPushRequest
+
+// AsCaptureCreatePayload returns the union data inside the SyncOp_Payload as a CaptureCreatePayload
+func (t SyncOp_Payload) AsCaptureCreatePayload() (CaptureCreatePayload, error) {
+	var body CaptureCreatePayload
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCaptureCreatePayload overwrites any union data inside the SyncOp_Payload as the provided CaptureCreatePayload
+func (t *SyncOp_Payload) FromCaptureCreatePayload(v CaptureCreatePayload) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCaptureCreatePayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureCreatePayload
+func (t *SyncOp_Payload) MergeCaptureCreatePayload(v CaptureCreatePayload) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCaptureTranscriptPayload returns the union data inside the SyncOp_Payload as a CaptureTranscriptPayload
+func (t SyncOp_Payload) AsCaptureTranscriptPayload() (CaptureTranscriptPayload, error) {
+	var body CaptureTranscriptPayload
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCaptureTranscriptPayload overwrites any union data inside the SyncOp_Payload as the provided CaptureTranscriptPayload
+func (t *SyncOp_Payload) FromCaptureTranscriptPayload(v CaptureTranscriptPayload) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCaptureTranscriptPayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureTranscriptPayload
+func (t *SyncOp_Payload) MergeCaptureTranscriptPayload(v CaptureTranscriptPayload) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCaptureDismissPayload returns the union data inside the SyncOp_Payload as a CaptureDismissPayload
+func (t SyncOp_Payload) AsCaptureDismissPayload() (CaptureDismissPayload, error) {
+	var body CaptureDismissPayload
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCaptureDismissPayload overwrites any union data inside the SyncOp_Payload as the provided CaptureDismissPayload
+func (t *SyncOp_Payload) FromCaptureDismissPayload(v CaptureDismissPayload) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCaptureDismissPayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureDismissPayload
+func (t *SyncOp_Payload) MergeCaptureDismissPayload(v CaptureDismissPayload) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCaptureRequeuePayload returns the union data inside the SyncOp_Payload as a CaptureRequeuePayload
+func (t SyncOp_Payload) AsCaptureRequeuePayload() (CaptureRequeuePayload, error) {
+	var body CaptureRequeuePayload
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCaptureRequeuePayload overwrites any union data inside the SyncOp_Payload as the provided CaptureRequeuePayload
+func (t *SyncOp_Payload) FromCaptureRequeuePayload(v CaptureRequeuePayload) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCaptureRequeuePayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureRequeuePayload
+func (t *SyncOp_Payload) MergeCaptureRequeuePayload(v CaptureRequeuePayload) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t SyncOp_Payload) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *SyncOp_Payload) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsCaptureSyncRecord returns the union data inside the SyncRecord as a CaptureSyncRecord
+func (t SyncRecord) AsCaptureSyncRecord() (CaptureSyncRecord, error) {
+	var body CaptureSyncRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCaptureSyncRecord overwrites any union data inside the SyncRecord as the provided CaptureSyncRecord
+func (t *SyncRecord) FromCaptureSyncRecord(v CaptureSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"capture"}`))
+	t.union = b
+	return err
+}
+
+// MergeCaptureSyncRecord performs a merge with any union data inside the SyncRecord, using the provided CaptureSyncRecord
+func (t *SyncRecord) MergeCaptureSyncRecord(v CaptureSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"capture"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t SyncRecord) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t SyncRecord) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "capture":
+		return t.AsCaptureSyncRecord()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t SyncRecord) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *SyncRecord) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -139,6 +581,12 @@ type ServerInterface interface {
 	// GetHealth Service health
 	// (GET /health)
 	GetHealth(c fiber.Ctx) error
+	// SyncPull Pull records since a cursor
+	// (GET /sync/pull)
+	SyncPull(c fiber.Ctx, params SyncPullParams) error
+	// SyncPush Push client ops
+	// (POST /sync/push)
+	SyncPush(c fiber.Ctx) error
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -262,6 +710,68 @@ func (siw *ServerInterfaceWrapper) GetHealth(c fiber.Ctx) error {
 	return handler(c)
 }
 
+// SyncPull operation middleware
+func (siw *ServerInterfaceWrapper) SyncPull(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SyncPullParams
+
+	var query url.Values
+	query, err = url.ParseQuery(string(c.Request().URI().QueryString()))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for query string: %w", err).Error())
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", query, &params.Since, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter since: %w", err).Error())
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", query, &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter limit: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.SyncPull(c, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// SyncPush operation middleware
+func (siw *ServerInterfaceWrapper) SyncPush(c fiber.Ctx) error {
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.SyncPush(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // FiberServerOptions provides options for the Fiber server.
 type FiberServerOptions struct {
 	BaseURL            string
@@ -292,6 +802,10 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 	router.Get(options.BaseURL+"/captures/:id", wrapper.GetCapture)
 
 	router.Post(options.BaseURL+"/captures/:id/retry", wrapper.RetryCapture)
+
+	router.Post(options.BaseURL+"/sync/push", wrapper.SyncPush)
+
+	router.Get(options.BaseURL+"/sync/pull", wrapper.SyncPull)
 
 	router.Post(options.BaseURL+"/devices", wrapper.RegisterDevice)
 

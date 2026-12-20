@@ -82,6 +82,10 @@ Settings the user changes from the app, such as approval rules, live in the data
 server:
   listen: ":8080"
 
+sync:
+  push_batch_limit: 100
+  pull_limit: 500
+
 inference:
   llm:
     base_url: http://inference:8080/v1
@@ -429,7 +433,7 @@ The device is the source of truth for what the user did; the server is the sourc
       "op_id": "6f1d…",
       "type": "capture.create",
       "client_time": "2026-12-20T08:14:03Z",
-      "payload": { "id": "a3c2…", "source": "voice", "body": "going to visit priya and tom next sat and sun", "transcript_source": "device", "captured_at": "2026-12-20T08:14:01Z", "captured_tz": "Europe/London", "attachment_ids": ["b81e…"] }
+      "payload": { "id": "a3c2…", "source": "voice", "body": "going to visit priya and tom next sat and sun", "transcript_source": "device", "captured_at": "2026-12-20T08:14:01Z", "captured_tz": "Europe/London", "attachments": [{ "id": "b81e…", "kind": "audio", "content_type": "audio/mp4" }] }
     }
   ]
 }
@@ -439,10 +443,10 @@ Op types:
 
 | Type | Effect |
 | --- | --- |
-| `capture.create` | Insert capture; enqueue triage, or wait for a transcript or image uploads |
-| `capture.transcript` | Set the body of a voice capture transcribed after creation and enqueue triage |
-| `capture.dismiss` | Set status `dismissed` |
-| `capture.requeue` | Add a free-text note and requeue |
+| `capture.create` | Insert capture; enqueue triage, or wait for a transcript or image uploads. Payload matches `POST /captures`, with a client-generated `id`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
+| `capture.transcript` | Set the body of a voice capture transcribed after creation and enqueue triage. Payload: `id`, `body`, optional `transcript_source` (`device`) |
+| `capture.dismiss` | Set status `dismissed`. Payload: `id` |
+| `capture.requeue` | Add a free-text note and requeue. Payload: `id`, optional `note` |
 | `clarification.answer` | Insert an answer (or skip); when every question of the round is answered or skipped, enqueue a triage run with trigger `answer` |
 | `action.approve` / `action.reject` | Approve or reject a proposed action (8.6); a rejection may carry a free-text `reason` |
 | `action.undo` | Enqueue an undo job |
@@ -451,8 +455,8 @@ Op types:
 
 Rules:
 
-- Ops are applied in order, each in its own transaction, and recorded in `applied_ops`. A repeated `op_id` returns the stored result without reapplying.
-- The response lists a result per op (`applied`, `duplicate`, `rejected` with a reason). A rejected op is dropped from the outbox and shown to the user; it is never retried.
+- Ops are applied in order, each in its own transaction, and recorded in `applied_ops`. A repeated `op_id` returns `duplicate` with the stored result without reapplying. A batch larger than `sync.push_batch_limit` is rejected with 400.
+- The response lists a result per op (`applied`, `duplicate`, `rejected` with a reason: `unknown_reference`, `invalid_state` or `validation`). A rejected op is dropped from the outbox and shown to the user; it is never retried. A rejected op does not stop later ops in the batch.
 - Ops referring to records the server has not seen yet are rejected as `unknown_reference` only after the referenced record is confirmed missing; in practice ordering within one device's outbox prevents this.
 
 ### 6.2 Attachments
@@ -465,7 +469,9 @@ Retention: a daily periodic job deletes attachments whose capture has been resol
 
 ### 6.3 Pull
 
-`GET /sync/pull?since=<seq>&limit=500` returns records with `seq > since` from `captures`, `triage_runs` (summary fields only), `actions`, `clarifications`, `clarification_answers`, `scheduled_captures` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`.
+`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `triage_runs` (summary fields only), `actions`, `clarifications`, `clarification_answers`, `scheduled_captures` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture` in phase 1).
+
+`seq` is assigned from `sync_seq` when the row is written, which can commit out of order. Pull therefore withholds any row whose `xmin` is not older than `pg_snapshot_xmin(pg_current_snapshot())`, so a client cannot advance its cursor past a lower `seq` that has not committed yet. A long-running write transaction delays later rows until it finishes.
 
 The device pulls on launch, on foreground, after a successful push, on silent push (`content-available`) and in a `BGAppRefreshTask`. It stores the cursor in its local database.
 

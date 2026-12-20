@@ -11,6 +11,12 @@ func (c *Config) Validate() error {
 	if strings.TrimSpace(c.Server.Listen) == "" {
 		return fmt.Errorf("server.listen is required")
 	}
+	if err := requirePositive("sync.push_batch_limit", c.Sync.PushBatchLimit); err != nil {
+		return err
+	}
+	if err := requirePositive("sync.pull_limit", c.Sync.PullLimit); err != nil {
+		return err
+	}
 
 	if err := requireHTTPURL("inference.llm.base_url", c.Inference.LLM.BaseURL); err != nil {
 		return err
