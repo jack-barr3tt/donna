@@ -31,3 +31,4 @@ Home server services (017, 044). Obsidian mirror (042).
 
 - Deploying to the real VPS needs the user's secrets and access; prepare everything and ask them to run the manual steps.
 - Ticket 006 stores attachment bytes in RustFS. Local Compose already runs `rustfs/rustfs:1.0.5`. Production keys must not reuse the local `donna` / `donna-local-secret` values.
+- Ticket 007 added `.woodpecker/release.yaml`. The image step skips publish until `deploy/Dockerfile` exists, and the deploy step skips until `scripts/ci-deploy.sh` exists. Fill those in. Image publish uses the existing `registry_user` and `registry_token` secrets. Add tag-only Woodpecker secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path` for the VPS.

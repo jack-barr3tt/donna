@@ -55,4 +55,6 @@ go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golan
 go test ./...
 ```
 
-Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. Attachment tests use an in-memory blob store and do not call RustFS.
+Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. CI sets `TEST_DATABASE_URL` to a throwaway pgvector service instead, and runs `go test -p 1 ./...`. Attachment tests use an in-memory blob store and do not call RustFS.
+
+Release tags and `scripts/tagbump` are described in [`RELEASING.md`](RELEASING.md).

@@ -1,0 +1,25 @@
+# Releasing
+
+Pull requests and pushes to `main` lint the backend, check generated files, run the tests, check migrations, and run the script tests. Pull requests also need one change-type label.
+
+A pull request has one change-type label: `security`, `feature`, `fix`, `docs`, `test`, `deps`, or `chore`. Create those labels on the repository. The pull request check fails otherwise, and it reruns when the labels change. Other labels can sit alongside that one.
+
+On `main`, with a clean working tree:
+
+```bash
+npm ci --prefix scripts
+scripts/tagbump
+```
+
+The script lists the merged pull requests since the previous tag, then asks for `patch`, `minor`, or `major`. A note is the pull request title linked to that pull request, under the heading for its label. The tag is lightweight. With no tags yet, the count starts at `v0.0.0`.
+
+Push `main` and the tag. The script prints the exact command. Woodpecker opens a GitHub release with those notes, then publishes `ghcr.io/<owner>/donna:<version>` and `:latest` when `backend/`, `database/`, `deploy/`, `web/`, or `config.example.yaml` changed since the previous tag. The first tag publishes the image. `:latest` stays on the last image that was published. Image publish waits until ticket 010 adds `deploy/Dockerfile`. Deploy waits until ticket 010 adds `scripts/ci-deploy.sh`.
+
+iOS tests run locally (`xcodegen` and `xcodebuild test`). There is no macOS Woodpecker agent.
+
+## Local script tests
+
+```bash
+npm ci --prefix scripts
+npm test --prefix scripts
+```

@@ -1,4 +1,4 @@
-// Package testdb starts one pgvector container per test package and clones a migrated template database for each test.
+// Package testdb starts one pgvector container per test package, or uses TEST_DATABASE_URL, and clones a migrated template database for each test.
 package testdb
 
 import (
@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -19,15 +20,13 @@ import (
 	"github.com/jack-barr3tt/donna/backend/jobs"
 )
 
-const (
-	image        = "pgvector/pgvector:pg17"
-	templateName = "donna_template"
-)
+const image = "pgvector/pgvector:pg17"
 
 var (
-	setupOnce sync.Once
-	setupErr  error
-	adminURL  string
+	setupOnce    sync.Once
+	setupErr     error
+	adminURL     string
+	templateName string
 )
 
 // Open returns a pool on an isolated clone of the migrated template database.
@@ -92,23 +91,29 @@ func open(t *testing.T, migrated bool) *pgxpool.Pool {
 
 func setup() {
 	ctx := context.Background()
-	ctr, err := postgres.Run(ctx, image,
-		postgres.WithDatabase("donna"),
-		postgres.WithUsername("donna"),
-		postgres.WithPassword("donna"),
-		postgres.BasicWaitStrategies(),
-	)
-	if err != nil {
-		setupErr = fmt.Errorf("start pgvector: %w", err)
-		return
-	}
+	if raw := os.Getenv("TEST_DATABASE_URL"); raw != "" {
+		adminURL = raw
+		templateName = "donna_tmpl_" + randomHex(8)
+	} else {
+		ctr, err := postgres.Run(ctx, image,
+			postgres.WithDatabase("donna"),
+			postgres.WithUsername("donna"),
+			postgres.WithPassword("donna"),
+			postgres.BasicWaitStrategies(),
+		)
+		if err != nil {
+			setupErr = fmt.Errorf("start pgvector: %w", err)
+			return
+		}
 
-	baseURL, err := ctr.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		setupErr = fmt.Errorf("connection string: %w", err)
-		return
+		baseURL, err := ctr.ConnectionString(ctx, "sslmode=disable")
+		if err != nil {
+			setupErr = fmt.Errorf("connection string: %w", err)
+			return
+		}
+		adminURL = baseURL
+		templateName = "donna_template"
 	}
-	adminURL = baseURL
 
 	admin, err := pgx.Connect(ctx, adminURL)
 	if err != nil {

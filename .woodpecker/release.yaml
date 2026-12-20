@@ -1,0 +1,77 @@
+when:
+  - event: tag
+    ref: refs/tags/v*
+
+concurrency:
+  limit: 1
+
+depends_on:
+  - checks
+
+steps:
+  - name: release-changes
+    image: node:22-alpine
+    commands:
+      - apk add --no-cache git
+      - git fetch --tags --unshallow origin || git fetch --tags origin
+      - mkdir -p .release
+      - node scripts/release-publish.mjs | tee .release/publish
+
+  - name: publish-image
+    image: docker:27-cli
+    depends_on:
+      - release-changes
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      REGISTRY: ghcr.io/${CI_REPO_OWNER}
+      REGISTRY_USER:
+        from_secret: registry_user
+      REGISTRY_TOKEN:
+        from_secret: registry_token
+      VERSION: ${CI_COMMIT_TAG##v}
+    commands:
+      - echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+      - test -f .release/publish
+      - |
+        if [ ! -f deploy/Dockerfile ]; then
+          echo "deploy/Dockerfile is added in ticket 010; skipping image publish"
+          exit 0
+        fi
+        if ! grep -qx image .release/publish; then
+          echo "image unchanged since the previous tag; skipping"
+          exit 0
+        fi
+        echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+        docker build \
+          -f deploy/Dockerfile \
+          -t "$REGISTRY/donna:$VERSION" \
+          -t "$REGISTRY/donna:latest" \
+          .
+        docker push "$REGISTRY/donna:$VERSION"
+        docker push "$REGISTRY/donna:latest"
+
+  - name: github-release
+    image: node:22-alpine
+    depends_on:
+      - publish-image
+    environment:
+      GITHUB_TOKEN:
+        from_secret: github_token
+    commands:
+      - apk add --no-cache git
+      - git fetch --tags --unshallow origin || git fetch --tags origin
+      - npm ci --prefix scripts
+      - node scripts/github-release.mjs
+
+  - name: deploy
+    image: alpine:3.21
+    depends_on:
+      - github-release
+    commands:
+      - |
+        if [ -x scripts/ci-deploy.sh ]; then
+          scripts/ci-deploy.sh
+        else
+          echo "deploy is completed in ticket 010"
+        fi

@@ -40,7 +40,7 @@ See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose m
 - **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails). Only `main.go` registers integrations. The web app, the iOS app and the eval case format follow the same rule.
 - **Jobs** use River, only through `backend/jobs/`. Enqueue in the same transaction as the write that causes the job.
 - **Time**: store `timestamptz`, compute in the capture's IANA zone, never let the model do date arithmetic (spec §8.2).
-- **Tests**: standard `testing` package. Tests that need Postgres use the shared helper (testcontainers-go with the pgvector image), never a developer database. The LLM, embeddings, integrations and attachment blob store are faked in tests; nothing external is called.
+- **Tests**: standard `testing` package. Tests that need Postgres use the shared helper, never a developer database. Locally the helper starts testcontainers-go with the pgvector image. In CI it uses `TEST_DATABASE_URL` pointing at a throwaway pgvector service. Check pipelines run on pull requests, so they use a Woodpecker service container for Postgres. The tag pipeline mounts the agent Docker socket only in the image publish step. CI runs `go test -p 1 ./...` so packages share that server one at a time: pull visibility uses the cluster-wide snapshot xmin. The LLM, embeddings, integrations and attachment blob store are faked in tests; nothing external is called.
 - **Lint**: golangci-lint is pinned in `backend/golangci-lint.mod` and `backend/golangci-lint.sum`, separate from the application module, and run with `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...`. `backend/.golangci.yml` enables `errcheck`, `govet`, `ineffassign`, `staticcheck` and `unused`, and excludes `api/gen.go`.
 
 ## Database
@@ -71,9 +71,10 @@ Never edit an applied migration; write a new one. The dev database image must in
 Run before finishing any change:
 
 - Backend: `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...`
+- Scripts: `npm ci --prefix scripts && npm test --prefix scripts` when `scripts/` changed
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
 - Web: `cd web && npm ci && npm test && npm run build` when web code changed
-- iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed
+- iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed. iOS tests run locally; Woodpecker has no macOS agent.
 - Evals: `cd backend && go run ./cmd/eval` when prompts, plan schema, validation or an integration's lookups or actions changed (needs a reachable model; say so if you couldn't run it)
 
 These commands are created by the early tickets; until a ticket exists, skip its check and say so.

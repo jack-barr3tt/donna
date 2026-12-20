@@ -1,0 +1,73 @@
+when:
+  - event: pull_request
+    branch: main
+  - event: push
+    branch: main
+  - event: tag
+    ref: refs/tags/v*
+
+clone:
+  - name: git
+    image: woodpeckerci/plugin-git
+    settings:
+      partial: false
+
+services:
+  - name: postgres
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: donna
+      POSTGRES_PASSWORD: donna
+      POSTGRES_DB: donna
+
+steps:
+  - name: lint
+    image: golang:1.27.4
+    commands:
+      - cd backend
+      - go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
+
+  - name: generate
+    image: golang:1.27.4
+    commands:
+      - apt-get update && apt-get install -y --no-install-recommends git
+      - bash scripts/check-generate.sh
+
+  - name: test
+    image: golang:1.27.4
+    environment:
+      TEST_DATABASE_URL: postgres://donna:donna@postgres:5432/donna?sslmode=disable
+    commands:
+      - apt-get update && apt-get install -y --no-install-recommends postgresql-client
+      - |
+        for i in $(seq 1 60); do
+          if pg_isready -h postgres -U donna -d donna; then
+            break
+          fi
+          sleep 1
+        done
+        pg_isready -h postgres -U donna -d donna
+      - cd backend
+      - go test -p 1 ./...
+
+  - name: migrations
+    image: golang:1.27.4
+    environment:
+      TEST_DATABASE_URL: postgres://donna:donna@postgres:5432/donna?sslmode=disable
+    commands:
+      - apt-get update && apt-get install -y --no-install-recommends git nodejs postgresql-client
+      - |
+        for i in $(seq 1 60); do
+          if pg_isready -h postgres -U donna -d donna; then
+            break
+          fi
+          sleep 1
+        done
+        pg_isready -h postgres -U donna -d donna
+      - node scripts/check-migrations.mjs
+
+  - name: scripts
+    image: node:22-bookworm
+    commands:
+      - npm ci --prefix scripts
+      - npm test --prefix scripts

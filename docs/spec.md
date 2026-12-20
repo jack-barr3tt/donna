@@ -257,7 +257,7 @@ donna/
     telemetry/              # OpenTelemetry setup
     dashboard/              # e-ink renderer (phase 6)
     search/                 # hybrid full-text + vector search shared by memory and the document index
-    internal/testdb/        # Postgres test helper (testcontainers)
+    internal/testdb/        # Postgres test helper (testcontainers, or TEST_DATABASE_URL in CI)
     cmd/eval/               # triage eval runner
     cmd/newintegration/     # integration scaffold (phase 7)
   config.example.yaml
@@ -274,6 +274,7 @@ donna/
     tickets/                # implementation tickets
   AGENTS.md
   DEV.md                    # local Makefile, Compose and tmux (ticket 004)
+  RELEASING.md              # tags and GitHub Releases (ticket 007)
   Makefile
   compose.yaml              # local pgvector Postgres and RustFS; not the VPS deploy file
   migrate-local

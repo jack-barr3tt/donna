@@ -28,3 +28,5 @@ Sync engine (012), capture UI (013 onwards).
 - [ ] The settings screen saves the key to the Keychain and "Test connection" reports success against a local backend.
 
 ## Notes
+
+- iOS tests run locally. There is no macOS Woodpecker agent. If one is added later, add a pipeline that runs `xcodegen` and `xcodebuild test` on iOS changes.

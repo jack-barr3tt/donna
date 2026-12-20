@@ -32,3 +32,5 @@ Capture and inbox (009). Approvals, clarifications, memory and follow-ups (later
 - [ ] The production build is served by the Go process (or 010 is updated to do that).
 
 ## Notes
+
+- Ticket 007 left the Woodpecker checks workflow without web steps. Add `npm ci && npm test && npm run build` in `web/` to `.woodpecker/checks.yaml` on pull requests and `main`.

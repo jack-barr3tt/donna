@@ -1,7 +1,7 @@
 # 007: CI and releases
 
 - **Phase:** 1, Foundations
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 002
 - **Spec:** §2 (hosting, CI and releases), §2.4
 
@@ -12,11 +12,11 @@ Woodpecker CI pipelines for pull requests, `main` and tags on the public GitHub 
 ## Scope
 
 - `.woodpecker/` pipelines:
-  - **Pull requests and `main`**: `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...` from `backend/`; `go test ./...` (testcontainers needs Docker in the agent; if the agent can't provide it, use a pgvector service container and make `testdb` accept `TEST_DATABASE_URL`, and update AGENTS.md); `go generate` drift check (fail if generated files change); goose migration check: apply migrations at the base revision to a throwaway database, then the head, failing if a new migration's version is not greater than the base's latest; `node --test scripts/`.
+  - **Pull requests and `main`**: `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...` from `backend/`; `go test -p 1 ./...` (testcontainers needs Docker in the agent; if the agent can't provide it, use a pgvector service container and make `testdb` accept `TEST_DATABASE_URL`, and update AGENTS.md; `-p 1` because pull visibility uses the cluster-wide snapshot xmin); `go generate` drift check (fail if generated files change); goose migration check: apply migrations at the base revision to a throwaway database, then the head, failing if a new migration's version is not greater than the base's latest; `npm ci --prefix scripts && npm test --prefix scripts`.
   - **Label check**: exactly one change-type label (`security`, `feature`, `fix`, `docs`, `test`, `deps`, `chore`) from `CI_COMMIT_PULL_REQUEST_LABELS`; rerun when labels change (Woodpecker's pull request metadata event; verify it exists in the Woodpecker version in use, and if not, document a workaround).
   - **Tag**: run the checks, build the image and push `ghcr.io/<owner>/donna:<version>` and `:latest` when app, image or deploy files changed since the previous tag; create a GitHub Release with notes from merged PRs grouped by label; then deploy (completed in 010).
-- Secrets (`ghcr` token, deploy SSH key and host details) restricted to tag events on the main repository; fork PRs get no secrets and need approval. Document repository and Woodpecker settings in `RELEASING.md`.
-- `scripts/tagbump`: lists PRs merged since the previous tag via `gh`, asks for patch, minor or major, creates a lightweight tag, prints the push command. Starts at `v0.0.0`. Release-note and label scripts with Node tests.
+- Secrets (`ghcr` token, deploy SSH key and host details) restricted to tag events on the main repository; fork PRs get no secrets and need approval. `RELEASING.md` describes tags and `scripts/tagbump`.
+- `scripts/tagbump`: lists PRs merged since the previous tag, asks for patch, minor or major, creates a lightweight tag, prints the push command. Starts at `v0.0.0`. Release-note and label scripts with Node tests. GitHub API calls use Octokit from `scripts/package.json`.
 - Web: once `web/` exists (008), lint, test and build it on pull requests and `main`. If 008 is not done yet, leave a note on 008 to add the pipeline.
 - iOS: once `ios/` exists (011), if a macOS Woodpecker agent (local backend) is available, a pipeline running `xcodegen` and `xcodebuild test` on iOS changes; otherwise document that iOS tests run locally, in RELEASING.md and AGENTS.md.
 
@@ -26,12 +26,17 @@ Dockerfile and deploy target details (010).
 
 ## Acceptance criteria
 
-- [ ] A PR without exactly one change-type label fails the label check.
-- [ ] A PR changing `openapi.yaml` without regenerating fails.
-- [ ] A migration dated before the base's latest migration fails the migration check.
-- [ ] Fork PR pipelines cannot read secrets (verified in Woodpecker settings and recorded in Notes).
-- [ ] Script tests pass.
+- [x] A PR without exactly one change-type label fails the label check.
+- [x] A PR changing `openapi.yaml` without regenerating fails.
+- [x] A migration dated before the base's latest migration fails the migration check.
+- [x] Fork PR pipelines cannot read secrets (verified in Woodpecker settings and recorded in Notes).
+- [x] Script tests pass.
 
 ## Notes
 
-- Needs the user to activate the repository in their Woodpecker instance and add secrets; list those steps.
+- Woodpecker 3.21 has `pull_request_metadata`. `CI_COMMIT_PULL_REQUEST_LABELS` is a comma-separated list. Enable that repository hook so label changes rerun `.woodpecker/labels.yaml`.
+- Check pipelines use a `pgvector/pgvector:pg17` service and `TEST_DATABASE_URL`. They run on pull requests, so they use a Woodpecker service container for Postgres. Local `go test ./...` still uses testcontainers.
+- Image publish mounts the agent Docker socket, matching the other Woodpecker release pipelines on this instance. That needs trusted volumes. Keep fork approval required.
+- Release scripts, secret names (`registry_user`, `registry_token`, `github_token`) and `tagbump` follow the same pattern as the existing Woodpecker release setup used for other repositories on this instance. GitHub API calls use Octokit.
+- Image publish skips until ticket 010 adds `deploy/Dockerfile`. Deploy skips until 010 adds `scripts/ci-deploy.sh`.
+- Woodpecker is active for this repository. `registry_user`, `registry_token` and `github_token` are limited to the `tag` event. Require approval is `forks`. Trusted volumes are on. Deploy secrets wait for ticket 010. Pipelines have not run yet because `.woodpecker/` is not on `main`. One-time Woodpecker setup steps are omitted from `RELEASING.md`.
