@@ -233,7 +233,7 @@ donna/
     server.cfg.yaml         # oapi-codegen config (fiber-server, models)
     main.go
     config/                 # Config struct, Viper loading, validation
-    api/                    # generated gen.go + handlers
+    api/                    # generated gen.go, handlers, auth and API path lookup
     auth/                   # device API keys and bearer middleware
     captures/               # capture creation and status transitions
     attachments/            # upload, download, RustFS objects and retention
@@ -494,7 +494,7 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored hashed. Every route except `GET /health` requires it, including River UI at `/river`. Keys are created with `donna apikey create --name <device>` and revoked with `donna apikey revoke`. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored hashed. The auth middleware reads each operation's `security` from that spec: the default is the bearer key, and an operation with `security: []` is public. `GET /health` is public. River UI at `/river` is outside the spec and requires the bearer key. Keys are created with `donna apikey create --name <device>` and revoked with `donna apikey revoke`. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
 | Path | Purpose |
 | --- | --- |

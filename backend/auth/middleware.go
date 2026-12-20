@@ -7,14 +7,18 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/jack-barr3tt/donna/backend/api"
 )
 
 const deviceIDKey = "device_id"
 
-// Middleware authenticates every request except GET /health and records last_seen_at.
+// Middleware authenticates every request except public OpenAPI operations
+// and records last_seen_at for authenticated API calls. River UI at /river
+// requires a device key.
 func Middleware(store *Store) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if c.Method() == http.MethodGet && c.Path() == "/health" {
+		if !api.RequiresAuth(c.Method(), c.Path()) {
 			return c.Next()
 		}
 		token := BearerToken(c.Get("Authorization"))

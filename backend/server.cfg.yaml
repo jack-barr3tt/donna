@@ -3,4 +3,5 @@ package: api
 generate:
   fiber-v3-server: true
   models: true
+  embedded-spec: true
 output: api/gen.go
