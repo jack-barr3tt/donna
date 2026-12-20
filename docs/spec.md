@@ -27,7 +27,7 @@ Non-goals:
 
 | Area | Decision | Reason |
 | --- | --- | --- |
-| Backend | Go, Fiber, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the iOS client; simple single-binary deploy |
+| Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the iOS client; simple single-binary deploy. Fiber v2 is deprecated. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
 | Database | PostgreSQL on the VPS host with pgvector, Atlas migrations | One database for data, jobs and search; pgvector for memory and note search |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
@@ -73,7 +73,7 @@ Donna runs its own agent loop, so it keeps control of the model choice and the a
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key) come only from the environment, never the file. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key) come only from the environment, never the file. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app, such as approval rules, live in the database. `config.yaml` can set their defaults.
 

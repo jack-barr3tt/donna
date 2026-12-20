@@ -33,13 +33,14 @@ See spec §4. In short: `backend/` (Go), `database/` (Atlas schema and migration
 
 ## Backend conventions
 
-- Go, current stable release; Fiber for HTTP; pgx (`pgxpool`) for Postgres, no ORM; `log/slog` for logging; errors wrapped with `fmt.Errorf("…: %w", err)`.
+- Go, current stable release; Fiber v3 for HTTP; pgx (`pgxpool`) for Postgres, no ORM; `log/slog` for logging; errors wrapped with `fmt.Errorf("…: %w", err)`.
 - **OpenAPI first.** `backend/openapi.yaml` is the source of truth for the HTTP API. Run `go generate ./...` in `backend/` to regenerate `backend/api/gen.go` (config in `backend/server.cfg.yaml`). Never edit generated files. Handlers are methods on the API server type, one file per area.
-- **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New settings get a field, a default, validation and an entry in `config.example.yaml`. Secrets come only from the environment (`backend/.env` locally).
+- **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New settings get a field, a default, validation and an entry in `config.example.yaml`. Secrets come only from the environment. Locally, `backend/.env` is loaded with godotenv; a variable already set in the environment is left unchanged.
 - **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails). Only `main.go` registers integrations. The iOS app and the eval case format follow the same rule.
 - **Jobs** use River, only through `backend/jobs/`. Enqueue in the same transaction as the write that causes the job.
 - **Time**: store `timestamptz`, compute in the capture's IANA zone, never let the model do date arithmetic (spec §8.2).
 - **Tests**: standard `testing` package. Tests that need Postgres use the shared helper (testcontainers-go with the pgvector image), never a developer database. The LLM, embeddings and integrations are faked in tests; nothing external is called.
+- **Lint**: golangci-lint is pinned in `backend/golangci-lint.mod` and `backend/golangci-lint.sum`, separate from the application module, and run with `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...`. `backend/.golangci.yml` enables `errcheck`, `govet`, `ineffassign`, `staticcheck` and `unused`, and excludes `api/gen.go`.
 
 ## Database
 
@@ -62,7 +63,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 
 Run before finishing any change:
 
-- Backend: `cd backend && go generate ./... && golangci-lint run && go test ./...`
+- Backend: `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...`
 - Database: `./atlas-local migrate lint --latest 1` when migrations changed
 - iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed
 - Evals: `cd backend && go run ./cmd/eval` when prompts, plan schema, validation or an integration's lookups or actions changed (needs a reachable model; say so if you couldn't run it)
