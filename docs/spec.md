@@ -208,10 +208,10 @@ flowchart LR
 
 VPS:
 
-- `postgres` container: pgvector Postgres, data on a volume, published on localhost only.
-- `donna` container: API and workers in one Go binary, host networking, `config.yaml` and `backend/.env` mounted read-only. `DATABASE_URL` points at the Compose Postgres on `127.0.0.1:5432`.
-- RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the host or tailnet, not the public reverse proxy.
-- Tailscale on the host, so workers reach the home server by its tailnet name.
+- `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
+- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to whatever URLs `config.yaml` names: public HTTPS such as Google Calendar and APNs, tailnet services such as inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the Compose network, not the host or the public reverse proxy.
+- Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
 
 Donna's deploy stack runs Donna, Postgres and RustFS. Integration services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately and reached through `config.yaml`. Donna does not ship Compose files or runbooks for those services.

@@ -21,9 +21,9 @@ On the VPS, install:
 - Tailscale, logged into the same tailnet as the home server
 - A reverse proxy that terminates TLS (Caddy, nginx, or equivalent)
 
-Open only 80 and 443 to the internet. Keep Postgres (`5432`) and RustFS (`9000`, `9001`) on localhost.
+Open only 80 and 443 to the internet. Postgres and RustFS stay on the Compose network and do not bind host ports.
 
-`deploy_user` must be able to run Docker and write `deploy_path`. Port `5432` on localhost must be free for the Compose Postgres container.
+`deploy_user` must be able to run Docker and write `deploy_path`. `DONNA_PORT` (default `8080`) must be free on localhost for the reverse proxy.
 
 ## Host layout
 
@@ -61,28 +61,28 @@ openssl rand -base64 24
 
 Put the same pair in `/opt/donna/.env` as `RUSTFS_ACCESS_KEY` and `RUSTFS_SECRET_KEY`, and in `/opt/donna/backend/.env` as `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY`.
 
-Donna creates the `donna` bucket on startup if it is missing. To create it yourself, open the console on the tailnet or through an SSH tunnel to `127.0.0.1:9001` and sign in with the root keys.
+Donna creates the `donna` bucket on startup if it is missing. The RustFS console is not published on the host.
 
 ## Donna configuration
 
 Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`.
 
 - `server.listen`: `:8080`
-- `storage.endpoint`: `http://127.0.0.1:9000`
+- `storage.endpoint`: `http://127.0.0.1:9000` (Compose overrides this to `http://rustfs:9000`)
 - `storage.bucket`: `donna`
-- `inference.llm.base_url` and `inference.embedding.base_url`: the home server's tailnet URLs (used from phase 2)
-- Integration URLs and paths: point at services you already run. Disable any integration you are not using. Startup checks URL shape, not reachability.
+- `inference.llm.base_url` and `inference.embedding.base_url`: the home server's tailnet URLs or Tailscale IPs (used from phase 2)
+- Integration URLs and paths: point at services you already run. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`. Disable any integration you are not using. Startup checks URL shape, not reachability.
 
 Copy [`backend/.env.example`](../backend/.env.example) to `/opt/donna/backend/.env`:
 
 ```bash
-DATABASE_URL=postgres://donna:replace-with-the-postgres-password@127.0.0.1:5432/donna?sslmode=disable
+DATABASE_URL=postgres://donna:replace-with-the-postgres-password@postgres:5432/donna?sslmode=disable
 ENCRYPTION_KEY=
 STORAGE_ACCESS_KEY=the-production-access-key
 STORAGE_SECRET_KEY=the-production-secret-key
 ```
 
-Copy [`deploy/.env.example`](.env.example) to `/opt/donna/.env`. Leave `REGISTRY=ghcr.io/jack-barr3tt` and `IMAGE_TAG=latest` for the first start. Set `POSTGRES_PASSWORD` to the same password as in `DATABASE_URL`, and the production RustFS keys. A tag deploy writes the released version into `IMAGE_TAG`.
+Copy [`deploy/.env.example`](.env.example) to `/opt/donna/.env`. Leave `REGISTRY=ghcr.io/jack-barr3tt` and `IMAGE_TAG=latest` for the first start. Set `POSTGRES_PASSWORD` to the same password as in `DATABASE_URL`, and the production RustFS keys. If `8080` is already taken, set `DONNA_PORT` to a free localhost port and point nginx at that port. A tag deploy writes the released version into `IMAGE_TAG`.
 
 `config.yaml`, `backend/.env` and `deploy/.env` stay on the host.
 
@@ -95,6 +95,8 @@ donna.example.com {
 	reverse_proxy 127.0.0.1:8080
 }
 ```
+
+If `DONNA_PORT` is not `8080`, proxy to that port instead.
 
 Do not proxy Postgres or RustFS.
 
@@ -121,7 +123,7 @@ docker login ghcr.io   # if the package is private
 Check:
 
 ```bash
-curl -sS http://127.0.0.1:8080/health
+curl -sS http://127.0.0.1:${DONNA_PORT:-8080}/health
 # {"status":"ok","database":"ok"}
 curl -sS https://donna.example.com/health
 ```
