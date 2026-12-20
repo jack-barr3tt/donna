@@ -13,13 +13,13 @@ Per-device API key authentication and a `captures` service that owns capture cre
 
 - API keys: `donna apikey create --name <device>` subcommand prints a random key once and stores its SHA-256 hash on a new `devices` row; `donna apikey revoke`. Bearer auth middleware on every route except `/health`; it records `last_seen_at`. Mount River UI under `/river` behind the same auth.
 - `backend/captures/`: `Create` (insert capture, then either enqueue a `triage` job in the same transaction or set `awaiting_transcript` or `awaiting_attachments` per §5.2), `Dismiss`, `Requeue(note)`, `Retry`, and a single `transition` function that enforces the state machine in §5.2, sets and clears `resolved_at`, and rejects illegal transitions. Creation is idempotent on `id`.
-- A placeholder `triage` worker that logs and marks the capture `no_action` with reason "triage not implemented", replaced by 017.
+- A placeholder `triage` worker that logs and marks the capture `no_action` with reason "triage not implemented", replaced by 020.
 - OpenAPI: `POST /captures` (body, source, captured_at, captured_tz, metadata; server generates the ID if absent), `GET /captures/{id}`, `POST /captures/{id}/retry`, `POST /devices` (register APNs token for the calling device). Regenerate and implement.
-- `capture.requeue` notes need the synthetic clarification described in §5.2; until 025 exists, store the note in `metadata.notes[]` and add a note to ticket 025 to migrate it.
+- `capture.requeue` notes need the synthetic clarification described in §5.2; until 029 exists, store the note in `metadata.notes[]` and add a note to ticket 029 to migrate it.
 
 ## Out of scope
 
-Sync ops (004), attachments upload (005).
+Sync ops (005), attachments upload (006).
 
 ## Acceptance criteria
 
