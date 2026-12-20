@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import { Navbar, NavbarBrand, NavbarLink } from "flowbite-react";
 import type { ReactNode } from "react";
 
@@ -15,10 +15,10 @@ function routerLink(to: (typeof links)[number]["to"]) {
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const matchRoute = useMatchRoute();
 
   return (
-    <div className="min-h-svh">
+    <div className="flex h-svh flex-col overflow-hidden">
       <Navbar fluid rounded={false}>
         <NavbarBrand as="p">Donna</NavbarBrand>
         <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-3 p-0">
@@ -26,14 +26,14 @@ export default function Shell({ children }: { children: ReactNode }) {
             <NavbarLink
               key={link.to}
               {...routerLink(link.to)}
-              active={pathname === link.to}
+              active={Boolean(matchRoute({ to: link.to, fuzzy: true }))}
             >
               {link.label}
             </NavbarLink>
           ))}
         </ul>
       </Navbar>
-      <div className="px-5 pt-6 pb-10">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

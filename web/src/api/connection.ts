@@ -1,6 +1,6 @@
 import { getHealth, syncPull } from "./generated";
 import { isUnauthorized } from "./mutator";
-import { loadSettings } from "../settings";
+import { loadSettings } from "../lib/settings";
 
 export type ConnectionResult =
   | { ok: true; message: string }

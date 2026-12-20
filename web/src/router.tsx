@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { Root } from "./Root";
 import { Approvals } from "./screens/Approvals";
+import { CaptureDetail } from "./screens/CaptureDetail";
 import { Inbox } from "./screens/Inbox";
 import { Memory } from "./screens/Memory";
 import { Settings } from "./screens/Settings";
@@ -26,6 +27,12 @@ const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/inbox",
   component: Inbox,
+});
+
+const captureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/inbox/$captureId",
+  component: CaptureDetail,
 });
 
 const approvalsRoute = createRoute({
@@ -49,6 +56,7 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   inboxRoute,
+  captureRoute,
   approvalsRoute,
   memoryRoute,
   settingsRoute,

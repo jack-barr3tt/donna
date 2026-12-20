@@ -18,7 +18,7 @@ Reproducible configs for serving the triage model and the embedding model on the
 
 ## Out of scope
 
-SearXNG (044). Choosing or installing hardware.
+Choosing or installing hardware. Integration services, including SearXNG.
 
 ## Acceptance criteria
 

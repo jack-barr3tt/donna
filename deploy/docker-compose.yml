@@ -1,0 +1,75 @@
+# VPS stack. On the host this file sits next to config.yaml, .env and
+# backend/.env. Keep real host names and secrets off git.
+# donna uses host networking so it can reach Compose Postgres and RustFS
+# on localhost and the home server over Tailscale.
+# Integration services (Vikunja, LiveSync, SearXNG, and so on) are hosted
+# separately and reached through config.yaml.
+
+name: donna
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: donna
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: donna
+    # Bind on the host only. Do not publish Postgres through the reverse proxy.
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U donna -d donna"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  donna:
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    network_mode: host
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DONNA_CONFIG: /config/config.yaml
+      DONNA_MIGRATIONS_DIR: /app/database/migrations
+      DONNA_WEB_DIST: /app/web/dist
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - ./backend/.env:/app/backend/.env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+
+  rustfs:
+    image: rustfs/rustfs:1.0.5
+    command: ["/data"]
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    # Bind on the host only. Do not publish these ports through the reverse proxy.
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - rustfs-data:/data
+
+volumes:
+  postgres-data:
+  rustfs-data:

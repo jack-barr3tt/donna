@@ -29,3 +29,5 @@ Projects, labels and comments (023).
 - [ ] The fake loads the fixture format and the eval cases parse (runnable once 025 exists).
 
 ## Notes
+
+- Donna does not deploy Vikunja. The user hosts it and sets `integrations.vikunja.base_url` plus a dedicated Donna user's API token.

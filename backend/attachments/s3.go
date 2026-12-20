@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -73,10 +74,16 @@ func (s *S3Store) ensureBucket(ctx context.Context) error {
 
 // Put implements BlobStore.
 func (s *S3Store) Put(ctx context.Context, key string, body io.Reader, size int64, contentType string) error {
+	seekable, cleanup, err := seekableBody(body)
+	if err != nil {
+		return fmt.Errorf("buffer object: %w", err)
+	}
+	defer cleanup()
+
 	in := &s3.PutObjectInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
-		Body:   body,
+		Body:   seekable,
 	}
 	if size >= 0 {
 		in.ContentLength = aws.Int64(size)
@@ -128,6 +135,34 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 		return fmt.Errorf("delete object: %w", err)
 	}
 	return nil
+}
+
+// seekableBody returns a seekable reader. The AWS SDK rewinds PutObject bodies
+// to hash the payload, and the HTTP upload stream cannot seek.
+func seekableBody(body io.Reader) (io.ReadSeeker, func(), error) {
+	if body == nil {
+		return strings.NewReader(""), func() {}, nil
+	}
+	if rs, ok := body.(io.ReadSeeker); ok {
+		return rs, func() {}, nil
+	}
+	f, err := os.CreateTemp("", "donna-s3-*")
+	if err != nil {
+		return nil, nil, err
+	}
+	cleanup := func() {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+	}
+	if _, err := io.Copy(f, body); err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	return f, cleanup, nil
 }
 
 func isNotFound(err error) bool {

@@ -39,6 +39,12 @@ export const theme = createTheme({
       default: "text-[#1c1915] focus:ring-[#1c1915]",
     },
   },
+  fileInput: {
+    base: "rounded-none font-[inherit]",
+    colors: {
+      gray: field,
+    },
+  },
   label: {
     root: {
       base: "text-base font-normal",
@@ -74,7 +80,12 @@ export const theme = createTheme({
   },
   select: {
     field: {
+      base: "relative w-auto",
       select: {
+        base: "w-auto min-w-[13rem]",
+        sizes: {
+          md: "py-2.5 pr-10 pl-2.5 text-sm",
+        },
         withAddon: { off: "rounded-none" },
         colors: { gray: field },
       },

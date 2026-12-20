@@ -27,3 +27,5 @@ Voice, photos, intents, share extension.
 - [ ] Dismiss and requeue round-trip to the server.
 
 ## Notes
+
+- The web inbox (009) is a chronological thread with a 24-hour window and a bottom composer. Match that list order on iOS where it fits the phone; keep offline capture and the local database.

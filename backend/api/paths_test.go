@@ -18,6 +18,9 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	if !RequiresAuth(http.MethodPost, "/captures") {
 		t.Fatal("POST /captures should require auth")
 	}
+	if !RequiresAuth(http.MethodGet, "/captures") {
+		t.Fatal("GET /captures should require auth")
+	}
 	if !RequiresAuth(http.MethodGet, "/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8") {
 		t.Fatal("GET /captures/{id} should require auth")
 	}

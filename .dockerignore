@@ -1,0 +1,14 @@
+.git
+.woodpecker
+.github
+docs
+evals
+ios
+scripts/node_modules
+web/node_modules
+web/dist
+backend/tmp
+backend/bin
+**/.env
+config.yaml
+**/.DS_Store

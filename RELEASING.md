@@ -13,7 +13,9 @@ scripts/tagbump
 
 The script lists the merged pull requests since the previous tag, then asks for `patch`, `minor`, or `major`. A note is the pull request title linked to that pull request, under the heading for its label. The tag is lightweight. With no tags yet, the count starts at `v0.0.0`.
 
-Push `main` and the tag. The script prints the exact command. Woodpecker opens a GitHub release with those notes, then publishes `ghcr.io/<owner>/donna:<version>` and `:latest` when `backend/`, `database/`, `deploy/`, `web/`, or `config.example.yaml` changed since the previous tag. The first tag publishes the image. `:latest` stays on the last image that was published. Image publish waits until ticket 010 adds `deploy/Dockerfile`. Deploy waits until ticket 010 adds `scripts/ci-deploy.sh`.
+Push `main` and the tag. The script prints the exact command. Woodpecker opens a GitHub release with those notes, then publishes `ghcr.io/<owner>/donna:<version>` and `:latest` when `backend/`, `database/`, `deploy/`, `web/`, or `config.example.yaml` changed since the previous tag. The first tag publishes the image. `:latest` stays on the last image that was published. After the GitHub release, Woodpecker deploys that image to the VPS. Host setup is in [`deploy/README.md`](deploy/README.md).
+
+Tag pipelines need `registry_user`, `registry_token`, `github_token`, `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path`.
 
 iOS tests run locally (`xcodegen` and `xcodebuild test`). There is no macOS Woodpecker agent.
 

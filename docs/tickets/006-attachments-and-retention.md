@@ -33,6 +33,7 @@ Image resizing for the model (045).
 
 - Ticket 003's `captures.Create` already inserts attachment rows listed at creation (`kind`, `content_type`, optional `id`) and sets `awaiting_attachments` when any image is present. Ticket 005's `capture.create` accepts the same `attachments` list. Reuse that path; this ticket adds the upload that releases the wait, and registers `attachments` for pull.
 - Objects are stored in RustFS at key `<attachment id>`. Uploads stream through Fiber `StreamRequestBody` to a temporary key, then copy to the final key. `storage.max_bytes` defaults to 50 MiB. Tests use an in-memory blob store; they do not call RustFS.
+- Ticket 009 found that PutObject failed on the live RustFS path: the AWS SDK rewinds the body to hash the payload, and the HTTP stream cannot seek. `S3Store.Put` now copies a non-seekable body to a temporary file first.
 - Local Compose runs `rustfs/rustfs:1.0.5` on port 9000. `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` are in `backend/.env`. `make deps` starts Postgres and RustFS; `make rustfs` starts only RustFS.
 - `attachments` gained `seq` and `deleted_at` so pull can use the same xmin filter as captures. Pull records are metadata only (`type: attachment`).
 - Retention is a daily River periodic job (`attachment_retention`), unique by kind, `RunOnStart`. A period of `0` keeps that kind. Missing objects are treated as already deleted.

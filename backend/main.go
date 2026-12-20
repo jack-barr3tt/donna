@@ -121,7 +121,9 @@ func run() error {
 		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
 	}))
 	app.Use(auth.Middleware(devices))
-	api.RegisterHandlers(app, api.NewServer(svc, devices, syncService, attSvc))
+	apiServer := api.NewServer(svc, devices, syncService, attSvc)
+	apiServer.SetDatabase(pool)
+	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))
 	webui.Mount(app, webui.FindDist())

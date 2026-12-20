@@ -40,7 +40,9 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 
 	app := api.NewApp()
 	app.Use(auth.Middleware(store))
-	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
+	srv := api.NewServer(svc, store, nil, nil)
+	srv.SetDatabase(pool)
+	api.RegisterHandlers(app, srv)
 
 	if status := request(t, app, http.MethodGet, "/health", "", nil).StatusCode; status != http.StatusOK {
 		t.Fatalf("health = %d", status)
@@ -110,6 +112,83 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	}
 	if status := request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+key, nil).StatusCode; status != http.StatusUnauthorized {
 		t.Fatalf("revoked get = %d", status)
+	}
+}
+
+func TestListCapturesDateFilter(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	store := auth.NewStore(pool)
+	_, key, err := store.Create(ctx, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := captures.New(pool, nil)
+	workers := jobs.NewWorkers()
+	captures.AddWorker(workers, svc)
+	client, err := jobs.New(pool, workers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetJobs(client)
+
+	app := api.NewApp()
+	app.Use(auth.Middleware(store))
+	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
+
+	oldID := uuid.New()
+	newID := uuid.New()
+	oldAt := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	newAt := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	for _, item := range []struct {
+		id   uuid.UUID
+		at   time.Time
+		body string
+	}{
+		{oldID, oldAt, "older note"},
+		{newID, newAt, "newer note"},
+	} {
+		created := request(t, app, http.MethodPost, "/captures", "Bearer "+key, map[string]any{
+			"id":          item.id.String(),
+			"source":      "text",
+			"body":        item.body,
+			"captured_at": item.at.Format(time.RFC3339),
+			"captured_tz": "Europe/London",
+		})
+		if created.StatusCode != http.StatusCreated {
+			t.Fatalf("create %s = %d %s", item.body, created.StatusCode, created.Body)
+		}
+	}
+
+	since := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	until := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	listed := request(t, app, http.MethodGet, "/captures?since="+since+"&until="+until, "Bearer "+key, nil)
+	if listed.StatusCode != http.StatusOK {
+		t.Fatalf("list = %d %s", listed.StatusCode, listed.Body)
+	}
+	var got []api.Capture
+	if err := json.Unmarshal([]byte(listed.Body), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Id != newID {
+		t.Fatalf("filtered = %+v", got)
+	}
+
+	all := request(t, app, http.MethodGet, "/captures", "Bearer "+key, nil)
+	if all.StatusCode != http.StatusOK {
+		t.Fatalf("list all = %d %s", all.StatusCode, all.Body)
+	}
+	if err := json.Unmarshal([]byte(all.Body), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Id != oldID || got[1].Id != newID {
+		t.Fatalf("all = %+v", got)
+	}
+
+	bad := request(t, app, http.MethodGet, "/captures?since="+until+"&until="+since, "Bearer "+key, nil)
+	if bad.StatusCode != http.StatusBadRequest {
+		t.Fatalf("bad window = %d %s", bad.StatusCode, bad.Body)
 	}
 }
 

@@ -27,6 +27,8 @@ import { customInstance } from './mutator';
 import type { ErrorType , BodyType } from './mutator';
 export interface Health {
   status: string;
+  /** ok when Postgres answers a ping, otherwise unreachable */
+  database: string;
 }
 
 export interface Error {
@@ -70,6 +72,34 @@ export interface CreateCaptureRequest {
 
 export type CaptureMetadata = { [key: string]: unknown };
 
+export type AttachmentMetaKind = typeof AttachmentMetaKind[keyof typeof AttachmentMetaKind];
+
+
+export const AttachmentMetaKind = {
+  audio: 'audio',
+  image: 'image',
+  file: 'file',
+} as const;
+
+export interface AttachmentMeta {
+  id: string;
+  capture_id: string;
+  kind: AttachmentMetaKind;
+  content_type: string;
+  /** @nullable */
+  bytes?: number | null;
+  /** @nullable */
+  sha256?: string | null;
+  /** @nullable */
+  width?: number | null;
+  /** @nullable */
+  height?: number | null;
+  /** @nullable */
+  uploaded_at?: string | null;
+  /** @nullable */
+  purged_at?: string | null;
+}
+
 export interface Capture {
   id: string;
   source: string;
@@ -89,6 +119,7 @@ export interface Capture {
   resolved_at?: string | null;
   created_at: string;
   updated_at: string;
+  attachments?: AttachmentMeta[];
 }
 
 export type CaptureCreatePayloadTranscriptSource = typeof CaptureCreatePayloadTranscriptSource[keyof typeof CaptureCreatePayloadTranscriptSource];
@@ -292,6 +323,11 @@ export type UnauthorizedResponse = Error;
  */
 export type NotFoundResponse = Error;
 
+export type ListCapturesParams = {
+  since?: string;
+  until?: string;
+};
+
 export type SyncPullParams = {
   /** @minimum 0 */
   since?: number;
@@ -319,7 +355,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
 export const getHealth = (
@@ -341,11 +377,11 @@ export const getGetHealthQueryKey = () => {
     const queryKey = [
     `/health`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHealth>>, ErrorType<unknown>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHealth>>, ErrorType<Health>>;
     }
 
 
-export const getGetHealthQueryOptions = <TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetHealthQueryOptions = <TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -364,14 +400,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getHealth>>>
-export type GetHealthQueryError = ErrorType<unknown>
+export type GetHealthQueryError = ErrorType<Health>
 
 
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getHealth>>,
@@ -382,10 +418,10 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getHealth>>,
@@ -396,18 +432,18 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up. Later tickets add dependency checks.
+ * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
  * @summary Service health
  */
-export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<unknown>>(
+export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> } {
@@ -415,6 +451,114 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
   const queryOptions = getGetHealthQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * @summary List captures
+ */
+export const listCaptures = (
+    params?: ListCapturesParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<Capture[]>(
+      {url: `/captures`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListCapturesQueryKey = (params?: ListCapturesParams,) => {
+    const queryKey = [
+    `/captures`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listCaptures>>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
+
+export const getListCapturesQueryOptions = <TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCapturesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCaptures>>> = ({ signal }) => listCaptures(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+}
+
+export type ListCapturesQueryResult = NonNullable<Awaited<ReturnType<typeof listCaptures>>>
+export type ListCapturesQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * @summary List captures
+ */
+export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListCapturesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCaptures>>,
+          TError,
+          Awaited<ReturnType<typeof listCaptures>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+/**
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * @summary List captures
+ */
+export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCaptures>>,
+          TError,
+          Awaited<ReturnType<typeof listCaptures>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+/**
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * @summary List captures
+ */
+export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+/**
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * @summary List captures
+ */
+export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> } {
+
+  const queryOptions = getListCapturesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -496,7 +640,7 @@ export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse
     }
 
 /**
- * Returns the capture. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
  * @summary Get a capture
  */
 export const getCapture = (
@@ -545,7 +689,7 @@ export type GetCaptureQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
 
 
 /**
- * Returns the capture. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -559,7 +703,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -573,7 +717,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -581,7 +725,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(

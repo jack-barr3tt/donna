@@ -1,6 +1,6 @@
 # Local development
 
-This file is for working on this repository. Deploying Donna is covered later, with the VPS setup.
+This file is for working on this repository. Deploying Donna to the VPS is in [`deploy/README.md`](deploy/README.md).
 
 Run `make` from the repository root to list targets. Copy `backend/.env.example` to `backend/.env` before starting. The backend and `./migrate-local` read that file, and leave a variable that is already set.
 
@@ -30,7 +30,7 @@ In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
-`GET /health` needs no API key:
+`GET /health` needs no API key. It reports process status and whether Postgres is reachable:
 
 ```bash
 curl -sS http://127.0.0.1:8080/health

@@ -29,7 +29,7 @@ Non-goals:
 | --- | --- | --- |
 | Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the web and iOS clients; simple single-binary deploy. Fiber v2 is deprecated. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
-| Database | PostgreSQL on the VPS host with pgvector, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
+| Database | PostgreSQL with pgvector in the VPS Compose stack, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
 | LLM client | `openai-go` with a custom base URL | Any OpenAI-compatible server; this is the model abstraction (2.2) |
@@ -183,20 +183,23 @@ flowchart LR
     API[donna API] --> PG[(Postgres + pgvector)]
     PG --> W[River workers]
     W --> REG[Integration registry]
-    REG --> VK[Vikunja]
-    REG --> GC[Google Calendar]
-    REG --> VAULT[Vault mirror]
-    LSC[livesync-cli daemon] <--> VAULT
     W --> APNS[APNs: badge + silent]
     API --> DASH[Dashboard renderer]
   end
-  LSC <--> CDB[(LiveSync CouchDB)]
+  REG --> VK[Vikunja]
+  REG --> GC[Google Calendar]
+  REG --> VAULT[Vault directory]
   W <-->|Tailscale| LLM
   W <-->|Tailscale| EMB
   REG <-->|Tailscale| SX
   subgraph Home["Home GPU server"]
     LLM[llama-server: chat + vision]
     EMB[llama-server: embeddings, CPU]
+  end
+  subgraph Integrations["Hosted separately"]
+    VK
+    GC
+    VAULT
     SX[SearXNG]
   end
 ```
@@ -205,20 +208,22 @@ flowchart LR
 
 VPS:
 
-- `donna` container: API and workers in one Go binary, host networking, Postgres on the host (database `donna`, pgvector extension), `config.yaml` and `backend/.env` mounted read-only.
+- `postgres` container: pgvector Postgres, data on a volume, published on localhost only.
+- `donna` container: API and workers in one Go binary, host networking, `config.yaml` and `backend/.env` mounted read-only. `DATABASE_URL` points at the Compose Postgres on `127.0.0.1:5432`.
 - RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the host or tailnet, not the public reverse proxy.
-- Vikunja container with its own Postgres database on the same host.
-- `livesync-cli` container running `daemon`, mirroring the Obsidian vault between the existing LiveSync CouchDB and a directory that is also mounted into `donna`.
 - Tailscale on the host, so workers reach the home server by its tailnet name.
-- Reverse proxy terminates TLS for `donna` and Vikunja.
+- Reverse proxy terminates TLS for `donna`.
+
+Donna's deploy stack runs Donna, Postgres and RustFS. Integration services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately and reached through `config.yaml`. Donna does not ship Compose files or runbooks for those services.
 
 Home server (a Linux machine with an NVIDIA GPU; 9.5):
 
 - `llama-server` serving the triage model and its vision projector on the GPU, tailnet only.
 - A second `llama-server` serving the embedding model on the CPU.
-- SearXNG with the JSON output format enabled, tailnet only.
 
 Moving inference to another machine only changes `inference.llm.base_url`.
+
+The production image is built from `deploy/Dockerfile` and run with `deploy/docker-compose.yml`. The container entrypoint applies pending goose migrations, then starts the binary. `scripts/deploy.sh` applies migrations with the new image before replacing the running container, so a failed migration leaves the previous container up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
 
 The web app and the phone talk only to the VPS. When the home server is unreachable, triage jobs snooze and resume when it is back.
 
@@ -471,7 +476,7 @@ Rules:
 
 ### 6.2 Attachments
 
-`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The body is streamed to RustFS. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its triage job is enqueued in the same transaction.
+`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The request body is streamed to a temporary file, then stored in RustFS. The S3 client rewinds the body to sign the upload, and the HTTP stream cannot seek. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its triage job is enqueued in the same transaction.
 
 The device uploads attachments with background `URLSession` upload tasks from files on disk, so they continue while the app is suspended and resume once there is signal. The device deletes its local copy once the upload is confirmed.
 
@@ -501,7 +506,8 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `POST /sync/push`, `GET /sync/pull` | Section 6 |
 | `PUT /attachments/{id}`, `GET /attachments/{id}` | Section 6.2 |
 | `POST /captures` | Simple capture for scripts, Shortcuts and n8n (wraps `capture.create`) |
-| `GET /captures/{id}` | Capture with all its rounds, lookups, actions and clarifications |
+| `GET /captures` | Captures in a `captured_at` window (`since`, `until`), oldest first, with attachment metadata |
+| `GET /captures/{id}` | Capture with attachment metadata and, later, all its rounds, lookups, actions and clarifications |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
 | `GET/PUT /approval-rules` | Per action type mode and threshold; the response lists every registered type with its default |
 | `GET /integrations` | Registered integrations, whether enabled, and their health (read-only; configured in `config.yaml`) |
@@ -509,7 +515,7 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | Integration routes | Capture sources may register their own routes, e.g. `POST /captures/email` (phase 5) |
 | `POST /devices` | Register an APNs token |
 | `GET /dashboard/{device}.png` | E-ink image (phase 6) |
-| `GET /health` | Includes inference, embedding and vault mirror status |
+| `GET /health` | Process status and database reachability. Later tickets add inference, embedding and vault mirror status |
 
 ## 8. Triage agent
 
@@ -704,7 +710,7 @@ Events Donna creates carry `extendedProperties.private.donnaActionId`.
 
 #### 8.5.3 Obsidian (bidirectional)
 
-The vault already syncs through Self-hosted LiveSync and CouchDB. On the VPS, the official LiveSync CLI runs as a `daemon`, keeping a plain directory of Markdown files in two-way sync with CouchDB (with end-to-end encryption handled by the CLI if enabled). Donna reads and writes that directory; its writes reach Obsidian on every device through LiveSync, and the user's edits reach Donna the same way.
+The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync with CouchDB. Donna reads and writes that directory, configured as `integrations.obsidian.vault_path`; its writes reach Obsidian on every device through LiveSync, and the user's edits reach Donna the same way. Donna does not deploy the mirror.
 
 A native integration over the files was chosen over an MCP server:
 
@@ -728,7 +734,7 @@ Context: the top 5 note chunks related to the capture. Lookups: `notes.search` (
 
 #### 8.5.4 Web (inbound)
 
-Lookups only: `web.search` (`query`, `max_results?`) against SearXNG's JSON API, returning title, URL and snippet; `web.fetch` (`url`), returning the page's main text, capped at `fetch_max_bytes`. Results are untrusted (11).
+Lookups only: `web.search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web.fetch` (`url`), returning the page's main text, capped at `fetch_max_bytes`. Results are untrusted (11). Donna does not deploy SearXNG.
 
 #### 8.5.5 Core lookups and actions
 
@@ -898,7 +904,7 @@ Workers probe `GET /health` on the inference server before claiming a triage job
 Inference runs on a GPU server at home, reached over the tailnet. Requirements for the default setup:
 
 - An NVIDIA GPU with at least 12 GB of VRAM. Bonsai 27B `Q2_0` at 32k context with the vision projector uses about 10.6 GB. Larger or non-ternary models need more (Qwen3.8 27B at Q4_K_M uses about 21 GB at 32k), and the eval suite (10) decides whether they are worth it.
-- Spare CPU and a few GB of RAM for the embedding model and SearXNG.
+- Spare CPU and a few GB of RAM for the embedding model.
 - Generation speed scales roughly with memory bandwidth. A triage run (about 6k tokens in, 1.5k out) takes well under a minute on a current 12 GB card.
 
 ## 10. Evals
@@ -940,8 +946,8 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 
 ## 11. Security
 
-- The API is public behind TLS with per-device API keys; inference, embeddings and SearXNG are reachable only over Tailscale.
-- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token; the LiveSync CLI uses its own CouchDB user.
+- The API is public behind TLS with per-device API keys; inference and embeddings are reachable only over Tailscale. Integration services the user hosts should likewise stay off the public internet unless that service is meant to be public.
+- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token.
 - **Prompt injection.** Email bodies, shared web pages, web search results, fetched pages, MCP tool output and any other third-party text are untrusted. Each capture source, context provider and lookup declares a trust level; untrusted text is passed to the model in a clearly delimited block, and plans from untrusted captures, or runs that used untrusted lookup results, never auto-execute (8.6). Scheduled captures inherit their parent's trust. Validation rules apply regardless of what the model says.
 - `web.fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
@@ -957,6 +963,8 @@ The first client: capture and review from a browser. It is online-first: every r
 Auth is a device API key created with `donna apikey create --name web`, stored in the browser. No per-integration code: actions, lookups and context come from `display` fields.
 
 Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, API key, approval rules, integration status). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+
+The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
 The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. Settings store the server URL and device API key in the browser.
 
@@ -1014,10 +1022,10 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 
 | Phase | Scope | Done when |
 | --- | --- | --- |
-| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; Vikunja + mDone running; API with sync, attachments, retention and captures; web scaffold, capture and inbox; then iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox and inbox list | A capture made in the web app appears in the web inbox. After the iOS tickets, a capture made in flight mode appears on the server after landing, without opening the app |
+| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox; then iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox and inbox list | A capture made in the web app appears in the web inbox. After the iOS tickets, a capture made in flight mode appears on the server after landing, without opening the app |
 | 2. Triage v1 | Inference on the home GPU server; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B); context, plan, validation; everything `manual`; web approvals, then iOS approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app |
 | 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory, then the matching iOS screens, badge pushes and widgets | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type. After the iOS tickets, the same answer can be given offline |
-| 4. Notes, images and lookups | Obsidian integration (LiveSync CLI mirror, index, note actions); lookup passes; SearXNG; vision input; scheduled captures; web follow-ups, then iOS follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
+| 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups, then iOS follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
 | 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
 | 7. Integrations | Authoring guide, MCP adapter and others | Per integration |
