@@ -1,0 +1,98 @@
+-- +goose Up
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE SEQUENCE sync_seq;
+
+-- +goose StatementBegin
+CREATE FUNCTION set_sync_seq() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.seq := nextval('sync_seq');
+  RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+
+CREATE TABLE captures (
+  id uuid PRIMARY KEY,
+  source text NOT NULL,
+  body text NOT NULL DEFAULT '',
+  transcript_source text,
+  captured_at timestamptz NOT NULL,
+  captured_tz text NOT NULL,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  trust text NOT NULL,
+  parent_capture_id uuid REFERENCES captures (id),
+  status text NOT NULL,
+  status_reason text,
+  resolved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
+  CONSTRAINT captures_transcript_source_check CHECK (
+    transcript_source IS NULL OR transcript_source = 'device'
+  ),
+  CONSTRAINT captures_trust_check CHECK (trust IN ('trusted', 'untrusted')),
+  CONSTRAINT captures_status_check CHECK (status IN (
+    'received',
+    'awaiting_transcript',
+    'awaiting_attachments',
+    'queued',
+    'triaging',
+    'clarifying',
+    'awaiting_approval',
+    'actioned',
+    'no_action',
+    'failed',
+    'dismissed'
+  ))
+);
+
+CREATE TRIGGER captures_set_sync_seq
+  BEFORE INSERT OR UPDATE ON captures
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE TABLE attachments (
+  id uuid PRIMARY KEY,
+  capture_id uuid NOT NULL REFERENCES captures (id),
+  kind text NOT NULL,
+  content_type text NOT NULL,
+  bytes bigint,
+  sha256 text,
+  width integer,
+  height integer,
+  storage_path text,
+  uploaded_at timestamptz,
+  purged_at timestamptz,
+  CONSTRAINT attachments_kind_check CHECK (kind IN ('audio', 'image', 'file'))
+);
+
+CREATE TABLE applied_ops (
+  op_id uuid PRIMARY KEY,
+  type text NOT NULL,
+  applied_at timestamptz NOT NULL DEFAULT now(),
+  result jsonb NOT NULL
+);
+
+CREATE TABLE devices (
+  id uuid PRIMARY KEY,
+  name text NOT NULL,
+  api_key_hash text NOT NULL UNIQUE,
+  apns_token text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz
+);
+
+-- +goose Down
+
+DROP TABLE devices;
+DROP TABLE applied_ops;
+DROP TABLE attachments;
+DROP TABLE captures;
+DROP FUNCTION set_sync_seq();
+DROP SEQUENCE sync_seq;
+DROP EXTENSION vector;

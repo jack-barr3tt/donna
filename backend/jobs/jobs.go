@@ -1,0 +1,108 @@
+// Package jobs is the only River entry point (spec §2.1).
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivermigrate"
+)
+
+const (
+	schemaName     = "river"
+	queueTriage    = "triage"
+	defaultWorkers = 10
+)
+
+// River types re-exported so other packages do not import River directly.
+type (
+	JobArgs                   = river.JobArgs
+	Job[T JobArgs]            = river.Job[T]
+	Workers                   = river.Workers
+	Worker[T JobArgs]         = river.Worker[T]
+	WorkerDefaults[T JobArgs] = river.WorkerDefaults[T]
+	InsertOpts                = river.InsertOpts
+)
+
+// Client wraps a River client bound to pgx transactions.
+type Client struct {
+	inner *river.Client[pgx.Tx]
+}
+
+// NewWorkers returns an empty worker registry.
+func NewWorkers() *Workers {
+	return river.NewWorkers()
+}
+
+// AddWorker registers a worker for jobs of type T.
+func AddWorker[T JobArgs](workers *Workers, worker Worker[T]) {
+	river.AddWorker(workers, worker)
+}
+
+// Migrate creates the river schema and applies River's migrations.
+func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	if _, err := pool.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+schemaName); err != nil {
+		return fmt.Errorf("create river schema: %w", err)
+	}
+	migrator, err := rivermigrate.New(riverpgxv5.New(pool), &rivermigrate.Config{
+		Schema: schemaName,
+	})
+	if err != nil {
+		return fmt.Errorf("river migrator: %w", err)
+	}
+	if _, err := migrator.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
+		return fmt.Errorf("river migrate: %w", err)
+	}
+	return nil
+}
+
+// New constructs a River client. workers may be empty until later tickets register jobs.
+func New(pool *pgxpool.Pool, workers *Workers) (*Client, error) {
+	if workers == nil {
+		workers = NewWorkers()
+	}
+	inner, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
+		Schema:  schemaName,
+		Workers: workers,
+		Queues: map[string]river.QueueConfig{
+			queueTriage:        {MaxWorkers: 1},
+			river.QueueDefault: {MaxWorkers: defaultWorkers},
+		},
+		Logger: slog.Default(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("river client: %w", err)
+	}
+	return &Client{inner: inner}, nil
+}
+
+// InsertTx enqueues a job on tx so it commits or rolls back with the surrounding write.
+func (c *Client) InsertTx(ctx context.Context, tx pgx.Tx, args JobArgs, opts *InsertOpts) error {
+	if _, err := c.inner.InsertTx(ctx, tx, args, opts); err != nil {
+		return fmt.Errorf("insert job: %w", err)
+	}
+	return nil
+}
+
+// Start begins working jobs.
+func (c *Client) Start(ctx context.Context) error {
+	if err := c.inner.Start(ctx); err != nil {
+		return fmt.Errorf("start river: %w", err)
+	}
+	return nil
+}
+
+// Stop waits for in-flight jobs to finish.
+func (c *Client) Stop(ctx context.Context) error {
+	if err := c.inner.Stop(ctx); err != nil {
+		return fmt.Errorf("stop river: %w", err)
+	}
+	return nil
+}
+
+// TODO(003): mount River UI under /river behind device auth.

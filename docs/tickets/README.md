@@ -9,7 +9,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
 | 001 | [Backend scaffold and configuration](001-backend-scaffold-and-config.md) | | done |
-| 002 | [Database, migrations and job queue](002-database-migrations-and-job-queue.md) | 001 | todo |
+| 002 | [Database, migrations and job queue](002-database-migrations-and-job-queue.md) | 001 | done |
 | 003 | [Device auth and capture service](003-device-auth-and-capture-service.md) | 002 | todo |
 | 004 | [Sync push and pull](004-sync-push-pull.md) | 003 | todo |
 | 005 | [Attachments and retention](005-attachments-and-retention.md) | 004 | todo |

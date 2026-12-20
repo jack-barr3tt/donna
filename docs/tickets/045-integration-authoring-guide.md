@@ -12,7 +12,7 @@ Adding an integration is a documented, mostly mechanical task for an agent.
 ## Scope
 
 - `docs/integrations.md`: the roles and interfaces, naming (`noun.verb` capabilities, replacing an integration by reusing names), trust levels, token budgets, `display`, undo and `Refresh` expectations, own Postgres schema, credentials, config section, fakes and eval cases, checklist for adding and for removing; examples drawn from Vikunja and Google Calendar.
-- `go run ./cmd/newintegration <name>`: scaffolds `backend/integrations/<name>/` with stub roles, config struct, fake, an eval case, an optional `schema.sql`, and prints the line to add to `main.go`.
+- `go run ./cmd/newintegration <name>`: scaffolds `backend/integrations/<name>/` with stub roles, config struct, fake, an eval case, an optional `schema.sql` (and a matching goose migration when that file is present), and prints the line to add to `main.go`.
 - Review the existing integrations against the guide and fix any drift (or file tickets for it).
 
 ## Out of scope

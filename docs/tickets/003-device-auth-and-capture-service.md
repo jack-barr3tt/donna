@@ -29,3 +29,5 @@ Sync ops (004), attachments upload (005).
 - [ ] A voice capture with an empty body goes to `awaiting_transcript`; a capture listing image attachments not yet uploaded goes to `awaiting_attachments`; others enqueue triage.
 
 ## Notes
+
+- River refuses `Start` until at least one worker is registered. After adding the placeholder triage worker, start the client from `main.go` and stop it on shutdown.

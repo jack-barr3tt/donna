@@ -29,7 +29,7 @@ Non-goals:
 | --- | --- | --- |
 | Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the iOS client; simple single-binary deploy. Fiber v2 is deprecated. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
-| Database | PostgreSQL on the VPS host with pgvector, Atlas migrations | One database for data, jobs and search; pgvector for memory and note search |
+| Database | PostgreSQL on the VPS host with pgvector, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
 | LLM client | `openai-go` with a custom base URL | Any OpenAI-compatible server; this is the model abstraction (2.2) |
 | Agent shape | Plan-then-execute: up to a few read-only lookup passes, then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
@@ -62,7 +62,7 @@ River is open core. The open-source edition is MPL-2.0 on GitHub; released versi
 - Scheduled captures (8.9) are rows in Donna's tables plus an ordinary scheduled River job; periodic jobs (retention purge) are idempotent, so the non-durable open-source scheduler is enough.
 - Job args never carry secrets.
 
-All River usage sits behind `backend/jobs/`, so replacing it would touch one package. River's tables live in a separate Postgres schema (`river`), managed by `rivermigrate` at startup and excluded from Atlas.
+All River usage sits behind `backend/jobs/`, so replacing it would touch one package. River's tables live in a separate Postgres schema (`river`), managed by `rivermigrate` at startup. Goose does not manage that schema.
 
 ### 2.2 Model and tool abstraction
 
@@ -251,8 +251,7 @@ donna/
     spec.md
     tickets/                # implementation tickets
   AGENTS.md
-  atlas.hcl
-  atlas-local
+  migrate-local
   .woodpecker/              # CI pipelines
   .github/                  # issue and pull request templates
   README.md, LICENSE
@@ -363,7 +362,7 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `documents`: the generic search index that integrations write into (8.4.2), not synced to the phone. Columns: `integration`, `doc_id` (the integration's own identifier, e.g. a vault path), `chunk_index`, `title`, `section` (e.g. a heading path, "Gift ideas > Priya"), `content`, `metadata` (jsonb, opaque to the core), `trust`, `content_sha256`, `search` (tsvector), `embedding` (vector(768) null), `embedding_model`, `source_updated_at`, `updated_at`. Primary key (`integration`, `doc_id`, `chunk_index`).
 
-Integration-owned tables live in a Postgres schema named after the integration (e.g. `obsidian.*`), defined in `backend/integrations/<name>/schema.sql` and included in Atlas's sources. Core tables never reference them.
+Integration-owned tables live in a Postgres schema named after the integration (e.g. `obsidian.*`), defined in `backend/integrations/<name>/schema.sql`. Adding or changing those tables also adds a goose migration under `database/migrations/`. Core tables never reference them. `database/schema.sql` is the desired core schema; each change to it also adds a migration.
 
 `approval_rules`: per action type, how Donna may execute it (8.6). Columns: `action_type` (pk), `mode` (`auto`, `manual`, `blocking`), `min_confidence` (numeric null), `updated_at`. A type with no row uses `approval_defaults` from config, then the integration default.
 

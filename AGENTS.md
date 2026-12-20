@@ -29,7 +29,7 @@ Don't work around a blocker silently or implement something the spec contradicts
 
 ## Repository layout
 
-See spec §4. In short: `backend/` (Go), `database/` (Atlas schema and migrations), `ios/` (Swift), `deploy/`, `scripts/`, `evals/`, `docs/`.
+See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose migrations), `ios/` (Swift), `deploy/`, `scripts/`, `evals/`, `docs/`.
 
 ## Backend conventions
 
@@ -44,13 +44,13 @@ See spec §4. In short: `backend/` (Go), `database/` (Atlas schema and migration
 
 ## Database
 
-Atlas through the `./atlas-local` wrapper, which loads `backend/.env`.
+Goose through the `./migrate-local` wrapper, which loads `backend/.env`. The goose CLI is pinned as a Go tool in `backend/`.
 
 1. Edit `database/schema.sql` (or an integration's `backend/integrations/<name>/schema.sql`) to the desired state.
-2. `./atlas-local migrate diff <name>`, then review the file in `database/migrations/`.
-3. `./atlas-local migrate lint --latest 1`, then `./atlas-local migrate apply` (dry run first).
+2. Add a new SQL file in `database/migrations/` (`NNNNN_name.sql`) with `-- +goose Up` and `-- +goose Down`. Wrap PL/pgSQL in `-- +goose StatementBegin` / `-- +goose StatementEnd`.
+3. `./migrate-local up` (and `./migrate-local status`).
 
-Never edit an applied migration; write a new one. The dev database image must include pgvector. River's tables live in the `river` schema and are managed by `rivermigrate`, not Atlas.
+Never edit an applied migration; write a new one. The dev database image must include pgvector. River's tables live in the `river` schema and are managed by `rivermigrate`, not goose.
 
 ## iOS conventions
 
@@ -64,7 +64,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 Run before finishing any change:
 
 - Backend: `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...`
-- Database: `./atlas-local migrate lint --latest 1` when migrations changed
+- Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
 - iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed
 - Evals: `cd backend && go run ./cmd/eval` when prompts, plan schema, validation or an integration's lookups or actions changed (needs a reachable model; say so if you couldn't run it)
 

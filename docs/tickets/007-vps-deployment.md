@@ -11,7 +11,7 @@ Donna and Vikunja running on the VPS, deployed by the release workflow, reachabl
 
 ## Scope
 
-- `deploy/Dockerfile`: multi-stage build of the Go binary, Atlas binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running).
+- `deploy/Dockerfile`: multi-stage build of the Go binary, goose binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running).
 - `deploy/docker-compose.yml`: `donna` (host networking, `config.yaml` and `backend/.env` mounted read-only, attachment storage volume), `vikunja` (official image, its own Postgres database on the host, file storage volume). Leave a commented placeholder for the `livesync-cli` service added in 035.
 - `scripts/ci-deploy.sh` and `scripts/deploy.sh` completing the tag pipeline from 006: pull `ghcr.io/<owner>/donna:<version>` on the host over SSH and restart. Host, user, path and domains come from Woodpecker secrets or the host's own files; the compose file and runbook in the repository use placeholders only (spec §2.4).
 - `deploy/README.md` runbook: host prerequisites (Postgres with pgvector, Tailscale, reverse proxy with TLS for `donna` and Vikunja), creating the `donna` database and role, first deploy, creating a device API key, creating a dedicated Vikunja user and API token for Donna, and setting up mDone on the iPhone against Vikunja.

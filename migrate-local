@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Load backend/.env and run goose against database/migrations.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")" && pwd)"
+env_file="$root/backend/.env"
+
+if [[ -f "$env_file" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$env_file"
+  set +a
+fi
+
+if [[ -z "${DATABASE_URL:-}" ]]; then
+  echo "DATABASE_URL is required (set it in the environment or backend/.env)" >&2
+  exit 1
+fi
+
+if [[ $# -eq 0 ]]; then
+  set -- status
+fi
+
+cd "$root/backend"
+exec go tool goose -dir "$root/database/migrations" postgres "$DATABASE_URL" "$@"
