@@ -5,7 +5,7 @@ env_files = [".env"]
 
 [build]
   cmd = "go build -o ./tmp/main ."
-  entrypoint = ["./tmp/main", "--config", "../config.example.yaml"]
+  entrypoint = ["../scripts/run-local-server.sh"]
   include_ext = ["go", "yaml", "yml", "toml"]
   exclude_dir = ["tmp", "vendor"]
   exclude_regex = ["_test\\.go"]

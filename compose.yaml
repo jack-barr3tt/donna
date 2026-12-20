@@ -1,0 +1,21 @@
+name: donna
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: donna
+      POSTGRES_PASSWORD: donna
+      POSTGRES_DB: donna
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U donna -d donna"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - donna-db:/var/lib/postgresql/data
+
+volumes:
+  donna-db:

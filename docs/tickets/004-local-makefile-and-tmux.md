@@ -1,7 +1,7 @@
 # 004: Local Makefile and tmux
 
 - **Phase:** 1, Foundations
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 003
 - **Spec:** §2.3, §4
 
@@ -29,11 +29,14 @@ Web UI (014 onwards). VPS Compose and the production image (008). Inference, Vik
 
 ## Acceptance criteria
 
-- [ ] On a machine with Docker and tmux, `make dev` starts Postgres, applies migrations, and the API answers `GET /health`.
-- [ ] `make stop` kills the tmux session and stops Compose.
-- [ ] `DEV.md` exists and matches the Makefile targets.
+- [x] On a machine with Docker and tmux, `make dev` starts Postgres, applies migrations, and the API answers `GET /health`.
+- [x] `make stop` kills the tmux session and stops Compose.
+- [x] `DEV.md` exists and matches the Makefile targets.
 
 ## Notes
 
 - Tests keep using testcontainers. Do not point `go test` at the Compose database.
 - Ticket 014 adds the frontend window to the same tmux session.
+- Air is run with `go run github.com/air-verse/air@v1.68.0`. `backend/.air.toml` starts `scripts/run-local-server.sh`, which loads `DONNA_CONFIG`, else `config.yaml`, else `config.example.yaml`.
+- `backend/.env.example` now uses host port 5433 to match Compose.
+- tmux targets use `=donna` so a session whose name only starts with `donna` is not treated as the dev session.

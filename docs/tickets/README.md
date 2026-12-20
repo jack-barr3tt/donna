@@ -11,7 +11,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 001 | [Backend scaffold and configuration](001-backend-scaffold-and-config.md) | | done |
 | 002 | [Database, migrations and job queue](002-database-migrations-and-job-queue.md) | 001 | done |
 | 003 | [Device auth and capture service](003-device-auth-and-capture-service.md) | 002 | done |
-| 004 | [Local Makefile and tmux](004-local-makefile-and-tmux.md) | 003 | todo |
+| 004 | [Local Makefile and tmux](004-local-makefile-and-tmux.md) | 003 | done |
 | 005 | [Sync push and pull](005-sync-push-pull.md) | 003 | todo |
 | 006 | [Attachments and retention](006-attachments-and-retention.md) | 005 | todo |
 | 007 | [CI and releases](007-ci-and-releases.md) | 002 | todo |

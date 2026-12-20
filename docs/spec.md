@@ -210,7 +210,7 @@ Moving inference to another machine only changes `inference.llm.base_url`.
 
 The phone and the web app talk only to the VPS. When the home server is unreachable, triage jobs snooze and resume when it is back.
 
-Local development uses a separate Compose file and `make dev`: pgvector Postgres, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
+Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
 
 ## 4. Repository layout
 
