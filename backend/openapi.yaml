@@ -148,6 +148,86 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /attachments/{id}:
+    put:
+      operationId: putAttachment
+      summary: Upload an attachment
+      description: Streams the raw bytes to object storage. The same ID with the same SHA-256 returns 200. The same ID with different bytes returns 409.
+      parameters:
+        - $ref: "#/components/parameters/AttachmentId"
+        - name: X-Capture-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Content-Type
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          audio/mp4:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Bytes stored, or already stored with the same hash
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Same ID uploaded with different bytes, or the file was purged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Body exceeds storage.max_bytes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: getAttachment
+      summary: Download an attachment
+      description: Streams the stored file. Returns 404 if the attachment is missing, not yet uploaded, or purged.
+      parameters:
+        - $ref: "#/components/parameters/AttachmentId"
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /devices:
     post:
       operationId: registerDevice
@@ -185,6 +265,13 @@ components:
       schema:
         type: string
         format: uuid
+    AttachmentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     Unauthorized:
       description: Missing or invalid API key
@@ -193,7 +280,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     NotFound:
-      description: Capture not found
+      description: Record not found
       content:
         application/json:
           schema:
@@ -461,10 +548,12 @@ components:
     SyncRecord:
       oneOf:
         - $ref: "#/components/schemas/CaptureSyncRecord"
+        - $ref: "#/components/schemas/AttachmentSyncRecord"
       discriminator:
         propertyName: type
         mapping:
           capture: "#/components/schemas/CaptureSyncRecord"
+          attachment: "#/components/schemas/AttachmentSyncRecord"
     CaptureSyncRecord:
       type: object
       required:
@@ -523,6 +612,58 @@ components:
         updated_at:
           type: string
           format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    AttachmentSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - capture_id
+        - kind
+        - content_type
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [attachment]
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [audio, image, file]
+        content_type:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+          nullable: true
+        sha256:
+          type: string
+          nullable: true
+        width:
+          type: integer
+          nullable: true
+        height:
+          type: integer
+          nullable: true
+        uploaded_at:
+          type: string
+          format: date-time
+          nullable: true
+        purged_at:
+          type: string
+          format: date-time
+          nullable: true
         seq:
           type: integer
           format: int64

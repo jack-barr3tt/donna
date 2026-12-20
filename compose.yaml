@@ -17,5 +17,26 @@ services:
     volumes:
       - donna-db:/var/lib/postgresql/data
 
+  rustfs:
+    image: rustfs/rustfs:1.0.5
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: donna
+      RUSTFS_SECRET_KEY: donna-local-secret
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:9000/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - donna-rustfs:/data
+
 volumes:
   donna-db:
+  donna-rustfs:

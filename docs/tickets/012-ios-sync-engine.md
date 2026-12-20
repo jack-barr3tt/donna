@@ -29,4 +29,4 @@ Capture UI (013). Push notification registration (039).
 
 ## Notes
 
-- Ticket 005: `POST /sync/push` results are `applied`, `duplicate` (with the original stored result) or `rejected` with `unknown_reference`, `invalid_state` or `validation`. `GET /sync/pull` records are a `oneOf` with a `type` discriminator; phase 1 emits `capture`, including `seq` and `deleted_at`.
+- Ticket 005: `POST /sync/push` results are `applied`, `duplicate` (with the original stored result) or `rejected` with `unknown_reference`, `invalid_state` or `validation`. `GET /sync/pull` records are a `oneOf` with a `type` discriminator; phase 1 emits `capture` and `attachment`, including `seq` and `deleted_at`. Attachment bytes use `PUT`/`GET /attachments/{id}`.

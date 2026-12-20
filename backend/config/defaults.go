@@ -8,6 +8,10 @@ import (
 
 func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("server", "listen"), ":8080")
+	v.SetDefault(key("storage", "endpoint"), "http://127.0.0.1:9000")
+	v.SetDefault(key("storage", "bucket"), "donna")
+	v.SetDefault(key("storage", "region"), "us-east-1")
+	v.SetDefault(key("storage", "max_bytes"), 50<<20)
 	v.SetDefault(key("sync", "push_batch_limit"), 100)
 	v.SetDefault(key("sync", "pull_limit"), 500)
 

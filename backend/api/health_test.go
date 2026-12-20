@@ -10,7 +10,7 @@ import (
 
 func TestGetHealth(t *testing.T) {
 	app := NewApp()
-	RegisterHandlers(app, NewServer(nil, nil, nil))
+	RegisterHandlers(app, NewServer(nil, nil, nil, nil))
 
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	resp, err := app.Test(req)

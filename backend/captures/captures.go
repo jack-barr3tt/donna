@@ -305,6 +305,32 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	return s.enqueueTx(ctx, tx, id)
 }
 
+// ReleaseAttachmentsTx moves a capture from awaiting_attachments to queued and
+// enqueues triage when every image has been uploaded. It is a no-op otherwise.
+func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	cap, err := getForUpdate(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if cap.Status != StatusAwaitingAttachments {
+		return nil
+	}
+	var pending int
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM attachments
+		WHERE capture_id = $1 AND kind = 'image' AND uploaded_at IS NULL
+	`, id).Scan(&pending); err != nil {
+		return fmt.Errorf("count pending images: %w", err)
+	}
+	if pending > 0 {
+		return nil
+	}
+	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
+		return err
+	}
+	return s.enqueueTx(ctx, tx, id)
+}
+
 // Retry requeues a failed capture.
 func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
 	tx, err := s.pool.Begin(ctx)

@@ -6,26 +6,28 @@ Run `make` from the repository root to list targets. Copy `backend/.env.example`
 
 Air and `make server` load `config.example.yaml`. Set `DONNA_CONFIG` to another file, or add a local `config.yaml` at the repository root, to use that instead. `config.yaml` is gitignored. `DONNA_CONFIG` wins over both files.
 
+Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://127.0.0.1:9000`. Set `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` in `backend/.env` to the same values Compose uses for local RustFS. Uploads larger than `storage.max_bytes` are rejected.
+
 ## Prerequisites
 
 - Go (the version in `backend/go.mod`)
 - Docker with Compose
 - tmux (`brew install tmux` on macOS)
-- A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`
+- A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, and `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS
 
 Air is run with `go run`, so a separate install is not required.
 
 ## Start the stack
 
-`make dev` starts Postgres, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. If the session already exists, `make dev` attaches to it. Ticket 008 will add a `web` window to the same session.
+`make dev` starts Postgres and RustFS, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. If the session already exists, `make dev` attaches to it. Ticket 008 will add a `web` window to the same session.
 
 `make dev` fails if tmux is missing, or if `backend/.env` is missing.
 
 In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `0` (`server`). `Ctrl-b` then `d` detaches and leaves the server running. `make stop-tmux` kills the session. `make down` stops Compose. `make stop` does both.
 
-`make postgres` starts Compose and waits until Postgres is healthy. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux.
+`make deps` starts Compose and waits until Postgres and RustFS are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux.
 
-Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. The named volume keeps data across `make down`.
+Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
 `GET /health` needs no API key:
 
@@ -53,4 +55,4 @@ go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golan
 go test ./...
 ```
 
-Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database.
+Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. Attachment tests use an in-memory blob store and do not call RustFS.

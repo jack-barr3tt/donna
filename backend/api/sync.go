@@ -61,13 +61,18 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 	}
 	records := make([]SyncRecord, 0, len(page.Records))
 	for _, raw := range page.Records {
-		rec, ok := raw.(syncsvc.CaptureRecord)
-		if !ok {
-			return fiber.NewError(http.StatusInternalServerError, "internal server error")
-		}
 		var item SyncRecord
-		if err := item.FromCaptureSyncRecord(toAPICaptureSync(rec)); err != nil {
-			return err
+		switch rec := raw.(type) {
+		case syncsvc.CaptureRecord:
+			if err := item.FromCaptureSyncRecord(toAPICaptureSync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.AttachmentRecord:
+			if err := item.FromAttachmentSyncRecord(toAPIAttachmentSync(rec)); err != nil {
+				return err
+			}
+		default:
+			return fiber.NewError(http.StatusInternalServerError, "internal server error")
 		}
 		records = append(records, item)
 	}
@@ -125,4 +130,22 @@ func toAPICaptureSync(rec syncsvc.CaptureRecord) CaptureSyncRecord {
 		out.Metadata = map[string]any{}
 	}
 	return out
+}
+
+func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) AttachmentSyncRecord {
+	return AttachmentSyncRecord{
+		Bytes:       rec.Bytes,
+		CaptureId:   openapi_types.UUID(rec.CaptureID),
+		ContentType: rec.ContentType,
+		DeletedAt:   rec.DeletedAt,
+		Height:      rec.Height,
+		Id:          openapi_types.UUID(rec.ID),
+		Kind:        AttachmentSyncRecordKind(rec.Kind),
+		PurgedAt:    rec.PurgedAt,
+		Seq:         rec.Seq,
+		Sha256:      rec.SHA256,
+		Type:        Attachment,
+		UploadedAt:  rec.UploadedAt,
+		Width:       rec.Width,
+	}
 }

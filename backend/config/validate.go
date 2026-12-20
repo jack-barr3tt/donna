@@ -11,6 +11,18 @@ func (c *Config) Validate() error {
 	if strings.TrimSpace(c.Server.Listen) == "" {
 		return fmt.Errorf("server.listen is required")
 	}
+	if err := requireHTTPURL("storage.endpoint", c.Storage.Endpoint); err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.Storage.Bucket) == "" {
+		return fmt.Errorf("storage.bucket is required")
+	}
+	if strings.TrimSpace(c.Storage.Region) == "" {
+		return fmt.Errorf("storage.region is required")
+	}
+	if c.Storage.MaxBytes <= 0 {
+		return fmt.Errorf("storage.max_bytes must be greater than 0")
+	}
 	if err := requirePositive("sync.push_batch_limit", c.Sync.PushBatchLimit); err != nil {
 		return err
 	}

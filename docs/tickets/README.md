@@ -15,7 +15,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 003 | [Device auth and capture service](003-device-auth-and-capture-service.md) | 002 | done |
 | 004 | [Local Makefile and tmux](004-local-makefile-and-tmux.md) | 003 | done |
 | 005 | [Sync push and pull](005-sync-push-pull.md) | 003 | done |
-| 006 | [Attachments and retention](006-attachments-and-retention.md) | 005 | todo |
+| 006 | [Attachments and retention](006-attachments-and-retention.md) | 005 | done |
 | 007 | [CI and releases](007-ci-and-releases.md) | 002 | todo |
 | 008 | [Web project scaffold](008-web-project-scaffold.md) | 003, 004 | todo |
 | 009 | [Web text capture and inbox](009-web-text-capture-and-inbox.md) | 005, 006, 008 | todo |

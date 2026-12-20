@@ -6,6 +6,7 @@ import "time"
 // Config is the typed form of config.yaml (spec §2.3). Secrets are not part of this struct.
 type Config struct {
 	Server           Server            `mapstructure:"server"`
+	Storage          Storage           `mapstructure:"storage"`
 	Sync             Sync              `mapstructure:"sync"`
 	Inference        Inference         `mapstructure:"inference"`
 	Triage           Triage            `mapstructure:"triage"`
@@ -19,6 +20,14 @@ type Config struct {
 // Server holds HTTP listen settings.
 type Server struct {
 	Listen string `mapstructure:"listen"`
+}
+
+// Storage holds RustFS / S3-compatible attachment storage settings.
+type Storage struct {
+	Endpoint string `mapstructure:"endpoint"`
+	Bucket   string `mapstructure:"bucket"`
+	Region   string `mapstructure:"region"`
+	MaxBytes int64  `mapstructure:"max_bytes"`
 }
 
 // Sync holds push and pull limits.
@@ -127,6 +136,8 @@ type Web struct {
 
 // Secrets are loaded only from the environment, never from config.yaml.
 type Secrets struct {
-	DatabaseURL   string
-	EncryptionKey string
+	DatabaseURL      string
+	EncryptionKey    string
+	StorageAccessKey string
+	StorageSecretKey string
 }

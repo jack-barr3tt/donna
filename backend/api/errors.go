@@ -9,9 +9,24 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+const defaultBodyLimit = 50 << 20
+
 // NewApp returns a Fiber app whose ErrorHandler writes the OpenAPI Error body.
+// Request bodies stream so attachment uploads are not loaded into memory.
 func NewApp() *fiber.App {
-	return fiber.New(fiber.Config{ErrorHandler: ErrorHandler})
+	return NewAppWithBodyLimit(defaultBodyLimit)
+}
+
+// NewAppWithBodyLimit returns a Fiber app with the given request body limit.
+func NewAppWithBodyLimit(limit int) *fiber.App {
+	if limit <= 0 {
+		limit = defaultBodyLimit
+	}
+	return fiber.New(fiber.Config{
+		ErrorHandler:      ErrorHandler,
+		StreamRequestBody: true,
+		BodyLimit:         limit,
+	})
 }
 
 // ErrorHandler writes {"error": "..."} for errors returned by handlers and middleware.

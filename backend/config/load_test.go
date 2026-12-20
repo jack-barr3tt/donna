@@ -92,6 +92,8 @@ func TestOutOfRangeFails(t *testing.T) {
 func TestSecretInYAMLIsNotRead(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://from-env")
 	t.Setenv("ENCRYPTION_KEY", "env-key")
+	t.Setenv("STORAGE_ACCESS_KEY", "access-from-env")
+	t.Setenv("STORAGE_SECRET_KEY", "secret-from-env")
 
 	src, err := os.ReadFile(examplePath(t))
 	if err != nil {
@@ -113,6 +115,12 @@ func TestSecretInYAMLIsNotRead(t *testing.T) {
 	if secrets.EncryptionKey != "env-key" {
 		t.Errorf("EncryptionKey = %q", secrets.EncryptionKey)
 	}
+	if secrets.StorageAccessKey != "access-from-env" {
+		t.Errorf("StorageAccessKey = %q", secrets.StorageAccessKey)
+	}
+	if secrets.StorageSecretKey != "secret-from-env" {
+		t.Errorf("StorageSecretKey = %q", secrets.StorageSecretKey)
+	}
 }
 
 func TestLoadSecretsFromDotEnv(t *testing.T) {
@@ -120,14 +128,22 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	t.Chdir(dir)
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("ENCRYPTION_KEY", "")
+	t.Setenv("STORAGE_ACCESS_KEY", "")
+	t.Setenv("STORAGE_SECRET_KEY", "")
 	if err := os.Unsetenv("DATABASE_URL"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Unsetenv("ENCRYPTION_KEY"); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Unsetenv("STORAGE_ACCESS_KEY"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Unsetenv("STORAGE_SECRET_KEY"); err != nil {
+		t.Fatal(err)
+	}
 
-	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\n"
+	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\n"
 	if err := os.WriteFile(".env", []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +157,12 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	}
 	if secrets.EncryptionKey != "dotenv-key" {
 		t.Errorf("EncryptionKey = %q", secrets.EncryptionKey)
+	}
+	if secrets.StorageAccessKey != "dotenv-access" {
+		t.Errorf("StorageAccessKey = %q", secrets.StorageAccessKey)
+	}
+	if secrets.StorageSecretKey != "dotenv-secret" {
+		t.Errorf("StorageSecretKey = %q", secrets.StorageSecretKey)
 	}
 }
 

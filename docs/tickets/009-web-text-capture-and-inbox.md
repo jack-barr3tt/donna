@@ -28,5 +28,5 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 
 ## Notes
 
-- Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Prefer that for the inbox so later clients stay on the same records.
+- Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Ticket 006 adds `attachment` records (metadata, including `uploaded_at` and `purged_at`) and `PUT`/`GET /attachments/{id}`. Bytes live in RustFS; the web app still talks only to Donna. Prefer pull for the inbox so later clients stay on the same records.
 - iOS capture and inbox (011 onwards) start after this ticket is done.

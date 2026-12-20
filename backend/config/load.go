@@ -80,7 +80,9 @@ func LoadSecrets() (Secrets, error) {
 		return Secrets{}, err
 	}
 	return Secrets{
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		EncryptionKey: os.Getenv("ENCRYPTION_KEY"),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		EncryptionKey:    os.Getenv("ENCRYPTION_KEY"),
+		StorageAccessKey: os.Getenv("STORAGE_ACCESS_KEY"),
+		StorageSecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 	}, nil
 }

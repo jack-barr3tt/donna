@@ -36,11 +36,12 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	capSvc.SetJobs(client)
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
+	syncsvc.RegisterAttachments(reg)
 	syncService := syncsvc.New(pool, reg, 2, 500)
 
 	app := api.NewApp()
 	app.Use(auth.Middleware(store))
-	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService))
+	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, nil))
 
 	unauth := request(t, app, http.MethodPost, "/sync/push", "", map[string]any{"ops": []any{}})
 	if unauth.StatusCode != http.StatusUnauthorized {

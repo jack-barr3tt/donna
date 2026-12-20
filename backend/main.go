@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/backend/api"
+	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/auth"
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/config"
@@ -65,9 +66,29 @@ func run() error {
 	}
 
 	svc := captures.New(pool, nil)
+	blobs, err := attachments.NewS3Store(ctx, attachments.S3Config{
+		Endpoint:  cfg.Storage.Endpoint,
+		Region:    cfg.Storage.Region,
+		Bucket:    cfg.Storage.Bucket,
+		AccessKey: secrets.StorageAccessKey,
+		SecretKey: secrets.StorageSecretKey,
+	})
+	if err != nil {
+		return err
+	}
+	attSvc, err := attachments.New(pool, svc, attachments.Options{
+		Store:               blobs,
+		MaxBytes:            cfg.Storage.MaxBytes,
+		AudioAfterResolved:  cfg.Retention.AudioAfterResolved,
+		ImagesAfterResolved: cfg.Retention.ImagesAfterResolved,
+	})
+	if err != nil {
+		return err
+	}
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, svc)
-	jobClient, err := jobs.New(pool, workers)
+	attachments.AddWorker(workers, attSvc)
+	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
 	if err != nil {
 		return err
 	}
@@ -91,10 +112,11 @@ func run() error {
 	devices := auth.NewStore(pool)
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, svc)
+	syncsvc.RegisterAttachments(reg)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
-	app := api.NewApp()
+	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(auth.Middleware(devices))
-	api.RegisterHandlers(app, api.NewServer(svc, devices, syncService))
+	api.RegisterHandlers(app, api.NewServer(svc, devices, syncService, attSvc))
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))
 

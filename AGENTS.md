@@ -40,7 +40,7 @@ See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose m
 - **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails). Only `main.go` registers integrations. The web app, the iOS app and the eval case format follow the same rule.
 - **Jobs** use River, only through `backend/jobs/`. Enqueue in the same transaction as the write that causes the job.
 - **Time**: store `timestamptz`, compute in the capture's IANA zone, never let the model do date arithmetic (spec §8.2).
-- **Tests**: standard `testing` package. Tests that need Postgres use the shared helper (testcontainers-go with the pgvector image), never a developer database. The LLM, embeddings and integrations are faked in tests; nothing external is called.
+- **Tests**: standard `testing` package. Tests that need Postgres use the shared helper (testcontainers-go with the pgvector image), never a developer database. The LLM, embeddings, integrations and attachment blob store are faked in tests; nothing external is called.
 - **Lint**: golangci-lint is pinned in `backend/golangci-lint.mod` and `backend/golangci-lint.sum`, separate from the application module, and run with `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...`. `backend/.golangci.yml` enables `errcheck`, `govet`, `ineffassign`, `staticcheck` and `unused`, and excludes `api/gen.go`.
 
 ## Database

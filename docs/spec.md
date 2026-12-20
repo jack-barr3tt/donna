@@ -30,6 +30,7 @@ Non-goals:
 | Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the web and iOS clients; simple single-binary deploy. Fiber v2 is deprecated. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
 | Database | PostgreSQL on the VPS host with pgvector, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
+| Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
 | LLM client | `openai-go` with a custom base URL | Any OpenAI-compatible server; this is the model abstraction (2.2) |
 | Agent shape | Plan-then-execute: up to a few read-only lookup passes, then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
@@ -74,13 +75,19 @@ Donna runs its own agent loop, so it keeps control of the model choice and the a
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key) come only from the environment, never the file. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, RustFS access key and secret) come only from the environment, never the file. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app, such as approval rules, live in the database. `config.yaml` can set their defaults.
 
 ```yaml
 server:
   listen: ":8080"
+
+storage:
+  endpoint: http://127.0.0.1:9000
+  bucket: donna
+  region: us-east-1
+  max_bytes: 52428800          # 50 MiB
 
 sync:
   push_batch_limit: 100
@@ -199,6 +206,7 @@ flowchart LR
 VPS:
 
 - `donna` container: API and workers in one Go binary, host networking, Postgres on the host (database `donna`, pgvector extension), `config.yaml` and `backend/.env` mounted read-only.
+- RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the host or tailnet, not the public reverse proxy.
 - Vikunja container with its own Postgres database on the same host.
 - `livesync-cli` container running `daemon`, mirroring the Obsidian vault between the existing LiveSync CouchDB and a directory that is also mounted into `donna`.
 - Tailscale on the host, so workers reach the home server by its tailnet name.
@@ -214,7 +222,7 @@ Moving inference to another machine only changes `inference.llm.base_url`.
 
 The web app and the phone talk only to the VPS. When the home server is unreachable, triage jobs snooze and resume when it is back.
 
-Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
+Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
 
 ## 4. Repository layout
 
@@ -228,6 +236,7 @@ donna/
     api/                    # generated gen.go + handlers
     auth/                   # device API keys and bearer middleware
     captures/               # capture creation and status transitions
+    attachments/            # upload, download, RustFS objects and retention
     sync/                   # push/pull implementation, op and pull registries
     triage/                 # context assembly, lookup passes, plan schema, validation, approval, executor
       prompts/              # *.tmpl prompt templates (8.12)
@@ -266,7 +275,7 @@ donna/
   AGENTS.md
   DEV.md                    # local Makefile, Compose and tmux (ticket 004)
   Makefile
-  compose.yaml              # local pgvector Postgres; not the VPS deploy file
+  compose.yaml              # local pgvector Postgres and RustFS; not the VPS deploy file
   migrate-local
   .woodpecker/              # CI pipelines
   .github/                  # issue and pull request templates
@@ -301,7 +310,7 @@ Capture text, runs, actions and clarifications are retained indefinitely.
 | `resolved_at` | timestamptz null | Set on entering a final state, cleared on requeue; drives attachment retention |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
-`attachments`: files belonging to a capture: audio from voice captures (kept for a possible server-side transcription pass), and images and files from the camera and share sheet (used by triage when the model has vision). Columns: `id`, `capture_id`, `kind` (`audio`, `image`, `file`), `content_type`, `bytes`, `sha256`, `width`, `height`, `storage_path`, `uploaded_at` (null until the bytes arrive), `purged_at`.
+`attachments`: files belonging to a capture: audio from voice captures (kept for a possible server-side transcription pass), and images and files from the camera and share sheet (used by triage when the model has vision). Columns: `id`, `capture_id`, `kind` (`audio`, `image`, `file`), `content_type`, `bytes`, `sha256`, `width`, `height`, `storage_path`, `uploaded_at` (null until the bytes arrive), `purged_at`, `seq`, `deleted_at`. Bytes live in the RustFS bucket named by `storage.bucket`; `storage_path` is the object key (the attachment ID). Uploads larger than `storage.max_bytes` are rejected.
 
 `triage_runs`: one agent run over a capture. Columns: `id`, `capture_id`, `round` (1 for the first run, incremented by each answer or rejection run), `trigger` (`capture`, `answer`, `rejection`, `retry`, `manual`, `scheduled`), `model`, `prompt_name`, `prompt_version` (content hash), `context` (jsonb snapshot of what the model saw), `passes` (jsonb: the lookups requested in each pass and their results), `raw_output`, `plan` (jsonb, validated), `validation_errors` (jsonb), `outcome` (`executed`, `awaiting_approval`, `clarifying`, `invalid`, `no_action`), `latency_ms`, `trace_id`, `created_at`.
 
@@ -461,7 +470,7 @@ Rules:
 
 ### 6.2 Attachments
 
-`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. Idempotent: a second upload of the same ID with the same SHA-256 returns 200. When the last image of a capture in `awaiting_attachments` arrives, its triage job is enqueued in the same transaction.
+`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The body is streamed to RustFS. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its triage job is enqueued in the same transaction.
 
 The device uploads attachments with background `URLSession` upload tasks from files on disk, so they continue while the app is suspended and resume once there is signal. The device deletes its local copy once the upload is confirmed.
 
@@ -469,7 +478,7 @@ Retention: a daily periodic job deletes attachments whose capture has been resol
 
 ### 6.3 Pull
 
-`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `triage_runs` (summary fields only), `actions`, `clarifications`, `clarification_answers`, `scheduled_captures` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture` in phase 1).
+`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `triage_runs` (summary fields only), `actions`, `clarifications`, `clarification_answers`, `scheduled_captures` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture` and `attachment` in phase 1). Attachment records carry metadata only: upload and purge status, not the file bytes.
 
 `seq` is assigned from `sync_seq` when the row is written, which can commit out of order. Pull therefore withholds any row whose `xmin` is not older than `pg_snapshot_xmin(pg_current_snapshot())`, so a client cannot advance its cursor past a lower `seq` that has not committed yet. A long-running write transaction delays later rows until it finishes.
 
@@ -1004,9 +1013,9 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 
 | Phase | Scope | Done when |
 | --- | --- | --- |
-| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; Vikunja + mDone running; API with sync, attachments and captures; web scaffold, capture and inbox; then iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox and inbox list | A capture made in the web app appears in the web inbox. After the iOS tickets, a capture made in flight mode appears on the server after landing, without opening the app |
+| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; Vikunja + mDone running; API with sync, attachments, retention and captures; web scaffold, capture and inbox; then iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox and inbox list | A capture made in the web app appears in the web inbox. After the iOS tickets, a capture made in flight mode appears on the server after landing, without opening the app |
 | 2. Triage v1 | Inference on the home GPU server; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B); context, plan, validation; everything `manual`; web approvals, then iOS approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app |
-| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings and hybrid retrieval; approval rules including `blocking`; action log and undo; attachment retention job; web clarifications, action log and memory, then the matching iOS screens, badge pushes and widgets | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type. After the iOS tickets, the same answer can be given offline |
+| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory, then the matching iOS screens, badge pushes and widgets | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type. After the iOS tickets, the same answer can be given offline |
 | 4. Notes, images and lookups | Obsidian integration (LiveSync CLI mirror, index, note actions); lookup passes; SearXNG; vision input; scheduled captures; web follow-ups, then iOS follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
 | 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |

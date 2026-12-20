@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,7 +32,20 @@ type (
 	Worker[T JobArgs]         = river.Worker[T]
 	WorkerDefaults[T JobArgs] = river.WorkerDefaults[T]
 	InsertOpts                = river.InsertOpts
+	PeriodicJob               = river.PeriodicJob
+	PeriodicJobOpts           = river.PeriodicJobOpts
+	PeriodicSchedule          = river.PeriodicSchedule
 )
+
+// PeriodicInterval returns a schedule that runs every interval.
+func PeriodicInterval(interval time.Duration) PeriodicSchedule {
+	return river.PeriodicInterval(interval)
+}
+
+// NewPeriodicJob returns a periodic job for the River client.
+func NewPeriodicJob(schedule PeriodicSchedule, constructor func() (JobArgs, *InsertOpts), opts *PeriodicJobOpts) *PeriodicJob {
+	return river.NewPeriodicJob(schedule, constructor, opts)
+}
 
 // Client wraps a River client bound to pgx transactions.
 type Client struct {
@@ -66,7 +80,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 }
 
 // New constructs a River client. workers may be empty until later tickets register jobs.
-func New(pool *pgxpool.Pool, workers *Workers) (*Client, error) {
+func New(pool *pgxpool.Pool, workers *Workers, periodicJobs ...*PeriodicJob) (*Client, error) {
 	if workers == nil {
 		workers = NewWorkers()
 	}
@@ -77,7 +91,8 @@ func New(pool *pgxpool.Pool, workers *Workers) (*Client, error) {
 			QueueTriage:        {MaxWorkers: 1},
 			river.QueueDefault: {MaxWorkers: defaultWorkers},
 		},
-		Logger: slog.Default(),
+		PeriodicJobs: periodicJobs,
+		Logger:       slog.Default(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("river client: %w", err)
@@ -117,6 +132,14 @@ func TriageInsertOpts() *InsertOpts {
 		UniqueOpts: river.UniqueOpts{
 			ByArgs: true,
 		},
+	}
+}
+
+// UniqueByKind returns insert options that keep at most one pending or running
+// job of this kind.
+func UniqueByKind() *InsertOpts {
+	return &InsertOpts{
+		UniqueOpts: river.UniqueOpts{},
 	}
 }
 

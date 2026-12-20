@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"time"
 
@@ -14,6 +15,42 @@ import (
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AttachmentSyncRecordKind.
+const (
+	AttachmentSyncRecordKindAudio AttachmentSyncRecordKind = "audio"
+	AttachmentSyncRecordKindFile  AttachmentSyncRecordKind = "file"
+	AttachmentSyncRecordKindImage AttachmentSyncRecordKind = "image"
+)
+
+// Valid indicates whether the value is a known member of the AttachmentSyncRecordKind enum.
+func (e AttachmentSyncRecordKind) Valid() bool {
+	switch e {
+	case AttachmentSyncRecordKindAudio:
+		return true
+	case AttachmentSyncRecordKindFile:
+		return true
+	case AttachmentSyncRecordKindImage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttachmentSyncRecordType.
+const (
+	Attachment AttachmentSyncRecordType = "attachment"
+)
+
+// Valid indicates whether the value is a known member of the AttachmentSyncRecordType enum.
+func (e AttachmentSyncRecordType) Valid() bool {
+	switch e {
+	case Attachment:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for CaptureCreatePayloadTranscriptSource.
 const (
@@ -62,19 +99,19 @@ func (e CaptureTranscriptPayloadTranscriptSource) Valid() bool {
 
 // Defines values for CreateAttachmentKind.
 const (
-	Audio CreateAttachmentKind = "audio"
-	File  CreateAttachmentKind = "file"
-	Image CreateAttachmentKind = "image"
+	CreateAttachmentKindAudio CreateAttachmentKind = "audio"
+	CreateAttachmentKindFile  CreateAttachmentKind = "file"
+	CreateAttachmentKindImage CreateAttachmentKind = "image"
 )
 
 // Valid indicates whether the value is a known member of the CreateAttachmentKind enum.
 func (e CreateAttachmentKind) Valid() bool {
 	switch e {
-	case Audio:
+	case CreateAttachmentKindAudio:
 		return true
-	case File:
+	case CreateAttachmentKindFile:
 		return true
-	case Image:
+	case CreateAttachmentKindImage:
 		return true
 	default:
 		return false
@@ -176,6 +213,29 @@ func (e SyncStoredResultStatus) Valid() bool {
 		return false
 	}
 }
+
+// AttachmentSyncRecord defines model for AttachmentSyncRecord.
+type AttachmentSyncRecord struct {
+	Bytes       *int64                   `json:"bytes"`
+	CaptureId   openapi_types.UUID       `json:"capture_id"`
+	ContentType string                   `json:"content_type"`
+	DeletedAt   *time.Time               `json:"deleted_at"`
+	Height      *int                     `json:"height"`
+	Id          openapi_types.UUID       `json:"id"`
+	Kind        AttachmentSyncRecordKind `json:"kind"`
+	PurgedAt    *time.Time               `json:"purged_at"`
+	Seq         int64                    `json:"seq"`
+	Sha256      *string                  `json:"sha256"`
+	Type        AttachmentSyncRecordType `json:"type"`
+	UploadedAt  *time.Time               `json:"uploaded_at"`
+	Width       *int                     `json:"width"`
+}
+
+// AttachmentSyncRecordKind defines model for AttachmentSyncRecord.Kind.
+type AttachmentSyncRecordKind string
+
+// AttachmentSyncRecordType defines model for AttachmentSyncRecord.Type.
+type AttachmentSyncRecordType string
 
 // Capture defines model for Capture.
 type Capture struct {
@@ -361,6 +421,9 @@ type SyncStoredResultReason string
 // SyncStoredResultStatus defines model for SyncStoredResult.Status.
 type SyncStoredResultStatus string
 
+// AttachmentId defines model for AttachmentId.
+type AttachmentId = openapi_types.UUID
+
 // CaptureId defines model for CaptureId.
 type CaptureId = openapi_types.UUID
 
@@ -369,6 +432,12 @@ type NotFound = Error
 
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
+
+// PutAttachmentParams defines parameters for PutAttachment.
+type PutAttachmentParams struct {
+	XCaptureId  openapi_types.UUID `json:"X-Capture-Id"`
+	ContentType string             `json:"Content-Type"`
+}
 
 // SyncPullParams defines parameters for SyncPull.
 type SyncPullParams struct {
@@ -533,6 +602,40 @@ func (t *SyncRecord) MergeCaptureSyncRecord(v CaptureSyncRecord) error {
 	return err
 }
 
+// AsAttachmentSyncRecord returns the union data inside the SyncRecord as a AttachmentSyncRecord
+func (t SyncRecord) AsAttachmentSyncRecord() (AttachmentSyncRecord, error) {
+	var body AttachmentSyncRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAttachmentSyncRecord overwrites any union data inside the SyncRecord as the provided AttachmentSyncRecord
+func (t *SyncRecord) FromAttachmentSyncRecord(v AttachmentSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"attachment"}`))
+	t.union = b
+	return err
+}
+
+// MergeAttachmentSyncRecord performs a merge with any union data inside the SyncRecord, using the provided AttachmentSyncRecord
+func (t *SyncRecord) MergeAttachmentSyncRecord(v AttachmentSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"attachment"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t SyncRecord) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -547,6 +650,8 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return nil, err
 	}
 	switch discriminator {
+	case "attachment":
+		return t.AsAttachmentSyncRecord()
 	case "capture":
 		return t.AsCaptureSyncRecord()
 	default:
@@ -566,6 +671,12 @@ func (t *SyncRecord) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAttachment Download an attachment
+	// (GET /attachments/{id})
+	GetAttachment(c fiber.Ctx, id AttachmentId) error
+	// PutAttachment Upload an attachment
+	// (PUT /attachments/{id})
+	PutAttachment(c fiber.Ctx, id AttachmentId, params PutAttachmentParams) error
 	// CreateCapture Create a capture
 	// (POST /captures)
 	CreateCapture(c fiber.Ctx) error
@@ -597,6 +708,107 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc fiber.Handler
 type HandlerMiddlewareFunc func(c fiber.Ctx, next fiber.Handler) error
+
+// GetAttachment operation middleware
+func (siw *ServerInterfaceWrapper) GetAttachment(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Params("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter id: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.GetAttachment(c, id)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// PutAttachment operation middleware
+func (siw *ServerInterfaceWrapper) PutAttachment(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Params("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter id: %w", err).Error())
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutAttachmentParams
+
+	headers := c.GetReqHeaders()
+
+	// ------------- Required header parameter "X-Capture-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Capture-Id")]; found {
+		var XCaptureId openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName X-Capture-Id, 1 is required, but %d found", n))
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Capture-Id", valueList[0], &XCaptureId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter X-Capture-Id: %w", err).Error())
+		}
+
+		params.XCaptureId = XCaptureId
+
+	} else {
+		return fiber.NewError(fiber.StatusBadRequest, "Header parameter X-Capture-Id is required, but not found")
+	}
+
+	// ------------- Required header parameter "Content-Type" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Content-Type")]; found {
+		var ContentType string
+		n := len(valueList)
+		if n != 1 {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName Content-Type, 1 is required, but %d found", n))
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Content-Type", valueList[0], &ContentType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter Content-Type: %w", err).Error())
+		}
+
+		params.ContentType = ContentType
+
+	} else {
+		return fiber.NewError(fiber.StatusBadRequest, "Header parameter Content-Type is required, but not found")
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.PutAttachment(c, id, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
 
 // CreateCapture operation middleware
 func (siw *ServerInterfaceWrapper) CreateCapture(c fiber.Ctx) error {
@@ -806,6 +1018,10 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 	router.Post(options.BaseURL+"/sync/push", wrapper.SyncPush)
 
 	router.Get(options.BaseURL+"/sync/pull", wrapper.SyncPull)
+
+	router.Get(options.BaseURL+"/attachments/:id", wrapper.GetAttachment)
+
+	router.Put(options.BaseURL+"/attachments/:id", wrapper.PutAttachment)
 
 	router.Post(options.BaseURL+"/devices", wrapper.RegisterDevice)
 

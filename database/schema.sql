@@ -70,8 +70,17 @@ CREATE TABLE attachments (
   storage_path text,
   uploaded_at timestamptz,
   purged_at timestamptz,
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
   CONSTRAINT attachments_kind_check CHECK (kind IN ('audio', 'image', 'file'))
 );
+
+CREATE TRIGGER attachments_set_sync_seq
+  BEFORE INSERT OR UPDATE ON attachments
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE INDEX attachments_seq_idx ON attachments (seq);
 
 CREATE TABLE applied_ops (
   op_id uuid PRIMARY KEY,
