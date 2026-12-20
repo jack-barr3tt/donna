@@ -13,12 +13,12 @@ import (
 
 const deviceIDKey = "device_id"
 
-// Middleware authenticates every request except public OpenAPI operations
-// and records last_seen_at for authenticated API calls. River UI at /river
-// requires a device key.
+// Middleware authenticates every request except CORS preflight, public OpenAPI
+// operations, and the web app's static files and client routes. last_seen_at is
+// recorded for authenticated API calls.
 func Middleware(store *Store) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if !api.RequiresAuth(c.Method(), c.Path()) {
+		if skipAuth(c) {
 			return c.Next()
 		}
 		token := BearerToken(c.Get("Authorization"))
@@ -44,4 +44,14 @@ func Middleware(store *Store) fiber.Handler {
 func DeviceID(c fiber.Ctx) uuid.UUID {
 	id, _ := c.Locals(deviceIDKey).(uuid.UUID)
 	return id
+}
+
+func skipAuth(c fiber.Ctx) bool {
+	if c.Method() == http.MethodOptions {
+		return true
+	}
+	if (c.Method() == http.MethodGet || c.Method() == http.MethodHead) && !api.APIPath(c.Path()) {
+		return true
+	}
+	return !api.RequiresAuth(c.Method(), c.Path())
 }

@@ -71,3 +71,13 @@ steps:
     commands:
       - npm ci --prefix scripts
       - npm test --prefix scripts
+
+  - name: web
+    image: node:22-bookworm
+    commands:
+      - apt-get update && apt-get install -y --no-install-recommends git
+      - npm ci --prefix web
+      - npm run generate --prefix web
+      - git diff --exit-code -- web/src/api/generated.ts
+      - npm run lint --prefix web
+      - npm run build --prefix web

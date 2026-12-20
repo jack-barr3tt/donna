@@ -27,3 +27,5 @@ See what Donna planned for each capture and approve or reject its actions in the
 - [ ] A server rejection (`invalid_state`) shows why.
 
 ## Notes
+
+- Replace the Approvals placeholder from ticket 008. Add or change screens in `web/src/router.tsx`. Do not use an API path such as `/captures/{id}` as a browser route. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.

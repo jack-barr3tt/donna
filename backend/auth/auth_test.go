@@ -62,21 +62,33 @@ func TestMiddleware(t *testing.T) {
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.SendString("ok")
 	})
-	app.Get("/secret", func(c fiber.Ctx) error {
+	app.Get("/sync/pull", func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"id": auth.DeviceID(c).String()})
+	})
+	app.Get("/settings", func(c fiber.Ctx) error {
+		return c.SendString("settings")
+	})
+	app.Get("/clarifications", func(c fiber.Ctx) error {
+		return c.SendString("clarifications")
 	})
 
 	if status := do(t, app, http.MethodGet, "/health", ""); status != http.StatusOK {
 		t.Fatalf("health status = %d", status)
 	}
-	if status := do(t, app, http.MethodGet, "/secret", ""); status != http.StatusUnauthorized {
-		t.Fatalf("missing key status = %d", status)
+	if status := do(t, app, http.MethodGet, "/settings", ""); status != http.StatusOK {
+		t.Fatalf("web route status = %d", status)
 	}
-	if status := do(t, app, http.MethodGet, "/secret", "Bearer nope"); status != http.StatusUnauthorized {
+	if status := do(t, app, http.MethodGet, "/clarifications", ""); status != http.StatusOK {
+		t.Fatalf("new web route status = %d", status)
+	}
+	if status := do(t, app, http.MethodGet, "/sync/pull", ""); status != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated pull status = %d", status)
+	}
+	if status := do(t, app, http.MethodGet, "/sync/pull", "Bearer nope"); status != http.StatusUnauthorized {
 		t.Fatalf("bad key status = %d", status)
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/secret", nil)
+	req := httptest.NewRequest(http.MethodGet, "/sync/pull", nil)
 	req.Header.Set("Authorization", "Bearer "+key)
 	resp, err := app.Test(req)
 	if err != nil {
@@ -113,7 +125,7 @@ func TestMiddleware(t *testing.T) {
 	if _, err := store.Revoke(ctx, dev.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if status := do(t, app, http.MethodGet, "/secret", "Bearer "+key); status != http.StatusUnauthorized {
+	if status := do(t, app, http.MethodGet, "/sync/pull", "Bearer "+key); status != http.StatusUnauthorized {
 		t.Fatalf("revoked key status = %d", status)
 	}
 }

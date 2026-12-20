@@ -1,0 +1,103 @@
+import { createTheme } from "flowbite-react";
+
+const field =
+  "rounded-none border-[#c4bbae] bg-[#fffdf8] text-[#1c1915] placeholder:text-[#5c5348]/70 focus:border-[#1c1915] focus:ring-0";
+
+export const theme = createTheme({
+  alert: {
+    base: "flex flex-col gap-2 p-0 text-base",
+    rounded: "rounded-none",
+    color: {
+      failure: "border-0 bg-transparent text-[#1c1915]",
+      success: "border-0 bg-transparent text-[#1c1915]",
+      info: "border-0 bg-transparent text-[#1c1915]",
+    },
+  },
+  button: {
+    base: "rounded-none font-[inherit] focus:ring-2 focus:ring-[#1c1915]/30",
+    size: {
+      md: "px-[0.8rem] py-[0.4rem] text-base",
+    },
+    color: {
+      default:
+        "border border-[#1c1915] bg-[#1c1915] text-[#f4f0e8] hover:bg-[#3a342c] focus:ring-[#1c1915]/30",
+      light:
+        "border border-[#1c1915] bg-transparent text-[#1c1915] hover:bg-[#efeae1] focus:ring-[#1c1915]/30",
+      alternative:
+        "border border-[#c4bbae] bg-transparent text-[#1c1915] hover:bg-[#efeae1] focus:ring-[#1c1915]/20",
+    },
+  },
+  card: {
+    root: {
+      base: "flex rounded-none border-0 bg-transparent text-inherit shadow-none",
+      children: "flex h-full flex-col gap-4 p-0",
+    },
+  },
+  checkbox: {
+    base: "rounded-none border-[#c4bbae] bg-[#fffdf8]",
+    color: {
+      default: "text-[#1c1915] focus:ring-[#1c1915]",
+    },
+  },
+  label: {
+    root: {
+      base: "text-base font-normal",
+      colors: {
+        default: "text-[#1c1915]",
+      },
+    },
+  },
+  navbar: {
+    root: {
+      base: "border-b border-[#d7d0c4] bg-[#efeae1] px-5 py-4",
+      inner: {
+        base: "flex flex-wrap items-baseline gap-x-6 gap-y-4",
+      },
+    },
+    brand: {
+      base: "m-0 font-[inherit] text-xl tracking-[0.04em] text-[#1c1915]",
+    },
+    collapse: {
+      base: "w-full md:block md:w-auto",
+      list: "m-0 flex list-none flex-wrap gap-x-4 gap-y-3 p-0",
+    },
+    link: {
+      base: "block py-0 pr-0 pl-0 no-underline md:p-0",
+      active: {
+        on: "bg-transparent text-[#1c1915] underline underline-offset-4 md:bg-transparent md:text-[#1c1915]",
+        off: "text-[#5c5348] hover:text-[#1c1915]",
+      },
+    },
+    toggle: {
+      base: "inline-flex rounded-none p-2 text-[#1c1915] hover:bg-[#e4ddd2] focus:ring-2 focus:ring-[#1c1915]/30 md:hidden",
+    },
+  },
+  select: {
+    field: {
+      select: {
+        withAddon: { off: "rounded-none" },
+        colors: { gray: field },
+      },
+    },
+  },
+  textInput: {
+    field: {
+      input: {
+        base: "font-[inherit]",
+        sizes: {
+          sm: "h-9 px-2 py-0 text-sm",
+          md: "px-[0.55rem] py-[0.45rem] text-base",
+          lg: "px-3 py-2 text-base",
+        },
+        withAddon: { off: "rounded-none" },
+        colors: { gray: field },
+      },
+    },
+  },
+  textarea: {
+    base: "rounded-none font-[inherit]",
+    colors: {
+      gray: field,
+    },
+  },
+});

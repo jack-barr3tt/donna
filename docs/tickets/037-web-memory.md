@@ -24,3 +24,5 @@ Creating memories manually.
 - [ ] Confirming an unconfirmed memory updates its label in the next triage context (server-side check recorded in Notes).
 
 ## Notes
+
+- Replace the Memory placeholder from ticket 008. Add or change screens in `web/src/router.tsx`. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.

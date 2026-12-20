@@ -55,9 +55,10 @@ Never edit an applied migration; write a new one. The dev database image must in
 
 ## Web conventions
 
-- TypeScript, Vite and React in `web/`. The API client is generated from `backend/openapi.yaml`.
+- TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`.
+- Orval generates query hooks from `backend/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the device key and server URL.
 - The web app is online-first and talks only to the HTTP API. No per-integration UI code; render from `display` fields. The iOS app follows the same rule.
-- Tests and lint live in `web/`. Until ticket 008 exists, skip the web check and say so.
+- oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.
 
 ## iOS conventions
 
@@ -73,7 +74,7 @@ Run before finishing any change:
 - Backend: `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...`
 - Scripts: `npm ci --prefix scripts && npm test --prefix scripts` when `scripts/` changed
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
-- Web: `cd web && npm ci && npm test && npm run build` when web code changed
+- Web: `cd web && npm ci && npm run lint && npm run build` when web code changed. Verify user-visible web changes with the Cursor browser tool.
 - iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed. iOS tests run locally; Woodpecker has no macOS agent.
 - Evals: `cd backend && go run ./cmd/eval` when prompts, plan schema, validation or an integration's lookups or actions changed (needs a reachable model; say so if you couldn't run it)
 

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help deps postgres rustfs migrate server dev stop-tmux down stop
+.PHONY: help deps postgres rustfs migrate server web generate dev stop-tmux down stop
 
 ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 COMPOSE ?= docker compose
@@ -9,13 +9,15 @@ AIR_VERSION ?= v1.68.0
 
 help:
 	@printf '%s\n' \
-		'dev          Start Postgres and RustFS, apply migrations, and open a tmux session for the server' \
+		'dev          Start Postgres and RustFS, apply migrations, and open a tmux session for the server and web app' \
 		'stop         Stop that tmux session and Compose' \
 		'deps         Start Postgres and RustFS' \
 		'postgres     Start Postgres on port 5433' \
 		'rustfs       Start RustFS on port 9000' \
 		'migrate      Apply migrations using backend/.env' \
 		'server       Run this checkout with Air' \
+		'web          Run the Vite dev server' \
+		'generate     Regenerate the backend and web API clients' \
 		'stop-tmux    Kill the donna tmux session' \
 		'down         Stop the Compose services'
 
@@ -35,9 +37,21 @@ server:
 	@test -f $(ROOT)/backend/.env || { echo "backend/.env is missing. Copy backend/.env.example to backend/.env."; exit 1; }
 	cd $(ROOT)/backend && go run github.com/air-verse/air@$(AIR_VERSION) -c .air.toml
 
+web:
+	@command -v npm >/dev/null 2>&1 || { echo "npm is required. Install Node.js."; exit 1; }
+	@test -d $(ROOT)/web/node_modules || npm ci --prefix $(ROOT)/web
+	cd $(ROOT)/web && npm run dev
+
+generate:
+	cd $(ROOT)/backend && go generate ./...
+	@command -v npm >/dev/null 2>&1 || { echo "npm is required. Install Node.js."; exit 1; }
+	@test -d $(ROOT)/web/node_modules || npm ci --prefix $(ROOT)/web
+	cd $(ROOT)/web && npm run generate
+
 dev:
 	@test -f $(ROOT)/backend/.env || { echo "backend/.env is missing. Copy backend/.env.example to backend/.env."; exit 1; }
 	@command -v tmux >/dev/null 2>&1 || { echo "tmux is required. Install it (e.g. brew install tmux)."; exit 1; }
+	@command -v npm >/dev/null 2>&1 || { echo "npm is required. Install Node.js."; exit 1; }
 	$(MAKE) deps
 	$(MAKE) migrate
 	@if tmux has-session -t "=$(TMUX_SESSION)" 2>/dev/null; then \
@@ -45,6 +59,8 @@ dev:
 	else \
 		tmux new-session -d -s $(TMUX_SESSION) -n server -c "$(ROOT)"; \
 		tmux send-keys -t "=$(TMUX_SESSION):server" 'make server' C-m; \
+		tmux new-window -t "=$(TMUX_SESSION)" -n web -c "$(ROOT)"; \
+		tmux send-keys -t "=$(TMUX_SESSION):web" 'make web' C-m; \
 	fi
 	@if [ -z "$$TMUX" ]; then tmux attach -t "=$(TMUX_SESSION)"; fi
 

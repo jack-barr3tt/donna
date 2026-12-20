@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/adaptor"
+	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/backend/api"
@@ -22,6 +23,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
+	"github.com/jack-barr3tt/donna/backend/webui"
 )
 
 func main() {
@@ -115,10 +117,14 @@ func run() error {
 	syncsvc.RegisterAttachments(reg)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
+	app.Use(cors.New(cors.Config{
+		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
+	}))
 	app.Use(auth.Middleware(devices))
 	api.RegisterHandlers(app, api.NewServer(svc, devices, syncService, attSvc))
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))
+	webui.Mount(app, webui.FindDist())
 
 	slog.Info("listening", "addr", cfg.Server.Listen)
 	if err := app.Listen(cfg.Server.Listen, fiber.ListenConfig{

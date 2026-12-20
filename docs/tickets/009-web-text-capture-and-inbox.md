@@ -30,3 +30,5 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 
 - Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Ticket 006 adds `attachment` records (metadata, including `uploaded_at` and `purged_at`) and `PUT`/`GET /attachments/{id}`. Bytes live in RustFS; the web app still talks only to Donna. Prefer pull for the inbox so later clients stay on the same records.
 - iOS capture and inbox (011 onwards) start after this ticket is done.
+- Ticket 008 serves the web app from the Go process. Non-API `GET`/`HEAD` paths are public client routes. The generated client is `web/src/api/generated.ts` (`npm run generate` in `web/`). Use the Orval query and mutation hooks.
+- Replace the Inbox placeholder from ticket 008. Add or change screens in `web/src/router.tsx`. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.

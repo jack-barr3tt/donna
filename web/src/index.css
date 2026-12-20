@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "flowbite-react/plugin/tailwindcss";
+@source "../.flowbite-react/class-list.json";
+
+@theme {
+  --font-sans: "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  color: #1c1915;
+  background: #f4f0e8;
+  font-family: var(--font-sans);
+  line-height: 1.45;
+}
+
+h1,
+h2 {
+  font-family: inherit;
+  font-weight: 600;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}

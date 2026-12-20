@@ -17,7 +17,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 005 | [Sync push and pull](005-sync-push-pull.md) | 003 | done |
 | 006 | [Attachments and retention](006-attachments-and-retention.md) | 005 | done |
 | 007 | [CI and releases](007-ci-and-releases.md) | 002 | done |
-| 008 | [Web project scaffold](008-web-project-scaffold.md) | 003, 004 | todo |
+| 008 | [Web project scaffold](008-web-project-scaffold.md) | 003, 004 | done |
 | 009 | [Web text capture and inbox](009-web-text-capture-and-inbox.md) | 005, 006, 008 | todo |
 | 010 | [VPS deployment and Vikunja](010-vps-deployment.md) | 007 | todo |
 | 011 | [iOS project scaffold](011-ios-project-scaffold.md) | 009 | todo |

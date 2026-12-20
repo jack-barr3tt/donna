@@ -11,6 +11,7 @@ Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://12
 ## Prerequisites
 
 - Go (the version in `backend/go.mod`)
+- Node.js 22.19 or later, and npm
 - Docker with Compose
 - tmux (`brew install tmux` on macOS)
 - A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, and `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS
@@ -19,13 +20,13 @@ Air is run with `go run`, so a separate install is not required.
 
 ## Start the stack
 
-`make dev` starts Postgres and RustFS, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. If the session already exists, `make dev` attaches to it. Ticket 008 will add a `web` window to the same session.
+`make dev` starts Postgres and RustFS, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. The `web` window runs the Vite dev server on `http://127.0.0.1:5173` and proxies API paths to the backend. If the session already exists, `make dev` attaches to it.
 
-`make dev` fails if tmux is missing, or if `backend/.env` is missing.
+`make dev` fails if tmux is missing, if npm is missing, or if `backend/.env` is missing.
 
-In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `0` (`server`). `Ctrl-b` then `d` detaches and leaves the server running. `make stop-tmux` kills the session. `make down` stops Compose. `make stop` does both.
+In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `0` (`server`) or `1` (`web`). `Ctrl-b` then `d` detaches and leaves the processes running. `make stop-tmux` kills the session. `make down` stops Compose. `make stop` does both.
 
-`make deps` starts Compose and waits until Postgres and RustFS are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux.
+`make deps` starts Compose and waits until Postgres and RustFS are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux. `make web` runs the Vite dev server without tmux. `make generate` regenerates `backend/api/gen.go` from `backend/openapi.yaml` and `web/src/api/generated.ts` from the same file (`npm run generate` in `web/`).
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
@@ -35,15 +36,21 @@ Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donn
 curl -sS http://127.0.0.1:8080/health
 ```
 
+## Web app
+
+Open `http://127.0.0.1:5173`. On Settings, leave the server URL blank so the browser talks to Vite, which proxies to the local backend. Paste a device API key, save, and use Test connection.
+
+After `npm run build` in `web/`, the Go process serves `web/dist` (or `DONNA_WEB_DIST` if set). Open `http://127.0.0.1:8080` in that case.
+
 ## API key
 
 Create a device key after Postgres is up and migrations are applied:
 
 ```bash
-cd backend && go run . apikey create --name laptop
+cd backend && go run . apikey create --name web
 ```
 
-The command prints the key once. Send it as `Authorization: Bearer <key>` on every route except `/health`. Revoke with `go run . apikey revoke --name laptop` or `--id <uuid>`.
+The command prints the key once. Send it as `Authorization: Bearer <key>` on every route except `/health`. Revoke with `go run . apikey revoke --name web` or `--id <uuid>`.
 
 ## Tests
 
@@ -53,6 +60,14 @@ From `backend/`:
 go generate ./...
 go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
 go test ./...
+```
+
+From `web/`:
+
+```bash
+npm ci
+npm run lint
+npm run build
 ```
 
 Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. CI sets `TEST_DATABASE_URL` to a throwaway pgvector service instead, and runs `go test -p 1 ./...`. Attachment tests use an in-memory blob store and do not call RustFS.

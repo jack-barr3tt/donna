@@ -36,7 +36,7 @@ Web UI (008 onwards). VPS Compose and the production image (010). Inference, Vik
 ## Notes
 
 - Tests keep using testcontainers. Do not point `go test` at the Compose database.
-- Ticket 008 adds the frontend window to the same tmux session.
+- Ticket 008 added the `web` window, `make web` and `make generate` to the same tmux session.
 - Ticket 006 added RustFS to `compose.yaml` (S3 API on host port 9000). `make deps` starts Postgres and RustFS. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make dev` calls `make deps`.
 - Air is run with `go run github.com/air-verse/air@v1.68.0`. `backend/.air.toml` starts `scripts/run-local-server.sh`, which loads `DONNA_CONFIG`, else `config.yaml`, else `config.example.yaml`.
 - `backend/.env.example` now uses host port 5433 to match Compose.
