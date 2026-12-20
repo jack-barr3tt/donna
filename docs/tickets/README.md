@@ -2,6 +2,8 @@
 
 Each ticket is a self-contained task for an agent, with a testable deliverable. Follow the workflow in [`AGENTS.md`](../../AGENTS.md): start only when dependencies are `done`, keep the status here and in the ticket in step, and update the spec and other tickets when the plan changes.
 
+The web app is the first client. Within each phase, web tickets come before the matching iOS tickets, and iOS work waits until that web work is `done`.
+
 Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
 ## Phase 1: Foundations
@@ -15,14 +17,14 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 005 | [Sync push and pull](005-sync-push-pull.md) | 003 | done |
 | 006 | [Attachments and retention](006-attachments-and-retention.md) | 005 | todo |
 | 007 | [CI and releases](007-ci-and-releases.md) | 002 | todo |
-| 008 | [VPS deployment and Vikunja](008-vps-deployment.md) | 007 | todo |
-| 009 | [iOS project scaffold](009-ios-project-scaffold.md) | 003 | todo |
-| 010 | [iOS sync engine](010-ios-sync-engine.md) | 005, 006, 009 | todo |
-| 011 | [iOS text capture and inbox](011-ios-text-capture-and-inbox.md) | 010 | todo |
-| 012 | [iOS voice capture and App Intent](012-ios-voice-capture-and-app-intent.md) | 011 | todo |
-| 013 | [iOS photo capture and share extension](013-ios-photo-capture-and-share-extension.md) | 011 | todo |
-| 014 | [Web project scaffold](014-web-project-scaffold.md) | 003, 004 | todo |
-| 015 | [Web text capture and inbox](015-web-text-capture-and-inbox.md) | 005, 006, 014 | todo |
+| 008 | [Web project scaffold](008-web-project-scaffold.md) | 003, 004 | todo |
+| 009 | [Web text capture and inbox](009-web-text-capture-and-inbox.md) | 005, 006, 008 | todo |
+| 010 | [VPS deployment and Vikunja](010-vps-deployment.md) | 007 | todo |
+| 011 | [iOS project scaffold](011-ios-project-scaffold.md) | 009 | todo |
+| 012 | [iOS sync engine](012-ios-sync-engine.md) | 005, 006, 011 | todo |
+| 013 | [iOS text capture and inbox](013-ios-text-capture-and-inbox.md) | 012 | todo |
+| 014 | [iOS voice capture and App Intent](014-ios-voice-capture-and-app-intent.md) | 013 | todo |
+| 015 | [iOS photo capture and share extension](015-ios-photo-capture-and-share-extension.md) | 013 | todo |
 
 ## Phase 2: Triage v1
 
@@ -39,24 +41,24 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 024 | [Google Calendar](024-google-calendar.md) | 018 | todo |
 | 025 | [Eval runner](025-eval-runner.md) | 020 | todo |
 | 026 | [Eval cases and model comparison](026-eval-cases-and-model-comparison.md) | 017, 022, 024, 025 | todo |
-| 027 | [iOS capture detail and approvals](027-ios-capture-detail-and-approvals.md) | 011, 021 | todo |
-| 028 | [Web capture detail and approvals](028-web-capture-detail-and-approvals.md) | 015, 021 | todo |
+| 027 | [Web capture detail and approvals](027-web-capture-detail-and-approvals.md) | 009, 021 | todo |
+| 028 | [iOS capture detail and approvals](028-ios-capture-detail-and-approvals.md) | 013, 021, 027 | todo |
 
 ## Phase 3: Clarifications, memory and approval rules
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
 | 029 | [Clarification rounds](029-clarification-rounds.md) | 020 | todo |
-| 030 | [iOS clarifications](030-ios-clarifications.md) | 027, 029 | todo |
-| 031 | [Web clarifications](031-web-clarifications.md) | 028, 029 | todo |
+| 030 | [Web clarifications](030-web-clarifications.md) | 027, 029 | todo |
+| 031 | [iOS clarifications](031-ios-clarifications.md) | 028, 029, 030 | todo |
 | 032 | [Approval rules](032-approval-rules.md) | 021, 029 | todo |
-| 033 | [iOS action log, undo and approval settings](033-ios-action-log-and-approval-settings.md) | 027, 032 | todo |
-| 034 | [Web action log, undo and approval settings](034-web-action-log-and-approval-settings.md) | 028, 032 | todo |
+| 033 | [Web action log, undo and approval settings](033-web-action-log-and-approval-settings.md) | 027, 032 | todo |
+| 034 | [iOS action log, undo and approval settings](034-ios-action-log-and-approval-settings.md) | 028, 032, 033 | todo |
 | 035 | [Memory store and retrieval](035-memory-store-and-retrieval.md) | 020 | todo |
 | 036 | [Embeddings and hybrid search](036-embeddings-and-hybrid-search.md) | 016, 035 | todo |
-| 037 | [iOS memory](037-ios-memory.md) | 011, 035 | todo |
-| 038 | [Web memory](038-web-memory.md) | 015, 035 | todo |
-| 039 | [Badge pushes and widgets](039-badge-push-and-widgets.md) | 029, 032, 011 | todo |
+| 037 | [Web memory](037-web-memory.md) | 009, 035 | todo |
+| 038 | [iOS memory](038-ios-memory.md) | 013, 035, 037 | todo |
+| 039 | [Badge pushes and widgets](039-badge-push-and-widgets.md) | 029, 032, 013 | todo |
 
 ## Phase 4: Notes, images and lookups
 
@@ -64,13 +66,13 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | --- | --- | --- | --- |
 | 040 | [Lookup passes](040-lookup-passes.md) | 020 | todo |
 | 041 | [Document index](041-document-index.md) | 036, 040 | todo |
-| 042 | [Obsidian vault mirror and access rules](042-obsidian-vault-mirror-and-access.md) | 008, 018 | todo |
+| 042 | [Obsidian vault mirror and access rules](042-obsidian-vault-mirror-and-access.md) | 010, 018 | todo |
 | 043 | [Obsidian integration](043-obsidian-integration.md) | 021, 041, 042 | todo |
 | 044 | [Web search integration](044-web-search-integration.md) | 040 | todo |
 | 045 | [Vision input](045-vision-input.md) | 006, 020 | todo |
 | 046 | [Scheduled captures](046-scheduled-captures.md) | 021, 032 | todo |
-| 047 | [iOS follow-ups](047-ios-follow-ups.md) | 011, 046 | todo |
-| 048 | [Web follow-ups](048-web-follow-ups.md) | 015, 046 | todo |
+| 047 | [Web follow-ups](047-web-follow-ups.md) | 009, 046 | todo |
+| 048 | [iOS follow-ups](048-ios-follow-ups.md) | 013, 046, 047 | todo |
 
 ## Phase 5: Email
 
@@ -99,7 +101,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | --- | --- | --- | --- |
 | 055 | [OpenTelemetry tracing and MLflow](055-tracing-and-mlflow.md) | 020, 025 | todo |
 | 056 | [Server-side transcription](056-server-side-transcription.md) | 006, 017 | todo |
-| 057 | [Watch app](057-watch-app.md) | 012, 030 | todo |
+| 057 | [Watch app](057-watch-app.md) | 014, 031 | todo |
 
 ## Ticket format
 

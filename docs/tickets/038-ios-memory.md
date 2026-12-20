@@ -1,9 +1,9 @@
-# 037: iOS memory
+# 038: iOS memory
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 011, 035
-- **Spec:** §12.1 (Memory)
+- **Depends on:** 013, 035, 037
+- **Spec:** §12.2 (Memory)
 
 ## Goal
 

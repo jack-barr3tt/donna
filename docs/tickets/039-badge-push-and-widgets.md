@@ -2,8 +2,8 @@
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 029, 032, 011
-- **Spec:** §12.1 (Badge, Widgets), §3
+- **Depends on:** 029, 032, 013
+- **Spec:** §12.2 (Badge, Widgets), §3
 
 ## Goal
 

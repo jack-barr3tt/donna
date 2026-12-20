@@ -22,7 +22,7 @@ Plans can ask questions; answers (structured or free text, offline, possibly ove
 
 ## Out of scope
 
-iOS UI (030). Web UI (031). Rejection-triggered runs (032).
+Web UI (030), then iOS UI (031). Rejection-triggered runs (032).
 
 ## Acceptance criteria
 

@@ -1,9 +1,9 @@
-# 011: iOS text capture and inbox
+# 013: iOS text capture and inbox
 
 - **Phase:** 1, Foundations
 - **Status:** todo
-- **Depends on:** 010
-- **Spec:** §5.2, §12.1
+- **Depends on:** 012
+- **Spec:** §5.2, §12.2
 
 ## Goal
 
@@ -11,9 +11,9 @@ Typed capture that saves instantly offline, and an inbox showing every capture a
 
 ## Scope
 
-- Capture screen: opens to a focused text field; "Save" writes the capture (UUID generated on device, `captured_at`, `captured_tz` from the device) and the `capture.create` op in one transaction, then confirms. No network wait. Placeholders for the record and camera buttons (012, 013).
+- Capture screen: opens to a focused text field; "Save" writes the capture (UUID generated on device, `captured_at`, `captured_tz` from the device) and the `capture.create` op in one transaction, then confirms. No network wait. Placeholders for the record and camera buttons (014, 015).
 - Inbox: captures from the local database grouped by status (needs answer, needs approval, waiting, recently actioned, failed), live-updating via GRDB observation; swipe to dismiss (`capture.dismiss`); a "Waiting for home server" hint when `/health` (cached from the last sync) reports inference down.
-- Capture detail placeholder showing body, status and status reason (expanded in 027).
+- Capture detail placeholder showing body, status and status reason (expanded in 028).
 - Requeue with note from the detail screen (`capture.requeue`).
 
 ## Out of scope

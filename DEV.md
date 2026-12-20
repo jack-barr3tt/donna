@@ -17,7 +17,7 @@ Air is run with `go run`, so a separate install is not required.
 
 ## Start the stack
 
-`make dev` starts Postgres, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. If the session already exists, `make dev` attaches to it. Ticket 014 will add a `web` window to the same session.
+`make dev` starts Postgres, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. If the session already exists, `make dev` attaches to it. Ticket 008 will add a `web` window to the same session.
 
 `make dev` fails if tmux is missing, or if `backend/.env` is missing.
 

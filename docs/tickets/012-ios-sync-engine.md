@@ -1,9 +1,9 @@
-# 010: iOS sync engine
+# 012: iOS sync engine
 
 - **Phase:** 1, Foundations
 - **Status:** todo
-- **Depends on:** 005, 006, 009
-- **Spec:** §6, §12.1
+- **Depends on:** 005, 006, 011
+- **Spec:** §6, §12.2
 
 ## Goal
 
@@ -19,7 +19,7 @@ The device side of sync: an outbox flushed whenever possible, background attachm
 
 ## Out of scope
 
-Capture UI (011). Push notification registration (039).
+Capture UI (013). Push notification registration (039).
 
 ## Acceptance criteria
 

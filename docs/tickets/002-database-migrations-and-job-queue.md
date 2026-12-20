@@ -15,7 +15,7 @@ Postgres schema management with goose, the sync sequence infrastructure, the pha
 - `database/schema.sql`: `CREATE EXTENSION vector`; global sequence `sync_seq`; a trigger function that sets `seq = nextval('sync_seq')` on insert and update; tables `captures` (all columns in §5.1, including `trust`, `parent_capture_id`, `resolved_at`), `attachments`, `applied_ops`, `devices` (id, name, API key hash, APNs token, created_at, last_seen_at). Status columns are `text` with check constraints listing the values in §5.2.
 - Integration tables stay in `backend/integrations/<name>/schema.sql`; the ticket that adds them also adds a goose migration. Core tables never reference them.
 - First migration committed to `database/migrations/`.
-- The service does not apply goose migrations itself (the deploy entrypoint does, 008). At startup it checks the goose version table is current and refuses to start otherwise.
+- The service does not apply goose migrations itself (the deploy entrypoint does, 010). At startup it checks the goose version table is current and refuses to start otherwise.
 - `backend/jobs/`: River client construction, `rivermigrate` run at startup into schema `river`, queues `triage` (MaxWorkers 1) and `default`, a helper to insert a job inside a pgx transaction, worker registration API for other packages, and River UI mounted behind auth later (leave a TODO for 003).
 - `backend/internal/testdb`: starts one pgvector container per test package with testcontainers-go, applies the goose migrations, and gives each test an isolated database (template database clone).
 

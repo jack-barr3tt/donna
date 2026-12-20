@@ -1,9 +1,9 @@
-# 038: Web memory
+# 037: Web memory
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 015, 035
-- **Spec:** §12.2
+- **Depends on:** 009, 035
+- **Spec:** §12.1
 
 ## Goal
 

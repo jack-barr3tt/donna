@@ -21,7 +21,7 @@ Structured memories that Donna reads in every run (pinned plus retrieved) and wr
 
 ## Out of scope
 
-Embeddings (036). iOS (037). Web (038).
+Embeddings (036). Web (037), then iOS (038).
 
 ## Acceptance criteria
 

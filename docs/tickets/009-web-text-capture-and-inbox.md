@@ -1,9 +1,9 @@
-# 015: Web text capture and inbox
+# 009: Web text capture and inbox
 
 - **Phase:** 1, Foundations
 - **Status:** todo
-- **Depends on:** 005, 006, 014
-- **Spec:** §5.2, §6, §7, §12.2
+- **Depends on:** 005, 006, 008
+- **Spec:** §5.2, §6, §7, §12.1
 
 ## Goal
 
@@ -12,13 +12,13 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 ## Scope
 
 - Capture form: text, optional images, `captured_tz` from the browser. Creates the capture through `POST /captures` (or the sync op once that is the documented path) and uploads attachments with `PUT /attachments/{id}`.
-- Inbox: list captures from `GET /sync/pull` (or a dedicated list if pull is the wrong fit; prefer pull so the web app stays on the same records as iOS). Group by status. Show image thumbnails. Open a detail placeholder with body, status and status reason (expanded in 028).
-- Dismiss and requeue with a note, using the same ops as iOS.
+- Inbox: list captures from `GET /sync/pull` (or a dedicated list if pull is the wrong fit; prefer pull so later clients stay on the same records). Group by status. Show image thumbnails. Open a detail placeholder with body, status and status reason (expanded in 027).
+- Dismiss and requeue with a note, using `capture.dismiss` and `capture.requeue`.
 - Refresh the inbox after writes and on an interval or window focus. No offline outbox.
 
 ## Out of scope
 
-    20|Voice capture. Approvals (028). Clarifications (031).
+    20|Voice capture. Approvals (027). Clarifications (030).
 
 ## Acceptance criteria
 
@@ -28,4 +28,5 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 
 ## Notes
 
-- Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Prefer that for the inbox so the web app stays on the same records as iOS.
+- Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Prefer that for the inbox so later clients stay on the same records.
+- iOS capture and inbox (011 onwards) start after this ticket is done.

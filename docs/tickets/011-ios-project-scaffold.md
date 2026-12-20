@@ -1,13 +1,13 @@
-# 009: iOS project scaffold
+# 011: iOS project scaffold
 
 - **Phase:** 1, Foundations
 - **Status:** todo
-- **Depends on:** 003
-- **Spec:** §12.1
+- **Depends on:** 009
+- **Spec:** §12.2
 
 ## Goal
 
-An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features.
+An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features. Starts after the web capture and inbox (009).
 
 ## Scope
 
@@ -19,7 +19,7 @@ An iOS project with all targets, a shared local database, a generated API client
 
 ## Out of scope
 
-Sync engine (010), capture UI (011 onwards).
+Sync engine (012), capture UI (013 onwards).
 
 ## Acceptance criteria
 

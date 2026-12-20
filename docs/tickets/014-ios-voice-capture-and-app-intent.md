@@ -1,9 +1,9 @@
-# 012: iOS voice capture and App Intent
+# 014: iOS voice capture and App Intent
 
 - **Phase:** 1, Foundations
 - **Status:** todo
-- **Depends on:** 011
-- **Spec:** §9.3, §12.1
+- **Depends on:** 013
+- **Spec:** §9.3, §12.2
 
 ## Goal
 

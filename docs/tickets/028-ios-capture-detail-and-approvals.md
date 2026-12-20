@@ -1,9 +1,9 @@
-# 027: iOS capture detail and approvals
+# 028: iOS capture detail and approvals
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
-- **Depends on:** 011, 021
-- **Spec:** §12.1 (Inbox, Approvals), §8.4.1 (display)
+- **Depends on:** 013, 021, 027
+- **Spec:** §12.2 (Inbox, Approvals), §8.4.1 (display)
 
 ## Goal
 
@@ -18,7 +18,7 @@ The user can see what Donna planned for each capture and approve or reject its a
 
 ## Out of scope
 
-Blocking-mode styling and approval-rule settings (033). Clarifications (030).
+Blocking-mode styling and approval-rule settings (034). Clarifications (031).
 
 ## Acceptance criteria
 

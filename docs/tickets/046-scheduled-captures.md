@@ -19,7 +19,7 @@ Donna can schedule a follow-up capture for itself that, when it fires, is triage
 
 ## Out of scope
 
-Email reply tracking (051). iOS (047). Web (048).
+Email reply tracking (051). Web (047), then iOS (048).
 
 ## Acceptance criteria
 

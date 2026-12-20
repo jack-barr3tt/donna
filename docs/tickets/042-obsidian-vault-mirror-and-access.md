@@ -2,7 +2,7 @@
 
 - **Phase:** 4, Notes, images and lookups
 - **Status:** todo
-- **Depends on:** 008, 018
+- **Depends on:** 010, 018
 - **Spec:** §8.5.3, §2.3 (`integrations.obsidian`), §3.1
 
 ## Goal

@@ -1,9 +1,9 @@
-# 030: iOS clarifications
+# 031: iOS clarifications
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 027, 029
-- **Spec:** §8.10, §12.1 (Clarifications)
+- **Depends on:** 028, 029, 030
+- **Spec:** §8.10, §12.2 (Clarifications)
 
 ## Goal
 

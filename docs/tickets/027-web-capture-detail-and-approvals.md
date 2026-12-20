@@ -1,9 +1,9 @@
-# 028: Web capture detail and approvals
+# 027: Web capture detail and approvals
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
-- **Depends on:** 015, 021
-- **Spec:** §12.2, §8.4.1 (display)
+- **Depends on:** 009, 021
+- **Spec:** §12.1, §8.4.1 (display)
 
 ## Goal
 
@@ -18,7 +18,7 @@ See what Donna planned for each capture and approve or reject its actions in the
 
 ## Out of scope
 
-    20|Blocking-mode styling and approval-rule settings (034). Clarifications (031).
+    20|Blocking-mode styling and approval-rule settings (033). Clarifications (030).
 
 ## Acceptance criteria
 

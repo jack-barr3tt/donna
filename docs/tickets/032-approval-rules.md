@@ -21,7 +21,7 @@ Per-action-type `auto`, `manual` and `blocking` modes, trust demotion, and re-tr
 
 ## Out of scope
 
-iOS settings UI (033). Web settings UI (034).
+Web settings UI (033), then iOS settings UI (034).
 
 ## Acceptance criteria
 

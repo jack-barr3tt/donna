@@ -1,6 +1,6 @@
 # Donna: specification
 
-Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. Capture on the phone is instant and works offline. A web app covers the same inbox, approvals, clarifications and settings from a browser. A self-hosted AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient.
+Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. An iOS app follows, with instant offline capture on the phone. A self-hosted AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient.
 
 Status: draft, 2026-12-20. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
 
@@ -8,9 +8,9 @@ Status: draft, 2026-12-20. Implementation is tracked in [`docs/tickets/`](ticket
 
 Goals:
 
-- Capture in under three seconds, with or without signal (text, voice, photo, share sheet, Action Button, Siri). A web app offers capture and the same review screens when a browser is more convenient.
+- Capture from the web app (text and images) and, once the iOS app exists, in under three seconds with or without signal (text, voice, photo, share sheet, Action Button, Siri).
 - Triage happens asynchronously. Nothing at capture time asks the user to decide anything.
-- Clarifications are queued, answerable offline and at any time, and resume triage when answered. They can take several rounds.
+- Clarifications are queued, answerable at any time, and resume triage when answered. They can take several rounds. On iOS they are also answerable offline.
 - Donna acts through existing tools (Vikunja for tasks, Google Calendar for events, Obsidian for notes) rather than replacing them.
 - Donna can schedule its own follow-ups ("check in two days whether this email got a reply").
 - New integrations (inbound, outbound or both) can be added without changing the triage core.
@@ -27,7 +27,7 @@ Non-goals:
 
 | Area | Decision | Reason |
 | --- | --- | --- |
-| Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the iOS and web clients; simple single-binary deploy. Fiber v2 is deprecated. |
+| Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the web and iOS clients; simple single-binary deploy. Fiber v2 is deprecated. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
 | Database | PostgreSQL on the VPS host with pgvector, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
@@ -42,8 +42,8 @@ Non-goals:
 | Embeddings | EmbeddingGemma 300M on the home server's CPU | See 9.2 |
 | Prompts | One template file per prompt, Go `text/template`, embedded in the binary, versioned by content hash | See 8.12 |
 | Tracing | OpenTelemetry spans from the Go service; a trace UI (MLflow or Phoenix) is optional | See 8.12 |
-| iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Background uploads, App Intents and share extension are needed for offline-first capture |
-| Web client | TypeScript, Vite and React; API client generated from `backend/openapi.yaml`; served by the Go binary in production | Desktop and other browsers need the same inbox, approvals and settings. The web app is online-first; iOS stays the offline client |
+| Web client | TypeScript, Vite and React; API client generated from `backend/openapi.yaml`; served by the Go binary in production | Built first. Desktop and other browsers get capture, inbox, approvals and settings. The web app is online-first |
+| iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Built after the matching web screens. Background uploads, App Intents and share extension are needed for offline-first capture |
 | Inference | llama.cpp `llama-server` with Bonsai 27B (Q2_0, with its vision projector); final choice by eval | See 9.1 |
 | Inference hardware | A GPU server at home | See 9.5 |
 | Transcription | On device only, Apple SpeechAnalyzer `SpeechTranscriber` | See 9.3 |
@@ -160,6 +160,9 @@ Nothing personal goes into the repository:
 
 ```mermaid
 flowchart LR
+  subgraph Browser["Web app"]
+    WEB[Inbox, capture, clarifications, approvals, action log, memory]
+  end
   subgraph iPhone["iOS app"]
     CAP[Capture surfaces + on-device transcription + EXIF/geocoding]
     LS[(SQLite: records + outbox)]
@@ -167,11 +170,8 @@ flowchart LR
     CAP --> LS
     TRI --> LS
   end
-  subgraph Browser["Web app"]
-    WEB[Inbox, capture, clarifications, approvals, action log, memory]
-  end
-  LS <-->|push ops, pull changes| API
   WEB <-->|HTTP API| API
+  LS <-->|push ops, pull changes| API
   subgraph VPS
     API[donna API] --> PG[(Postgres + pgvector)]
     PG --> W[River workers]
@@ -212,7 +212,7 @@ Home server (a Linux machine with an NVIDIA GPU; 9.5):
 
 Moving inference to another machine only changes `inference.llm.base_url`.
 
-The phone and the web app talk only to the VPS. When the home server is unreachable, triage jobs snooze and resume when it is back.
+The web app and the phone talk only to the VPS. When the home server is unreachable, triage jobs snooze and resume when it is back.
 
 Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
 
@@ -256,8 +256,8 @@ donna/
     schema.sql
     migrations/
   evals/cases/              # cross-integration eval cases (YAML, with image fixtures)
-  ios/                      # project.yml (XcodeGen), app, share extension, widgets, intents, DonnaKit
-  web/                      # TypeScript web app (Vite, React)
+  web/                      # TypeScript web app (Vite, React); first client
+  ios/                      # project.yml (XcodeGen), app, share extension, widgets, intents, DonnaKit; after the web app
   deploy/                   # VPS compose; inference/ for the home server
   scripts/
   docs/
@@ -641,7 +641,7 @@ Every context block and lookup result carries the trust level of where it came f
 
 #### 8.4.1 What the core knows
 
-The core (everything outside `integrations/`, plus the iOS app, the web app and the eval format) knows only these concepts: captures, attachments, triage runs, context blocks, lookups, actions, external refs, clarifications, memories, scheduled captures, documents and the date table. There is no notion of a task, event, note, email or message in core code, core tables, the apps or the eval case format. Those exist only inside the integrations that provide them. So a new kind of integration (messaging, email, smart home, something not thought of yet) needs no core change, and removing one leaves nothing behind but its history.
+The core (everything outside `integrations/`, plus the web app, the iOS app and the eval format) knows only these concepts: captures, attachments, triage runs, context blocks, lookups, actions, external refs, clarifications, memories, scheduled captures, documents and the date table. There is no notion of a task, event, note, email or message in core code, core tables, the apps or the eval case format. Those exist only inside the integrations that provide them. So a new kind of integration (messaging, email, smart home, something not thought of yet) needs no core change, and removing one leaves nothing behind but its history.
 
 How the generic parts work:
 
@@ -938,7 +938,19 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 
 ## 12. Clients
 
-### 12.1 iOS app
+The web app is built first. Each iOS screen starts only after the matching web screen is done, so the browser is a usable client before the phone app exists. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
+
+### 12.1 Web app
+
+The first client: capture and review from a browser. It is online-first: every read and write goes to the HTTP API. There is no local replica and no outbox. Offline capture is an iOS feature, added later.
+
+Auth is a device API key created with `donna apikey create --name web`, stored in the browser. No per-integration code: actions, lookups and context come from `display` fields.
+
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, API key, approval rules, integration status). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+
+In development, Vite serves the app and proxies API calls to the local backend. In production, the Go binary serves the built static files.
+
+### 12.2 iOS app
 
 Targets: app, share extension, widget extension, App Intents (in the app target). Minimum iOS 26 (for SpeechAnalyzer). Shared App Group container for the database and outbox.
 
@@ -972,16 +984,6 @@ Badge: the app icon badge shows open clarification rounds plus proposed actions 
 
 Widgets: count of open clarifications and approvals; tap opens the relevant screen.
 
-### 12.2 Web app
-
-A browser client for the same review work as the iOS app, plus capture from a desktop. It is online-first: every read and write goes to the HTTP API. There is no local replica and no outbox. Offline capture stays an iOS feature.
-
-Auth is a device API key created with `donna apikey create --name web`, stored in the browser. The same generic rendering rule applies: no per-integration code; actions, lookups and context come from `display` fields.
-
-Screens match §12.1 where they make sense in a browser: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, API key, approval rules, integration status). Voice capture, App Intents, widgets and badge pushes stay on iOS.
-
-In development, Vite serves the app and proxies API calls to the local backend. In production, the Go binary serves the built static files.
-
 ## 13. Later phases
 
 ### 13.1 E-ink dashboard (phase 6)
@@ -1002,10 +1004,10 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 
 | Phase | Scope | Done when |
 | --- | --- | --- |
-| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; Vikunja + mDone running; API with sync, attachments and captures; iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox, inbox list; web scaffold, capture and inbox | A capture made in flight mode appears on the server after landing, without opening the app. The same capture is visible in the web inbox |
-| 2. Triage v1 | Inference on the home GPU server; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B); context, plan, validation; everything `manual`; iOS and web approvals screens | Eval pass^4 at least 80% on unambiguous cases; real captures produce approvable plans |
-| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings and hybrid retrieval; approval rules including `blocking`; action log and undo; badge pushes; widgets; attachment retention job; matching web screens | The weekend-visit example resolves via one offline answer; a misread capture is corrected with free text; undo works for every action type |
-| 4. Notes, images and lookups | Obsidian integration (LiveSync CLI mirror, index, note actions); lookup passes; SearXNG; vision input; scheduled captures; iOS and web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
+| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; Vikunja + mDone running; API with sync, attachments and captures; web scaffold, capture and inbox; then iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox and inbox list | A capture made in the web app appears in the web inbox. After the iOS tickets, a capture made in flight mode appears on the server after landing, without opening the app |
+| 2. Triage v1 | Inference on the home GPU server; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B); context, plan, validation; everything `manual`; web approvals, then iOS approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app |
+| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings and hybrid retrieval; approval rules including `blocking`; action log and undo; attachment retention job; web clarifications, action log and memory, then the matching iOS screens, badge pushes and widgets | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type. After the iOS tickets, the same answer can be given offline |
+| 4. Notes, images and lookups | Obsidian integration (LiveSync CLI mirror, index, note actions); lookup passes; SearXNG; vision input; scheduled captures; web follow-ups, then iOS follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
 | 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
 | 7. Integrations | Authoring guide, MCP adapter and others | Per integration |

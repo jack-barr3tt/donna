@@ -1,9 +1,9 @@
-# 031: Web clarifications
+# 030: Web clarifications
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 028, 029
-- **Spec:** §8.10, §12.2
+- **Depends on:** 027, 029
+- **Spec:** §8.10, §12.1
 
 ## Goal
 
@@ -17,7 +17,7 @@ Answer Donna's questions in the browser, with free text always available.
 
 ## Out of scope
 
-    20|iOS clarifications (030).
+    20|iOS clarifications (031), which start after this ticket.
 
 ## Acceptance criteria
 

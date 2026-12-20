@@ -1,9 +1,9 @@
-# 034: Web action log, undo and approval settings
+# 033: Web action log, undo and approval settings
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 028, 032
-- **Spec:** §12.2
+- **Depends on:** 027, 032
+- **Spec:** §12.1
 
 ## Goal
 
@@ -17,7 +17,7 @@ See everything Donna did and undo it; manage approval rules from the browser.
 
 ## Out of scope
 
-    20|Memory screen (038).
+    20|Memory screen (037).
 
 ## Acceptance criteria
 

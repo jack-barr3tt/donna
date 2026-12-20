@@ -19,7 +19,7 @@ Image captures are triaged with the images visible to the model, plus their loca
 
 ## Out of scope
 
-Capturing photos (013). Writing images into notes (043).
+Capturing photos (015). Writing images into notes (043).
 
 ## Acceptance criteria
 
@@ -29,4 +29,4 @@ Capturing photos (013). Writing images into notes (043).
 
 ## Notes
 
-- HEIC decoding in Go may need cgo (libheif); if that complicates the build, convert on the device before upload and update spec §8.8 and ticket 013.
+- HEIC decoding in Go may need cgo (libheif); if that complicates the build, convert on the device before upload and update spec §8.8 and ticket 015.

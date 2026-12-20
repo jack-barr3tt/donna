@@ -1,4 +1,4 @@
-# 008: VPS deployment and Vikunja
+# 010: VPS deployment and Vikunja
 
 - **Phase:** 1, Foundations
 - **Status:** todo
@@ -11,7 +11,7 @@ Donna and Vikunja running on the VPS, deployed by the release workflow, reachabl
 
 ## Scope
 
-- `deploy/Dockerfile`: multi-stage build of the Go binary, goose binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running). Once `web/` exists (014), the image also builds and serves the web app; if 014 is not done yet, leave a note on 014 to update the image.
+- `deploy/Dockerfile`: multi-stage build of the Go binary, goose binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running). Once `web/` exists (008), the image also builds and serves the web app; if 008 is not done yet, leave a note on 008 to update the image.
 - `deploy/docker-compose.yml`: `donna` (host networking, `config.yaml` and `backend/.env` mounted read-only, attachment storage volume), `vikunja` (official image, its own Postgres database on the host, file storage volume). Leave a commented placeholder for the `livesync-cli` service added in 042.
 - `scripts/ci-deploy.sh` and `scripts/deploy.sh` completing the tag pipeline from 007: pull `ghcr.io/<owner>/donna:<version>` on the host over SSH and restart. Host, user, path and domains come from Woodpecker secrets or the host's own files; the compose file and runbook in the repository use placeholders only (spec §2.4).
 - `deploy/README.md` runbook: host prerequisites (Postgres with pgvector, Tailscale, reverse proxy with TLS for `donna` and Vikunja), creating the `donna` database and role, first deploy, creating a device API key, creating a dedicated Vikunja user and API token for Donna, setting up mDone on the iPhone against Vikunja, and opening the web app.
@@ -25,7 +25,7 @@ Home server services (017, 044). Obsidian mirror (042).
 
 - [ ] `docker compose build` succeeds locally and the container starts against a local Postgres, applying migrations.
 - [ ] Runbook steps are complete enough to deploy from scratch; anything that needs the user (DNS, secrets, host access) is listed as a manual step.
-- [ ] The user has confirmed (or the ticket records as pending) that the phase 1 exit test works: a capture made in flight mode appears on the server after landing. If pending, note it here and in the README.
+- [ ] The user has confirmed (or the ticket records as pending) that the phase 1 exit test works: a capture made in the web app appears in the web inbox. If 009 is not done yet, record that as pending. The iOS flight-mode test is a later milestone on 013.
 
 ## Notes
 

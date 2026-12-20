@@ -1,9 +1,9 @@
-# 047: iOS follow-ups
+# 048: iOS follow-ups
 
 - **Phase:** 4, Notes, images and lookups
 - **Status:** todo
-- **Depends on:** 011, 046
-- **Spec:** §12.1 (Follow-ups)
+- **Depends on:** 013, 046, 047
+- **Spec:** §12.2 (Follow-ups)
 
 ## Goal
 
