@@ -162,6 +162,8 @@ Nothing personal goes into the repository:
 - Eval cases built from the user's real brain dumps live in a private directory outside the repository, set with `DONNA_EVALS_PRIVATE_DIR`; the eval runner (10) reads both. Public cases are synthetic.
 - Examples in docs, tests and fixtures use invented people, places and data.
 - Woodpecker never exposes secrets to pull request pipelines from forks, and fork pipelines need maintainer approval. Only tag pipelines on the main repository can publish images or deploy.
+- Check pipelines run lint, generate, test and migrations in one Go step, with the module and build caches mounted from the agent.
+- Check pipelines run lint, generate, test and migrations in one Go step, with the module and build caches mounted from the agent.
 
 ## 3. Architecture
 

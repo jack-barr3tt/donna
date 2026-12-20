@@ -21,39 +21,13 @@ services:
       POSTGRES_DB: donna
 
 steps:
-  - name: lint
-    image: golang:1.27.4
-    commands:
-      - cd backend
-      - go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
-
-  - name: generate
-    image: golang:1.27.4
-    commands:
-      - apt-get update && apt-get install -y --no-install-recommends git
-      - bash scripts/check-generate.sh
-
-  - name: test
+  - name: backend
     image: golang:1.27.4
     environment:
       TEST_DATABASE_URL: postgres://donna:donna@postgres:5432/donna?sslmode=disable
-    commands:
-      - apt-get update && apt-get install -y --no-install-recommends postgresql-client
-      - |
-        for i in $(seq 1 60); do
-          if pg_isready -h postgres -U donna -d donna; then
-            break
-          fi
-          sleep 1
-        done
-        pg_isready -h postgres -U donna -d donna
-      - cd backend
-      - go test -p 1 ./...
-
-  - name: migrations
-    image: golang:1.27.4
-    environment:
-      TEST_DATABASE_URL: postgres://donna:donna@postgres:5432/donna?sslmode=disable
+    volumes:
+      - /var/cache/woodpecker/donna/go-mod:/go/pkg/mod
+      - /var/cache/woodpecker/donna/go-build:/root/.cache/go-build
     commands:
       - apt-get update && apt-get install -y --no-install-recommends git nodejs postgresql-client
       - |
@@ -64,6 +38,13 @@ steps:
           sleep 1
         done
         pg_isready -h postgres -U donna -d donna
+      - cd backend
+      - go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
+      - cd ..
+      - bash scripts/check-generate.sh
+      - cd backend
+      - go test -p 1 ./...
+      - cd ..
       - node scripts/check-migrations.mjs
 
   - name: scripts
