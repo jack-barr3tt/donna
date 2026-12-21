@@ -12,13 +12,13 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 ## Scope
 
 - Capture form: text, optional images, `captured_tz` from the browser. Creates the capture through `POST /captures` (or the sync op once that is the documented path) and uploads attachments with `PUT /attachments/{id}`.
-- Inbox: list captures from `GET /sync/pull` (or a dedicated list if pull is the wrong fit; prefer pull so later clients stay on the same records). Group by status. Show image thumbnails. Open a detail placeholder with body, status and status reason (expanded in 027).
+- Inbox: list captures from `GET /sync/pull` (or a dedicated list if pull is the wrong fit; prefer pull so later clients stay on the same records). Group by status. Show image thumbnails. Open a detail placeholder with body, status and status reason (expanded in 023).
 - Dismiss and requeue with a note, using `capture.dismiss` and `capture.requeue`.
 - Refresh the inbox after writes and on an interval or window focus. No offline outbox.
 
 ## Out of scope
 
-    20|Voice capture. Approvals (027). Clarifications (030).
+    20|Voice capture. Approvals (023). Clarifications (025).
 
 ## Acceptance criteria
 
@@ -29,7 +29,7 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 ## Notes
 
 - Ticket 005 exposes `GET /sync/pull` with typed `capture` records. Ticket 006 adds `attachment` records (metadata, including `uploaded_at` and `purged_at`) and `PUT`/`GET /attachments/{id}`. Bytes live in RustFS; the web app still talks only to Donna. Prefer pull for the inbox so later clients stay on the same records.
-- iOS capture and inbox (011 onwards) start after this ticket is done.
+- iOS capture and inbox (039 onwards) start only after the web client is complete.
 - Ticket 008 serves the web app from the Go process. Non-API `GET`/`HEAD` paths are public client routes. The generated client is `web/src/api/generated.ts` (`npm run generate` in `web/`). Use the Orval query and mutation hooks.
 - Replace the Inbox placeholder from ticket 008. Add or change screens in `web/src/router.tsx`. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.
 - Capture uses `POST /captures` with a client-generated ID, then `PUT /attachments/{id}`. The generated `putAttachment` client omits `X-Capture-Id` and hard-codes `Content-Type: application/octet-stream`, so the form passes the real type and capture ID in the request options. The stored `content_type` must match that header.

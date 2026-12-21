@@ -1,6 +1,6 @@
 # Donna: agent instructions
 
-Donna turns brain dumps (text, voice and photos) into tasks, calendar events, notes and other actions, using a self-hosted LLM that triages each capture, asks clarifying questions when unsure, and acts within per-action approval rules. The web app is the first client; the iOS app follows and is offline first. The full design is in [`docs/spec.md`](docs/spec.md); read the sections a ticket cites before starting it.
+Donna turns brain dumps (text, voice and photos) into tasks, calendar events, notes and other actions, using a self-hosted LLM or the user's OpenAI key to triage each capture, ask clarifying questions when unsure, and act within per-action approval rules. Chat and embeddings can each use a self-hosted model or OpenAI. The web app is built first and finished before any iOS work; the iOS app is offline first. The full design is in [`docs/spec.md`](docs/spec.md); read the sections a ticket cites before starting it.
 
 ## Working on tickets
 
@@ -29,7 +29,7 @@ Don't work around a blocker silently or implement something the spec contradicts
 
 ## Repository layout
 
-See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose migrations), `web/` (TypeScript, first client), `ios/` (Swift, after the matching web screens), `deploy/`, `scripts/`, `evals/`, `docs/`. Ticket 004 adds `DEV.md` with local run instructions.
+See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose migrations), `web/` (TypeScript, first client), `ios/` (Swift, after the web app is complete), `deploy/`, `scripts/`, `evals/`, `docs/`. Ticket 004 adds `DEV.md` with local run instructions.
 
 ## Backend conventions
 
