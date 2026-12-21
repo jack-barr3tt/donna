@@ -37,6 +37,7 @@ Dockerfile and deploy target details (010).
 - Woodpecker 3.21 has `pull_request_metadata`. `CI_COMMIT_PULL_REQUEST_LABELS` is a comma-separated list. Enable that repository hook so label changes rerun `.woodpecker/labels.yaml`.
 - Check pipelines use a `pgvector/pgvector:pg17` service and `TEST_DATABASE_URL`. They run on pull requests, so they use a Woodpecker service container for Postgres. Local `go test ./...` still uses testcontainers.
 - Lint, generate, test and migrations run in one `backend` step so they share a Go cache. The step mounts `/var/cache/woodpecker/donna/go-mod` and `/var/cache/woodpecker/donna/go-build` on the agent.
+- `release-changes` runs `npm ci --prefix scripts` before `scripts/release-publish.mjs`, matching `github-release`. The tag step writes `.release/publish` directly so a script failure fails the pipeline. `v0.0.2` skipped the image because that script crashed on a missing `octokit` install and the pipe to `tee` hid the exit code.
 - Image publish mounts the agent Docker socket, matching the other Woodpecker release pipelines on this instance. That needs trusted volumes. Keep fork approval required.
 - Release scripts, secret names (`registry_user`, `registry_token`, `github_token`) and `tagbump` follow the same pattern as the existing Woodpecker release setup used for other repositories on this instance. GitHub API calls use Octokit.
 - Image publish skips until ticket 010 adds `deploy/Dockerfile`. Deploy skips until 010 adds `scripts/ci-deploy.sh`.

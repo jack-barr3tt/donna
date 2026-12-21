@@ -14,8 +14,10 @@ steps:
     commands:
       - apk add --no-cache git
       - git fetch --tags --unshallow origin || git fetch --tags origin
+      - npm ci --prefix scripts
       - mkdir -p .release
-      - node scripts/release-publish.mjs | tee .release/publish
+      - node scripts/release-publish.mjs > .release/publish
+      - cat .release/publish
 
   - name: publish-image
     image: docker:27-cli
