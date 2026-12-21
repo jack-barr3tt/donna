@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/api"
 	"github.com/jack-barr3tt/donna/backend/auth"
@@ -22,17 +24,13 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	ctx := context.Background()
 	store := auth.NewStore(pool)
 	_, key, err := store.Create(ctx, "phone")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, capSvc)
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	capSvc.SetJobs(client)
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
@@ -44,9 +42,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, nil))
 
 	unauth := request(t, app, http.MethodPost, "/sync/push", "", map[string]any{"ops": []any{}})
-	if unauth.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("unauth push = %d", unauth.StatusCode)
-	}
+	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 
 	id := uuid.New()
 	opID := uuid.New()
@@ -65,16 +61,11 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 		}},
 	}
 	first := request(t, app, http.MethodPost, "/sync/push", "Bearer "+key, body)
-	if first.StatusCode != http.StatusOK {
-		t.Fatalf("push = %d %s", first.StatusCode, first.Body)
-	}
+	assert.Equal(t, http.StatusOK, first.StatusCode, first.Body)
 	var push api.SyncPushResponse
-	if err := json.Unmarshal([]byte(first.Body), &push); err != nil {
-		t.Fatal(err)
-	}
-	if len(push.Results) != 1 || push.Results[0].Status != api.SyncOpResultStatusApplied {
-		t.Fatalf("push results = %+v", push.Results)
-	}
+	require.NoError(t, json.Unmarshal([]byte(first.Body), &push))
+	require.Len(t, push.Results, 1)
+	assert.Equal(t, api.SyncOpResultStatusApplied, push.Results[0].Status)
 
 	tooBig := request(t, app, http.MethodPost, "/sync/push", "Bearer "+key, map[string]any{
 		"ops": []map[string]any{
@@ -83,26 +74,15 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 			{"op_id": uuid.NewString(), "type": "capture.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
 		},
 	})
-	if tooBig.StatusCode != http.StatusBadRequest {
-		t.Fatalf("batch limit = %d %s", tooBig.StatusCode, tooBig.Body)
-	}
+	assert.Equal(t, http.StatusBadRequest, tooBig.StatusCode, tooBig.Body)
 
 	pull := request(t, app, http.MethodGet, "/sync/pull?since=0&limit=10", "Bearer "+key, nil)
-	if pull.StatusCode != http.StatusOK {
-		t.Fatalf("pull = %d %s", pull.StatusCode, pull.Body)
-	}
+	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
 	var page api.SyncPullResponse
-	if err := json.Unmarshal([]byte(pull.Body), &page); err != nil {
-		t.Fatal(err)
-	}
-	if len(page.Records) == 0 {
-		t.Fatal("expected a capture record")
-	}
+	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
+	require.NotEmpty(t, page.Records)
 	rec, err := page.Records[0].AsCaptureSyncRecord()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rec.Type != api.CaptureSyncRecordTypeCapture || uuid.UUID(rec.Id) != id {
-		t.Fatalf("record = %+v", rec)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, api.CaptureSyncRecordTypeCapture, rec.Type)
+	assert.Equal(t, id, uuid.UUID(rec.Id))
 }

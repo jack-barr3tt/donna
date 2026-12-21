@@ -10,11 +10,13 @@ import (
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
 
-type dbPinger interface {
+// Pinger is the database ping used by GET /health.
+type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-type availability interface {
+// Availability is a chat or embedding probe used by GET /health.
+type Availability interface {
 	Probe(ctx context.Context) error
 }
 
@@ -30,9 +32,9 @@ type Server struct {
 	devices     deviceStore
 	sync        *syncsvc.Service
 	attachments *attachments.Service
-	db          dbPinger
-	inference   availability
-	embedding   availability
+	db          Pinger
+	inference   Availability
+	embedding   Availability
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -41,12 +43,12 @@ func NewServer(svc *captures.Service, devices deviceStore, syncSvc *syncsvc.Serv
 }
 
 // SetDatabase sets the pool used by GET /health to report database reachability.
-func (s *Server) SetDatabase(db dbPinger) {
+func (s *Server) SetDatabase(db Pinger) {
 	s.db = db
 }
 
 // SetInference sets the chat and embedding probes used by GET /health.
-func (s *Server) SetInference(chat, embedding availability) {
+func (s *Server) SetInference(chat, embedding Availability) {
 	s.inference = chat
 	s.embedding = embedding
 }

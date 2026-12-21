@@ -2,12 +2,13 @@ package captures_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
@@ -40,27 +41,18 @@ func TestTransitions(t *testing.T) {
 				id := insertCapture(t, pool, from)
 				err := svc.Transition(ctx, id, to, nil)
 				if allowed[to] {
-					if err != nil {
-						t.Fatalf("legal transition failed: %v", err)
-					}
+					require.NoError(t, err)
 					got, err := svc.Get(ctx, id)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if got.Status != to {
-						t.Fatalf("status = %s, want %s", got.Status, to)
-					}
-					if to.Final() && got.ResolvedAt == nil {
-						t.Fatal("resolved_at not set on final state")
-					}
-					if !to.Final() && got.ResolvedAt != nil {
-						t.Fatal("resolved_at set on non-final state")
+					require.NoError(t, err)
+					assert.Equal(t, to, got.Status)
+					if to.Final() {
+						assert.NotNil(t, got.ResolvedAt)
+					} else {
+						assert.Nil(t, got.ResolvedAt)
 					}
 					return
 				}
-				if !errors.Is(err, captures.ErrIllegalTransition) {
-					t.Fatalf("illegal transition error = %v", err)
-				}
+				require.ErrorIs(t, err, captures.ErrIllegalTransition)
 			})
 		}
 	}
@@ -77,50 +69,30 @@ func TestDismissAndRequeue(t *testing.T) {
 			id := insertCapture(t, pool, from)
 			err := svc.Dismiss(ctx, id)
 			if from.Final() {
-				if !errors.Is(err, captures.ErrIllegalTransition) {
-					t.Fatalf("dismiss final error = %v", err)
-				}
+				require.ErrorIs(t, err, captures.ErrIllegalTransition)
 				return
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			got, err := svc.Get(ctx, id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got.Status != captures.StatusDismissed {
-				t.Fatalf("status = %s", got.Status)
-			}
-			if got.ResolvedAt == nil {
-				t.Fatal("resolved_at not set")
-			}
+			require.NoError(t, err)
+			assert.Equal(t, captures.StatusDismissed, got.Status)
+			assert.NotNil(t, got.ResolvedAt)
 		})
 
 		t.Run("requeue_"+string(from), func(t *testing.T) {
 			id := insertCapture(t, pool, from)
 			if from.Final() {
-				if _, err := pool.Exec(ctx, `UPDATE captures SET resolved_at = now() WHERE id = $1`, id); err != nil {
-					t.Fatal(err)
-				}
+				_, err := pool.Exec(ctx, `UPDATE captures SET resolved_at = now() WHERE id = $1`, id)
+				require.NoError(t, err)
 			}
-			if err := svc.Requeue(ctx, id, "try again"); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, svc.Requeue(ctx, id, "try again"))
 			got, err := svc.Get(ctx, id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got.Status != captures.StatusQueued {
-				t.Fatalf("status = %s, want queued", got.Status)
-			}
-			if got.ResolvedAt != nil {
-				t.Fatal("resolved_at not cleared on requeue")
-			}
+			require.NoError(t, err)
+			assert.Equal(t, captures.StatusQueued, got.Status)
+			assert.Nil(t, got.ResolvedAt)
 			notes, _ := got.Metadata["notes"].([]any)
-			if len(notes) != 1 || notes[0] != "try again" {
-				t.Fatalf("notes = %#v", got.Metadata["notes"])
-			}
+			require.Len(t, notes, 1)
+			assert.Equal(t, "try again", notes[0])
 		})
 	}
 }
@@ -133,8 +105,6 @@ func insertCapture(t *testing.T, pool *pgxpool.Pool, status captures.Status) uui
 			id, source, body, captured_at, captured_tz, trust, status
 		) VALUES ($1, 'text', 'note', $2, 'Europe/London', 'trusted', $3)
 	`, id, time.Now(), status)
-	if err != nil {
-		t.Fatalf("insert capture: %v", err)
-	}
+	require.NoError(t, err)
 	return id
 }

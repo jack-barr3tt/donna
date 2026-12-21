@@ -35,7 +35,7 @@ func (s *Server) GetHealth(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(health)
 }
 
-func probeStatus(c fiber.Ctx, p availability) string {
+func probeStatus(c fiber.Ctx, p Availability) string {
 	if p == nil {
 		return "ok"
 	}

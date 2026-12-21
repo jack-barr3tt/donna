@@ -1,7 +1,7 @@
 # 012: Go test improvements
 
 - **Phase:** 2, Triage v1
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 011
 - **Spec:** none; conventions live in `AGENTS.md`
 
@@ -29,14 +29,18 @@ Web tests, iOS tests, evals, and any coverage standard or merge gate. New produc
 
 ## Acceptance criteria
 
-- [ ] `AGENTS.md` states the `<package>_test`, testify, and fake/mock conventions above.
-- [ ] Existing Go tests use testify `assert`/`require`, and same-package tests remain only where Notes justify them.
-- [ ] Hand-rolled test stubs are replaced with dedicated fakes or generated/library mocks, except where Notes justify keeping one.
-- [ ] `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...` passes.
-- [ ] Notes record current coverage, thin spots, and whether to monitor coverage in CI later. No coverage gate is added.
+- [x] `AGENTS.md` states the `<package>_test`, testify, and fake/mock conventions above.
+- [x] Existing Go tests use testify `assert`/`require`, and same-package tests remain only where Notes justify them.
+- [x] Hand-rolled test stubs are replaced with dedicated fakes or generated/library mocks, except where Notes justify keeping one.
+- [x] `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...` passes.
+- [x] Notes record current coverage, thin spots, and whether to monitor coverage in CI later. No coverage gate is added.
 
 ## Notes
 
-- Current same-package tests: `inference`, `config`, `api` (`health_test.go`, `paths_test.go`), `attachments` (`s3_test.go`), `webui`. Other packages already use `<package>_test`.
-- `inference.FakeChat` and `inference.FakeEmbedding` are the dedicated fakes later tickets should keep using.
-- `github.com/stretchr/testify` is already an indirect dependency. `api/health_test.go` uses a hand-rolled `stubPinger` / `stubProbe`.
+- Remaining same-package test: `backend/attachments/s3_test.go`. It covers unexported `seekableBody`, which the AWS SDK needs because `PutObject` rewinds the body. Exercising that helper through `S3Store.Put` would require a live S3-compatible server, which tests must not call.
+- Mocking library: mockery v3 (`github.com/vektra/mockery/v3`, BSD-3-Clause), pinned as a Go tool. Config is `backend/.mockery.yml`. `go generate ./...` regenerates mocks. `scripts/check-generate.sh` now fails if `backend/api/mocks` drifts. Add a new interface to `.mockery.yml` when a later ticket needs a mock and no dedicated fake exists.
+- `api.Pinger` and `api.Availability` are exported so health tests and mockery can use them. Health tests use the generated `mocks.Pinger`, plus `inference.FakeChat` and `inference.FakeEmbedding`. Keep using `inference.FakeChat`, `inference.FakeEmbedding` and `attachments.MemoryStore`.
+- `testifylint` is enabled. HTTP test handlers still use `t.Errorf`, because `require` must not run on the handler goroutine.
+- Coverage from `go test -coverprofile` on 21 Dec 2026: 51.8% of statements overall, 54.7% excluding `api/gen.go` and mockery output. By package: `config` 73.5%, `inference` 73.0%, `db` 71.7%, `sync` 62.6%, `api` 53.4%, `attachments` 50.7%, `captures` 50.0%, `jobs` 50.0%, `auth` 48.1%, `webui` 46.2%. `main`, `internal/testdb` and `api/mocks` have no tests of their own.
+- Thin spots: `main` and the API-key CLI; `attachments` S3 client (`NewS3Store` and the store methods are 0%, by design while tests use `MemoryStore`); attachment retention worker; capture `List`, `Retry` and transcript helpers; `api.RetryCapture` and `api.RegisterDevice`; `auth.SetAPNsToken`; `webui.FindDist` fallback paths. `inference.FakeChat` shows 0% in the inference package because later packages use it and default coverage is per package under test.
+- CI recommendation: leave CI unchanged for now. After the triage pipeline lands, print non-gating package coverage in the backend step, excluding generated files. Do not add a threshold or publish a merge-gating report.

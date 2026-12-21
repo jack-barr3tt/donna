@@ -6,6 +6,8 @@ linters:
     - ineffassign
     - staticcheck
     - unused
+    - testifylint
   exclusions:
     paths:
       - api/gen.go
+      - api/mocks/

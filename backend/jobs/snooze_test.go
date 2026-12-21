@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
@@ -40,21 +43,15 @@ func (w *unavailableWorker) Work(ctx context.Context, job *jobs.Job[unavailableA
 
 func TestSnoozeIfUnavailable(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	addr := ln.Addr().String()
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, ln.Close())
 	chat, err := inference.NewChat(config.LLM{
 		BaseURL: "http://" + addr + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Second,
 	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	pool := testdb.Open(t)
 	ctx := context.Background()
@@ -63,36 +60,22 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 	jobs.AddWorker(workers, &unavailableWorker{chat: chat, ran: ran})
 
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, client.Start(ctx))
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := client.Stop(stopCtx); err != nil {
-			t.Errorf("stop: %v", err)
-		}
+		assert.NoError(t, client.Stop(stopCtx))
 	})
 
 	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := client.InsertTx(ctx, tx, unavailableArgs{Token: "snooze-me"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, client.InsertTx(ctx, tx, unavailableArgs{Token: "snooze-me"}, nil))
+	require.NoError(t, tx.Commit(ctx))
 
 	select {
 	case err := <-ran:
-		if err == nil {
-			t.Fatal("worker returned nil")
-		}
+		require.Error(t, err)
 	case <-time.After(15 * time.Second):
 		t.Fatal("worker did not run")
 	}
@@ -102,18 +85,13 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 		var state string
 		var attempt int
 		err := pool.QueryRow(ctx, `SELECT state, attempt FROM river.river_job WHERE args->>'token' = 'snooze-me'`).Scan(&state, &attempt)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		if state == "scheduled" {
-			if attempt != 0 {
-				t.Fatalf("attempt = %d, want 0 after snooze", attempt)
-			}
+			assert.Equal(t, 0, attempt)
 			return
 		}
-		if state == "retryable" || state == "discarded" {
-			t.Fatalf("job state = %s, want scheduled (snoozed)", state)
-		}
+		require.NotEqual(t, "retryable", state)
+		require.NotEqual(t, "discarded", state)
 		if time.Now().After(deadline) {
 			t.Fatalf("job state = %s, want scheduled", state)
 		}

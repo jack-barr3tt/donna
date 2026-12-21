@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
@@ -43,48 +45,26 @@ func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
 	}
 
 	first, err := svc.Push(ctx, ops)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(first) != 2 {
-		t.Fatalf("results = %d", len(first))
-	}
-	if first[0].Status != syncsvc.StatusRejected || first[0].Reason != syncsvc.ReasonUnknownReference {
-		t.Fatalf("first = %+v", first[0])
-	}
-	if first[1].Status != syncsvc.StatusApplied {
-		t.Fatalf("second = %+v", first[1])
-	}
+	require.NoError(t, err)
+	require.Len(t, first, 2)
+	assert.Equal(t, syncsvc.StatusRejected, first[0].Status)
+	assert.Equal(t, syncsvc.ReasonUnknownReference, first[0].Reason)
+	assert.Equal(t, syncsvc.StatusApplied, first[1].Status)
 
 	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("captures = %d", n)
-	}
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n))
+	assert.Equal(t, 1, n)
 
 	second, err := svc.Push(ctx, ops)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for i, res := range second {
-		if res.Status != syncsvc.StatusDuplicate {
-			t.Fatalf("retry %d status = %s", i, res.Status)
-		}
-		if res.Original == nil {
-			t.Fatalf("retry %d missing original result", i)
-		}
-		if res.Original.Status != first[i].Status || res.Original.Reason != first[i].Reason {
-			t.Fatalf("retry %d original = %+v, want %+v", i, res.Original, first[i].Result)
-		}
+		assert.Equal(t, syncsvc.StatusDuplicate, res.Status)
+		require.NotNil(t, res.Original)
+		assert.Equal(t, first[i].Status, res.Original.Status)
+		assert.Equal(t, first[i].Reason, res.Original.Reason)
 	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("captures after retry = %d", n)
-	}
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n))
+	assert.Equal(t, 1, n)
 }
 
 func TestPullPaginationIncludesTombstones(t *testing.T) {
@@ -94,52 +74,39 @@ func TestPullPaginationIncludesTombstones(t *testing.T) {
 	ids := make([]uuid.UUID, 3)
 	for i := range ids {
 		ids[i] = uuid.New()
-		if _, _, err := capSvc.Create(ctx, captures.CreateInput{
+		_, _, err := capSvc.Create(ctx, captures.CreateInput{
 			ID:         ids[i],
 			Source:     "text",
 			Body:       "item",
 			CapturedAt: time.Now(),
 			CapturedTZ: "Europe/London",
-		}); err != nil {
-			t.Fatal(err)
-		}
+		})
+		require.NoError(t, err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE captures SET deleted_at = now() WHERE id = $1`, ids[1]); err != nil {
-		t.Fatal(err)
-	}
+	_, err := pool.Exec(ctx, `UPDATE captures SET deleted_at = now() WHERE id = $1`, ids[1])
+	require.NoError(t, err)
 
 	seen := map[uuid.UUID]syncsvc.CaptureRecord{}
 	var since int64
 	for {
 		page, err := svc.Pull(ctx, since, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		for _, raw := range page.Records {
 			rec := raw.(syncsvc.CaptureRecord)
-			if _, dup := seen[rec.ID]; dup {
-				t.Fatalf("duplicate pull of %s", rec.ID)
-			}
+			_, dup := seen[rec.ID]
+			assert.Falsef(t, dup, "%s", rec.ID)
 			seen[rec.ID] = rec
 		}
 		if !page.HasMore {
-			if page.Next < since {
-				t.Fatalf("next %d < since %d", page.Next, since)
-			}
+			assert.GreaterOrEqual(t, page.Next, since)
 			break
 		}
-		if page.Next <= since {
-			t.Fatalf("cursor did not advance: since=%d next=%d", since, page.Next)
-		}
+		require.Greater(t, page.Next, since)
 		since = page.Next
 	}
-	if len(seen) != 3 {
-		t.Fatalf("pulled %d captures, want 3", len(seen))
-	}
+	assert.Len(t, seen, 3)
 	tomb := seen[ids[1]]
-	if tomb.DeletedAt == nil {
-		t.Fatal("tombstone missing deleted_at")
-	}
+	assert.NotNil(t, tomb.DeletedAt)
 }
 
 func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
@@ -147,65 +114,45 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	ctx := context.Background()
 
 	txA, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = txA.Rollback(ctx) }()
 
 	idA := uuid.New()
 	var seqA int64
-	if err := txA.QueryRow(ctx, `
+	require.NoError(t, txA.QueryRow(ctx, `
 		INSERT INTO captures (
 			id, source, body, captured_at, captured_tz, trust, status
 		) VALUES ($1, 'text', 'first writer', $2, 'Europe/London', 'trusted', 'queued')
 		RETURNING seq
-	`, idA, time.Now()).Scan(&seqA); err != nil {
-		t.Fatal(err)
-	}
+	`, idA, time.Now()).Scan(&seqA))
 
 	txB, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	idB := uuid.New()
 	var seqB int64
-	if err := txB.QueryRow(ctx, `
+	require.NoError(t, txB.QueryRow(ctx, `
 		INSERT INTO captures (
 			id, source, body, captured_at, captured_tz, trust, status
 		) VALUES ($1, 'text', 'second writer', $2, 'Europe/London', 'trusted', 'queued')
 		RETURNING seq
-	`, idB, time.Now()).Scan(&seqB); err != nil {
-		t.Fatal(err)
-	}
-	if seqB <= seqA {
-		t.Fatalf("seqB %d, want > seqA %d", seqB, seqA)
-	}
-	if err := txB.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
+	`, idB, time.Now()).Scan(&seqB))
+	assert.Greater(t, seqB, seqA)
+	require.NoError(t, txB.Commit(ctx))
 
 	mid, err := svc.Pull(ctx, 0, 500)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for _, raw := range mid.Records {
 		rec := raw.(syncsvc.CaptureRecord)
-		if rec.ID == idB {
-			t.Fatal("pull returned the later seq while the earlier transaction was still open")
-		}
+		assert.NotEqual(t, idB, rec.ID)
 	}
 
-	if err := txA.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, txA.Commit(ctx))
 
 	seen := map[uuid.UUID]bool{}
 	var since int64
 	for {
 		page, err := svc.Pull(ctx, since, 500)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		for _, raw := range page.Records {
 			rec := raw.(syncsvc.CaptureRecord)
 			seen[rec.ID] = true
@@ -215,9 +162,8 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 		}
 		since = page.Next
 	}
-	if !seen[idA] || !seen[idB] {
-		t.Fatalf("missed a row after out-of-order commit: A=%v B=%v", seen[idA], seen[idB])
-	}
+	assert.True(t, seen[idA])
+	assert.True(t, seen[idB])
 }
 
 func TestCaptureTranscriptDismissRequeue(t *testing.T) {
@@ -225,14 +171,13 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 	ctx := context.Background()
 
 	id := uuid.New()
-	if _, _, err := capSvc.Create(ctx, captures.CreateInput{
+	_, _, err := capSvc.Create(ctx, captures.CreateInput{
 		ID:         id,
 		Source:     "voice",
 		CapturedAt: time.Now(),
 		CapturedTZ: "Europe/London",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
+	require.NoError(t, err)
 
 	results, err := svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
@@ -240,19 +185,12 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String(), "body": "buy oat milk"}),
 	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if results[0].Status != syncsvc.StatusApplied {
-		t.Fatalf("transcript = %+v", results[0])
-	}
+	require.NoError(t, err)
+	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
 	cap, err := capSvc.Get(ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cap.Status != captures.StatusQueued || cap.Body != "buy oat milk" {
-		t.Fatalf("after transcript: %+v", cap)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, captures.StatusQueued, cap.Status)
+	assert.Equal(t, "buy oat milk", cap.Body)
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
@@ -260,12 +198,8 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String()}),
 	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if results[0].Status != syncsvc.StatusApplied {
-		t.Fatalf("dismiss = %+v", results[0])
-	}
+	require.NoError(t, err)
+	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
@@ -273,12 +207,8 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String(), "note": "try again"}),
 	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if results[0].Status != syncsvc.StatusApplied {
-		t.Fatalf("requeue = %+v", results[0])
-	}
+	require.NoError(t, err)
+	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
 }
 
 func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool) {
@@ -288,9 +218,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, capSvc)
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	capSvc.SetJobs(client)
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
@@ -301,8 +229,6 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 func mustJSON(t *testing.T, v any) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return b
 }
