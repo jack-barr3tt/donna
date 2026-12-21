@@ -17,7 +17,7 @@ An initial set of about 30 eval cases from real brain dumps, a tuned triage prom
 
 ## Out of scope
 
-Features from later phases. Local model comparison (Bonsai 27B against Gemma 4 12B) waits for the inference server in 039.
+Features from later phases. Local model comparison (Bonsai 27B against Gemma 4 12B) waits for the inference server in 044.
 
 ## Acceptance criteria
 
@@ -27,4 +27,4 @@ Features from later phases. Local model comparison (Bonsai 27B against Gemma 4 1
 
 ## Notes
 
-- Needs the user's input. OpenAI evals need 013. Local model comparison needs the inference server from 039.
+- Needs the user's input. OpenAI evals need 013. Local model comparison needs the inference server from 044.

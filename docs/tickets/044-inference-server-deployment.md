@@ -1,13 +1,13 @@
-# 039: Inference server deployment
+# 044: Inference server deployment
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 022, 025, 027, 030, 038
+- **Depends on:** 022, 025, 027, 030, 038, 042
 - **Spec:** §3.1, §9.1, §9.2, §9.5, §10
 
 ## Goal
 
-Reproducible configs for serving the triage model and the embedding model on the home GPU server over the tailnet, so that moving to other hardware is only a config change in Donna. Starts after the web client is complete. Until this ticket, chat and embeddings use OpenAI BYOK (011, 013).
+Reproducible configs for serving the triage model and the embedding model on the home GPU server over the tailnet, so that moving to other hardware is only a config change in Donna. Starts after the web client, the authoring guide and email are complete. Until this ticket, chat and embeddings use OpenAI BYOK (011, 013).
 
 ## Scope
 
@@ -19,7 +19,7 @@ Reproducible configs for serving the triage model and the embedding model on the
 
 ## Out of scope
 
-Choosing or installing hardware. Integration services, including SearXNG. iOS work (040 onwards).
+Choosing or installing hardware. Integration services, including SearXNG. iOS work (045 onwards).
 
 ## Acceptance criteria
 

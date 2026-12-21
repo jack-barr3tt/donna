@@ -21,7 +21,7 @@ Structured memories that Donna reads in every run (pinned plus retrieved) and wr
 
 ## Out of scope
 
-Embeddings (029). Web (030). iOS (048) starts after the web client is complete and 039 is done.
+Embeddings (029). Web (030). iOS (053) starts after the web client is complete and 044 is done.
 
 ## Acceptance criteria
 

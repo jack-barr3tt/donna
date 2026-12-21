@@ -1,8 +1,8 @@
-# 043: iOS voice capture and App Intent
+# 048: iOS voice capture and App Intent
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 042
+- **Depends on:** 047
 - **Spec:** §9.3, §12.2
 
 ## Goal

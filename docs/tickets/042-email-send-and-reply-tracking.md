@@ -1,8 +1,8 @@
-# 053: Email sending and reply tracking
+# 042: Email sending and reply tracking
 
-- **Phase:** 5, Email
+- **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 037, 052
+- **Depends on:** 037, 041
 - **Spec:** §8.6 (blocking), §8.9, §13.2
 
 ## Goal

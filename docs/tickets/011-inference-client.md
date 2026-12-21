@@ -22,7 +22,7 @@
 
 ## Out of scope
 
-Prompt construction (015, 016). Server deployment (039). Settings UI and listing OpenAI models (013).
+Prompt construction (015, 016). Server deployment (044). Settings UI and listing OpenAI models (013).
 
 ## Acceptance criteria
 

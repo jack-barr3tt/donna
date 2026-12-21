@@ -1,8 +1,8 @@
-# 051: Email forwarding intake
+# 040: Email forwarding intake
 
-- **Phase:** 5, Email
+- **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 014, 026
+- **Depends on:** 026, 039
 - **Spec:** §13.2, §11
 
 ## Goal
@@ -20,7 +20,7 @@ Mail forwarded to a dedicated address becomes an untrusted capture that can neve
 
 ## Out of scope
 
-Gmail labels (052), sending (053).
+Gmail labels (041), sending (042).
 
 ## Acceptance criteria
 

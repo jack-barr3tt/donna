@@ -17,7 +17,7 @@ Answer Donna's questions in the browser, with free text always available.
 
 ## Out of scope
 
-    20|iOS clarifications (046), which start after the web client is complete and 039 is done.
+    20|iOS clarifications (051), which start after the web client is complete and 044 is done.
 
 ## Acceptance criteria
 

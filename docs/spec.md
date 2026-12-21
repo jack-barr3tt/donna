@@ -1,6 +1,6 @@
 # Donna: specification
 
-Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. The iOS app is built only after that web client is complete and the home GPU server is deployed, and adds instant offline capture on the phone. An AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
+Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. The iOS app is built only after that web client is complete, email is done, and the home GPU server is deployed, and adds instant offline capture on the phone. An AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
 
 Status: draft, 2026-12-21. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
 
@@ -255,7 +255,7 @@ donna/
       gcal/                 # allow-list, OAuth and evals for Calendar MCP
       obsidian/             # native: vault files, index, path rules
       web/
-      email/                # phase 5
+      email/                # before iOS
     inference/              # LLM and embedding clients, availability probe
     jobs/                   # River job definitions and workers
     notifications/          # APNs
@@ -517,7 +517,7 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
 | `GET /integrations` | Registered integrations, whether enabled, and their health (read-only; configured in `config.yaml`) |
 | `GET /integrations/google/start`, `GET /integrations/google/callback` | Google OAuth |
-| Integration routes | Capture sources may register their own routes, e.g. `POST /captures/email` (phase 5) |
+| Integration routes | Capture sources may register their own routes, e.g. `POST /captures/email` |
 | `POST /devices` | Register an APNs token |
 | `GET /dashboard/{device}.png` | E-ink image (phase 6) |
 | `GET /health` | Process status, database reachability, and chat and embedding endpoint status. Later tickets add vault mirror status |
@@ -851,7 +851,7 @@ Why this rather than the alternatives:
 - **`text/template` over Handlebars**: it is in the standard library, supports partials (`{{template}}`) and conditionals, and the Go Handlebars ports are lightly maintained. Templates receive typed Go structs, so a missing field fails in tests rather than at runtime.
 - **Git over the MLflow prompt registry**: prompt changes ship with the code and schema changes they depend on, are reviewed in PRs and gated by the eval suite. A runtime registry would create a second source of truth and a startup dependency on another service.
 
-Tracing: the Go service emits OpenTelemetry spans for each triage run (context gathering, each lookup pass, model calls with token counts and latency, validation, each action), following the OpenTelemetry generative AI semantic conventions. Exporting is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `triage_runs` remains the system of record; a trace UI is for browsing. When one is wanted, a self-hosted MLflow (which accepts OTLP traces) or Arize Phoenix can be pointed at; MLflow is also a reasonable home for eval results (10), logging model, quantisation, sampling parameters and prompt version against the scores. This is optional and not part of phases 1 to 3.
+Tracing: the Go service emits OpenTelemetry spans for each triage run (context gathering, each lookup pass, model calls with token counts and latency, validation, each action), following the OpenTelemetry generative AI semantic conventions. Exporting is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `triage_runs` remains the system of record; a trace UI is for browsing. When one is wanted, a self-hosted MLflow (which accepts OTLP traces) or Arize Phoenix can be pointed at; MLflow is also a reasonable home for eval results (10), logging model, quantisation, sampling parameters and prompt version against the scores. This lands after the web client is complete and before iOS.
 
 ### 8.13 Validation rules
 
@@ -975,7 +975,7 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 
 ## 12. Clients
 
-The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. The home GPU server is deployed after that, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
+The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. After the web client, the authoring guide, email and tracing land, then the home GPU server is deployed, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
 
 ### 12.1 Web app
 
@@ -1029,7 +1029,7 @@ Widgets: count of open clarifications and approvals; tap opens the relevant scre
 
 The server renders a 1-bit or greyscale PNG sized for the panel. Panels come from integrations through `PanelProvider` (for example today's events from the configured calendar, tasks due today from the configured tasks service), plus a core panel with the count of open clarifications and approvals; `config.yaml` lists which panels appear and in what order. MCP-backed integrations fill those panels by calling the same read tools used for context. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
 
-### 13.2 Email and more integrations (phases 5 and 7)
+### 13.2 Email and more integrations
 
 Email: an `email` integration. First a capture source: mail to a dedicated forwarding address arrives through the mail provider's webhook or an IMAP poller and becomes an untrusted capture with source `email`. Then Gmail label-based intake (Gmail API with history ID polling), so only mail the user labels is triaged. Later, `message.send` (default `blocking`) and a `Refresh` that reports replies on a thread, which enables the follow-up example in 8.9.
 
@@ -1047,11 +1047,10 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry and MCP adapter; Vikunja and Google Calendar through their MCP servers; prompt templates; eval runner and 30 cases against the OpenAI model used for early testing; context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client |
 | 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings (self-hosted or OpenAI) and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type |
 | 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
-| Self-hosted inference | After the web client is complete and before iOS: home GPU serving for chat and embeddings; local model comparison (Bonsai 27B against Gemma 4 12B) | Smoke script succeeds over the tailnet; the default local model is recorded with its scores |
-| iOS app | After the web client is complete and self-hosted inference is deployed: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
-| 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
+| Integrations, email and tracing | After the web client is complete and before iOS: integration authoring guide; email forwarding, Gmail labels, sending and reply tracking; OpenTelemetry tracing and MLflow | A new integration can be added from the guide; forwarded mail produces approvable plans, never auto-executed; a triage run appears as one trace |
+| Self-hosted inference | After the web client, email and the authoring guide are complete, and before iOS: home GPU serving for chat and embeddings; local model comparison (Bonsai 27B against Gemma 4 12B) | Smoke script succeeds over the tailnet; the default local model is recorded with its scores |
+| iOS app | After the web client, email and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
-| 7. Integrations | Authoring guide and others | Per integration |
 
 ## 15. Open questions
 

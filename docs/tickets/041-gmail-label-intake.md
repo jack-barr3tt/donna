@@ -1,8 +1,8 @@
-# 052: Gmail label intake
+# 041: Gmail label intake
 
-- **Phase:** 5, Email
+- **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 051
+- **Depends on:** 020, 040
 - **Spec:** §13.2
 
 ## Goal
@@ -12,13 +12,13 @@ Mail the user labels in Gmail (for example `Donna`) becomes a capture, without f
 ## Scope
 
 - Gmail API with history ID polling (full resync when the history ID has expired), OAuth via the existing Google flow from 020 with the minimum added scope (read-only plus label modify if Donna removes the label after intake).
-- A second capture source in the email integration (`gmail`), untrusted, sharing 051's MIME parsing.
+- A second capture source in the email integration (`gmail`), untrusted, sharing 040's MIME parsing.
 - Config: label name, polling interval, whether to remove the label or add a "processed" label after intake.
-- Thread ID and message ID stored in metadata for 053.
+- Thread ID and message ID stored in metadata for 042.
 
 ## Out of scope
 
-Sending (053).
+Sending (042).
 
 ## Acceptance criteria
 

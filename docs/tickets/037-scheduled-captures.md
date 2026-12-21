@@ -19,7 +19,7 @@ Donna can schedule a follow-up capture for itself that, when it fires, is triage
 
 ## Out of scope
 
-Email reply tracking (053). Web (038). iOS (050) starts after the web client is complete and 039 is done.
+Email reply tracking (042). Web (038). iOS (055) starts after the web client is complete and 044 is done.
 
 ## Acceptance criteria
 

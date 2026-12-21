@@ -22,7 +22,7 @@ Plans can ask questions; answers (structured or free text, offline, possibly ove
 
 ## Out of scope
 
-Web UI (025). iOS UI (046) starts after the web client is complete and 039 is done. Rejection-triggered runs (026).
+Web UI (025). iOS UI (051) starts after the web client is complete and 044 is done. Rejection-triggered runs (026).
 
 ## Acceptance criteria
 

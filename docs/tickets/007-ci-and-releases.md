@@ -18,7 +18,7 @@ Woodpecker CI pipelines for pull requests, `main` and tags on the public GitHub 
 - Secrets (`ghcr` token, deploy SSH key and host details) restricted to tag events on the main repository; fork PRs get no secrets and need approval. `RELEASING.md` describes tags and `scripts/tagbump`.
 - `scripts/tagbump`: lists PRs merged since the previous tag, asks for patch, minor or major, creates a lightweight tag, prints the push command. Starts at `v0.0.0`. Release-note and label scripts with Node tests. GitHub API calls use Octokit from `scripts/package.json`.
 - Web: once `web/` exists (008), lint and build it on pull requests and `main`. If 008 is not done yet, leave a note on 008 to add the pipeline.
-- iOS: once `ios/` exists (040), if a macOS Woodpecker agent (local backend) is available, a pipeline running `xcodegen` and `xcodebuild test` on iOS changes; otherwise document that iOS tests run locally, in RELEASING.md and AGENTS.md.
+- iOS: once `ios/` exists (045), if a macOS Woodpecker agent (local backend) is available, a pipeline running `xcodegen` and `xcodebuild test` on iOS changes; otherwise document that iOS tests run locally, in RELEASING.md and AGENTS.md.
 
 ## Out of scope
 

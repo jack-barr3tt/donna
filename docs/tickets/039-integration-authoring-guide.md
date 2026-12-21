@@ -1,8 +1,8 @@
-# 055: Integration authoring guide and scaffold
+# 039: Integration authoring guide and scaffold
 
-- **Phase:** 7, Integrations
+- **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 019, 020, 021
+- **Depends on:** 021, 034, 035
 - **Spec:** §8.4, §8.4.1
 
 ## Goal

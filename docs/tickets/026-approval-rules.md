@@ -21,7 +21,7 @@ Per-action-type `auto`, `manual` and `blocking` modes, trust demotion, and re-tr
 
 ## Out of scope
 
-Web settings UI (027). iOS settings UI (047) starts after the web client is complete and 039 is done.
+Web settings UI (027). iOS settings UI (052) starts after the web client is complete and 044 is done.
 
 ## Acceptance criteria
 

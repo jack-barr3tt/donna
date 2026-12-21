@@ -20,7 +20,7 @@
 
 ## Out of scope
 
-Writing the full case set (022). MLflow logging (056).
+Writing the full case set (022). MLflow logging (043).
 
 ## Acceptance criteria
 

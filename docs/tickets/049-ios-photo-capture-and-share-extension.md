@@ -1,8 +1,8 @@
-# 044: iOS photo capture and share extension
+# 049: iOS photo capture and share extension
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 042
+- **Depends on:** 047
 - **Spec:** §8.8, §12.2
 
 ## Goal
@@ -11,7 +11,7 @@ Photo captures from the in-app camera and the share sheet, with location metadat
 
 ## Scope
 
-- Camera button on the capture screen; optional typed or spoken note with the photo (reuse 043's recorder if it is done, otherwise text only and leave a note for 043).
+- Camera button on the capture screen; optional typed or spoken note with the photo (reuse 048's recorder if it is done, otherwise text only and leave a note for 048).
 - On save: read EXIF (`taken_at`, GPS), reverse-geocode with `CLGeocoder` when location permission is granted (and only then), store `metadata.images[]` per spec §8.8, keep the original file in the App Group, create an `image` attachment.
 - Share extension: accepts text, URLs and images; shows a small sheet with an optional note; writes the capture and op to the shared database and outbox and hands attachment uploads to the main app's background session (or its own background session with a shared identifier; document the choice).
 - Geocoding offline: if it fails, store coordinates only and retry geocoding before the capture is pushed, up to a short timeout, without blocking the save.

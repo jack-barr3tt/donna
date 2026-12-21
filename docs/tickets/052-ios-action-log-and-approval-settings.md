@@ -1,8 +1,8 @@
-# 047: iOS action log, undo and approval settings
+# 052: iOS action log, undo and approval settings
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 045, 026, 027, 013
+- **Depends on:** 050, 026, 027, 013
 - **Spec:** §12.2 (Action log, Approvals, Settings)
 
 ## Goal
@@ -18,7 +18,7 @@ See everything Donna did and undo it; manage approval rules and inference from t
 
 ## Out of scope
 
-Memory screen (048).
+Memory screen (053).
 
 ## Acceptance criteria
 

@@ -1,13 +1,13 @@
-# 040: iOS project scaffold
+# 045: iOS project scaffold
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 039
+- **Depends on:** 044
 - **Spec:** §12.2
 
 ## Goal
 
-An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features. Starts only after the web client is complete and the inference server is deployed.
+An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features. Starts only after the web client is complete, email is done, and the inference server is deployed.
 
 ## Scope
 
@@ -19,7 +19,7 @@ An iOS project with all targets, a shared local database, a generated API client
 
 ## Out of scope
 
-Sync engine (041), capture UI (042 onwards).
+Sync engine (046), capture UI (047 onwards).
 
 ## Acceptance criteria
 

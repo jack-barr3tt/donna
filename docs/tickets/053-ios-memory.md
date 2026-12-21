@@ -1,8 +1,8 @@
-# 048: iOS memory
+# 053: iOS memory
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 042, 028, 030
+- **Depends on:** 047, 028, 030
 - **Spec:** §12.2 (Memory)
 
 ## Goal

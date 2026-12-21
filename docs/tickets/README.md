@@ -2,7 +2,7 @@
 
 Each ticket is a self-contained task for an agent, with a testable deliverable. Follow the workflow in [`AGENTS.md`](../../AGENTS.md): start only when dependencies are `done`, keep the status here and in the ticket in step, and update the spec and other tickets when the plan changes.
 
-The web app is the first client and is finished before any iOS ticket starts. Chat and embeddings use OpenAI BYOK through phases 2 to 4. After the web screens in those phases are `done`, ticket 039 deploys the home GPU server; iOS work starts after that.
+The web app is the first client and is finished before any iOS ticket starts. Chat and embeddings use OpenAI BYOK through phases 2 to 4. After the web screens in those phases are `done`, tickets 039 to 043 add the integration authoring guide, email, and MLflow; ticket 044 then deploys the home GPU server; iOS work starts after that.
 
 Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
@@ -64,59 +64,56 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 037 | [Scheduled captures](037-scheduled-captures.md) | 017, 026 | todo |
 | 038 | [Web follow-ups](038-web-follow-ups.md) | 009, 037 | todo |
 
-## Self-hosted inference
+## Integrations and email
 
-Starts after the web client is complete, and before any iOS ticket.
+Starts after the web client is complete, and before self-hosted inference and iOS.
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 039 | [Inference server deployment](039-inference-server-deployment.md) | 022, 025, 027, 030, 038 | todo |
+| 039 | [Integration authoring guide and scaffold](039-integration-authoring-guide.md) | 021, 034, 035 | todo |
+| 040 | [Email forwarding intake](040-email-forwarding-intake.md) | 026, 039 | todo |
+| 041 | [Gmail label intake](041-gmail-label-intake.md) | 020, 040 | todo |
+| 042 | [Email sending and reply tracking](042-email-send-and-reply-tracking.md) | 037, 041 | todo |
+| 043 | [OpenTelemetry tracing and MLflow](043-tracing-and-mlflow.md) | 021, 022 | todo |
+
+## Self-hosted inference
+
+Starts after the web client, the authoring guide and email are complete, and before any iOS ticket.
+
+| ID | Ticket | Depends on | Status |
+| --- | --- | --- | --- |
+| 044 | [Inference server deployment](044-inference-server-deployment.md) | 022, 025, 027, 030, 038, 042 | todo |
 
 ## iOS app
 
-Starts only after the web client is complete and 039 is `done`.
+Starts only after the web client is complete, email is done, and 044 is `done`.
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 040 | [iOS project scaffold](040-ios-project-scaffold.md) | 039 | todo |
-| 041 | [iOS sync engine](041-ios-sync-engine.md) | 005, 006, 040 | todo |
-| 042 | [iOS text capture and inbox](042-ios-text-capture-and-inbox.md) | 041 | todo |
-| 043 | [iOS voice capture and App Intent](043-ios-voice-capture-and-app-intent.md) | 042 | todo |
-| 044 | [iOS photo capture and share extension](044-ios-photo-capture-and-share-extension.md) | 042 | todo |
-| 045 | [iOS capture detail and approvals](045-ios-capture-detail-and-approvals.md) | 042, 017, 023 | todo |
-| 046 | [iOS clarifications](046-ios-clarifications.md) | 045, 024, 025 | todo |
-| 047 | [iOS action log, undo and approval settings](047-ios-action-log-and-approval-settings.md) | 045, 026, 027, 013 | todo |
-| 048 | [iOS memory](048-ios-memory.md) | 042, 028, 030 | todo |
-| 049 | [Badge pushes and widgets](049-badge-push-and-widgets.md) | 024, 026, 042 | todo |
-| 050 | [iOS follow-ups](050-ios-follow-ups.md) | 042, 037, 038 | todo |
-
-## Phase 5: Email
-
-| ID | Ticket | Depends on | Status |
-| --- | --- | --- | --- |
-| 051 | [Email forwarding intake](051-email-forwarding-intake.md) | 014, 026 | todo |
-| 052 | [Gmail label intake](052-gmail-label-intake.md) | 051 | todo |
-| 053 | [Email sending and reply tracking](053-email-send-and-reply-tracking.md) | 037, 052 | todo |
+| 045 | [iOS project scaffold](045-ios-project-scaffold.md) | 044 | todo |
+| 046 | [iOS sync engine](046-ios-sync-engine.md) | 005, 006, 045 | todo |
+| 047 | [iOS text capture and inbox](047-ios-text-capture-and-inbox.md) | 046 | todo |
+| 048 | [iOS voice capture and App Intent](048-ios-voice-capture-and-app-intent.md) | 047 | todo |
+| 049 | [iOS photo capture and share extension](049-ios-photo-capture-and-share-extension.md) | 047 | todo |
+| 050 | [iOS capture detail and approvals](050-ios-capture-detail-and-approvals.md) | 047, 017, 023 | todo |
+| 051 | [iOS clarifications](051-ios-clarifications.md) | 050, 024, 025 | todo |
+| 052 | [iOS action log, undo and approval settings](052-ios-action-log-and-approval-settings.md) | 050, 026, 027, 013 | todo |
+| 053 | [iOS memory](053-ios-memory.md) | 047, 028, 030 | todo |
+| 054 | [Badge pushes and widgets](054-badge-push-and-widgets.md) | 024, 026, 047 | todo |
+| 055 | [iOS follow-ups](055-ios-follow-ups.md) | 047, 037, 038 | todo |
 
 ## Phase 6: Dashboard
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 054 | [E-ink dashboard](054-e-ink-dashboard.md) | 019, 020 | todo |
-
-## Phase 7: Integrations
-
-| ID | Ticket | Depends on | Status |
-| --- | --- | --- | --- |
-| 055 | [Integration authoring guide and scaffold](055-integration-authoring-guide.md) | 019, 020, 021 | todo |
+| 056 | [E-ink dashboard](056-e-ink-dashboard.md) | 019, 020 | todo |
 
 ## Optional and stretch
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 056 | [OpenTelemetry tracing and MLflow](056-tracing-and-mlflow.md) | 016, 021 | todo |
-| 057 | [Server-side transcription](057-server-side-transcription.md) | 006, 039 | todo |
-| 058 | [Watch app](058-watch-app.md) | 043, 046 | todo |
+| 057 | [Server-side transcription](057-server-side-transcription.md) | 006, 044 | todo |
+| 058 | [Watch app](058-watch-app.md) | 048, 051 | todo |
 
 ## Ticket format
 
