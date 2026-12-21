@@ -35,7 +35,7 @@ Capture and inbox (009). Approvals, clarifications, memory and follow-ups (later
 
 - Ticket 007 left the Woodpecker checks workflow without web steps. Add `npm ci && npm run lint && npm run build` in `web/` to `.woodpecker/checks.yaml` on pull requests and `main`. Verify user-visible web changes with the Cursor browser tool.
 - The TypeScript client is `web/src/api/generated.ts`, generated with Orval (`npm run generate` in `web/`). `make generate` regenerates that file and `backend/api/gen.go`. CI fails if the committed client is stale. The UI uses Flowbite React with a plain serif theme, sharp corners, TanStack Router with the route table in `web/src/router.tsx`, TanStack Query, oxlint and TypeScript 7.
-- Leave the settings server URL blank to use the page origin. Vite proxies `/health`, `/captures`, `/sync`, `/attachments`, `/devices` and `/river` to `http://127.0.0.1:8080`. Test connection calls `GET /health` and `GET /sync/pull`.
+- Leave the settings server URL blank to use the page origin. Vite proxies `/health`, `/captures`, `/sync`, `/attachments`, `/devices`, `/inference` and `/river` to `http://127.0.0.1:8080`. Test connection calls `GET /health` and `GET /sync/pull`.
 - The Go process serves `web/dist`, or `DONNA_WEB_DIST` when set. `GET`/`HEAD` paths that are not API routes skip bearer auth and fall back to `index.html`. API auth and API paths come from `backend/openapi.yaml`. Ticket 010 must build `web/` into the image and point the binary at that directory.
 - CORS allows browser calls when the settings server URL is a different origin.
-- Inbox, Approvals and Memory still use `web/src/components/Placeholder.tsx`. Tickets 009, 024 and 031 replace those screens. Delete the component when no route uses it.
+- Approvals and Memory still use `web/src/components/Placeholder.tsx`. Tickets 024 and 031 replace those pages. Delete the component when no route uses it.

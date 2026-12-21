@@ -23,6 +23,7 @@ When you find one:
 - Update `docs/spec.md` so it describes what will actually be built. Don't leave the code and the spec disagreeing.
 - Update every affected ticket, including future ones (scope, dependencies, acceptance criteria), and the README index. Add, split or remove tickets as needed.
 - Update this file if a convention changes.
+- When a change or removal updates docs, tickets, comments or other prose, describe the current behaviour. Do not explain what was removed or what is no longer done.
 - Tell the user what changed and why in your reply. If the decision is genuinely theirs (cost, product behaviour, anything irreversible), ask before changing the plan.
 
 Don't work around a blocker silently or implement something the spec contradicts.
@@ -36,7 +37,7 @@ See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose m
 - Go, current stable release; Fiber v3 for HTTP; pgx (`pgxpool`) for Postgres, no ORM; `log/slog` for logging; errors wrapped with `fmt.Errorf("…: %w", err)`.
 - **OpenAPI first.** `backend/openapi.yaml` is the source of truth for the HTTP API. Run `go generate ./...` in `backend/` to regenerate `backend/api/gen.go` (config in `backend/server.cfg.yaml`). Never edit generated files. Handlers are methods on the API server type, one file per area. oapi-codegen embeds the spec in `gen.go`; `api.RequiresAuth` and `api.APIPath` read it, and auth middleware uses `api.RequiresAuth`.
 - **HTTP errors.** Handlers and auth middleware return `fiber.NewError`. `api.NewApp` installs an `ErrorHandler` that writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.
-- **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New settings get a field, a default, validation and an entry in `config.example.yaml`. Secrets come only from the environment. Locally, `backend/.env` is loaded with godotenv; a variable already set in the environment is left unchanged.
+- **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New static settings get a field, a default, validation and an entry in `config.example.yaml`. Values the web UI can change live in the database. Secrets come from the environment. Locally, `backend/.env` is loaded with godotenv; a variable already set in the environment is left unchanged.
 - **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails). Only `main.go` registers integrations. The web app, the iOS app and the eval case format follow the same rule.
 - **Jobs** use River, only through `backend/jobs/`. Enqueue in the same transaction as the write that causes the job.
 - **Time**: store `timestamptz`, compute in the capture's IANA zone, never let the model do date arithmetic (spec §8.2).
@@ -57,6 +58,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 ## Web conventions
 
 - TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`. Shared helpers such as settings and inbox formatting live in `web/src/lib/`.
+- Pages live in `web/src/pages/`. Each page has a directory with `index.tsx` for the page and any page-only components beside it. A component used by more than one page lives in `web/src/components/`. One React component per file.
 - Orval generates query hooks from `backend/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the device key and server URL.
 - The web app is online-first and talks only to the HTTP API. No per-integration UI code; render from `display` fields. The iOS app follows the same rule.
 - oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.

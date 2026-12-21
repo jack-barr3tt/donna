@@ -14,7 +14,7 @@ Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://12
 - Node.js 22.19 or later, and npm
 - Docker with Compose
 - tmux (`brew install tmux` on macOS)
-- A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, and `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS
+- A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS, and `ENCRYPTION_KEY` set to 32 bytes as hex (`openssl rand -hex 32`) so Settings can store chat and embedding API keys
 
 Air is run with `go run`, so a separate install is not required.
 
@@ -40,7 +40,7 @@ curl -sS http://127.0.0.1:8080/health
 
 ## Web app
 
-Open `http://127.0.0.1:5173`. On Settings, leave the server URL blank so the browser talks to Vite, which proxies to the local backend. Paste a device API key, save, and use Test connection.
+Open `http://127.0.0.1:5173`. On Settings, leave the server URL blank so the browser talks to Vite, which proxies to the local backend. Paste a device API key, save, and use Test connection. Set chat and embedding URLs, keys, models and vision on that screen.
 
 After `npm run build` in `web/`, the Go process serves `web/dist` (or `DONNA_WEB_DIST` if set). Open `http://127.0.0.1:8080` in that case.
 

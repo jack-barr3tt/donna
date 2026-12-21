@@ -98,3 +98,19 @@ CREATE TABLE devices (
   last_seen_at timestamptz,
   revoked_at timestamptz
 );
+
+CREATE TABLE inference_settings (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  chat_base_url text NOT NULL,
+  chat_model text NOT NULL,
+  vision boolean NOT NULL,
+  embedding_base_url text NOT NULL,
+  embedding_model text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE app_secrets (
+  name text PRIMARY KEY,
+  ciphertext bytea NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

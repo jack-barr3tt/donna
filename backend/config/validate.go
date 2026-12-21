@@ -30,21 +30,8 @@ func (c *Config) Validate() error {
 		return err
 	}
 
-	if err := requireHTTPURL("inference.llm.base_url", c.Inference.LLM.BaseURL); err != nil {
-		return err
-	}
-	if strings.TrimSpace(c.Inference.LLM.Model) == "" {
-		return fmt.Errorf("inference.llm.model is required")
-	}
 	if c.Inference.LLM.Timeout <= 0 {
 		return fmt.Errorf("inference.llm.timeout must be greater than 0")
-	}
-
-	if err := requireHTTPURL("inference.embedding.base_url", c.Inference.Embedding.BaseURL); err != nil {
-		return err
-	}
-	if strings.TrimSpace(c.Inference.Embedding.Model) == "" {
-		return fmt.Errorf("inference.embedding.model is required")
 	}
 	if err := requirePositive("inference.embedding.dimensions", c.Inference.Embedding.Dimensions); err != nil {
 		return err

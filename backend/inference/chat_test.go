@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/inference"
 )
 
@@ -60,7 +59,7 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewChat(config.LLM{
+	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: srv.URL + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Minute,
@@ -130,7 +129,7 @@ func TestHTTPChatSendsAPIKey(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewChat(config.LLM{
+	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: srv.URL + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Minute,
@@ -139,12 +138,6 @@ func TestHTTPChatSendsAPIKey(t *testing.T) {
 	_, _, _, err = client.Plan(context.Background(), []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
 	require.NoError(t, err)
 	assert.Equal(t, "Bearer local-server-key", auth)
-}
-
-func TestAPIKeySelection(t *testing.T) {
-	assert.Equal(t, "openai-key", inference.APIKey("https://api.openai.com/v1", "", "openai-key"))
-	assert.Equal(t, "local-key", inference.APIKey("http://inference:8080/v1", "local-key", "openai-key"))
-	assert.Empty(t, inference.APIKey("http://inference:8080/v1", "", "openai-key"))
 }
 
 func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
@@ -182,7 +175,7 @@ func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewChat(config.LLM{
+	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: srv.URL + "/v1",
 		Model:   "gpt-test",
 		Timeout: time.Minute,
@@ -201,7 +194,7 @@ func TestOpenAIUnauthorizedIsUnavailable(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewChat(config.LLM{
+	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: srv.URL + "/v1",
 		Model:   "gpt-test",
 		Timeout: time.Minute,
@@ -218,7 +211,7 @@ func TestConnectionRefusedIsUnavailable(t *testing.T) {
 	addr := ln.Addr().String()
 	require.NoError(t, ln.Close())
 
-	client, err := inference.NewChat(config.LLM{
+	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: "http://" + addr + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Second,
@@ -238,7 +231,7 @@ func TestRealConstrainedCall(t *testing.T) {
 	if model == "" {
 		model = "bonsai-27b"
 	}
-	client, err := inference.NewChat(config.LLM{
+	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: base,
 		Model:   model,
 		Timeout: 2 * time.Minute,

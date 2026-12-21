@@ -25,4 +25,4 @@ Creating memories manually.
 
 ## Notes
 
-- Replace the Memory placeholder from ticket 008. Add or change screens in `web/src/router.tsx`. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.
+- Replace the Memory placeholder from ticket 008. Add the page under `web/src/pages/` and the route in `web/src/router.tsx`. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.

@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
@@ -46,7 +45,7 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 	require.NoError(t, err)
 	addr := ln.Addr().String()
 	require.NoError(t, ln.Close())
-	chat, err := inference.NewChat(config.LLM{
+	chat, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: "http://" + addr + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Second,

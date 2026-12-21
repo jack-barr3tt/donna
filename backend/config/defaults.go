@@ -15,13 +15,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("sync", "push_batch_limit"), 100)
 	v.SetDefault(key("sync", "pull_limit"), 500)
 
-	v.SetDefault(key("inference", "llm", "base_url"), "http://inference:8080/v1")
-	v.SetDefault(key("inference", "llm", "model"), "bonsai-27b")
-	v.SetDefault(key("inference", "llm", "vision"), true)
 	v.SetDefault(key("inference", "llm", "timeout"), 10*time.Minute)
-
-	v.SetDefault(key("inference", "embedding", "base_url"), "http://inference:8081/v1")
-	v.SetDefault(key("inference", "embedding", "model"), "embeddinggemma-300m")
 	v.SetDefault(key("inference", "embedding", "dimensions"), 768)
 
 	v.SetDefault(key("triage", "max_actions_per_plan"), 10)

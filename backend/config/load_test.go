@@ -32,8 +32,7 @@ func TestLoadExample(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ":8080", cfg.Server.Listen)
 	assert.Equal(t, 10*time.Minute, cfg.Inference.LLM.Timeout)
-	assert.Equal(t, "http://inference:8080/v1", cfg.Inference.LLM.BaseURL)
-	assert.Equal(t, "http://inference:8081/v1", cfg.Inference.Embedding.BaseURL)
+	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Scheduling.MaxDelay)
 	assert.Equal(t, "manual", cfg.ApprovalDefaults["task.create"])
 	require.NotEmpty(t, cfg.Integrations.Obsidian.Access.Rules)
@@ -70,9 +69,6 @@ func TestSecretInYAMLIsNotRead(t *testing.T) {
 	t.Setenv("ENCRYPTION_KEY", "env-key")
 	t.Setenv("STORAGE_ACCESS_KEY", "access-from-env")
 	t.Setenv("STORAGE_SECRET_KEY", "secret-from-env")
-	t.Setenv("OPENAI_API_KEY", "openai-from-env")
-	t.Setenv("LLM_API_KEY", "llm-from-env")
-	t.Setenv("EMBEDDING_API_KEY", "embedding-from-env")
 
 	src, err := os.ReadFile(examplePath(t))
 	require.NoError(t, err)
@@ -86,9 +82,6 @@ func TestSecretInYAMLIsNotRead(t *testing.T) {
 	assert.Equal(t, "env-key", secrets.EncryptionKey)
 	assert.Equal(t, "access-from-env", secrets.StorageAccessKey)
 	assert.Equal(t, "secret-from-env", secrets.StorageSecretKey)
-	assert.Equal(t, "openai-from-env", secrets.OpenAIAPIKey)
-	assert.Equal(t, "llm-from-env", secrets.LLMAPIKey)
-	assert.Equal(t, "embedding-from-env", secrets.EmbeddingAPIKey)
 }
 
 func TestLoadSecretsFromDotEnv(t *testing.T) {
@@ -98,18 +91,12 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	t.Setenv("ENCRYPTION_KEY", "")
 	t.Setenv("STORAGE_ACCESS_KEY", "")
 	t.Setenv("STORAGE_SECRET_KEY", "")
-	t.Setenv("OPENAI_API_KEY", "")
-	t.Setenv("LLM_API_KEY", "")
-	t.Setenv("EMBEDDING_API_KEY", "")
 	require.NoError(t, os.Unsetenv("DATABASE_URL"))
 	require.NoError(t, os.Unsetenv("ENCRYPTION_KEY"))
 	require.NoError(t, os.Unsetenv("STORAGE_ACCESS_KEY"))
 	require.NoError(t, os.Unsetenv("STORAGE_SECRET_KEY"))
-	require.NoError(t, os.Unsetenv("OPENAI_API_KEY"))
-	require.NoError(t, os.Unsetenv("LLM_API_KEY"))
-	require.NoError(t, os.Unsetenv("EMBEDDING_API_KEY"))
 
-	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\nOPENAI_API_KEY=dotenv-openai\nLLM_API_KEY=dotenv-llm\nEMBEDDING_API_KEY=dotenv-embedding\n"
+	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\n"
 	require.NoError(t, os.WriteFile(".env", []byte(contents), 0o600))
 
 	secrets, err := config.LoadSecrets()
@@ -118,9 +105,6 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	assert.Equal(t, "dotenv-key", secrets.EncryptionKey)
 	assert.Equal(t, "dotenv-access", secrets.StorageAccessKey)
 	assert.Equal(t, "dotenv-secret", secrets.StorageSecretKey)
-	assert.Equal(t, "dotenv-openai", secrets.OpenAIAPIKey)
-	assert.Equal(t, "dotenv-llm", secrets.LLMAPIKey)
-	assert.Equal(t, "dotenv-embedding", secrets.EmbeddingAPIKey)
 }
 
 func TestLoadEnvDoesNotOverrideExisting(t *testing.T) {

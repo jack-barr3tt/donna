@@ -82,7 +82,7 @@ export const theme = createTheme({
     field: {
       base: "relative w-auto",
       select: {
-        base: "w-auto min-w-[13rem]",
+        base: "w-full min-w-[13rem]",
         sizes: {
           md: "py-2.5 pr-10 pl-2.5 text-sm",
         },
@@ -102,6 +102,29 @@ export const theme = createTheme({
         },
         withAddon: { off: "rounded-none" },
         colors: { gray: field },
+      },
+    },
+  },
+  toggleSwitch: {
+    root: {
+      base: "group flex items-center rounded-none focus:outline-none",
+      active: {
+        on: "cursor-pointer",
+        off: "cursor-not-allowed opacity-50",
+      },
+      label: "ms-3 text-start text-base font-normal text-[#1c1915]",
+    },
+    toggle: {
+      base: "relative rounded-none bg-[#d7d0c4] after:absolute after:rounded-none after:border after:border-[#1c1915] after:bg-[#fffdf8] after:transition-all",
+      checked: {
+        on: "after:translate-x-full after:border-[#1c1915] rtl:after:-translate-x-full",
+        off: "bg-[#d7d0c4] after:border-[#1c1915]",
+        color: {
+          default: "bg-[#1c1915] group-focus:ring-2 group-focus:ring-[#1c1915]/30",
+        },
+      },
+      sizes: {
+        md: "h-5 w-8 min-w-8 after:top-1 after:left-1 after:h-3 after:w-3",
       },
     },
   },

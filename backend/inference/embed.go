@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/openai/openai-go/v4"
-
-	"github.com/jack-barr3tt/donna/backend/config"
 )
 
 // prefixes holds the query and document prefixes for an embedding model.
@@ -36,8 +34,15 @@ type EmbeddingClient struct {
 	probeTTL time.Duration
 }
 
-// NewEmbedding returns an embedding client for cfg.base_url. apiKey is sent when non-empty.
-func NewEmbedding(cfg config.Embedding, apiKey string) (*EmbeddingClient, error) {
+// EmbedConfig is one embedding endpoint. Base URL and model come from Settings.
+type EmbedConfig struct {
+	BaseURL    string
+	Model      string
+	Dimensions int
+}
+
+// NewEmbedding returns an embedding client for cfg.BaseURL. apiKey is sent when non-empty.
+func NewEmbedding(cfg EmbedConfig, apiKey string) (*EmbeddingClient, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		return nil, fmt.Errorf("embedding base_url is required")
 	}

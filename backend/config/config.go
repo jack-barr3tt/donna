@@ -42,19 +42,14 @@ type Inference struct {
 	Embedding Embedding `mapstructure:"embedding"`
 }
 
-// LLM is the OpenAI-compatible chat model endpoint.
+// LLM holds static chat settings. Base URL, model and vision live in Settings.
 type LLM struct {
-	BaseURL string        `mapstructure:"base_url"`
-	Model   string        `mapstructure:"model"`
-	Vision  bool          `mapstructure:"vision"`
 	Timeout time.Duration `mapstructure:"timeout"`
 }
 
-// Embedding is the OpenAI-compatible embedding endpoint.
+// Embedding holds static embedding settings. Base URL and model live in Settings.
 type Embedding struct {
-	BaseURL    string `mapstructure:"base_url"`
-	Model      string `mapstructure:"model"`
-	Dimensions int    `mapstructure:"dimensions"`
+	Dimensions int `mapstructure:"dimensions"`
 }
 
 // Triage holds agent loop limits.
@@ -140,7 +135,4 @@ type Secrets struct {
 	EncryptionKey    string
 	StorageAccessKey string
 	StorageSecretKey string
-	OpenAIAPIKey     string
-	LLMAPIKey        string
-	EmbeddingAPIKey  string
 }

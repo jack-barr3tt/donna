@@ -2,13 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { HiOutlineMicrophone, HiOutlinePaperAirplane, HiOutlinePaperClip } from "react-icons/hi2";
-import { putAttachment, useCreateCapture } from "../api/generated";
-import { requestError } from "../api/errors";
+import { putAttachment, useCreateCapture } from "../../api/generated";
+import { requestError } from "../../api/errors";
 import {
   attachmentKind,
   capturedTimeZone,
   fileContentType,
-} from "../lib/inbox";
+} from "../../lib/inbox";
 
 export function CaptureForm() {
   const queryClient = useQueryClient();

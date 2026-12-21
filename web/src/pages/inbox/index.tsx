@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { Alert, Button, Select } from "flowbite-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useListCaptures } from "../api/generated";
-import { requestError } from "../api/errors";
-import { isUnauthorized } from "../api/mutator";
-import { AttachmentThumb } from "../components/AttachmentThumb";
-import { CaptureForm } from "../components/CaptureForm";
+import { useListCaptures } from "../../api/generated";
+import { requestError } from "../../api/errors";
+import { isUnauthorized } from "../../api/mutator";
+import { AttachmentThumb } from "../../components/AttachmentThumb";
 import {
   dayMs,
   formatCaptureTime,
@@ -13,8 +12,9 @@ import {
   rangeStart,
   statusLabel,
   type InboxRange,
-} from "../lib/inbox";
-import { loadSettings } from "../lib/settings";
+} from "../../lib/inbox";
+import { loadSettings } from "../../lib/settings";
+import { CaptureForm } from "./CaptureForm";
 
 export function Inbox() {
   const hasKey = Boolean(loadSettings().apiKey);

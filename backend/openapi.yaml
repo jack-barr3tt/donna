@@ -266,6 +266,59 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /inference:
+    get:
+      operationId: getInference
+      summary: Get inference settings
+      description: Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+      responses:
+        "200":
+          description: Current inference settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InferenceSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: putInference
+      summary: Update inference settings
+      description: Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next triage or embedding job without a restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInferenceRequest"
+      responses:
+        "200":
+          description: Updated inference settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InferenceSettings"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /inference/models:
+    get:
+      operationId: listInferenceModels
+      summary: List inference models
+      description: Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+      responses:
+        "200":
+          description: Models from each configured URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InferenceModels"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /devices:
     post:
       operationId: registerDevice
@@ -768,6 +821,72 @@ components:
           type: string
           format: date-time
           nullable: true
+    InferenceSettings:
+      type: object
+      required:
+        - chat_base_url
+        - chat_model
+        - vision
+        - embedding_base_url
+        - embedding_model
+        - chat_key_set
+        - embedding_key_set
+      properties:
+        chat_base_url:
+          type: string
+        chat_model:
+          type: string
+        vision:
+          type: boolean
+        embedding_base_url:
+          type: string
+        embedding_model:
+          type: string
+        chat_key_set:
+          type: boolean
+          description: True when a chat API key is stored from Settings. The key is never returned.
+        embedding_key_set:
+          type: boolean
+          description: True when an embedding API key is stored from Settings. The key is never returned.
+    UpdateInferenceRequest:
+      type: object
+      required:
+        - chat_base_url
+        - chat_model
+        - vision
+        - embedding_base_url
+        - embedding_model
+      properties:
+        chat_base_url:
+          type: string
+        chat_model:
+          type: string
+        vision:
+          type: boolean
+        embedding_base_url:
+          type: string
+        embedding_model:
+          type: string
+        chat_api_key:
+          type: string
+          description: When non-empty, replaces the stored chat API key. Omit or leave empty to keep the current key.
+        embedding_api_key:
+          type: string
+          description: When non-empty, replaces the stored embedding API key. Omit or leave empty to keep the current key.
+    InferenceModels:
+      type: object
+      required:
+        - chat
+        - embedding
+      properties:
+        chat:
+          type: array
+          items:
+            type: string
+        embedding:
+          type: array
+          items:
+            type: string
     RegisterDeviceRequest:
       type: object
       required:

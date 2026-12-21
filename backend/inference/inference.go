@@ -70,27 +70,13 @@ type Embedder interface {
 	Probe(ctx context.Context) error
 }
 
-// APIKey chooses the key for a base URL. An endpoint-specific key wins. The
-// OpenAI key is used only when the URL is OpenAI and no endpoint key is set.
-func APIKey(baseURL, endpointKey, openAIKey string) string {
-	if strings.TrimSpace(endpointKey) != "" {
-		return endpointKey
-	}
-	u, err := url.Parse(baseURL)
-	if err == nil && strings.EqualFold(u.Hostname(), openAIHost) {
-		return openAIKey
-	}
-	return ""
-}
-
 func newSDK(baseURL, apiKey string, timeout time.Duration) openai.Client {
 	return openai.NewClient(
 		option.WithBaseURL(strings.TrimRight(baseURL, "/")),
 		option.WithMaxRetries(0),
 		option.WithRequestTimeout(timeout),
-		// Empty so the SDK does not inherit OPENAI_API_KEY for a URL that
-		// should not receive it. The key, when set, is added by the HTTP
-		// client: openai-go v4 refuses to attach credentials to remote HTTP.
+		// The HTTP client adds the key for this URL. openai-go v4 refuses to
+		// attach credentials to remote HTTP, so the SDK key stays empty.
 		option.WithAPIKey(""),
 		option.WithHTTPClient(&http.Client{
 			Timeout:   timeout,

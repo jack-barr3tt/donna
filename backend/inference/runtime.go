@@ -1,0 +1,212 @@
+package inference
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+)
+
+// Runtime holds the live chat and embedding clients. Settings changes rebuild
+// those clients so the next probe, triage or embedding job uses them.
+type Runtime struct {
+	mu sync.RWMutex
+
+	store      *Store
+	timeout    time.Duration
+	dimensions int
+
+	settings Settings
+	chat     *Client
+	embed    *EmbeddingClient
+}
+
+// RuntimeConfig is the static inference config.
+type RuntimeConfig struct {
+	Timeout    time.Duration
+	Dimensions int
+}
+
+// NewRuntime loads settings and builds the current clients.
+func NewRuntime(ctx context.Context, store *Store, cfg RuntimeConfig) (*Runtime, error) {
+	r := &Runtime{
+		store:      store,
+		timeout:    cfg.Timeout,
+		dimensions: cfg.Dimensions,
+	}
+	if err := r.reload(ctx); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// Settings returns the public settings view.
+func (r *Runtime) Settings(ctx context.Context) (PublicSettings, error) {
+	return r.store.Public(ctx)
+}
+
+// Update saves settings, coerces vision when the model cannot accept images,
+// and rebuilds the live clients.
+func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, error) {
+	if err := ValidateSettings(update.Settings); err != nil {
+		return PublicSettings{}, err
+	}
+	chatKey, err := r.store.ChatKey(ctx)
+	if err != nil {
+		return PublicSettings{}, err
+	}
+	if update.ChatAPIKey != "" {
+		chatKey = update.ChatAPIKey
+	}
+	if update.Vision {
+		chat, err := NewChat(ChatConfig{
+			BaseURL: update.ChatBaseURL,
+			Model:   update.ChatModel,
+			Vision:  true,
+			Timeout: r.timeout,
+		}, chatKey)
+		if err != nil {
+			return PublicSettings{}, err
+		}
+		accepts, known, err := chat.AcceptsImages(ctx)
+		if err != nil {
+			slog.Info("vision check skipped", "err", err)
+		} else if known && !accepts {
+			update.Vision = false
+		}
+	}
+	if err := r.store.Save(ctx, update); err != nil {
+		return PublicSettings{}, err
+	}
+	if err := r.reload(ctx); err != nil {
+		return PublicSettings{}, err
+	}
+	return r.store.Public(ctx)
+}
+
+// Models lists chat and embedding models from the current URLs. A failed
+// endpoint yields an empty list for that side.
+func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
+	r.mu.RLock()
+	settings := r.settings
+	r.mu.RUnlock()
+	chatKey := r.currentKey(ctx, r.store.ChatKey)
+	embedKey := r.currentKey(ctx, r.store.EmbeddingKey)
+
+	chatModels, err := ListModels(ctx, settings.ChatBaseURL, chatKey)
+	if err != nil {
+		slog.Info("list chat models failed", "err", err)
+		chatModels = nil
+	}
+	embedModels, err := ListModels(ctx, settings.EmbeddingBaseURL, embedKey)
+	if err != nil {
+		slog.Info("list embedding models failed", "err", err)
+		embedModels = nil
+	}
+	return modelIDs(chatModels), modelIDs(embedModels)
+}
+
+// Chat returns the current chat client.
+func (r *Runtime) Chat() *Client {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.chat
+}
+
+// Embedding returns the current embedding client.
+func (r *Runtime) Embedding() *EmbeddingClient {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.embed
+}
+
+// ChatModel returns the current chat model name.
+func (r *Runtime) ChatModel() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.settings.ChatModel
+}
+
+// ProbeChat probes the current chat client.
+func (r *Runtime) ProbeChat(ctx context.Context) error {
+	chat := r.Chat()
+	if chat == nil {
+		return fmt.Errorf("%w: chat client is not configured", ErrUnavailable)
+	}
+	return chat.Probe(ctx)
+}
+
+// ProbeEmbedding probes the current embedding client.
+func (r *Runtime) ProbeEmbedding(ctx context.Context) error {
+	embed := r.Embedding()
+	if embed == nil {
+		return fmt.Errorf("%w: embedding client is not configured", ErrUnavailable)
+	}
+	return embed.Probe(ctx)
+}
+
+// ChatProbe adapts ProbeChat to the health Availability interface.
+func (r *Runtime) ChatProbe() ProbeFunc {
+	return r.ProbeChat
+}
+
+// EmbeddingProbe adapts ProbeEmbedding to the health Availability interface.
+func (r *Runtime) EmbeddingProbe() ProbeFunc {
+	return r.ProbeEmbedding
+}
+
+// ProbeFunc is a probe callback.
+type ProbeFunc func(ctx context.Context) error
+
+// Probe implements a health probe.
+func (f ProbeFunc) Probe(ctx context.Context) error {
+	return f(ctx)
+}
+
+func (r *Runtime) reload(ctx context.Context) error {
+	settings, err := r.store.Load(ctx)
+	if err != nil {
+		return err
+	}
+	chatKey, err := r.store.ChatKey(ctx)
+	if err != nil {
+		return err
+	}
+	embedKey, err := r.store.EmbeddingKey(ctx)
+	if err != nil {
+		return err
+	}
+	chat, err := NewChat(ChatConfig{
+		BaseURL: settings.ChatBaseURL,
+		Model:   settings.ChatModel,
+		Vision:  settings.Vision,
+		Timeout: r.timeout,
+	}, chatKey)
+	if err != nil {
+		return err
+	}
+	embed, err := NewEmbedding(EmbedConfig{
+		BaseURL:    settings.EmbeddingBaseURL,
+		Model:      settings.EmbeddingModel,
+		Dimensions: r.dimensions,
+	}, embedKey)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.settings = settings
+	r.chat = chat
+	r.embed = embed
+	r.mu.Unlock()
+	return nil
+}
+
+func (r *Runtime) currentKey(ctx context.Context, load func(context.Context) (string, error)) string {
+	key, err := load(ctx)
+	if err != nil {
+		slog.Error("load inference key", "err", err)
+		return ""
+	}
+	return key
+}

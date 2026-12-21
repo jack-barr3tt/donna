@@ -84,8 +84,5 @@ func LoadSecrets() (Secrets, error) {
 		EncryptionKey:    os.Getenv("ENCRYPTION_KEY"),
 		StorageAccessKey: os.Getenv("STORAGE_ACCESS_KEY"),
 		StorageSecretKey: os.Getenv("STORAGE_SECRET_KEY"),
-		OpenAIAPIKey:     os.Getenv("OPENAI_API_KEY"),
-		LLMAPIKey:        os.Getenv("LLM_API_KEY"),
-		EmbeddingAPIKey:  os.Getenv("EMBEDDING_API_KEY"),
 	}, nil
 }

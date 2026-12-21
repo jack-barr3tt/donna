@@ -5,11 +5,11 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { Root } from "./Root";
-import { Approvals } from "./screens/Approvals";
-import { CaptureDetail } from "./screens/CaptureDetail";
-import { Inbox } from "./screens/Inbox";
-import { Memory } from "./screens/Memory";
-import { Settings } from "./screens/Settings";
+import { Approvals } from "./pages/approvals";
+import { CaptureDetail } from "./pages/capture";
+import { Inbox } from "./pages/inbox";
+import { Memory } from "./pages/memory";
+import { Settings } from "./pages/settings";
 
 const rootRoute = createRootRoute({
   component: Root,

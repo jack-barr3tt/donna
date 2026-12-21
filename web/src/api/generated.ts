@@ -313,6 +313,35 @@ export interface SyncPullResponse {
   has_more: boolean;
 }
 
+export interface InferenceSettings {
+  chat_base_url: string;
+  chat_model: string;
+  vision: boolean;
+  embedding_base_url: string;
+  embedding_model: string;
+  /** True when a chat API key is stored from Settings. The key is never returned. */
+  chat_key_set: boolean;
+  /** True when an embedding API key is stored from Settings. The key is never returned. */
+  embedding_key_set: boolean;
+}
+
+export interface UpdateInferenceRequest {
+  chat_base_url: string;
+  chat_model: string;
+  vision: boolean;
+  embedding_base_url: string;
+  embedding_model: string;
+  /** When non-empty, replaces the stored chat API key. Omit or leave empty to keep the current key. */
+  chat_api_key?: string;
+  /** When non-empty, replaces the stored embedding API key. Omit or leave empty to keep the current key. */
+  embedding_api_key?: string;
+}
+
+export interface InferenceModels {
+  chat: string[];
+  embedding: string[];
+}
+
 export interface RegisterDeviceRequest {
   apns_token: string;
 }
@@ -1161,6 +1190,290 @@ export function useGetAttachment<TData = Awaited<ReturnType<typeof getAttachment
   const queryOptions = getGetAttachmentQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAttachment>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * @summary Get inference settings
+ */
+export const getInference = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<InferenceSettings>(
+      {url: `/inference`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetInferenceQueryKey = () => {
+    const queryKey = [
+    `/inference`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInference>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getGetInferenceQueryOptions = <TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInference>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInferenceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInference>>> = ({ signal }) => getInference(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInference>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
+}
+
+export type GetInferenceQueryResult = NonNullable<Awaited<ReturnType<typeof getInference>>>
+export type GetInferenceQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * @summary Get inference settings
+ */
+export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInference>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInference>>,
+          TError,
+          Awaited<ReturnType<typeof getInference>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
+/**
+ * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * @summary Get inference settings
+ */
+export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInference>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInference>>,
+          TError,
+          Awaited<ReturnType<typeof getInference>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
+/**
+ * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * @summary Get inference settings
+ */
+export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInference>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
+/**
+ * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * @summary Get inference settings
+ */
+export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInference>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> } {
+
+  const queryOptions = getGetInferenceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next triage or embedding job without a restart.
+ * @summary Update inference settings
+ */
+export const putInference = (
+    updateInferenceRequest: BodyType<UpdateInferenceRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<InferenceSettings>(
+      {url: `/inference`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateInferenceRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPutInferenceMutationKey = () => ['putInference'] as const;
+
+export const getPutInferenceMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putInference>>, TError,PutInferenceMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof putInference>>, TError,PutInferenceMutationVariables, TContext> => {
+
+const mutationKey = getPutInferenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putInference>>, PutInferenceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putInference(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutInferenceMutationResult = NonNullable<Awaited<ReturnType<typeof putInference>>>
+    export type PutInferenceMutationBody = BodyType<UpdateInferenceRequest>
+    export type PutInferenceMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type PutInferenceMutationVariables = {data: BodyType<UpdateInferenceRequest>}
+
+    /**
+ * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next triage or embedding job without a restart.
+ * @summary Update inference settings
+ */
+export const usePutInference = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putInference>>, TError,PutInferenceMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putInference>>,
+        TError,
+        PutInferenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutInferenceMutationOptions(options), queryClient);
+    }
+
+/**
+ * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * @summary List inference models
+ */
+export const listInferenceModels = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<InferenceModels>(
+      {url: `/inference/models`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListInferenceModelsQueryKey = () => {
+    const queryKey = [
+    `/inference/models`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listInferenceModels>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListInferenceModelsQueryOptions = <TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInferenceModels>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInferenceModelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInferenceModels>>> = ({ signal }) => listInferenceModels(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInferenceModels>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
+}
+
+export type ListInferenceModelsQueryResult = NonNullable<Awaited<ReturnType<typeof listInferenceModels>>>
+export type ListInferenceModelsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * @summary List inference models
+ */
+export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInferenceModels>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInferenceModels>>,
+          TError,
+          Awaited<ReturnType<typeof listInferenceModels>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
+/**
+ * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * @summary List inference models
+ */
+export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInferenceModels>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInferenceModels>>,
+          TError,
+          Awaited<ReturnType<typeof listInferenceModels>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
+/**
+ * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * @summary List inference models
+ */
+export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInferenceModels>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
+/**
+ * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * @summary List inference models
+ */
+export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInferenceModels>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> } {
+
+  const queryOptions = getListInferenceModelsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
