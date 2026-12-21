@@ -342,6 +342,14 @@ export interface InferenceModels {
   embedding: string[];
 }
 
+export interface IntegrationStatus {
+  name: string;
+  enabled: boolean;
+  healthy: boolean;
+  /** Health error when healthy is false */
+  error?: string;
+}
+
 export interface RegisterDeviceRequest {
   apns_token: string;
 }
@@ -1474,6 +1482,113 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
   const queryOptions = getListInferenceModelsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
+ * @summary List integrations
+ */
+export const listIntegrations = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<IntegrationStatus[]>(
+      {url: `/integrations`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListIntegrationsQueryKey = () => {
+    const queryKey = [
+    `/integrations`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listIntegrations>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListIntegrationsQueryOptions = <TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIntegrationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIntegrations>>> = ({ signal }) => listIntegrations(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
+}
+
+export type ListIntegrationsQueryResult = NonNullable<Awaited<ReturnType<typeof listIntegrations>>>
+export type ListIntegrationsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
+ * @summary List integrations
+ */
+export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIntegrations>>,
+          TError,
+          Awaited<ReturnType<typeof listIntegrations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
+/**
+ * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
+ * @summary List integrations
+ */
+export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIntegrations>>,
+          TError,
+          Awaited<ReturnType<typeof listIntegrations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
+/**
+ * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
+ * @summary List integrations
+ */
+export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
+/**
+ * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
+ * @summary List integrations
+ */
+export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> } {
+
+  const queryOptions = getListIntegrationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

@@ -6,9 +6,52 @@ import (
 	"crypto/cipher"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 )
+
+// ErrNoKey means ENCRYPTION_KEY is missing, so a value cannot be stored or read.
+var ErrNoKey = errors.New("ENCRYPTION_KEY is required to store or read encrypted values")
+
+// Key is a parsed ENCRYPTION_KEY. The zero value means no key is configured.
+type Key struct {
+	raw []byte
+}
+
+// LoadKey parses raw. An empty value returns a zero Key, which is allowed until
+// a secret is stored or read.
+func LoadKey(raw string) (Key, error) {
+	if strings.TrimSpace(raw) == "" {
+		return Key{}, nil
+	}
+	b, err := ParseKey(raw)
+	if err != nil {
+		return Key{}, err
+	}
+	return Key{raw: b}, nil
+}
+
+// Set reports whether a key is configured.
+func (k Key) Set() bool {
+	return len(k.raw) == KeySize
+}
+
+// Encrypt seals plaintext. A zero Key returns ErrNoKey.
+func (k Key) Encrypt(plaintext []byte) ([]byte, error) {
+	if !k.Set() {
+		return nil, ErrNoKey
+	}
+	return Encrypt(k.raw, plaintext)
+}
+
+// Decrypt opens ciphertext. A zero Key returns ErrNoKey.
+func (k Key) Decrypt(ciphertext []byte) ([]byte, error) {
+	if !k.Set() {
+		return nil, ErrNoKey
+	}
+	return Decrypt(k.raw, ciphertext)
+}
 
 // KeySize is the AES-256 key length in bytes.
 const KeySize = 32

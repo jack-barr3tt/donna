@@ -8,6 +8,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/inference"
+	"github.com/jack-barr3tt/donna/backend/integrations"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
 
@@ -29,14 +30,15 @@ type deviceStore interface {
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
-	captures    *captures.Service
-	devices     deviceStore
-	sync        *syncsvc.Service
-	attachments *attachments.Service
-	db          Pinger
-	inference   Availability
-	embedding   Availability
-	runtime     *inference.Runtime
+	captures     *captures.Service
+	devices      deviceStore
+	sync         *syncsvc.Service
+	attachments  *attachments.Service
+	db           Pinger
+	inference    Availability
+	embedding    Availability
+	runtime      *inference.Runtime
+	integrations *integrations.Registry
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.

@@ -35,8 +35,17 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Scheduling.MaxDelay)
 	assert.Equal(t, "manual", cfg.ApprovalDefaults["task.create"])
-	require.NotEmpty(t, cfg.Integrations.Obsidian.Access.Rules)
-	assert.Equal(t, "Diary/**", cfg.Integrations.Obsidian.Access.Rules[0].Path)
+	obsidian := cfg.IntegrationSection("obsidian")
+	require.NotNil(t, obsidian)
+	assert.Equal(t, true, obsidian["enabled"])
+	access, ok := obsidian["access"].(map[string]any)
+	require.True(t, ok)
+	rules, ok := access["rules"].([]any)
+	require.True(t, ok)
+	require.NotEmpty(t, rules)
+	rule, ok := rules[0].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "Diary/**", rule["path"])
 }
 
 func TestUnknownKeyFails(t *testing.T) {

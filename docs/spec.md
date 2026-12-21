@@ -75,7 +75,7 @@ Donna runs its own agent loop, so it keeps control of the model choice and the a
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Each `integrations.<name>` section is kept as a raw map; that integration decodes and validates its own keys, and `enabled: false` skips registration. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults.
 
@@ -397,7 +397,7 @@ Integration-owned tables live in a Postgres schema named after the integration (
 
 `approval_rules`: per action type, how Donna may execute it (8.6). Columns: `action_type` (pk), `mode` (`auto`, `manual`, `blocking`), `min_confidence` (numeric null), `updated_at`. A type with no row uses `approval_defaults` from config, then the integration default.
 
-`integration_credentials`: OAuth tokens and API tokens per integration, encrypted at rest with a key from the environment.
+`integration_credentials`: OAuth tokens and API tokens per integration, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`integration`, `name`); columns `ciphertext` and `updated_at`.
 
 `applied_ops`: idempotency for sync pushes. Columns: `op_id` (pk), `type`, `applied_at`, `result` (jsonb).
 
@@ -405,7 +405,7 @@ Integration-owned tables live in a Postgres schema named after the integration (
 
 `inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next triage or embedding job without a restart.
 
-`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. Ticket 014 keeps integration tokens in `integration_credentials` and reuses the same encryption helper.
+`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. `app_secrets` and `integration_credentials` stay separate tables; both stores load the key and encrypt or decrypt through `backend/crypto`.
 
 ### 5.2 Capture lifecycle
 
@@ -629,7 +629,17 @@ type ContextProvider interface {
 
 // Inbound: read-only queries the model may request in a lookup pass.
 type LookupProvider interface {
-    Lookups() []LookupType // name, description, params schema, trust, Run func
+    Lookups() []LookupType
+}
+
+type LookupType struct {
+    Name        string
+    Description string          // injected into the prompt
+    Params      json.RawMessage // JSON Schema fragment
+    Example     json.RawMessage // one worked example for the prompt
+    Trust       Trust
+    TokenBudget int
+    Run         func(ctx context.Context, p Params) (LookupResult, error)
 }
 
 // Outbound: action types the model may plan.
@@ -640,7 +650,7 @@ type ActionProvider interface {
 type ActionType struct {
     Name            string          // e.g. "task.create"
     Description     string          // injected into the prompt
-    Params          *jsonschema.Schema
+    Params          json.RawMessage // JSON Schema fragment
     Example         json.RawMessage // one worked example for the prompt
     DefaultApproval ApprovalMode
     Validate        func(ctx context.Context, p Params, vc ValidationContext) error

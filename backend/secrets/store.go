@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,27 +13,22 @@ import (
 )
 
 // ErrNoKey means ENCRYPTION_KEY is missing, so a secret cannot be stored or read.
-var ErrNoKey = errors.New("ENCRYPTION_KEY is required to store or read secrets")
+var ErrNoKey = crypto.ErrNoKey
 
 // Store encrypts named secrets with ENCRYPTION_KEY.
 type Store struct {
 	pool *pgxpool.Pool
-	key  []byte
+	key  crypto.Key
 }
 
 // New returns a store. An empty encryption key is allowed until a secret is stored.
 // A non-empty key that cannot be parsed fails.
 func New(pool *pgxpool.Pool, encryptionKey string) (*Store, error) {
-	s := &Store{pool: pool}
-	if strings.TrimSpace(encryptionKey) == "" {
-		return s, nil
-	}
-	key, err := crypto.ParseKey(encryptionKey)
+	key, err := crypto.LoadKey(encryptionKey)
 	if err != nil {
 		return nil, err
 	}
-	s.key = key
-	return s, nil
+	return &Store{pool: pool, key: key}, nil
 }
 
 // Has reports whether a ciphertext is stored for name.
@@ -60,11 +54,11 @@ func (s *Store) Get(ctx context.Context, name string) ([]byte, bool, error) {
 	if err != nil {
 		return nil, false, fmt.Errorf("load secret %s: %w", name, err)
 	}
-	if len(s.key) == 0 {
-		return nil, false, ErrNoKey
-	}
-	plain, err := crypto.Decrypt(s.key, ciphertext)
+	plain, err := s.key.Decrypt(ciphertext)
 	if err != nil {
+		if errors.Is(err, ErrNoKey) {
+			return nil, false, err
+		}
 		return nil, false, fmt.Errorf("decrypt secret %s: %w", name, err)
 	}
 	return plain, true, nil
@@ -72,11 +66,11 @@ func (s *Store) Get(ctx context.Context, name string) ([]byte, bool, error) {
 
 // Put encrypts and stores plaintext for name.
 func (s *Store) Put(ctx context.Context, name string, plaintext []byte) error {
-	if len(s.key) == 0 {
-		return ErrNoKey
-	}
-	ciphertext, err := crypto.Encrypt(s.key, plaintext)
+	ciphertext, err := s.key.Encrypt(plaintext)
 	if err != nil {
+		if errors.Is(err, ErrNoKey) {
+			return err
+		}
 		return fmt.Errorf("encrypt secret %s: %w", name, err)
 	}
 	_, err = s.pool.Exec(ctx, `

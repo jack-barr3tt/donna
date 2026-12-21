@@ -48,6 +48,26 @@ func TestParseKeyRejectsShortValue(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestLoadKeyEmptyIsUnset(t *testing.T) {
+	key, err := crypto.LoadKey("  ")
+	require.NoError(t, err)
+	assert.False(t, key.Set())
+	_, err = key.Encrypt([]byte("secret"))
+	require.ErrorIs(t, err, crypto.ErrNoKey)
+}
+
+func TestKeyRoundTrip(t *testing.T) {
+	key, err := crypto.LoadKey(hex.EncodeToString(bytes.Repeat([]byte{0x11}, crypto.KeySize)))
+	require.NoError(t, err)
+	require.True(t, key.Set())
+
+	sealed, err := key.Encrypt([]byte("shared-helper"))
+	require.NoError(t, err)
+	got, err := key.Decrypt(sealed)
+	require.NoError(t, err)
+	assert.Equal(t, []byte("shared-helper"), got)
+}
+
 func TestDecryptOpensNoncePrefixedCiphertext(t *testing.T) {
 	key, err := crypto.ParseKey(hex.EncodeToString(bytes.Repeat([]byte{0x11}, crypto.KeySize)))
 	require.NoError(t, err)

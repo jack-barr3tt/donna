@@ -5,16 +5,24 @@ import "time"
 
 // Config is the typed form of config.yaml (spec §2.3). Secrets are not part of this struct.
 type Config struct {
-	Server           Server            `mapstructure:"server"`
-	Storage          Storage           `mapstructure:"storage"`
-	Sync             Sync              `mapstructure:"sync"`
-	Inference        Inference         `mapstructure:"inference"`
-	Triage           Triage            `mapstructure:"triage"`
-	Memory           Memory            `mapstructure:"memory"`
-	Scheduling       Scheduling        `mapstructure:"scheduling"`
-	Retention        Retention         `mapstructure:"retention"`
-	ApprovalDefaults map[string]string `mapstructure:"approval_defaults"`
-	Integrations     Integrations      `mapstructure:"integrations"`
+	Server           Server                    `mapstructure:"server"`
+	Storage          Storage                   `mapstructure:"storage"`
+	Sync             Sync                      `mapstructure:"sync"`
+	Inference        Inference                 `mapstructure:"inference"`
+	Triage           Triage                    `mapstructure:"triage"`
+	Memory           Memory                    `mapstructure:"memory"`
+	Scheduling       Scheduling                `mapstructure:"scheduling"`
+	Retention        Retention                 `mapstructure:"retention"`
+	ApprovalDefaults map[string]string         `mapstructure:"approval_defaults"`
+	Integrations     map[string]map[string]any `mapstructure:"integrations"`
+}
+
+// IntegrationSection returns the raw config for name, or nil when it is absent.
+func (c *Config) IntegrationSection(name string) map[string]any {
+	if c == nil || c.Integrations == nil {
+		return nil
+	}
+	return c.Integrations[name]
 }
 
 // Server holds HTTP listen settings.
@@ -79,54 +87,6 @@ type Scheduling struct {
 type Retention struct {
 	AudioAfterResolved  time.Duration `mapstructure:"audio_after_resolved"`
 	ImagesAfterResolved time.Duration `mapstructure:"images_after_resolved"`
-}
-
-// Integrations holds per-integration settings from spec §2.3.
-type Integrations struct {
-	Vikunja  Vikunja  `mapstructure:"vikunja"`
-	GCal     GCal     `mapstructure:"gcal"`
-	Obsidian Obsidian `mapstructure:"obsidian"`
-	Web      Web      `mapstructure:"web"`
-}
-
-// Vikunja is the tasks integration config.
-type Vikunja struct {
-	Enabled bool   `mapstructure:"enabled"`
-	BaseURL string `mapstructure:"base_url"`
-}
-
-// GCal is the Google Calendar integration config.
-type GCal struct {
-	Enabled    bool   `mapstructure:"enabled"`
-	CalendarID string `mapstructure:"calendar_id"`
-}
-
-// Obsidian is the vault integration config.
-type Obsidian struct {
-	Enabled           bool           `mapstructure:"enabled"`
-	VaultPath         string         `mapstructure:"vault_path"`
-	AttachmentsFolder string         `mapstructure:"attachments_folder"`
-	Access            ObsidianAccess `mapstructure:"access"`
-}
-
-// ObsidianAccess is the ordered vault access policy.
-type ObsidianAccess struct {
-	Default string               `mapstructure:"default"`
-	Rules   []ObsidianAccessRule `mapstructure:"rules"`
-}
-
-// ObsidianAccessRule is one glob rule in the vault access list.
-type ObsidianAccessRule struct {
-	Path   string `mapstructure:"path"`
-	Access string `mapstructure:"access"`
-	Trust  string `mapstructure:"trust"`
-}
-
-// Web is the SearXNG lookup integration config.
-type Web struct {
-	Enabled       bool   `mapstructure:"enabled"`
-	SearxngURL    string `mapstructure:"searxng_url"`
-	FetchMaxBytes int    `mapstructure:"fetch_max_bytes"`
 }
 
 // Secrets are loaded only from the environment, never from config.yaml.
