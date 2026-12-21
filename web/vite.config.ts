@@ -18,6 +18,7 @@ export default defineConfig({
       "/sync": apiProxy,
       "/attachments": apiProxy,
       "/devices": apiProxy,
+      "/inference": apiProxy,
       "/river": apiProxy,
     },
   },

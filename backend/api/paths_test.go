@@ -13,6 +13,9 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.False(t, api.RequiresAuth(http.MethodGet, "/health"))
 	assert.False(t, api.RequiresAuth(http.MethodHead, "/health"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/sync/pull"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/inference"))
+	assert.True(t, api.RequiresAuth(http.MethodPut, "/inference"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/inference/models"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
@@ -28,12 +31,14 @@ func TestAPIPathFromSpec(t *testing.T) {
 		"/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8/retry": true,
 		"/sync/pull": true,
 		"/attachments/6ba7b810-9dad-11d1-80b4-00c04fd430c8": true,
-		"/devices":       true,
-		"/river":         true,
-		"/river/jobs":    true,
-		"/settings":      false,
-		"/inbox":         false,
-		"/assets/app.js": false,
+		"/devices":          true,
+		"/inference":        true,
+		"/inference/models": true,
+		"/river":            true,
+		"/river/jobs":       true,
+		"/settings":         false,
+		"/inbox":            false,
+		"/assets/app.js":    false,
 	}
 	for path, want := range cases {
 		assert.Equal(t, want, api.APIPath(path), "APIPath(%q)", path)

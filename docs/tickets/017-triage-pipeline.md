@@ -17,7 +17,7 @@ The triage worker that turns a queued capture into a validated plan with propose
 - Model call through the inference client; store context snapshot, raw output, reasoning, prompt name and version, model, latency.
 - Validation per §8.13 core rules: types enabled, params match schema, `@a1` references point to earlier actions with no cycles (derive `depends_on`), `format: date`/`date-time` fields checked against the date table, limits from config. Then each type's `Validate`. One repair call with the errors on failure; a second failure sets the capture `failed`.
 - Outcome: no actions means `no_action`; otherwise store actions as `proposed` with `approval_mode = manual` and `display` from the type, and set the capture `awaiting_approval`.
-- Runs on the `triage` queue, snoozed when inference is unavailable.
+- Runs on the `triage` queue, snoozed when inference is unavailable. Use the live chat client from ticket 013's `inference.Runtime` so a Settings change applies to the next job without a restart.
 
 ## Out of scope
 

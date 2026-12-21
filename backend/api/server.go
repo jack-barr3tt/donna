@@ -7,6 +7,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/inference"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
 
@@ -35,6 +36,7 @@ type Server struct {
 	db          Pinger
 	inference   Availability
 	embedding   Availability
+	runtime     *inference.Runtime
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -51,4 +53,9 @@ func (s *Server) SetDatabase(db Pinger) {
 func (s *Server) SetInference(chat, embedding Availability) {
 	s.inference = chat
 	s.embedding = embedding
+}
+
+// SetInferenceRuntime sets the live settings used by GET/PUT /inference.
+func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
+	s.runtime = runtime
 }

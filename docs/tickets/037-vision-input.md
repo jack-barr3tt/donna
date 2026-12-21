@@ -12,7 +12,7 @@ Image captures are triaged with the images visible to the model, plus their loca
 ## Scope
 
 - `backend/media/`: decode JPEG, HEIC and PNG, apply EXIF orientation, resize to `triage.image_max_edge_px` on the long edge, re-encode JPEG; cache the resized version beside the original.
-- Triage sends images as `image_url` data URI parts on every model call of the run (initial, lookup passes, repair) when `inference.llm.vision` is true; otherwise the prompt says the image could not be seen and triage uses text and metadata only.
+- Triage sends images as `image_url` data URI parts on every model call of the run (initial, lookup passes, repair) when the Settings vision flag is true; otherwise the prompt says the image could not be seen and triage uses text and metadata only.
 - Image metadata (`taken_at`, place name, locality) rendered into the context.
 - Prompt guidance for photos: describe what is shown, look things up rather than guess (with 032 and 036), ask with up to three options when unsure.
 - Eval support for `images` fixtures and the gift-idea case from spec §8.8 (canned web results and an existing gift-ideas note), plus a photo with no text.

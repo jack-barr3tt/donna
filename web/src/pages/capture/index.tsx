@@ -2,12 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { Alert, Button, Label, Textarea } from "flowbite-react";
 import { useState, type SubmitEvent } from "react";
-import { useGetCapture, useSyncPush } from "../api/generated";
-import { requestError } from "../api/errors";
-import { AttachmentThumb } from "../components/AttachmentThumb";
-import { Page } from "../components/Page";
-import { isFinalStatus, statusLabel } from "../lib/inbox";
-import { loadSettings } from "../lib/settings";
+import { useGetCapture, useSyncPush } from "../../api/generated";
+import { requestError } from "../../api/errors";
+import { AttachmentThumb } from "../../components/AttachmentThumb";
+import { Page } from "../../components/Page";
+import { isFinalStatus, statusLabel } from "../../lib/inbox";
+import { loadSettings } from "../../lib/settings";
 
 export function CaptureDetail() {
   const { captureId } = useParams({ from: "/inbox/$captureId" });

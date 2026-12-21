@@ -11,8 +11,6 @@ import (
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/packages/respjson"
 	"github.com/openai/openai-go/v4/shared"
-
-	"github.com/jack-barr3tt/donna/backend/config"
 )
 
 // Client is a chat completions client for one base URL.
@@ -26,8 +24,16 @@ type Client struct {
 	probeTTL time.Duration
 }
 
-// NewChat returns a chat client for cfg.base_url. apiKey is sent when non-empty.
-func NewChat(cfg config.LLM, apiKey string) (*Client, error) {
+// ChatConfig is one chat endpoint. Base URL, model and vision come from Settings.
+type ChatConfig struct {
+	BaseURL string
+	Model   string
+	Vision  bool
+	Timeout time.Duration
+}
+
+// NewChat returns a chat client for cfg.BaseURL. apiKey is sent when non-empty.
+func NewChat(cfg ChatConfig, apiKey string) (*Client, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		return nil, fmt.Errorf("chat base_url is required")
 	}

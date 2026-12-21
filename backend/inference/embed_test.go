@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/inference"
 )
 
@@ -49,7 +48,7 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewEmbedding(config.Embedding{
+	client, err := inference.NewEmbedding(inference.EmbedConfig{
 		BaseURL:    srv.URL + "/v1",
 		Model:      "embeddinggemma-300m",
 		Dimensions: 4,
@@ -89,7 +88,7 @@ func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewEmbedding(config.Embedding{
+	client, err := inference.NewEmbedding(inference.EmbedConfig{
 		BaseURL:    srv.URL + "/v1",
 		Model:      "text-embedding-3-small",
 		Dimensions: 4,
@@ -124,7 +123,7 @@ func TestHTTPEmbeddingSendsAPIKey(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := inference.NewEmbedding(config.Embedding{
+	client, err := inference.NewEmbedding(inference.EmbedConfig{
 		BaseURL:    srv.URL + "/v1",
 		Model:      "embeddinggemma-300m",
 		Dimensions: 4,

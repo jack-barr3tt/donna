@@ -23,6 +23,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 	"github.com/jack-barr3tt/donna/backend/webui"
 )
@@ -88,8 +89,21 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	secretStore, err := secretstore.New(pool, secrets.EncryptionKey)
+	if err != nil {
+		return err
+	}
+	settingsStore := inference.NewStore(pool, secretStore)
+	runtime, err := inference.NewRuntime(ctx, settingsStore, inference.RuntimeConfig{
+		Timeout:    cfg.Inference.LLM.Timeout,
+		Dimensions: cfg.Inference.Embedding.Dimensions,
+	})
+	if err != nil {
+		return err
+	}
+
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers, svc)
+	captures.AddWorkerWithChat(workers, svc, runtime.ChatProbe(), runtime.ChatModel)
 	attachments.AddWorker(workers, attSvc)
 	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
 	if err != nil {
@@ -122,18 +136,10 @@ func run() error {
 		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
 	}))
 	app.Use(auth.Middleware(devices))
-	chat, err := inference.NewChat(cfg.Inference.LLM, inference.APIKey(cfg.Inference.LLM.BaseURL, secrets.LLMAPIKey, secrets.OpenAIAPIKey))
-	if err != nil {
-		return err
-	}
-	embed, err := inference.NewEmbedding(cfg.Inference.Embedding, inference.APIKey(cfg.Inference.Embedding.BaseURL, secrets.EmbeddingAPIKey, secrets.OpenAIAPIKey))
-	if err != nil {
-		return err
-	}
-
 	apiServer := api.NewServer(svc, devices, syncService, attSvc)
 	apiServer.SetDatabase(pool)
-	apiServer.SetInference(chat, embed)
+	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
+	apiServer.SetInferenceRuntime(runtime)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))

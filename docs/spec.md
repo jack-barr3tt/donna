@@ -32,7 +32,7 @@ Non-goals:
 | Database | PostgreSQL with pgvector in the VPS Compose stack, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
-| LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). A self-hosted server that requires a key gets `LLM_API_KEY` or `EMBEDDING_API_KEY`. The OpenAI key is sent only to `api.openai.com`. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
+| LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). Each URL's API key is entered in Settings. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
 | Agent shape | Plan-then-execute: up to a few read-only lookup passes, then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
 | Integrations | In-process Go registry; each integration contributes capture sources, context providers, lookups and/or action types; the core, app and eval format know no integration-specific concepts | See 8.4; MCP servers can be wrapped as integrations later |
 | Tasks | Vikunja (API v2), viewed on iOS with mDone; Donna has full control, subject to approval rules | Native offline iOS client, local reminders, no subscription |
@@ -70,14 +70,14 @@ All River usage sits behind `backend/jobs/`, so replacing it would touch one pac
 
 Donna runs its own agent loop, so it keeps control of the model choice and the approval flow. The pieces it needs are:
 
-- **Model independence**: the OpenAI-compatible chat completions and embeddings APIs. llama.cpp, vLLM, Ollama, MLX servers and OpenAI all speak them, so each base URL and model is a Settings or config change.
+- **Model independence**: the OpenAI-compatible chat completions and embeddings APIs. llama.cpp, vLLM, Ollama, MLX servers and OpenAI all speak them, so each base URL and model is a Settings change.
 - **Tool independence**: the integration registry (8.4). The Model Context Protocol (MCP) is the standard for exposing tools to agents; an MCP adapter integration can later wrap a configured MCP server's tools as Donna lookups and action types, so they get schemas, validation, approval rules and logging like built-in ones (13.2).
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, RustFS access key and secret, OpenAI API key, and optional chat and embedding server keys) come only from the environment, never the file. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
 
-Settings the user changes from the app, such as approval rules and the chat and embedding base URLs and models, live in the database. `config.yaml` can set their defaults. An OpenAI API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. `OPENAI_API_KEY` in the environment is used when Settings has no stored key. The same key is used whenever a chat or embedding URL is OpenAI. A self-hosted chat or embedding server that requires its own key uses `LLM_API_KEY` or `EMBEDDING_API_KEY`.
+Settings the user changes from the app live in the database. That includes approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults.
 
 ```yaml
 server:
@@ -95,13 +95,8 @@ sync:
 
 inference:
   llm:
-    base_url: http://inference:8080/v1   # any OpenAI-compatible URL; OpenAI is https://api.openai.com/v1
-    model: bonsai-27b            # Settings can override
-    vision: true
     timeout: 10m
   embedding:
-    base_url: http://inference:8081/v1   # independent of llm.base_url
-    model: embeddinggemma-300m   # Settings can override; e.g. text-embedding-3-small
     dimensions: 768              # stored vector size; OpenAI v3 models are asked for this many dimensions
 
 triage:
@@ -212,7 +207,7 @@ flowchart LR
 VPS:
 
 - `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
-- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to whatever URLs `config.yaml` names: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
 - RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the Compose network, not the host or the public reverse proxy.
 - Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
@@ -406,6 +401,10 @@ Integration-owned tables live in a Postgres schema named after the integration (
 
 `devices`: one row per device: name, API key hash, APNs token, last seen, `revoked_at` (set by `donna apikey revoke`; a revoked key is rejected).
 
+`inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next triage or embedding job without a restart.
+
+`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. Ticket 015 keeps integration tokens in `integration_credentials` and reuses the same encryption helper.
+
 ### 5.2 Capture lifecycle
 
 ```mermaid
@@ -513,7 +512,7 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `GET /captures/{id}` | Capture with attachment metadata and, later, all its rounds, lookups, actions and clarifications |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
 | `GET/PUT /approval-rules` | Per action type mode and threshold; the response lists every registered type with its default |
-| `GET/PUT /inference` | Chat base URL, model and vision; embedding base URL and model; whether an OpenAI key is stored. Chat and embeddings are chosen independently. `PUT` may include a new OpenAI key; `GET` never returns the key. `GET /inference/models` lists chat and embedding models from the configured URLs |
+| `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
 | `GET /integrations` | Registered integrations, whether enabled, and their health (read-only; configured in `config.yaml`) |
 | `GET /integrations/google/start`, `GET /integrations/google/callback` | Google OAuth |
 | Integration routes | Capture sources may register their own routes, e.g. `POST /captures/email` (phase 5) |
@@ -804,7 +803,7 @@ Photos are captured from the in-app camera, the share sheet (including from Phot
 
 - On the device, the app reads the image's EXIF (date taken, GPS) and reverse-geocodes the location with `CLGeocoder`, storing a summary in `metadata.images[]`: `taken_at`, `lat`, `lon`, `place_name` (e.g. "John Lewis, Manchester"), `locality`. Location is included only if the user granted it. The original file is uploaded unchanged.
 - The capture waits in `awaiting_attachments` until its images are uploaded.
-- Before each model call, the server resizes images to `triage.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs a model with vision (`inference.llm.vision: true`); llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are triaged from their text and metadata only, and the prompt says the image could not be seen.
+- Before each model call, the server resizes images to `triage.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs the Settings vision flag on; llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are triaged from their text and metadata only, and the prompt says the image could not be seen.
 
 Example: a photo of a mug with "good christmas gift idea for priya".
 
@@ -870,7 +869,7 @@ Integration rules run in each action type's `Validate`: that referenced records 
 
 ### 9.1 Model and serving
 
-Donna talks to one chat base URL at a time. The default is a self-hosted OpenAI-compatible server. The user can instead set the URL to OpenAI (`https://api.openai.com/v1`), supply their own API key, and pick any chat model that key can use. Base URL, model and vision are defaults in `inference.llm.*` and can be changed in Settings without a restart. The chosen model must support JSON-schema constrained decoding (`response_format: json_schema`).
+Donna talks to one chat base URL at a time. Until Settings is saved, the default is a self-hosted OpenAI-compatible server. The user sets the URL, API key, model and vision in Settings, and can point the URL at OpenAI (`https://api.openai.com/v1`) and pick any chat model that key can use. Changes apply without a restart. The chosen model must support JSON-schema constrained decoding (`response_format: json_schema`).
 
 Self-hosted (default):
 
@@ -882,8 +881,8 @@ Self-hosted (default):
 
 OpenAI BYOK:
 
-- Set `inference.llm.base_url` to `https://api.openai.com/v1`. Donna sends the user's key only to that host.
-- The key comes from Settings (encrypted at rest) or from `OPENAI_API_KEY`. It is never written to `config.yaml`, logs or API responses.
+- Set the chat base URL in Settings to `https://api.openai.com/v1` and enter the OpenAI key as the chat API key.
+- The key is stored encrypted at rest. It is never written to logs or API responses.
 - Settings lists models from the configured URL's models API so the user can pick one. A model that cannot accept images is treated as `vision: false`.
 - Capture text, images, memories and lookup results are sent to whatever host the chat URL names. A self-hosted URL keeps that data on the user's hardware.
 
@@ -891,7 +890,7 @@ The eval runner uses the chat URL and model currently configured, so a hosted mo
 
 ### 9.2 Embeddings
 
-Embeddings use their own base URL and model, chosen independently of chat. The default is EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` on the home server's CPU, using 768 dimensions. The user can instead set the embedding URL to OpenAI and pick an OpenAI embedding model; the same OpenAI API key is used. OpenAI v3 models (`text-embedding-*`) accept a `dimensions` parameter, so Donna requests `inference.embedding.dimensions` (768) and the `vector(768)` columns stay unchanged. Prefixes come from the model name, not the URL: EmbeddingGemma uses query and document prefixes; other models, including OpenAI, are sent unprefixed unless the prefix table says otherwise.
+Embeddings use their own base URL and model, set in Settings independently of chat. Until Settings is saved, the default is EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` on the home server's CPU, using 768 dimensions. The user can instead set the embedding URL to OpenAI, enter the OpenAI key as the embedding API key, and pick an OpenAI embedding model. OpenAI v3 models (`text-embedding-*`) accept a `dimensions` parameter, so Donna requests `inference.embedding.dimensions` (768) and the `vector(768)` columns stay unchanged. Prefixes come from the model name, not the URL: EmbeddingGemma uses query and document prefixes; other models, including OpenAI, are sent unprefixed unless the prefix table says otherwise.
 
 Stored vectors record `embedding_model`. Changing the URL, model or dimensions re-embeds everything in a background job, during which search falls back to full-text. Memories, note chunks and search queries are sent to whatever host the embedding URL names.
 
@@ -915,7 +914,7 @@ If real captures show transcription errors causing bad plans (names and places a
 
 ### 9.4 Availability
 
-Workers probe the chat URL before claiming a triage job with `GET {base_url}/models`, sending the OpenAI key when that URL is OpenAI. When it is unreachable, or the key is rejected, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding URL the same way and snooze when it is down; search falls back to full-text until vectors are filled in. SearXNG being down fails only the lookups that need it; the model sees the error as the lookup result.
+Workers probe the chat URL before claiming a triage job with `GET {base_url}/models`, sending the stored chat API key when one is set. When it is unreachable, or the key is rejected, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding URL the same way and snooze when it is down; search falls back to full-text until vectors are filled in. SearXNG being down fails only the lookups that need it; the model sees the error as the lookup result.
 
 ### 9.5 Hardware
 
@@ -965,7 +964,7 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 ## 11. Security
 
 - The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Integration services the user hosts should likewise stay off the public internet unless that service is meant to be public.
-- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token. An OpenAI API key is stored the same way and is never returned by the API.
+- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token. Chat and embedding API keys are stored the same way and are never returned by the API.
 - When the chat URL is OpenAI, capture content, images, memories and lookup results leave the user's hardware and are sent to OpenAI for that run.
 - When the embedding URL is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
 - **Prompt injection.** Email bodies, shared web pages, web search results, fetched pages, MCP tool output and any other third-party text are untrusted. Each capture source, context provider and lookup declares a trust level; untrusted text is passed to the model in a clearly delimited block, and plans from untrusted captures, or runs that used untrusted lookup results, never auto-execute (8.6). Scheduled captures inherit their parent's trust. Validation rules apply regardless of what the model says.
@@ -982,11 +981,11 @@ The first client: capture and review from a browser. It is online-first: every r
 
 Auth is a device API key created with `donna apikey create --name web`, stored in the browser. No per-integration code: actions, lookups and context come from `display` fields.
 
-Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, device API key, approval rules, integration status, chat base URL and model, embedding base URL and model, OpenAI API key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, device API key, approval rules, integration status, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
-The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. Settings store the server URL and device API key in the browser.
+The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. Settings store the server URL and device API key in the browser.
 
 ### 12.2 iOS app
 
