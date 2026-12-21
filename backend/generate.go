@@ -2,3 +2,4 @@
 package main
 
 //go:generate go tool oapi-codegen -config server.cfg.yaml openapi.yaml
+//go:generate go tool mockery

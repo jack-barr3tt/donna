@@ -10,6 +10,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/auth"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
@@ -21,31 +23,19 @@ func TestCreateLookupAndRevoke(t *testing.T) {
 	store := auth.NewStore(pool)
 
 	dev, key, err := store.Create(ctx, "phone")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if key == "" || dev.ID == uuid.Nil {
-		t.Fatal("expected key and id")
-	}
+	require.NoError(t, err)
+	assert.NotEmpty(t, key)
+	assert.NotEqual(t, uuid.Nil, dev.ID)
 
 	got, err := store.Lookup(ctx, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.ID != dev.ID {
-		t.Fatalf("id = %s", got.ID)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, dev.ID, got.ID)
 
 	n, err := store.Revoke(ctx, uuid.Nil, "phone")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("revoked = %d", n)
-	}
-	if _, err := store.Lookup(ctx, key); err == nil {
-		t.Fatal("revoked key still looked up")
-	}
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), n)
+	_, err = store.Lookup(ctx, key)
+	require.Error(t, err)
 }
 
 func TestMiddleware(t *testing.T) {
@@ -53,9 +43,7 @@ func TestMiddleware(t *testing.T) {
 	ctx := context.Background()
 	store := auth.NewStore(pool)
 	dev, key, err := store.Create(ctx, "laptop")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	app := fiber.New()
 	app.Use(auth.Middleware(store))
@@ -72,62 +60,33 @@ func TestMiddleware(t *testing.T) {
 		return c.SendString("clarifications")
 	})
 
-	if status := do(t, app, http.MethodGet, "/health", ""); status != http.StatusOK {
-		t.Fatalf("health status = %d", status)
-	}
-	if status := do(t, app, http.MethodGet, "/settings", ""); status != http.StatusOK {
-		t.Fatalf("web route status = %d", status)
-	}
-	if status := do(t, app, http.MethodGet, "/clarifications", ""); status != http.StatusOK {
-		t.Fatalf("new web route status = %d", status)
-	}
-	if status := do(t, app, http.MethodGet, "/sync/pull", ""); status != http.StatusUnauthorized {
-		t.Fatalf("unauthenticated pull status = %d", status)
-	}
-	if status := do(t, app, http.MethodGet, "/sync/pull", "Bearer nope"); status != http.StatusUnauthorized {
-		t.Fatalf("bad key status = %d", status)
-	}
+	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/health", ""))
+	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/settings", ""))
+	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/clarifications", ""))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", ""))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", "Bearer nope"))
 
 	req := httptest.NewRequest(http.MethodGet, "/sync/pull", nil)
 	req.Header.Set("Authorization", "Bearer "+key)
 	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			t.Errorf("close body: %v", err)
-		}
-	}()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("valid key status = %d", resp.StatusCode)
-	}
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, resp.Body.Close())
+	})
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var payload map[string]string
-	if err := json.Unmarshal(body, &payload); err != nil {
-		t.Fatal(err)
-	}
-	if payload["id"] != dev.ID.String() {
-		t.Fatalf("device id = %s", payload["id"])
-	}
+	require.NoError(t, json.Unmarshal(body, &payload))
+	assert.Equal(t, dev.ID.String(), payload["id"])
 
 	var seen *string
-	if err := pool.QueryRow(ctx, `SELECT last_seen_at::text FROM devices WHERE id = $1`, dev.ID).Scan(&seen); err != nil {
-		t.Fatal(err)
-	}
-	if seen == nil {
-		t.Fatal("last_seen_at not recorded")
-	}
+	require.NoError(t, pool.QueryRow(ctx, `SELECT last_seen_at::text FROM devices WHERE id = $1`, dev.ID).Scan(&seen))
+	require.NotNil(t, seen)
 
-	if _, err := store.Revoke(ctx, dev.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-	if status := do(t, app, http.MethodGet, "/sync/pull", "Bearer "+key); status != http.StatusUnauthorized {
-		t.Fatalf("revoked key status = %d", status)
-	}
+	_, err = store.Revoke(ctx, dev.ID, "")
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", "Bearer "+key))
 }
 
 func do(t *testing.T, app *fiber.App, method, path, authz string) int {
@@ -137,13 +96,9 @@ func do(t *testing.T, app *fiber.App, method, path, authz string) int {
 		req.Header.Set("Authorization", authz)
 	}
 	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			t.Errorf("close body: %v", err)
-		}
-	}()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, resp.Body.Close())
+	})
 	return resp.StatusCode
 }

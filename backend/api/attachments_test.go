@@ -14,6 +14,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/api"
 	"github.com/jack-barr3tt/donna/backend/attachments"
@@ -29,17 +31,13 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	ctx := context.Background()
 	store := auth.NewStore(pool)
 	_, key, err := store.Create(ctx, "phone")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, capSvc)
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	capSvc.SetJobs(client)
 
 	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
@@ -47,9 +45,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 		MaxBytes:   1 << 20,
 		CopyBuffer: 64,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
@@ -62,7 +58,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 
 	captureID := uuid.New()
 	attID := uuid.New()
-	if _, _, err := capSvc.Create(ctx, captures.CreateInput{
+	_, _, err = capSvc.Create(ctx, captures.CreateInput{
 		ID:         captureID,
 		Source:     "photo",
 		CapturedAt: time.Now(),
@@ -70,48 +66,29 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 		Attachments: []captures.Attachment{{
 			ID: attID, Kind: "image", ContentType: "image/png",
 		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
+	require.NoError(t, err)
 
 	payload := testPNG(t)
 	put := putAttachment(t, app, attID, captureID, key, "image/png", payload)
-	if put.StatusCode != http.StatusOK {
-		t.Fatalf("put = %d %s", put.StatusCode, put.Body)
-	}
+	assert.Equal(t, http.StatusOK, put.StatusCode, put.Body)
 	again := putAttachment(t, app, attID, captureID, key, "image/png", payload)
-	if again.StatusCode != http.StatusOK {
-		t.Fatalf("reput = %d %s", again.StatusCode, again.Body)
-	}
+	assert.Equal(t, http.StatusOK, again.StatusCode, again.Body)
 	conflict := putAttachment(t, app, attID, captureID, key, "image/png", []byte("different"))
-	if conflict.StatusCode != http.StatusConflict {
-		t.Fatalf("conflict = %d %s", conflict.StatusCode, conflict.Body)
-	}
+	assert.Equal(t, http.StatusConflict, conflict.StatusCode, conflict.Body)
 
 	got := getAttachment(t, app, attID, key)
-	if got.StatusCode != http.StatusOK {
-		t.Fatalf("get = %d %s", got.StatusCode, got.Body)
-	}
-	if !bytes.Equal([]byte(got.Body), payload) {
-		t.Fatalf("download mismatch")
-	}
+	assert.Equal(t, http.StatusOK, got.StatusCode, got.Body)
+	assert.Equal(t, payload, []byte(got.Body))
 
 	cap, err := capSvc.Get(ctx, captureID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cap.Status != captures.StatusQueued {
-		t.Fatalf("status = %s", cap.Status)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, captures.StatusQueued, cap.Status)
 
 	pull := request(t, app, http.MethodGet, "/sync/pull?since=0&limit=50", "Bearer "+key, nil)
-	if pull.StatusCode != http.StatusOK {
-		t.Fatalf("pull = %d %s", pull.StatusCode, pull.Body)
-	}
+	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
 	var page api.SyncPullResponse
-	if err := json.Unmarshal([]byte(pull.Body), &page); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
 	var sawAttachment bool
 	for _, rec := range page.Records {
 		att, err := rec.AsAttachmentSyncRecord()
@@ -120,19 +97,13 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 		}
 		if uuid.UUID(att.Id) == attID {
 			sawAttachment = true
-			if att.UploadedAt == nil {
-				t.Fatal("pulled attachment missing uploaded_at")
-			}
+			assert.NotNil(t, att.UploadedAt)
 		}
 	}
-	if !sawAttachment {
-		t.Fatal("pull missing attachment record")
-	}
+	assert.True(t, sawAttachment)
 
 	missing := getAttachment(t, app, uuid.New(), key)
-	if missing.StatusCode != http.StatusNotFound {
-		t.Fatalf("missing get = %d", missing.StatusCode)
-	}
+	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
 }
 
 func putAttachment(t *testing.T, app *fiber.App, id, captureID uuid.UUID, key, contentType string, body []byte) result {
@@ -154,18 +125,12 @@ func getAttachment(t *testing.T, app *fiber.App, id uuid.UUID, key string) resul
 func doReq(t *testing.T, app *fiber.App, req *http.Request) result {
 	t.Helper()
 	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			t.Errorf("close body: %v", err)
-		}
-	}()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, resp.Body.Close())
+	})
 	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return result{StatusCode: resp.StatusCode, Body: string(body)}
 }
 
@@ -173,8 +138,6 @@ func testPNG(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 3, 2))
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, png.Encode(&buf, img))
 	return buf.Bytes()
 }

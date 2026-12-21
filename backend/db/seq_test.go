@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 )
@@ -24,27 +26,19 @@ func TestCaptureSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 			) VALUES ($1, 'text', 'buy oat milk', $2, 'Europe/London', 'trusted', 'received')
 			RETURNING seq
 		`, id, time.Now()).Scan(&seq)
-		if err != nil {
-			t.Fatalf("insert: %v", err)
-		}
+		require.NoError(t, err)
 		return id, seq
 	}
 
 	id1, seq1 := insert()
 	_, seq2 := insert()
-	if seq2 <= seq1 {
-		t.Fatalf("second insert seq %d, want > %d", seq2, seq1)
-	}
+	assert.Greater(t, seq2, seq1)
 
 	var seq3 int64
-	if err := pool.QueryRow(ctx, `
+	require.NoError(t, pool.QueryRow(ctx, `
 		UPDATE captures SET body = 'buy oat milk and bread', updated_at = now()
 		WHERE id = $1
 		RETURNING seq
-	`, id1).Scan(&seq3); err != nil {
-		t.Fatalf("update: %v", err)
-	}
-	if seq3 <= seq2 {
-		t.Fatalf("update seq %d, want > %d", seq3, seq2)
-	}
+	`, id1).Scan(&seq3))
+	assert.Greater(t, seq3, seq2)
 }

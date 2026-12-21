@@ -12,6 +12,8 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/api"
 	"github.com/jack-barr3tt/donna/backend/auth"
@@ -25,17 +27,13 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	ctx := context.Background()
 	store := auth.NewStore(pool)
 	_, key, err := store.Create(ctx, "phone")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, svc)
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	svc.SetJobs(client)
 
 	app := api.NewApp()
@@ -44,13 +42,9 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	srv.SetDatabase(pool)
 	api.RegisterHandlers(app, srv)
 
-	if status := request(t, app, http.MethodGet, "/health", "", nil).StatusCode; status != http.StatusOK {
-		t.Fatalf("health = %d", status)
-	}
+	assert.Equal(t, http.StatusOK, request(t, app, http.MethodGet, "/health", "", nil).StatusCode)
 	unauth := request(t, app, http.MethodPost, "/captures", "", map[string]any{})
-	if unauth.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("unauth create = %d", unauth.StatusCode)
-	}
+	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 	assertErrorJSON(t, unauth.Body, "unauthorized")
 
 	id := uuid.New()
@@ -62,57 +56,32 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 		"captured_tz": "Europe/London",
 	}
 	first := request(t, app, http.MethodPost, "/captures", "Bearer "+key, body)
-	if first.StatusCode != http.StatusCreated {
-		t.Fatalf("first create = %d %s", first.StatusCode, first.Body)
-	}
+	assert.Equal(t, http.StatusCreated, first.StatusCode, first.Body)
 	second := request(t, app, http.MethodPost, "/captures", "Bearer "+key, body)
-	if second.StatusCode != http.StatusOK {
-		t.Fatalf("second create = %d %s", second.StatusCode, second.Body)
-	}
+	assert.Equal(t, http.StatusOK, second.StatusCode, second.Body)
 
 	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, id).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("captures = %d", n)
-	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE args->>'capture_id' = $1`, id.String()).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("jobs = %d", n)
-	}
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, id).Scan(&n))
+	assert.Equal(t, 1, n)
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE args->>'capture_id' = $1`, id.String()).Scan(&n))
+	assert.Equal(t, 1, n)
 
 	got := request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+key, nil)
-	if got.StatusCode != http.StatusOK {
-		t.Fatalf("get = %d %s", got.StatusCode, got.Body)
-	}
+	assert.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
 	missing := request(t, app, http.MethodGet, "/captures/"+uuid.NewString(), "Bearer "+key, nil)
-	if missing.StatusCode != http.StatusNotFound {
-		t.Fatalf("missing get = %d %s", missing.StatusCode, missing.Body)
-	}
+	assert.Equal(t, http.StatusNotFound, missing.StatusCode, missing.Body)
 	assertErrorJSON(t, missing.Body, "capture not found")
 
 	badID := request(t, app, http.MethodGet, "/captures/not-a-uuid", "Bearer "+key, nil)
-	if badID.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad id = %d %s", badID.StatusCode, badID.Body)
-	}
+	assert.Equal(t, http.StatusBadRequest, badID.StatusCode, badID.Body)
 	var badBody api.Error
-	if err := json.Unmarshal([]byte(badID.Body), &badBody); err != nil {
-		t.Fatalf("bad id body: %v %s", err, badID.Body)
-	}
-	if badBody.Error == "" {
-		t.Fatalf("bad id error empty: %s", badID.Body)
-	}
+	require.NoError(t, json.Unmarshal([]byte(badID.Body), &badBody), badID.Body)
+	assert.NotEmpty(t, badBody.Error)
 
-	if _, err := store.Revoke(ctx, uuid.Nil, "phone"); err != nil {
-		t.Fatal(err)
-	}
-	if status := request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+key, nil).StatusCode; status != http.StatusUnauthorized {
-		t.Fatalf("revoked get = %d", status)
-	}
+	_, err = store.Revoke(ctx, uuid.Nil, "phone")
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+key, nil).StatusCode)
 }
 
 func TestListCapturesDateFilter(t *testing.T) {
@@ -120,17 +89,13 @@ func TestListCapturesDateFilter(t *testing.T) {
 	ctx := context.Background()
 	store := auth.NewStore(pool)
 	_, key, err := store.Create(ctx, "web")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, svc)
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	svc.SetJobs(client)
 
 	app := api.NewApp()
@@ -156,40 +121,27 @@ func TestListCapturesDateFilter(t *testing.T) {
 			"captured_at": item.at.Format(time.RFC3339),
 			"captured_tz": "Europe/London",
 		})
-		if created.StatusCode != http.StatusCreated {
-			t.Fatalf("create %s = %d %s", item.body, created.StatusCode, created.Body)
-		}
+		assert.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 	}
 
 	since := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	until := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	listed := request(t, app, http.MethodGet, "/captures?since="+since+"&until="+until, "Bearer "+key, nil)
-	if listed.StatusCode != http.StatusOK {
-		t.Fatalf("list = %d %s", listed.StatusCode, listed.Body)
-	}
+	assert.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 	var got []api.Capture
-	if err := json.Unmarshal([]byte(listed.Body), &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Id != newID {
-		t.Fatalf("filtered = %+v", got)
-	}
+	require.NoError(t, json.Unmarshal([]byte(listed.Body), &got))
+	require.Len(t, got, 1)
+	assert.Equal(t, newID, uuid.UUID(got[0].Id))
 
 	all := request(t, app, http.MethodGet, "/captures", "Bearer "+key, nil)
-	if all.StatusCode != http.StatusOK {
-		t.Fatalf("list all = %d %s", all.StatusCode, all.Body)
-	}
-	if err := json.Unmarshal([]byte(all.Body), &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 || got[0].Id != oldID || got[1].Id != newID {
-		t.Fatalf("all = %+v", got)
-	}
+	assert.Equal(t, http.StatusOK, all.StatusCode, all.Body)
+	require.NoError(t, json.Unmarshal([]byte(all.Body), &got))
+	require.Len(t, got, 2)
+	assert.Equal(t, oldID, uuid.UUID(got[0].Id))
+	assert.Equal(t, newID, uuid.UUID(got[1].Id))
 
 	bad := request(t, app, http.MethodGet, "/captures?since="+until+"&until="+since, "Bearer "+key, nil)
-	if bad.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad window = %d %s", bad.StatusCode, bad.Body)
-	}
+	assert.Equal(t, http.StatusBadRequest, bad.StatusCode, bad.Body)
 }
 
 type result struct {
@@ -202,9 +154,7 @@ func request(t *testing.T, app *fiber.App, method, path, authz string, payload a
 	var rdr io.Reader
 	if payload != nil {
 		b, err := json.Marshal(payload)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		rdr = bytes.NewReader(b)
 	}
 	req := httptest.NewRequest(method, path, rdr)
@@ -215,28 +165,18 @@ func request(t *testing.T, app *fiber.App, method, path, authz string, payload a
 		req.Header.Set("Authorization", authz)
 	}
 	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			t.Errorf("close body: %v", err)
-		}
-	}()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, resp.Body.Close())
+	})
 	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return result{StatusCode: resp.StatusCode, Body: string(body)}
 }
 
 func assertErrorJSON(t *testing.T, body, want string) {
 	t.Helper()
 	var payload api.Error
-	if err := json.Unmarshal([]byte(body), &payload); err != nil {
-		t.Fatalf("error body: %v %s", err, body)
-	}
-	if payload.Error != want {
-		t.Fatalf("error = %q, want %q", payload.Error, want)
-	}
+	require.NoError(t, json.Unmarshal([]byte(body), &payload), body)
+	assert.Equal(t, want, payload.Error)
 }

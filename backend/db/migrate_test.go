@@ -2,8 +2,10 @@ package db_test
 
 import (
 	"context"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
@@ -15,25 +17,15 @@ func TestCheckCurrentPending(t *testing.T) {
 	databaseURL := cfg.ConnString()
 
 	dir, err := db.MigrationsDir()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	err = db.CheckCurrent(context.Background(), databaseURL, dir)
-	if err == nil {
-		t.Fatal("expected pending migrations error")
-	}
-	if !strings.Contains(err.Error(), "pending database migrations") {
-		t.Fatalf("error = %q, want pending database migrations", err)
-	}
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "pending database migrations")
 }
 
 func TestCheckCurrentAfterApply(t *testing.T) {
 	pool := testdb.Open(t)
 	dir, err := db.MigrationsDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.CheckCurrent(context.Background(), pool.Config().ConnConfig.ConnString(), dir); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, db.CheckCurrent(context.Background(), pool.Config().ConnConfig.ConnString(), dir))
 }

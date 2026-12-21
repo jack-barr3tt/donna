@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
@@ -27,18 +29,10 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 			CapturedAt: time.Now(),
 			CapturedTZ: "Europe/London",
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !created {
-			t.Fatal("expected created")
-		}
-		if cap.Status != captures.StatusQueued {
-			t.Fatalf("status = %s", cap.Status)
-		}
-		if n := jobCount(t, pool, id); n != 1 {
-			t.Fatalf("jobs = %d, want 1", n)
-		}
+		require.NoError(t, err)
+		assert.True(t, created)
+		assert.Equal(t, captures.StatusQueued, cap.Status)
+		assert.Equal(t, 1, jobCount(t, pool, id))
 
 		again, created, err := svc.Create(ctx, captures.CreateInput{
 			ID:         id,
@@ -47,25 +41,13 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 			CapturedAt: time.Now(),
 			CapturedTZ: "Europe/London",
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if created {
-			t.Fatal("second create should be idempotent")
-		}
-		if again.ID != id {
-			t.Fatalf("id = %s", again.ID)
-		}
-		if n := jobCount(t, pool, id); n != 1 {
-			t.Fatalf("jobs after retry = %d, want 1", n)
-		}
+		require.NoError(t, err)
+		assert.False(t, created)
+		assert.Equal(t, id, again.ID)
+		assert.Equal(t, 1, jobCount(t, pool, id))
 		var capturesN int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, id).Scan(&capturesN); err != nil {
-			t.Fatal(err)
-		}
-		if capturesN != 1 {
-			t.Fatalf("captures = %d", capturesN)
-		}
+		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, id).Scan(&capturesN))
+		assert.Equal(t, 1, capturesN)
 	})
 
 	t.Run("voice empty body waits for transcript", func(t *testing.T) {
@@ -76,15 +58,9 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 			CapturedAt: time.Now(),
 			CapturedTZ: "Europe/London",
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cap.Status != captures.StatusAwaitingTranscript {
-			t.Fatalf("status = %s", cap.Status)
-		}
-		if n := jobCount(t, pool, id); n != 0 {
-			t.Fatalf("jobs = %d, want 0", n)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, captures.StatusAwaitingTranscript, cap.Status)
+		assert.Equal(t, 0, jobCount(t, pool, id))
 	})
 
 	t.Run("image attachments wait for upload", func(t *testing.T) {
@@ -100,15 +76,9 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 				ContentType: "image/jpeg",
 			}},
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cap.Status != captures.StatusAwaitingAttachments {
-			t.Fatalf("status = %s", cap.Status)
-		}
-		if n := jobCount(t, pool, id); n != 0 {
-			t.Fatalf("jobs = %d, want 0", n)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, captures.StatusAwaitingAttachments, cap.Status)
+		assert.Equal(t, 0, jobCount(t, pool, id))
 	})
 }
 
@@ -118,9 +88,7 @@ func startService(t *testing.T, pool *pgxpool.Pool) (*captures.Service, *jobs.Cl
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers, svc)
 	client, err := jobs.New(pool, workers)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	svc.SetJobs(client)
 	return svc, client
 }
@@ -128,10 +96,8 @@ func startService(t *testing.T, pool *pgxpool.Pool) (*captures.Service, *jobs.Cl
 func jobCount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(), `
+	require.NoError(t, pool.QueryRow(context.Background(), `
 		SELECT count(*) FROM river.river_job WHERE args->>'capture_id' = $1
-	`, id.String()).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
+	`, id.String()).Scan(&n))
 	return n
 }

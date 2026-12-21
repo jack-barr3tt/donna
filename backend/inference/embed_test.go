@@ -1,4 +1,4 @@
-package inference
+package inference_test
 
 import (
 	"context"
@@ -9,7 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/jack-barr3tt/donna/backend/config"
+	"github.com/jack-barr3tt/donna/backend/inference"
 )
 
 func TestLocalEmbeddingPrefixes(t *testing.T) {
@@ -45,37 +49,23 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewEmbedding(config.Embedding{
+	client, err := inference.NewEmbedding(config.Embedding{
 		BaseURL:    srv.URL + "/v1",
 		Model:      "embeddinggemma-300m",
 		Dimensions: 4,
 	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
-	vecs, err := client.Embed(context.Background(), []string{"dentist"}, KindQuery)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(vecs) != 1 || len(vecs[0]) != 4 {
-		t.Fatalf("vectors = %#v", vecs)
-	}
-	if _, err := client.Embed(context.Background(), []string{"book a visit"}, KindDocument); err != nil {
-		t.Fatal(err)
-	}
-	if len(inputs) != 2 {
-		t.Fatalf("calls = %d", len(inputs))
-	}
-	if inputs[0][0] != "task: search result | query: dentist" {
-		t.Fatalf("query input = %q", inputs[0][0])
-	}
-	if inputs[1][0] != "title: none | text: book a visit" {
-		t.Fatalf("document input = %q", inputs[1][0])
-	}
-	if err := client.Probe(context.Background()); err != nil {
-		t.Fatalf("probe: %v", err)
-	}
+	vecs, err := client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
+	require.NoError(t, err)
+	require.Len(t, vecs, 1)
+	assert.Len(t, vecs[0], 4)
+	_, err = client.Embed(context.Background(), []string{"book a visit"}, inference.KindDocument)
+	require.NoError(t, err)
+	require.Len(t, inputs, 2)
+	assert.Equal(t, "task: search result | query: dentist", inputs[0][0])
+	assert.Equal(t, "title: none | text: book a visit", inputs[1][0])
+	require.NoError(t, client.Probe(context.Background()))
 }
 
 func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
@@ -99,28 +89,22 @@ func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewEmbedding(config.Embedding{
+	client, err := inference.NewEmbedding(config.Embedding{
 		BaseURL:    srv.URL + "/v1",
 		Model:      "text-embedding-3-small",
 		Dimensions: 4,
 	}, "test-openai-key")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
-	if _, err := client.Embed(context.Background(), []string{"dentist"}, KindQuery); err != nil {
-		t.Fatal(err)
-	}
-	if auth != "Bearer test-openai-key" {
-		t.Fatalf("Authorization = %q", auth)
-	}
-	if got["dimensions"] != float64(4) {
-		t.Fatalf("dimensions = %#v", got["dimensions"])
-	}
+	_, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer test-openai-key", auth)
+	dims, ok := got["dimensions"].(float64)
+	require.True(t, ok)
+	assert.Equal(t, 4, int(dims))
 	input, _ := got["input"].([]any)
-	if len(input) != 1 || input[0] != "dentist" {
-		t.Fatalf("input = %#v", got["input"])
-	}
+	require.Len(t, input, 1)
+	assert.Equal(t, "dentist", input[0])
 }
 
 func TestHTTPEmbeddingSendsAPIKey(t *testing.T) {
@@ -140,40 +124,26 @@ func TestHTTPEmbeddingSendsAPIKey(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewEmbedding(config.Embedding{
+	client, err := inference.NewEmbedding(config.Embedding{
 		BaseURL:    srv.URL + "/v1",
 		Model:      "embeddinggemma-300m",
 		Dimensions: 4,
 	}, "local-server-key")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.Embed(context.Background(), []string{"dentist"}, KindQuery); err != nil {
-		t.Fatal(err)
-	}
-	if auth != "Bearer local-server-key" {
-		t.Fatalf("Authorization = %q", auth)
-	}
+	require.NoError(t, err)
+	_, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer local-server-key", auth)
 }
 
 func TestFakeEmbeddingDeterministic(t *testing.T) {
-	f := &FakeEmbedding{Dimensions: 8}
-	a, err := f.Embed(context.Background(), []string{"same"}, KindQuery)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := f.Embed(context.Background(), []string{"same"}, KindQuery)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(a[0]) != 8 {
-		t.Fatalf("dims = %d", len(a[0]))
-	}
-	for i := range a[0] {
-		if a[0][i] != b[0][i] {
-			t.Fatalf("vectors differ at %d", i)
-		}
-	}
+	f := &inference.FakeEmbedding{Dimensions: 8}
+	a, err := f.Embed(context.Background(), []string{"same"}, inference.KindQuery)
+	require.NoError(t, err)
+	b, err := f.Embed(context.Background(), []string{"same"}, inference.KindQuery)
+	require.NoError(t, err)
+	require.Len(t, a, 1)
+	assert.Len(t, a[0], 8)
+	assert.Equal(t, a[0], b[0])
 }
 
 func writeEmbeddingResponse(w http.ResponseWriter, n, dims int) {

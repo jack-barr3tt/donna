@@ -26,7 +26,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
 | 011 | [Inference client](011-inference-client.md) | 001 | done |
-| 012 | [Go test improvements](012-go-test-improvements.md) | 011 | todo |
+| 012 | [Go test improvements](012-go-test-improvements.md) | 011 | done |
 | 013 | [Web inference settings and OpenAI BYOK](013-web-inference-settings.md) | 008, 011, 012 | todo |
 | 014 | [Inference server deployment](014-inference-server-deployment.md) | | todo |
 | 015 | [Integration registry and credentials](015-integration-registry.md) | 002, 012 | todo |

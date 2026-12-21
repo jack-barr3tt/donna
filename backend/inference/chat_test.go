@@ -1,9 +1,8 @@
-package inference
+package inference_test
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -13,7 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/jack-barr3tt/donna/backend/config"
+	"github.com/jack-barr3tt/donna/backend/inference"
 )
 
 func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
@@ -57,14 +60,12 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewChat(config.LLM{
+	client, err := inference.NewChat(config.LLM{
 		BaseURL: srv.URL + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Minute,
 	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	schema := map[string]any{
 		"type": "object",
@@ -73,59 +74,35 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 		},
 		"required": []any{"ok"},
 	}
-	raw, reasoning, usage, err := client.Plan(context.Background(), []Message{
-		{Role: "user", Parts: []Part{
+	raw, reasoning, usage, err := client.Plan(context.Background(), []inference.Message{
+		{Role: "user", Parts: []inference.Part{
 			{Type: "text", Text: "what is this"},
 			{Type: "image_url", ImageURL: "data:image/png;base64,abc"},
 		}},
 	}, schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if raw != `{"ok":true}` {
-		t.Fatalf("raw = %q", raw)
-	}
-	if reasoning != "think step" {
-		t.Fatalf("reasoning = %q", reasoning)
-	}
-	if usage.TotalTokens != 5 {
-		t.Fatalf("usage = %+v", usage)
-	}
-	if got.auth != "" {
-		t.Fatalf("local request sent Authorization %q", got.auth)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, `{"ok":true}`, raw)
+	assert.Equal(t, "think step", reasoning)
+	assert.Equal(t, 5, usage.TotalTokens)
+	assert.Empty(t, got.auth)
 
 	rf, _ := got.raw["response_format"].(map[string]any)
-	if rf["type"] != "json_schema" {
-		t.Fatalf("response_format = %#v", got.raw["response_format"])
-	}
+	assert.Equal(t, "json_schema", rf["type"])
 	js, _ := rf["json_schema"].(map[string]any)
 	sentSchema, _ := js["schema"].(map[string]any)
-	if sentSchema["type"] != "object" {
-		t.Fatalf("schema = %#v", js)
-	}
+	assert.Equal(t, "object", sentSchema["type"])
 
 	messages, _ := got.raw["messages"].([]any)
-	if len(messages) != 1 {
-		t.Fatalf("messages = %#v", got.raw["messages"])
-	}
+	require.Len(t, messages, 1)
 	msg, _ := messages[0].(map[string]any)
 	parts, _ := msg["content"].([]any)
-	if len(parts) != 2 {
-		t.Fatalf("content parts = %#v", msg["content"])
-	}
+	require.Len(t, parts, 2)
 	image, _ := parts[1].(map[string]any)
-	if image["type"] != "image_url" {
-		t.Fatalf("image part = %#v", image)
-	}
+	assert.Equal(t, "image_url", image["type"])
 	imageURL, _ := image["image_url"].(map[string]any)
-	if imageURL["url"] != "data:image/png;base64,abc" {
-		t.Fatalf("image url = %#v", imageURL)
-	}
+	assert.Equal(t, "data:image/png;base64,abc", imageURL["url"])
 
-	if err := client.Probe(context.Background()); err != nil {
-		t.Fatalf("probe: %v", err)
-	}
+	require.NoError(t, client.Probe(context.Background()))
 }
 
 func TestHTTPChatSendsAPIKey(t *testing.T) {
@@ -153,32 +130,21 @@ func TestHTTPChatSendsAPIKey(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewChat(config.LLM{
+	client, err := inference.NewChat(config.LLM{
 		BaseURL: srv.URL + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Minute,
 	}, "local-server-key")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, _, err := client.Plan(context.Background(), []Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"}); err != nil {
-		t.Fatal(err)
-	}
-	if auth != "Bearer local-server-key" {
-		t.Fatalf("Authorization = %q", auth)
-	}
+	require.NoError(t, err)
+	_, _, _, err = client.Plan(context.Background(), []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer local-server-key", auth)
 }
 
 func TestAPIKeySelection(t *testing.T) {
-	if got := APIKey("https://api.openai.com/v1", "", "openai-key"); got != "openai-key" {
-		t.Fatalf("openai url key = %q", got)
-	}
-	if got := APIKey("http://inference:8080/v1", "local-key", "openai-key"); got != "local-key" {
-		t.Fatalf("endpoint key = %q", got)
-	}
-	if got := APIKey("http://inference:8080/v1", "", "openai-key"); got != "" {
-		t.Fatalf("local url should not receive the OpenAI key, got %q", got)
-	}
+	assert.Equal(t, "openai-key", inference.APIKey("https://api.openai.com/v1", "", "openai-key"))
+	assert.Equal(t, "local-key", inference.APIKey("http://inference:8080/v1", "local-key", "openai-key"))
+	assert.Empty(t, inference.APIKey("http://inference:8080/v1", "", "openai-key"))
 }
 
 func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
@@ -216,27 +182,17 @@ func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewChat(config.LLM{
+	client, err := inference.NewChat(config.LLM{
 		BaseURL: srv.URL + "/v1",
 		Model:   "gpt-test",
 		Timeout: time.Minute,
 	}, "test-openai-key")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, _, err = client.Plan(context.Background(), []Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if auth != "Bearer test-openai-key" {
-		t.Fatalf("Authorization = %q", auth)
-	}
-	if !sawSchema {
-		t.Fatal("JSON schema was not sent")
-	}
-	if err := client.Probe(context.Background()); err != nil {
-		t.Fatalf("probe: %v", err)
-	}
+	require.NoError(t, err)
+	_, _, _, err = client.Plan(context.Background(), []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer test-openai-key", auth)
+	assert.True(t, sawSchema)
+	require.NoError(t, client.Probe(context.Background()))
 }
 
 func TestOpenAIUnauthorizedIsUnavailable(t *testing.T) {
@@ -245,48 +201,32 @@ func TestOpenAIUnauthorizedIsUnavailable(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	client, err := NewChat(config.LLM{
+	client, err := inference.NewChat(config.LLM{
 		BaseURL: srv.URL + "/v1",
 		Model:   "gpt-test",
 		Timeout: time.Minute,
 	}, "bad-key")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, _, err = client.Plan(context.Background(), []Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
-	if !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("Plan error = %v, want ErrUnavailable", err)
-	}
-	if err := client.Probe(context.Background()); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("Probe error = %v, want ErrUnavailable", err)
-	}
+	require.NoError(t, err)
+	_, _, _, err = client.Plan(context.Background(), []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
+	require.ErrorIs(t, err, inference.ErrUnavailable)
+	require.ErrorIs(t, client.Probe(context.Background()), inference.ErrUnavailable)
 }
 
 func TestConnectionRefusedIsUnavailable(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	addr := ln.Addr().String()
-	if err := ln.Close(); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, ln.Close())
 
-	client, err := NewChat(config.LLM{
+	client, err := inference.NewChat(config.LLM{
 		BaseURL: "http://" + addr + "/v1",
 		Model:   "bonsai-27b",
 		Timeout: time.Second,
 	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, _, err = client.Plan(context.Background(), []Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
-	if !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("Plan error = %v, want ErrUnavailable", err)
-	}
-	if err := client.Probe(context.Background()); !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("Probe error = %v, want ErrUnavailable", err)
-	}
+	require.NoError(t, err)
+	_, _, _, err = client.Plan(context.Background(), []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
+	require.ErrorIs(t, err, inference.ErrUnavailable)
+	require.ErrorIs(t, client.Probe(context.Background()), inference.ErrUnavailable)
 }
 
 func TestRealConstrainedCall(t *testing.T) {
@@ -298,15 +238,13 @@ func TestRealConstrainedCall(t *testing.T) {
 	if model == "" {
 		model = "bonsai-27b"
 	}
-	client, err := NewChat(config.LLM{
+	client, err := inference.NewChat(config.LLM{
 		BaseURL: base,
 		Model:   model,
 		Timeout: 2 * time.Minute,
 	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _, _, err := client.Plan(context.Background(), []Message{
+	require.NoError(t, err)
+	raw, _, _, err := client.Plan(context.Background(), []inference.Message{
 		{Role: "user", Text: `Reply with JSON {"ok":true} and nothing else.`},
 	}, map[string]any{
 		"type": "object",
@@ -316,13 +254,9 @@ func TestRealConstrainedCall(t *testing.T) {
 		"required":             []any{"ok"},
 		"additionalProperties": false,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var parsed map[string]any
-	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-		t.Fatalf("raw %q: %v", raw, err)
-	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &parsed), "raw %q", raw)
 }
 
 type chatCapture struct {
