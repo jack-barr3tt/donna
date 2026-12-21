@@ -33,11 +33,11 @@ Non-goals:
 | Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
 | LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). Each URL's API key is entered in Settings. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
-| Agent shape | Plan-then-execute: up to a few read-only lookup passes, then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
+| Agent shape | Plan-then-execute: up to a few pure passes (lookups and sandboxed JavaScript), then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
 | Integrations | In-process Go registry; each integration contributes capture sources, context providers, lookups and/or action types; the core, app and eval format know no integration-specific concepts. When a service has an MCP server that covers the queries and writes Donna needs, that server is the integration, through the MCP adapter | See 8.4 and 8.5 |
 | Tasks | Whatever tasks service the user configures; the default example is Vikunja, reached through its MCP server. Viewed on iOS with mDone when Vikunja is the chosen service | Native offline iOS client, local reminders, no subscription. Donna does not require a tasks service |
 | Calendar | Whatever calendar the user configures; the default example is Google Calendar, reached through Google's Calendar MCP server. Target calendar is configuration (default `primary`) | Existing calendar. Donna does not require a calendar |
-| Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; native Go integration over the files | See 8.5.3 |
+| Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; native Go integration over the files | See 8.5.4 |
 | Web lookups | Self-hosted SearXNG on the home server | Free, no API key; a residential IP is blocked less by search engines; results untrusted |
 | Memory | Postgres table with hybrid (full-text plus vector) search; pinned memories always in context | See 8.7 |
 | Embeddings | Default: EmbeddingGemma 300M on the home server's CPU. Optional: OpenAI embeddings with the user's API key and a chosen model | See 9.2 |
@@ -254,6 +254,7 @@ donna/
       vikunja/              # allow-list and evals for Vikunja MCP
       gcal/                 # allow-list, OAuth and evals for Calendar MCP
       obsidian/             # native: vault files, index, path rules
+      js/                   # always-on sandboxed JavaScript lookups (8.2)
       web/
       email/                # before iOS
     inference/              # LLM and embedding clients, availability probe
@@ -526,29 +527,27 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 
 ### 8.1 Pipeline
 
-1. **Gather context** (Go, no model): the capture body, metadata and images; `captured_at` in its time zone; a date table (8.2); the blocks returned by every enabled integration's context providers (8.4); retrieved memories (8.7); for an answer or rejection run, the full thread (8.10); for a scheduled capture, its instruction, its parent's thread and the current state of its refs (8.9).
-2. **Lookup passes** (model, read-only): the model may return lookups instead of a plan, such as a web search to identify a product or a vault search for an existing note. Go validates and runs them, adds the results to the context and calls the model again. At most `triage.max_lookup_passes` passes of `triage.max_lookups_per_pass` lookups; the final pass's schema does not allow lookups, so it must produce a plan.
+1. **Gather context** (Go, no model): the capture body, metadata and images; `captured_at` in its time zone; the blocks returned by every enabled integration's context providers (8.4); retrieved memories (8.7); for an answer or rejection run, the full thread (8.10); for a scheduled capture, its instruction, its parent's thread and the current state of its refs (8.9).
+2. **Pure passes** (model, no side effects): the model may return lookups instead of a plan, such as `js.run` to compute a date, a web search to identify a product, or a vault search for an existing note. Go validates and runs them, adds the results to the context and calls the model again. At most `triage.max_lookup_passes` passes of `triage.max_lookups_per_pass` lookups; the final pass's schema does not allow lookups, so it must produce a plan.
 3. **Plan** (one model call): the model returns a single JSON document matching the plan schema, enforced with JSON-schema constrained decoding (`response_format`). The schema is generated from the registry, so it lists exactly the enabled lookup and action types. Reasoning is enabled; the reasoning text is stored in `raw_output`.
 4. **Validate** (Go): schema, then generic rules (8.13), then each action type's own validator. On failure, one repair call sends the errors back to the model. A second failure sets the capture to `failed`.
 5. **Decide**: if the plan has clarifications, store them as a new round and set `clarifying`; no actions run. Otherwise resolve each action's approval mode and execute what is cleared (8.6).
 6. **Execute**: each cleared action runs as its own River job in dependency order, records `external_ref` and `undo`, and updates its status.
 7. **Learn**: memory actions in the plan go through the same approval path as any other action.
 
-Lookups are deliberately limited to read-only, typed queries in a bounded number of passes. Writes only ever come from the validated plan.
+Pure passes are deliberately limited to read-only, typed queries and sandboxed computation in a bounded number of passes. Writes only ever come from the validated plan.
 
 ### 8.2 Dates
 
-Small models are unreliable at date arithmetic, so the model never computes dates. The context includes a table generated in Go relative to `captured_at` in `captured_tz`:
+Small models are unreliable at date arithmetic, so the model does not invent calendar dates in the plan. The context includes the capture clock:
 
 ```text
 Captured: Sunday 2026-12-20 09:14 (Europe/London)
-today      Sun 2026-12-20
-tomorrow   Mon 2026-12-21
-this week  Mon 2026-12-21 … Sun 2026-12-27 (next occurrence of each weekday)
-following  Mon 2026-12-28 … Sun 2027-01-03
 ```
 
-The prompt instructs the model to pick dates only from this table and to ask a `single_choice` clarification when a phrase like "next Saturday" could mean either week. The validator rejects dates outside the table's range unless the note or a clarification answer contains an explicit date. Relative delays (for scheduled captures) are given as ISO 8601 durations such as `P2D`, which Go converts.
+When a date has to be worked out, the model requests `js.run` in a pure pass. The sandbox is given `captured_at`, `captured_tz` and a date library. The script returns an ISO date or datetime, which comes back as a lookup result. The plan then uses that ISO value. A date that appears in the capture or a clarification answer may be copied as a literal. A date that appears nowhere is rejected. When a phrase like "next Saturday" could mean either week, the prompt asks a `single_choice` clarification. Relative delays may also be ISO 8601 durations such as `P2D` or `PT4H`, which Go converts in the capture zone: date parts keep the clock time, time parts add elapsed time.
+
+Stored action params hold ISO dates and datetimes. Eval expectations match those values.
 
 ### 8.3 Plan schema
 
@@ -672,13 +671,13 @@ Every context block and lookup result carries the trust level of where it came f
 
 #### 8.4.1 What the core knows
 
-The core (everything outside `integrations/`, plus the web app, the iOS app and the eval format) knows only these concepts: captures, attachments, triage runs, context blocks, lookups, actions, external refs, clarifications, memories, scheduled captures, documents and the date table. There is no notion of a task, event, note, email or message in core code, core tables, the apps or the eval case format. Those exist only inside the integrations that provide them. So a new kind of integration (messaging, email, smart home, something not thought of yet) needs no core change, and removing one leaves nothing behind but its history.
+The core (everything outside `integrations/`, plus the web app, the iOS app and the eval format) knows only these concepts: captures, attachments, triage runs, context blocks, lookups, actions, external refs, clarifications, memories, scheduled captures and documents. There is no notion of a task, event, note, email or message in core code, core tables, the apps or the eval case format. Those exist only inside the integrations that provide them. So a new kind of integration (messaging, email, smart home, something not thought of yet) needs no core change, and removing one leaves nothing behind but its history.
 
 How the generic parts work:
 
 - **Names are capabilities.** Lookup and action types follow a `<noun>.<verb>` convention (`task.create`, `message.send`) and must be unique across enabled integrations; startup fails on a clash. An integration that replaces another (say Todoist for Vikunja) registers the same names, so prompts, approval rules, eval cases and history carry over.
 - **References between actions.** Any string param of the form `@a1` means "the record created by action `a1` in this plan". The core derives `depends_on` from these and, at execution, replaces each with the earlier action's `external_ref` before calling `Execute`. Integrations never parse plan structure.
-- **Dates.** Params schemas mark date fields with JSON Schema `format: date` or `date-time`. The core checks every such field against the date table (8.2), whatever the integration.
+- **Dates.** Params schemas mark date fields with JSON Schema `format: date` or `date-time`. The plan holds ISO values. The core accepts a date that appears in the capture, an answer, or a pure-pass result (8.2), whatever the integration.
 - **Record existence.** Each action type's `Validate` checks the records it references (a task ID, a vault path). The core checks only in-plan references and generic limits.
 - **Display.** The app renders actions, lookups and context from `display` fields and plain text. Adding or removing an integration never needs an app release.
 - **Storage.** Integrations keep state in their own Postgres schema and can write searchable content to the shared document index (8.4.2). Credentials go in `integration_credentials`, settings in their `config.yaml` section.
@@ -692,13 +691,17 @@ A generic full-text and vector index that any integration can feed through `Inde
 
 ### 8.5 Initial integrations
 
-These are the first integrations, not special cases. Each can be disabled or replaced. Donna does not require a tasks service, a calendar or a notes store.
+These are the first integrations, not special cases. Each can be disabled or replaced, except `js`, which is always on. Donna does not require a tasks service, a calendar or a notes store.
 
 When a service has an MCP server that covers the queries and writes Donna needs, that server is the integration. The adapter lists tools at startup, registers only the allow-listed ones under Donna's `noun.verb` names, and calls them for context, lookups, execution, refresh and undo. The model never speaks MCP. Undo is configured per action: a read tool snapshots the record before update or delete, and an inverse tool reverses the write. Display uses a configured title field; a link is included only when a URL template is set.
 
 A native package is used when MCP cannot do the job.
 
-#### 8.5.1 Vikunja (bidirectional, MCP)
+#### 8.5.1 JavaScript (pure, always on)
+
+`js` is a core integration with one lookup, `js.run`. The model sends a script; Go runs it in a sandbox with `captured_at`, `captured_tz`, the capture body and a date library. The sandbox has no network, filesystem, credentials or host APIs, and it is bounded by time and memory. The result comes back as a lookup result for the next model call. `js` registers no impure actions. Python may be added later as another pure integration with the same shape.
+
+#### 8.5.2 Vikunja (bidirectional, MCP)
 
 Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with an MCP token. Context: project list, open tasks related to the capture (top 20). Lookup: `tasks.search` (`query`, `project?`, `include_done?`). Allow-listed tools cover tasks, projects, labels and comments; the rest of Vikunja's MCP catalog is ignored.
 
@@ -715,7 +718,7 @@ Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with an MCP to
 
 A replacement tasks service registers the same names, through its own MCP server or a native package.
 
-#### 8.5.2 Google Calendar (bidirectional, MCP)
+#### 8.5.3 Google Calendar (bidirectional, MCP)
 
 Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Donna still runs the Google OAuth flow and stores the tokens. Context: all-day and multi-hour events for the dates the capture could refer to (next 60 days). Lookup: `events.list` (`from`, `to`, `query?`). The adapter injects `integrations.gcal.calendar_id`; the model never chooses a calendar.
 
@@ -727,7 +730,7 @@ Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Don
 
 A replacement calendar registers the same names.
 
-#### 8.5.3 Obsidian (bidirectional)
+#### 8.5.4 Obsidian (bidirectional)
 
 The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync with CouchDB. Donna reads and writes that directory, configured as `integrations.obsidian.vault_path`; its writes reach Obsidian on every device through LiveSync, and the user's edits reach Donna the same way. Donna does not deploy the mirror.
 
@@ -747,11 +750,11 @@ Context: the top 5 note chunks related to the capture. Lookups: `notes.search` (
 
 `image_ids` copies capture images into `attachments_folder` (which needs `write` access) and embeds them. Undo checks the file's hash against what Donna wrote and refuses, with a message, if the user has edited it since. Notes are the user's own text and are trusted unless a rule says otherwise, as for the web clips folder in the example.
 
-#### 8.5.4 Web (inbound)
+#### 8.5.5 Web (inbound)
 
 Lookups only: `web.search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web.fetch` (`url`), returning the page's main text, capped at `fetch_max_bytes`. Results are untrusted (11). Donna does not deploy SearXNG.
 
-#### 8.5.5 Core lookups and actions
+#### 8.5.6 Core lookups and actions
 
 These belong to the core because they act on core concepts.
 
@@ -829,7 +832,7 @@ Donna can schedule a capture for itself with the `capture.schedule` action:
 
 | Param | Notes |
 | --- | --- |
-| `at` or `after` | A date or datetime from the date table, or an ISO 8601 duration (`P2D`, `PT4H`) converted in Go |
+| `at` or `after` | An ISO date or datetime (8.2), or an ISO 8601 duration (`P2D`, `PT4H`) converted in Go |
 | `instruction` | What to check and decide, e.g. "Check whether Sam has replied to the email about the boiler; if not, decide whether to follow up." |
 | `refs` | Action IDs (from this or earlier runs) whose external records should be loaded when it fires |
 
@@ -869,11 +872,11 @@ Core rules, the same for every integration:
 
 - Lookup and action types exist and are enabled; params match their schemas.
 - `@` references point to an earlier action in the same plan, and there are no cycles.
-- Fields marked `format: date` or `date-time` come from the date table or appear literally in the capture or an answer.
+- Fields marked `format: date` or `date-time` are ISO dates or datetimes that appear in the capture, an answer, or a pure-pass result.
 - Memory IDs and action IDs in `capture.schedule` refs exist.
 - No action duplicates a pending or done action from an earlier round of the same capture.
 - Limits from `triage.*` and `scheduling.*` config: actions per plan, questions per round, rounds per capture, lookups per pass and passes per run, schedule delay and chain depth.
-- A plan in the final allowed round has no clarifications; the final lookup pass has no lookups.
+- A plan in the final allowed round has no clarifications; the final pure pass has no lookups.
 
 Integration rules run in each action type's `Validate`: that referenced records exist, that vault paths are writable under the access rules, that `end` is not before `start`, and so on. An MCP-backed type validates params against the tool schema; a configured read tool can check that a referenced record exists.
 
@@ -960,7 +963,7 @@ expect:
           params_contains: { title: packing }
 ```
 
-Expectations match action types and params generically (`params` for exact values, `params_contains` for substrings). A case requires the integrations named in its fixtures and expected types; the runner skips it, and reports the skip, when one is disabled. Other fixtures are core: `images` (with a metadata block), `documents`, and `lookups` (canned results for any lookup type, e.g. `web.search: fixtures/mug-search.json`). Multi-round cases list scripted answers or rejections per round, with expectations applied to the final plan:
+Expectations match action types and params generically (`params` for exact values, `params_contains` for substrings). Date params are ISO dates. A case requires the integrations named in its fixtures and expected types; the runner skips it, and reports the skip, when one is disabled. Other fixtures are core: `images` (with a metadata block), `documents`, and `lookups` (canned results for any lookup type, e.g. `web.search: fixtures/mug-search.json`). Multi-round cases list scripted answers or rejections per round, with expectations applied to the final plan:
 
 ```yaml
 rounds:
@@ -1054,7 +1057,7 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry and MCP adapter; Vikunja and Google Calendar through their MCP servers; prompt templates; eval runner and 30 cases against the OpenAI model used for early testing; context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client |
+| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry and MCP adapter; Vikunja and Google Calendar through their MCP servers; prompt templates; JavaScript pure actions for dates; eval runner and 30 cases against the OpenAI model used for early testing; context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client |
 | 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings (self-hosted or OpenAI) and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type |
 | 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
 | Integrations, email and tracing | After the web client is complete and before iOS: integration authoring guide; email forwarding, Gmail labels, sending and reply tracking; OpenTelemetry tracing and MLflow | A new integration can be added from the guide; forwarded mail produces approvable plans, never auto-executed; a triage run appears as one trace |
