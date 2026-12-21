@@ -7,11 +7,11 @@
 
 ## Goal
 
-From the browser, set the chat and embedding base URLs, models and API keys independently. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client (044).
+From the browser, set the chat and embedding base URLs, models and API keys independently. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client (045).
 
 ## Scope
 
-- Persist chat base URL, chat model, vision, embedding base URL and embedding model in the database, set from Settings. Until the first save, use the built-in self-hosted defaults. Chat and embeddings are independent. Changes take effect on the next triage or embedding job without a restart. Changing the embedding URL or model starts the re-embed path from 029 when that ticket exists; until then, store the new setting.
+- Persist chat base URL, chat model, vision, embedding base URL and embedding model in the database, set from Settings. Until the first save, use the built-in self-hosted defaults. Chat and embeddings are independent. Changes take effect on the next triage or embedding job without a restart. Changing the embedding URL or model starts the re-embed path from 030 when that ticket exists; until then, store the new setting.
 - Store a chat API key and an embedding API key encrypted at rest with `ENCRYPTION_KEY` (AES-GCM). If 014 is already done, reuse its credential helper; otherwise add a small helper that 014 can reuse. The keys are never written to logs or API responses.
 - `GET /inference` returns chat base URL, chat model, vision, embedding base URL, embedding model, and whether each key is stored. `PUT /inference` updates those fields and may include a new chat or embedding key. `GET /inference/models` lists chat and embedding models from each configured URL's models API.
 - A chat model that cannot accept images is treated as `vision: false`. OpenAI `text-embedding-*` models request `inference.embedding.dimensions`.
@@ -20,7 +20,7 @@ From the browser, set the chat and embedding base URLs, models and API keys inde
 
 ## Out of scope
 
-Self-hosted server deployment (044). Hybrid search (029). iOS inference settings (052).
+Self-hosted server deployment (045). Hybrid search (030). iOS inference settings (053).
 
 ## Acceptance criteria
 
@@ -32,7 +32,7 @@ Self-hosted server deployment (044). Hybrid search (029). iOS inference settings
 
 ## Notes
 
-- Settings live in `inference_settings`. A missing row uses the built-in self-hosted defaults. `inference.Runtime` rebuilds the chat and embedding clients on `PUT /inference`, so `/health` and the next triage job use the new values without a restart. Ticket 016 should call `Runtime.Chat()`; ticket 029 should start re-embed when the stored embedding URL or model changes.
+- Settings live in `inference_settings`. A missing row uses the built-in self-hosted defaults. `inference.Runtime` rebuilds the chat and embedding clients on `PUT /inference`, so `/health` and the next triage job use the new values without a restart. Ticket 016 should call `Runtime.Chat()`; ticket 030 should start re-embed when the stored embedding URL or model changes.
 - The chat and embedding keys are stored in `app_secrets` as `chat_api_key` and `embedding_api_key` with `backend/crypto` AES-GCM. Both `app_secrets` and `integration_credentials` use `crypto.LoadKey` and `crypto.Key`. `ENCRYPTION_KEY` must be 32 bytes, or 32 bytes as hex or base64.
 - Chat and embedding URLs, keys, models and vision are set in Settings. `config.yaml` has `inference.llm.timeout` and `inference.embedding.dimensions`. A missing `inference_settings` row uses the built-in self-hosted defaults.
 - A chat model that rejects image input, or whose models entry says it has no vision, is stored as `vision: false`. The check uses models metadata when present, otherwise a one-token image probe.

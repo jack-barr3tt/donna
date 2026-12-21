@@ -20,7 +20,7 @@ Idempotent attachment upload and download, release of captures waiting on images
 
 ## Out of scope
 
-Image resizing for the model (036).
+Image resizing for the model (037).
 
 ## Acceptance criteria
 
@@ -38,4 +38,4 @@ Image resizing for the model (036).
 - `attachments` gained `seq` and `deleted_at` so pull can use the same xmin filter as captures. Pull records are metadata only (`type: attachment`).
 - Retention is a daily River periodic job (`attachment_retention`), unique by kind, `RunOnStart`. A period of `0` keeps that kind. Missing objects are treated as already deleted.
 - Image `width`/`height` are set when Go can decode the header (JPEG, PNG, GIF). Other types still upload.
-- Later tickets: 009 uploads from the web form; 046 uploads from iOS; 036 resizes images for the model.
+- Later tickets: 009 uploads from the web form; 047 uploads from iOS; 037 resizes images for the model.
