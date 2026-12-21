@@ -1,4 +1,4 @@
-# 057: OpenTelemetry tracing and MLflow
+# 056: OpenTelemetry tracing and MLflow
 
 - **Phase:** Optional
 - **Status:** todo

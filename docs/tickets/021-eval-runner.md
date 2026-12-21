@@ -20,12 +20,12 @@
 
 ## Out of scope
 
-Writing the full case set (022). MLflow logging (057).
+Writing the full case set (022). MLflow logging (056).
 
 ## Acceptance criteria
 
 - [ ] Runner unit tests with the scripted fake: pass, fail, `either` matching, `params_contains`, skipped cases, pass^k arithmetic.
 - [ ] A malformed case fails with the file name and field.
-- [ ] The integration eval cases from 018 and 020 run (with a real model if reachable; otherwise state that in Notes).
+- [ ] The integration eval cases from 019 and 020 run (with a real model if reachable; otherwise state that in Notes).
 
 ## Notes

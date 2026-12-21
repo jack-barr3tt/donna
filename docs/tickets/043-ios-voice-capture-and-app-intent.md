@@ -17,7 +17,7 @@ Hold-to-record voice capture transcribed on device, and a "Capture to Donna" App
 
 ## Out of scope
 
-Watch app (059).
+Watch app (058).
 
 ## Acceptance criteria
 

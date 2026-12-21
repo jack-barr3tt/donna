@@ -21,7 +21,7 @@ The integration interfaces and registry that the triage core uses for everything
 
 ## Out of scope
 
-Real integrations (018 onwards). Plan schema assembly and validation (016).
+MCP adapter and MCP-backed integrations (018 onwards). Native integrations for services MCP cannot cover. Plan schema assembly and validation (016).
 
 ## Acceptance criteria
 

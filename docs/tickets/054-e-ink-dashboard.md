@@ -2,7 +2,7 @@
 
 - **Phase:** 6, Dashboard
 - **Status:** todo
-- **Depends on:** 018, 020
+- **Depends on:** 019, 020
 - **Spec:** §13.1, §8.4 (`PanelProvider`)
 
 ## Goal
@@ -12,7 +12,7 @@ A wall-mounted e-ink display showing today's events, tasks due and items needing
 ## Scope
 
 - Ask the user which device (TRMNL with bring-your-own-server firmware, or Inkplate) and its panel resolution and colour depth; record in the spec.
-- `PanelProvider` implementations: Google Calendar "today's events", Vikunja "due today or overdue"; a core "needs attention" panel.
+- `PanelProvider` implementations: Google Calendar "today's events" and Vikunja "due today or overdue", filled by calling those services' MCP read tools through the adapter from 018; a core "needs attention" panel.
 - `backend/dashboard/`: config listing panels per device in order; layout engine rendering 1-bit or greyscale PNG at the panel's resolution with a legible bitmap-friendly font and dithering for greyscale; `GET /dashboard/{device}.png` authenticated with a per-device key; response caching with a short TTL.
 - Device setup runbook in `deploy/README.md`.
 

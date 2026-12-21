@@ -32,11 +32,11 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 015 | [Date table and prompt templates](015-date-table-and-prompt-templates.md) | 001, 012 | todo |
 | 016 | [Triage pipeline](016-triage-pipeline.md) | 003, 011, 013, 014, 015 | todo |
 | 017 | [Action execution and undo](017-action-execution-and-undo.md) | 016 | todo |
-| 018 | [Vikunja: tasks](018-vikunja-tasks.md) | 014 | todo |
-| 019 | [Vikunja: projects, labels and comments](019-vikunja-projects-labels-comments.md) | 018 | todo |
-| 020 | [Google Calendar](020-google-calendar.md) | 014 | todo |
+| 018 | [MCP adapter](018-mcp-adapter.md) | 014 | todo |
+| 019 | [Vikunja via MCP](019-vikunja-mcp.md) | 018 | todo |
+| 020 | [Google Calendar via MCP](020-google-calendar-mcp.md) | 018 | todo |
 | 021 | [Eval runner](021-eval-runner.md) | 016 | todo |
-| 022 | [Eval cases](022-eval-cases.md) | 013, 018, 020, 021 | todo |
+| 022 | [Eval cases](022-eval-cases.md) | 013, 019, 020, 021 | todo |
 | 023 | [Web capture detail and approvals](023-web-capture-detail-and-approvals.md) | 009, 017 | todo |
 
 ## Phase 3: Clarifications, memory and approval rules
@@ -102,22 +102,21 @@ Starts only after the web client is complete and 039 is `done`.
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 054 | [E-ink dashboard](054-e-ink-dashboard.md) | 018, 020 | todo |
+| 054 | [E-ink dashboard](054-e-ink-dashboard.md) | 019, 020 | todo |
 
 ## Phase 7: Integrations
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
 | 055 | [Integration authoring guide and scaffold](055-integration-authoring-guide.md) | 019, 020, 021 | todo |
-| 056 | [MCP adapter](056-mcp-adapter.md) | 031, 055 | todo |
 
 ## Optional and stretch
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 057 | [OpenTelemetry tracing and MLflow](057-tracing-and-mlflow.md) | 016, 021 | todo |
-| 058 | [Server-side transcription](058-server-side-transcription.md) | 006, 039 | todo |
-| 059 | [Watch app](059-watch-app.md) | 043, 046 | todo |
+| 056 | [OpenTelemetry tracing and MLflow](056-tracing-and-mlflow.md) | 016, 021 | todo |
+| 057 | [Server-side transcription](057-server-side-transcription.md) | 006, 039 | todo |
+| 058 | [Watch app](058-watch-app.md) | 043, 046 | todo |
 
 ## Ticket format
 

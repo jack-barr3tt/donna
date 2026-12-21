@@ -11,7 +11,7 @@ Goals:
 - Capture from the web app (text and images) and, once the iOS app exists, in under three seconds with or without signal (text, voice, photo, share sheet, Action Button, Siri).
 - Triage happens asynchronously. Nothing at capture time asks the user to decide anything.
 - Clarifications are queued, answerable at any time, and resume triage when answered. They can take several rounds. On iOS they are also answerable offline.
-- Donna acts through existing tools (Vikunja for tasks, Google Calendar for events, Obsidian for notes) rather than replacing them.
+- Donna acts through the user's existing tools rather than replacing them. It does not require a tasks service, a calendar or a notes store.
 - Donna can schedule its own follow-ups ("check in two days whether this email got a reply").
 - New integrations (inbound, outbound or both) can be added without changing the triage core.
 - Every action Donna takes is logged, explained and undoable, and runs only as its approval rule allows.
@@ -34,9 +34,9 @@ Non-goals:
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
 | LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). Each URL's API key is entered in Settings. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
 | Agent shape | Plan-then-execute: up to a few read-only lookup passes, then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
-| Integrations | In-process Go registry; each integration contributes capture sources, context providers, lookups and/or action types; the core, app and eval format know no integration-specific concepts | See 8.4; MCP servers can be wrapped as integrations later |
-| Tasks | Vikunja (API v2), viewed on iOS with mDone; Donna has full control, subject to approval rules | Native offline iOS client, local reminders, no subscription |
-| Calendar | Google Calendar API; target calendar is configuration (default `primary`) | Existing calendar |
+| Integrations | In-process Go registry; each integration contributes capture sources, context providers, lookups and/or action types; the core, app and eval format know no integration-specific concepts. When a service has an MCP server that covers the queries and writes Donna needs, that server is the integration, through the MCP adapter | See 8.4 and 8.5 |
+| Tasks | Whatever tasks service the user configures; the default example is Vikunja, reached through its MCP server. Viewed on iOS with mDone when Vikunja is the chosen service | Native offline iOS client, local reminders, no subscription. Donna does not require a tasks service |
+| Calendar | Whatever calendar the user configures; the default example is Google Calendar, reached through Google's Calendar MCP server. Target calendar is configuration (default `primary`) | Existing calendar. Donna does not require a calendar |
 | Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; native Go integration over the files | See 8.5.3 |
 | Web lookups | Self-hosted SearXNG on the home server | Free, no API key; a residential IP is blocked less by search engines; results untrusted |
 | Memory | Postgres table with hybrid (full-text plus vector) search; pinned memories always in context | See 8.7 |
@@ -71,7 +71,7 @@ All River usage sits behind `backend/jobs/`, so replacing it would touch one pac
 Donna runs its own agent loop, so it keeps control of the model choice and the approval flow. The pieces it needs are:
 
 - **Model independence**: the OpenAI-compatible chat completions and embeddings APIs. llama.cpp, vLLM, Ollama, MLX servers and OpenAI all speak them, so each base URL and model is a Settings change.
-- **Tool independence**: the integration registry (8.4). The Model Context Protocol (MCP) is the standard for exposing tools to agents; an MCP adapter integration can later wrap a configured MCP server's tools as Donna lookups and action types, so they get schemas, validation, approval rules and logging like built-in ones (13.2).
+- **Tool independence**: the integration registry (8.4). The Model Context Protocol (MCP) is the standard for exposing tools to agents. When a service has an MCP server that covers the queries and writes Donna needs, the MCP adapter wraps those tools as Donna lookups and action types, so they get schemas, validation, approval rules and logging like any other integration (8.5). A native package is written only when MCP cannot do the job: capture sources, a document index, vault path rules, or a service with no adequate MCP server.
 
 ### 2.3 Configuration
 
@@ -127,9 +127,10 @@ approval_defaults:          # override integration defaults; edits in the app ta
 integrations:
   vikunja:
     enabled: true
-    base_url: https://tasks.example.com
+    mcp_url: https://tasks.example.com/api/v2/mcp
   gcal:
     enabled: true
+    mcp_url: https://calendarmcp.googleapis.com/mcp/v1
     calendar_id: primary
   obsidian:
     enabled: true
@@ -183,8 +184,8 @@ flowchart LR
     W --> APNS[APNs: badge + silent]
     API --> DASH[Dashboard renderer]
   end
-  REG --> VK[Vikunja]
-  REG --> GC[Google Calendar]
+  REG --> VK[Vikunja MCP]
+  REG --> GC[Google Calendar MCP]
   REG --> VAULT[Vault directory]
   W <-->|Tailscale| LLM
   W <-->|HTTPS| OAI[OpenAI API]
@@ -249,9 +250,10 @@ donna/
     index/                  # generic document index: chunking, full-text, embeddings (8.4.2)
     integrations/
       registry.go           # interfaces and registration (8.4)
-      vikunja/              # each integration: code, schema.sql, fake.go, evals/
-      gcal/
-      obsidian/
+      mcp/                  # MCP adapter: one integration per configured server
+      vikunja/              # allow-list and evals for Vikunja MCP
+      gcal/                 # allow-list, OAuth and evals for Calendar MCP
+      obsidian/             # native: vault files, index, path rules
       web/
       email/                # phase 5
     inference/              # LLM and embedding clients, availability probe
@@ -607,7 +609,7 @@ A plan with clarifications may still list the actions it intends to take, which 
 
 ### 8.4 Integrations
 
-An integration is a Go package registered at startup and configured under `integrations.<name>` in `config.yaml`. It implements any of four roles:
+An integration is registered at startup and configured under `integrations.<name>` in `config.yaml`. It may be a native Go package, or an MCP server wrapped by the adapter in 8.5. Either way it implements any of four roles:
 
 ```go
 type Integration interface {
@@ -654,7 +656,7 @@ type Fake interface      { Fake(fixture yaml.Node) (Integration, error) }     //
 type PanelProvider interface { Panels() []PanelType }                         // dashboard panels (13.1)
 ```
 
-Inbound-only integrations implement `CaptureSource`, `ContextProvider` and/or `LookupProvider`; outbound-only ones implement `ActionProvider`; bidirectional ones implement both. The registry derives everything else from these: the plan JSON schema, the lookup and action sections of the prompt, validation dispatch, the default approval rules and the list shown in Settings. Adding an integration means adding a package, registering it, adding its config section and adding eval cases; nothing in `triage/` changes.
+Inbound-only integrations implement `CaptureSource`, `ContextProvider` and/or `LookupProvider`; outbound-only ones implement `ActionProvider`; bidirectional ones implement both. The registry derives everything else from these: the plan JSON schema, the lookup and action sections of the prompt, validation dispatch, the default approval rules and the list shown in Settings. Adding an integration means configuring an MCP server through the adapter, or adding a native package, then registering it, adding its config section and adding eval cases; nothing in `triage/` changes.
 
 Every context block and lookup result carries the trust level of where it came from (11). Context providers and lookups return bounded output (each has a token budget) so the prompt stays within the context window.
 
@@ -672,7 +674,7 @@ How the generic parts work:
 - **Storage.** Integrations keep state in their own Postgres schema and can write searchable content to the shared document index (8.4.2). Credentials go in `integration_credentials`, settings in their `config.yaml` section.
 - **Evals.** Each integration provides a `Fake` built from a fixture section in an eval case, and keeps its own eval cases in `integrations/<name>/evals/`. Cross-integration cases live in `evals/cases/` (10).
 
-Adding an integration: a package implementing some of the interfaces above, a config section, optionally a `schema.sql`, a fake and eval cases, and one line registering it. Removing one: set `enabled: false`. Its lookup and action types leave the plan schema and prompt, its context providers stop running, and its documents stop being searched. Past actions keep their stored `display` and stay visible in the action log. Pending actions of a disabled integration fail on approval with "integration disabled". Undo is unavailable until it is re-enabled.
+Adding an integration: an MCP server allow-list, or a native package implementing some of the interfaces above, plus a config section, optionally a `schema.sql`, a fake and eval cases, and one line registering it. Removing one: set `enabled: false`. Its lookup and action types leave the plan schema and prompt, its context providers stop running, and its documents stop being searched. Past actions keep their stored `display` and stay visible in the action log. Pending actions of a disabled integration fail on approval with "integration disabled". Undo is unavailable until it is re-enabled.
 
 #### 8.4.2 Document index
 
@@ -680,11 +682,15 @@ A generic full-text and vector index that any integration can feed through `Inde
 
 ### 8.5 Initial integrations
 
-These are the first integrations, not special cases: each is a package under `integrations/` using only the interfaces in 8.4, and any of them can be disabled or replaced.
+These are the first integrations, not special cases. Each can be disabled or replaced. Donna does not require a tasks service, a calendar or a notes store.
 
-#### 8.5.1 Vikunja (bidirectional)
+When a service has an MCP server that covers the queries and writes Donna needs, that server is the integration. The adapter lists tools at startup, registers only the allow-listed ones under Donna's `noun.verb` names, and calls them for context, lookups, execution, refresh and undo. The model never speaks MCP. Undo is configured per action: a read tool snapshots the record before update or delete, and an inverse tool reverses the write. Display uses a configured title field; a link is included only when a URL template is set.
 
-Context: project list, open tasks related to the capture (top 20 by full-text match). Lookup: `tasks.search` (`query`, `project?`, `include_done?`).
+A native package is used when MCP cannot do the job.
+
+#### 8.5.1 Vikunja (bidirectional, MCP)
+
+Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with an MCP token. Context: project list, open tasks related to the capture (top 20). Lookup: `tasks.search` (`query`, `project?`, `include_done?`). Allow-listed tools cover tasks, projects, labels and comments; the rest of Vikunja's MCP catalog is ignored.
 
 | Action | Params | Undo | Default |
 | --- | --- | --- | --- |
@@ -697,11 +703,11 @@ Context: project list, open tasks related to the capture (top 20 by full-text ma
 | `project.update` | `project_id`, changed fields (including `archived`) | Restore previous values | `manual` |
 | `label.create` | `title` | Delete if unused | `manual` |
 
-Tasks Donna creates carry a `donna` label and a link to the action in the description.
+A replacement tasks service registers the same names, through its own MCP server or a native package.
 
-#### 8.5.2 Google Calendar (bidirectional)
+#### 8.5.2 Google Calendar (bidirectional, MCP)
 
-Context: all-day and multi-hour events for the dates the capture could refer to (next 60 days). Lookup: `events.list` (`from`, `to`, `query?`). Events go to `integrations.gcal.calendar_id`; the model never chooses a calendar.
+Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Donna still runs the Google OAuth flow and stores the tokens. Context: all-day and multi-hour events for the dates the capture could refer to (next 60 days). Lookup: `events.list` (`from`, `to`, `query?`). The adapter injects `integrations.gcal.calendar_id`; the model never chooses a calendar.
 
 | Action | Params | Undo | Default |
 | --- | --- | --- | --- |
@@ -709,17 +715,13 @@ Context: all-day and multi-hour events for the dates the capture could refer to 
 | `event.update` | `event_id`, changed fields | Restore previous values | `manual` |
 | `event.delete` | `event_id` | Recreate from stored copy | `manual` |
 
-Events Donna creates carry `extendedProperties.private.donnaActionId`.
+A replacement calendar registers the same names.
 
 #### 8.5.3 Obsidian (bidirectional)
 
 The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync with CouchDB. Donna reads and writes that directory, configured as `integrations.obsidian.vault_path`; its writes reach Obsidian on every device through LiveSync, and the user's edits reach Donna the same way. Donna does not deploy the mirror.
 
-A native integration over the files was chosen over an MCP server:
-
-- Donna needs more than tool calls: a context provider and search index for related notes, undo with stored previous contents, path rules (writable and excluded folders) and its own validation. A generic MCP adapter would lose those or need them re-added around it.
-- The Obsidian MCP servers that work without the app running are small third-party projects in Python or Node; plain Markdown files are a stable interface.
-- An MCP server can still be pointed at the same mirror for other agents.
+Notes stay a native integration over the files. There is no official Obsidian MCP server, and Donna needs a document index, path rules (writable and excluded folders), heading-aware edits and hash-checked undo. An MCP server can still be pointed at the same mirror for other agents.
 
 Access: `integrations.obsidian.access` (2.3) is an ordered list of glob rules, each giving `none`, `read` or `write` and optionally a trust level, with a default for paths no rule matches. `none` paths are never indexed, read or listed; writes need `write`. Rules are checked on every read and write, not only at indexing, and changing them takes effect on restart, when the index drops anything that is no longer readable.
 
@@ -863,7 +865,7 @@ Core rules, the same for every integration:
 - Limits from `triage.*` and `scheduling.*` config: actions per plan, questions per round, rounds per capture, lookups per pass and passes per run, schedule delay and chain depth.
 - A plan in the final allowed round has no clarifications; the final lookup pass has no lookups.
 
-Integration rules run in each action type's `Validate`: that referenced records exist (Vikunja matches project names case-insensitively), that vault paths are writable under the access rules, that `end` is not before `start`, and so on.
+Integration rules run in each action type's `Validate`: that referenced records exist, that vault paths are writable under the access rules, that `end` is not before `start`, and so on. An MCP-backed type validates params against the tool schema; a configured read tool can check that a referenced record exists.
 
 ## 9. Inference
 
@@ -964,10 +966,10 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 ## 11. Security
 
 - The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Integration services the user hosts should likewise stay off the public internet unless that service is meant to be public.
-- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token. Chat and embedding API keys are stored the same way and are never returned by the API.
+- Credentials are encrypted at rest; the Vikunja MCP token has only the permissions Donna needs. Chat and embedding API keys are stored the same way and are never returned by the API.
 - When the chat URL is OpenAI, capture content, images, memories and lookup results leave the user's hardware and are sent to OpenAI for that run.
 - When the embedding URL is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
-- **Prompt injection.** Email bodies, shared web pages, web search results, fetched pages, MCP tool output and any other third-party text are untrusted. Each capture source, context provider and lookup declares a trust level; untrusted text is passed to the model in a clearly delimited block, and plans from untrusted captures, or runs that used untrusted lookup results, never auto-execute (8.6). Scheduled captures inherit their parent's trust. Validation rules apply regardless of what the model says.
+- **Prompt injection.** Email bodies, shared web pages, web search results, fetched pages and any other third-party text are untrusted. MCP output is untrusted unless that server is configured as trusted, which the user's own tasks and calendar are. Each capture source, context provider and lookup declares a trust level; untrusted text is passed to the model in a clearly delimited block, and plans from untrusted captures, or runs that used untrusted lookup results, never auto-execute (8.6). Scheduled captures inherit their parent's trust. Validation rules apply regardless of what the model says.
 - `web.fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
 
@@ -1025,13 +1027,13 @@ Widgets: count of open clarifications and approvals; tap opens the relevant scre
 
 ### 13.1 E-ink dashboard (phase 6)
 
-The server renders a 1-bit or greyscale PNG sized for the panel. Panels come from integrations through `PanelProvider` (for example today's events from Google Calendar, tasks due today from Vikunja), plus a core panel with the count of open clarifications and approvals; `config.yaml` lists which panels appear and in what order. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
+The server renders a 1-bit or greyscale PNG sized for the panel. Panels come from integrations through `PanelProvider` (for example today's events from the configured calendar, tasks due today from the configured tasks service), plus a core panel with the count of open clarifications and approvals; `config.yaml` lists which panels appear and in what order. MCP-backed integrations fill those panels by calling the same read tools used for context. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
 
 ### 13.2 Email and more integrations (phases 5 and 7)
 
 Email: an `email` integration. First a capture source: mail to a dedicated forwarding address arrives through the mail provider's webhook or an IMAP poller and becomes an untrusted capture with source `email`. Then Gmail label-based intake (Gmail API with history ID polling), so only mail the user labels is triaged. Later, `message.send` (default `blocking`) and a `Refresh` that reports replies on a thread, which enables the follow-up example in 8.9.
 
-Others are added as registry packages with eval cases, following the authoring guide. An MCP adapter integration that wraps a configured MCP server: read-only tools on an allow-list become lookups, others become action types (default `manual`), and all output is untrusted.
+Others are added by configuring an MCP server through the adapter when that server covers the queries and writes Donna needs, or as native registry packages with eval cases when it does not, following the authoring guide.
 
 ### 13.3 Watch app (stretch)
 
@@ -1042,14 +1044,14 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases against the OpenAI model used for early testing; context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client |
+| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry and MCP adapter; Vikunja and Google Calendar through their MCP servers; prompt templates; eval runner and 30 cases against the OpenAI model used for early testing; context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client |
 | 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings (self-hosted or OpenAI) and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type |
 | 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
 | Self-hosted inference | After the web client is complete and before iOS: home GPU serving for chat and embeddings; local model comparison (Bonsai 27B against Gemma 4 12B) | Smoke script succeeds over the tailnet; the default local model is recorded with its scores |
 | iOS app | After the web client is complete and self-hosted inference is deployed: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
 | 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
-| 7. Integrations | Authoring guide, MCP adapter and others | Per integration |
+| 7. Integrations | Authoring guide and others | Per integration |
 
 ## 15. Open questions
 
