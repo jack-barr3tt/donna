@@ -14,7 +14,7 @@ See everything Donna did and undo it; manage approval rules and inference from t
 - Action log: executed, failed and undone actions newest first, rendered from `display` with rationale and capture link; "Undo" enqueues `action.undo`; undo failures show the server's message.
 - Approvals: blocking actions marked and listed first, with an explanation that nothing else in the plan runs until it is decided; actions labelled with their round.
 - Settings, Approval rules: list from `GET /approval-rules` (types are dynamic; no hard-coded list) with mode picker, optional confidence threshold and approval statistics; saving calls `PUT` (needs a connection; show a clear offline state).
-- Settings, Inference: chat provider, chat model, vision, embedding provider, embedding model and OpenAI key, matching the web screen from 012 (`GET/PUT /inference`, `GET /inference/models`). The key is never shown after save.
+- Settings, Inference: chat base URL, chat model, vision, embedding base URL, embedding model and OpenAI key, matching the web screen from 012 (`GET/PUT /inference`, `GET /inference/models`). The key is never shown after save.
 
 ## Out of scope
 
@@ -25,6 +25,6 @@ Memory screen (047).
 - [ ] Undo of a done action reaches the server and the log shows `undone`.
 - [ ] Changing a rule in Settings is reflected in the next triage run (manual end-to-end check, recorded in Notes).
 - [ ] A UI test with a fixture list of rule types shows them without code changes.
-- [ ] Changing the chat or embedding provider or model in Settings is reflected in `GET /inference`.
+- [ ] Changing the chat or embedding base URL or model in Settings is reflected in `GET /inference`.
 
 ## Notes

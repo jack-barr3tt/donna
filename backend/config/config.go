@@ -140,4 +140,7 @@ type Secrets struct {
 	EncryptionKey    string
 	StorageAccessKey string
 	StorageSecretKey string
+	OpenAIAPIKey     string
+	LLMAPIKey        string
+	EmbeddingAPIKey  string
 }

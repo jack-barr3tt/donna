@@ -7,7 +7,7 @@ paths:
     get:
       operationId: getHealth
       summary: Service health
-      description: Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
+      description: Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
       security: []
       responses:
         "200":
@@ -329,6 +329,8 @@ components:
       required:
         - status
         - database
+        - inference
+        - embedding
       properties:
         status:
           type: string
@@ -336,6 +338,14 @@ components:
         database:
           type: string
           description: ok when Postgres answers a ping, otherwise unreachable
+          example: ok
+        inference:
+          type: string
+          description: ok when the chat URL answers a probe, otherwise unavailable
+          example: ok
+        embedding:
+          type: string
+          description: ok when the embedding URL answers a probe, otherwise unavailable
           example: ok
     Error:
       type: object

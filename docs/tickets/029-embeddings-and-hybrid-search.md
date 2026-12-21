@@ -13,7 +13,7 @@ Hybrid full-text plus vector search for memories, built as a reusable search com
 
 - `backend/search/`: given a table's full-text and embedding columns, run both searches, merge with reciprocal rank fusion, return top k. `memory.search: fulltext` config disables the vector half.
 - Embedding on write: memory create and update enqueue an embedding job; the job writes `embedding` and `embedding_model`; embedding server unavailable means snooze, and search falls back to full-text for rows without vectors.
-- Re-embedding job when the effective embedding provider or model differs from stored `embedding_model`, in batches. Search falls back to full-text while that runs.
+- Re-embedding job when the effective embedding URL or model differs from stored `embedding_model`, in batches. Search falls back to full-text while that runs.
 - HNSW index on the vector column (cosine).
 - Retrieval eval cases where keyword search fails but meaning matches ("book a doctor's appointment" finding "GP"), plus a comparison run of `hybrid` versus `fulltext` recorded in Notes.
 
@@ -24,7 +24,7 @@ Document index (032).
 ## Acceptance criteria
 
 - [ ] Tests with the deterministic embedding fake: RRF ordering, fallback when embeddings are missing, `fulltext` mode ignoring vectors.
-- [ ] Changing the configured embedding provider or model re-embeds every memory.
+- [ ] Changing the configured embedding URL or model re-embeds every memory.
 - [ ] Hybrid versus full-text comparison recorded (with a real embedding model if reachable).
 
 ## Notes

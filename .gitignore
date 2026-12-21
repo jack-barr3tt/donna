@@ -19,5 +19,8 @@ scripts/node_modules/
 web/node_modules/
 web/dist/
 
+# Local model weights
+models/
+
 # OS
 .DS_Store

@@ -70,7 +70,7 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `server.listen`: `:8080`
 - `storage.endpoint`: `http://127.0.0.1:9000` (Compose overrides this to `http://rustfs:9000`)
 - `storage.bucket`: `donna`
-- `inference.llm.base_url` and `inference.embedding.base_url`: the home server's tailnet URLs or Tailscale IPs (used from phase 2)
+- `inference.llm.base_url` and `inference.embedding.base_url`: any OpenAI-compatible URL. Use the home server's tailnet URLs or Tailscale IPs for self-hosted models, or `https://api.openai.com/v1` for OpenAI. Settings can override each independently
 - Integration URLs and paths: point at services you already run. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`. Disable any integration you are not using. Startup checks URL shape, not reachability.
 
 Copy [`backend/.env.example`](../backend/.env.example) to `/opt/donna/backend/.env`:
@@ -80,6 +80,9 @@ DATABASE_URL=postgres://donna:replace-with-the-postgres-password@postgres:5432/d
 ENCRYPTION_KEY=
 STORAGE_ACCESS_KEY=the-production-access-key
 STORAGE_SECRET_KEY=the-production-secret-key
+OPENAI_API_KEY=
+LLM_API_KEY=
+EMBEDDING_API_KEY=
 ```
 
 Copy [`deploy/.env.example`](.env.example) to `/opt/donna/.env`. Leave `REGISTRY=ghcr.io/jack-barr3tt` and `IMAGE_TAG=latest` for the first start. Set `POSTGRES_PASSWORD` to the same password as in `DATABASE_URL`, and the production RustFS keys. If `8080` is already taken, set `DONNA_PORT` to a free localhost port and point nginx at that port. A tag deploy writes the released version into `IMAGE_TAG`.

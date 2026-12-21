@@ -14,6 +14,10 @@ type dbPinger interface {
 	Ping(ctx context.Context) error
 }
 
+type availability interface {
+	Probe(ctx context.Context) error
+}
+
 var _ ServerInterface = (*Server)(nil)
 
 type deviceStore interface {
@@ -27,6 +31,8 @@ type Server struct {
 	sync        *syncsvc.Service
 	attachments *attachments.Service
 	db          dbPinger
+	inference   availability
+	embedding   availability
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -37,4 +43,10 @@ func NewServer(svc *captures.Service, devices deviceStore, syncSvc *syncsvc.Serv
 // SetDatabase sets the pool used by GET /health to report database reachability.
 func (s *Server) SetDatabase(db dbPinger) {
 	s.db = db
+}
+
+// SetInference sets the chat and embedding probes used by GET /health.
+func (s *Server) SetInference(chat, embedding availability) {
+	s.inference = chat
+	s.embedding = embedding
 }
