@@ -18,7 +18,7 @@ type TriageArgs struct {
 // Kind implements jobs.JobArgs.
 func (TriageArgs) Kind() string { return "triage" }
 
-// PlaceholderWorker logs and marks the capture no_action until ticket 016.
+// PlaceholderWorker logs and marks the capture no_action until ticket 017.
 type PlaceholderWorker struct {
 	jobs.WorkerDefaults[TriageArgs]
 	svc *Service
