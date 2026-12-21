@@ -2,12 +2,12 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 026, 028, 031, 039
+- **Depends on:** 039
 - **Spec:** §12.2
 
 ## Goal
 
-An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features. Starts only after the web client is complete.
+An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features. Starts only after the web client is complete and the inference server is deployed.
 
 ## Scope
 

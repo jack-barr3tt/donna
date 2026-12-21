@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 045, 027, 028, 013
+- **Depends on:** 045, 026, 027, 013
 - **Spec:** §12.2 (Action log, Approvals, Settings)
 
 ## Goal

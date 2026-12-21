@@ -2,7 +2,7 @@
 
 - **Phase:** 5, Email
 - **Status:** todo
-- **Depends on:** 038, 052
+- **Depends on:** 037, 052
 - **Spec:** §8.6 (blocking), §8.9, §13.2
 
 ## Goal
@@ -15,7 +15,7 @@ Donna can draft and send email replies (always blocking approval) and follow up 
 - Decide with the user: send through Gmail API (needs send scope) or SMTP. Update the spec.
 - `Refresh` on `message.send` refs: whether the thread has a reply after the sent message, with sender and snippet.
 - Lookup `email.thread` (`thread_id`) for reading a thread when planning.
-- Eval cases: reply drafted and blocking; scheduled follow-up after two days with and without a reply (using 038).
+- Eval cases: reply drafted and blocking; scheduled follow-up after two days with and without a reply (using 037).
 
 ## Out of scope
 

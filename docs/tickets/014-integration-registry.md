@@ -1,4 +1,4 @@
-# 015: Integration registry and credentials
+# 014: Integration registry and credentials
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
@@ -13,15 +13,15 @@ The integration interfaces and registry that the triage core uses for everything
 
 - `backend/integrations/registry.go`: the interfaces in spec §8.4 (`Integration`, `CaptureSource`, `ContextProvider`, `LookupProvider`, `ActionProvider`, `ActionType`, `LookupType`, `Indexer`, `Fake`, `PanelProvider`) and shared types (`ContextBlock` with trust and token budget, `ExternalRef`, `Undo`, `Display`, `ApprovalMode`, `Trust`).
 - Registration from `main.go` with each integration's config section (raw `map[string]any` decoded by the integration into its own struct); disabled integrations are skipped; startup fails on duplicate lookup or action names, naming the two integrations.
-- Registry outputs: the list of enabled lookup and action types; a JSON Schema fragment per type (used by 017 to build the plan schema); prompt documentation per type (description and example); default approval per type; health of each integration.
-- Core action and lookup types from §8.5.5 are registered by the core through the same interfaces (implementations land in their own tickets: `none` here, memory in 029, `capture.schedule` in 038, `documents.search` in 033).
+- Registry outputs: the list of enabled lookup and action types; a JSON Schema fragment per type (used by 016 to build the plan schema); prompt documentation per type (description and example); default approval per type; health of each integration.
+- Core action and lookup types from §8.5.5 are registered by the core through the same interfaces (implementations land in their own tickets: `none` here, memory in 028, `capture.schedule` in 037, `documents.search` in 032).
 - `integration_credentials` table, encrypted with AES-GCM using `ENCRYPTION_KEY` from the environment; a small API (`Get`, `Put`, `Delete` by integration and name) for integrations. Reuse `backend/crypto` (`ParseKey`, `Encrypt`, `Decrypt`) from ticket 013.
 - `GET /integrations` (name, enabled, healthy, error).
 - `backend/integrations/testint/` (build-tagged for tests only, or under `internal/`): a toy integration exercising every role, used by later core tests.
 
 ## Out of scope
 
-Real integrations (019 onwards). Plan schema assembly and validation (017).
+Real integrations (018 onwards). Plan schema assembly and validation (016).
 
 ## Acceptance criteria
 

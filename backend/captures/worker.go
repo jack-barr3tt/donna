@@ -23,7 +23,7 @@ type ChatProbe interface {
 	Probe(ctx context.Context) error
 }
 
-// PlaceholderWorker logs and marks the capture no_action until ticket 017.
+// PlaceholderWorker logs and marks the capture no_action until ticket 016.
 type PlaceholderWorker struct {
 	jobs.WorkerDefaults[TriageArgs]
 	svc   *Service

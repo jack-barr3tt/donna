@@ -1,8 +1,8 @@
-# 020: Vikunja: projects, labels and comments
+# 019: Vikunja: projects, labels and comments
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
-- **Depends on:** 019
+- **Depends on:** 018
 - **Spec:** §8.5.1
 
 ## Goal
@@ -22,6 +22,6 @@ Anything outside Vikunja.
 ## Acceptance criteria
 
 - [ ] Unit tests for each new action, including undo refusing when the project has gained tasks or the label is in use.
-- [ ] A plan creating a project then a task with `project: "@a1"` executes correctly (test via 018's executor with the fake, or noted for later if 018 is not done).
+- [ ] A plan creating a project then a task with `project: "@a1"` executes correctly (test via 017's executor with the fake, or noted for later if 017 is not done).
 
 ## Notes

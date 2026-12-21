@@ -11,7 +11,7 @@ Mail the user labels in Gmail (for example `Donna`) becomes a capture, without f
 
 ## Scope
 
-- Gmail API with history ID polling (full resync when the history ID has expired), OAuth via the existing Google flow from 021 with the minimum added scope (read-only plus label modify if Donna removes the label after intake).
+- Gmail API with history ID polling (full resync when the history ID has expired), OAuth via the existing Google flow from 020 with the minimum added scope (read-only plus label modify if Donna removes the label after intake).
 - A second capture source in the email integration (`gmail`), untrusted, sharing 051's MIME parsing.
 - Config: label name, polling interval, whether to remove the label or add a "processed" label after intake.
 - Thread ID and message ID stored in metadata for 053.

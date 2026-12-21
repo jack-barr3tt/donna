@@ -2,7 +2,7 @@
 
 - **Phase:** Optional (only if needed)
 - **Status:** todo
-- **Depends on:** 006, 014
+- **Depends on:** 006, 039
 - **Spec:** §9.3
 
 ## Goal

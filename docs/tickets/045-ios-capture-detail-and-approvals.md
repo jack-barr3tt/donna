@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 042, 018, 024
+- **Depends on:** 042, 017, 023
 - **Spec:** §12.2 (Inbox, Approvals), §8.4.1 (display)
 
 ## Goal

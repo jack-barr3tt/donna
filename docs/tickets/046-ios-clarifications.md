@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 045, 025, 026
+- **Depends on:** 045, 024, 025
 - **Spec:** §8.10, §12.2 (Clarifications)
 
 ## Goal

@@ -1,8 +1,8 @@
-# 034: Obsidian vault mirror and access rules
+# 033: Obsidian vault mirror and access rules
 
 - **Phase:** 4, Notes, images and lookups
 - **Status:** todo
-- **Depends on:** 010, 015
+- **Depends on:** 010, 014
 - **Spec:** §8.5.3, §2.3 (`integrations.obsidian`), §3.1
 
 ## Goal
@@ -17,7 +17,7 @@ A safe Go layer for reading and writing a vault directory the user already mirro
 
 ## Out of scope
 
-Lookups, actions, indexing (035).
+Lookups, actions, indexing (034).
 
 ## Acceptance criteria
 

@@ -19,13 +19,13 @@ Donna running on the VPS, deployed by the release workflow, reachable over TLS, 
 
 ## Out of scope
 
-Home server inference (014). Integration services, including Vikunja, LiveSync and SearXNG: the user hosts those and points Donna at them in `config.yaml`.
+Home server inference (039). Integration services, including Vikunja, LiveSync and SearXNG: the user hosts those and points Donna at them in `config.yaml`.
 
 ## Acceptance criteria
 
 - [x] `docker compose build` succeeds locally and the container starts against a local Postgres, applying migrations.
 - [x] Runbook steps are complete enough to deploy from scratch; anything that needs the user (DNS, secrets, host access) is listed as a manual step.
-- [ ] The user has confirmed (or the ticket records as pending) that the phase 1 exit test works: a capture made in the web app appears in the web inbox. If 009 is not done yet, record that as pending. The iOS flight-mode test is a later milestone on 042, after the web client is complete.
+- [ ] The user has confirmed (or the ticket records as pending) that the phase 1 exit test works: a capture made in the web app appears in the web inbox. If 009 is not done yet, record that as pending. The iOS flight-mode test is a later milestone on 042, after the web client is complete and 039 is done.
 
 ## Notes
 

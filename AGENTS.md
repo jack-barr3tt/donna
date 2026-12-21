@@ -1,6 +1,6 @@
 # Donna: agent instructions
 
-Donna turns brain dumps (text, voice and photos) into tasks, calendar events, notes and other actions, using a self-hosted LLM or the user's OpenAI key to triage each capture, ask clarifying questions when unsure, and act within per-action approval rules. Chat and embeddings can each use a self-hosted model or OpenAI. The web app is built first and finished before any iOS work; the iOS app is offline first. The full design is in [`docs/spec.md`](docs/spec.md); read the sections a ticket cites before starting it.
+Donna turns brain dumps (text, voice and photos) into tasks, calendar events, notes and other actions, using a self-hosted LLM or the user's OpenAI key to triage each capture, ask clarifying questions when unsure, and act within per-action approval rules. Chat and embeddings can each use a self-hosted model or OpenAI. The web app is built first and finished before any iOS work; chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client; the iOS app is offline first. The full design is in [`docs/spec.md`](docs/spec.md); read the sections a ticket cites before starting it.
 
 ## Working on tickets
 

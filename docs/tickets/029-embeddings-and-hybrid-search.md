@@ -1,13 +1,13 @@
-# 030: Embeddings and hybrid search
+# 029: Embeddings and hybrid search
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 011, 029
+- **Depends on:** 011, 028
 - **Spec:** §8.7 (hybrid search), §9.2
 
 ## Goal
 
-Hybrid full-text plus vector search for memories, built as a reusable search component that the document index (033) also uses.
+Hybrid full-text plus vector search for memories, built as a reusable search component that the document index (032) also uses.
 
 ## Scope
 
@@ -19,7 +19,7 @@ Hybrid full-text plus vector search for memories, built as a reusable search com
 
 ## Out of scope
 
-Document index (033).
+Document index (032).
 
 ## Acceptance criteria
 

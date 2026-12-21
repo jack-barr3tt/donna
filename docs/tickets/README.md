@@ -2,7 +2,7 @@
 
 Each ticket is a self-contained task for an agent, with a testable deliverable. Follow the workflow in [`AGENTS.md`](../../AGENTS.md): start only when dependencies are `done`, keep the status here and in the ticket in step, and update the spec and other tickets when the plan changes.
 
-The web app is the first client and is finished before any iOS ticket starts. iOS work waits until the web screens in phases 1 to 4 are `done`. OpenAI BYOK for chat and for embeddings lands with the inference client so early testing can use OpenAI before the home GPU server is up.
+The web app is the first client and is finished before any iOS ticket starts. Chat and embeddings use OpenAI BYOK through phases 2 to 4. After the web screens in those phases are `done`, ticket 039 deploys the home GPU server; iOS work starts after that.
 
 Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
@@ -28,88 +28,95 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 011 | [Inference client](011-inference-client.md) | 001 | done |
 | 012 | [Go test improvements](012-go-test-improvements.md) | 011 | done |
 | 013 | [Web inference settings and OpenAI BYOK](013-web-inference-settings.md) | 008, 011, 012 | done |
-| 014 | [Inference server deployment](014-inference-server-deployment.md) | | todo |
-| 015 | [Integration registry and credentials](015-integration-registry.md) | 002, 012 | todo |
-| 016 | [Date table and prompt templates](016-date-table-and-prompt-templates.md) | 001, 012 | todo |
-| 017 | [Triage pipeline](017-triage-pipeline.md) | 003, 011, 013, 015, 016 | todo |
-| 018 | [Action execution and undo](018-action-execution-and-undo.md) | 017 | todo |
-| 019 | [Vikunja: tasks](019-vikunja-tasks.md) | 015 | todo |
-| 020 | [Vikunja: projects, labels and comments](020-vikunja-projects-labels-comments.md) | 019 | todo |
-| 021 | [Google Calendar](021-google-calendar.md) | 015 | todo |
-| 022 | [Eval runner](022-eval-runner.md) | 017 | todo |
-| 023 | [Eval cases and model comparison](023-eval-cases-and-model-comparison.md) | 013, 014, 019, 021, 022 | todo |
-| 024 | [Web capture detail and approvals](024-web-capture-detail-and-approvals.md) | 009, 018 | todo |
+| 014 | [Integration registry and credentials](014-integration-registry.md) | 002, 012 | todo |
+| 015 | [Date table and prompt templates](015-date-table-and-prompt-templates.md) | 001, 012 | todo |
+| 016 | [Triage pipeline](016-triage-pipeline.md) | 003, 011, 013, 014, 015 | todo |
+| 017 | [Action execution and undo](017-action-execution-and-undo.md) | 016 | todo |
+| 018 | [Vikunja: tasks](018-vikunja-tasks.md) | 014 | todo |
+| 019 | [Vikunja: projects, labels and comments](019-vikunja-projects-labels-comments.md) | 018 | todo |
+| 020 | [Google Calendar](020-google-calendar.md) | 014 | todo |
+| 021 | [Eval runner](021-eval-runner.md) | 016 | todo |
+| 022 | [Eval cases](022-eval-cases.md) | 013, 018, 020, 021 | todo |
+| 023 | [Web capture detail and approvals](023-web-capture-detail-and-approvals.md) | 009, 017 | todo |
 
 ## Phase 3: Clarifications, memory and approval rules
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 025 | [Clarification rounds](025-clarification-rounds.md) | 017 | todo |
-| 026 | [Web clarifications](026-web-clarifications.md) | 024, 025 | todo |
-| 027 | [Approval rules](027-approval-rules.md) | 018, 025 | todo |
-| 028 | [Web action log, undo and approval settings](028-web-action-log-and-approval-settings.md) | 024, 027 | todo |
-| 029 | [Memory store and retrieval](029-memory-store-and-retrieval.md) | 017 | todo |
-| 030 | [Embeddings and hybrid search](030-embeddings-and-hybrid-search.md) | 011, 029 | todo |
-| 031 | [Web memory](031-web-memory.md) | 009, 029 | todo |
+| 024 | [Clarification rounds](024-clarification-rounds.md) | 016 | todo |
+| 025 | [Web clarifications](025-web-clarifications.md) | 023, 024 | todo |
+| 026 | [Approval rules](026-approval-rules.md) | 017, 024 | todo |
+| 027 | [Web action log, undo and approval settings](027-web-action-log-and-approval-settings.md) | 023, 026 | todo |
+| 028 | [Memory store and retrieval](028-memory-store-and-retrieval.md) | 016 | todo |
+| 029 | [Embeddings and hybrid search](029-embeddings-and-hybrid-search.md) | 011, 028 | todo |
+| 030 | [Web memory](030-web-memory.md) | 009, 028 | todo |
 
 ## Phase 4: Notes, images and lookups
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 032 | [Lookup passes](032-lookup-passes.md) | 017 | todo |
-| 033 | [Document index](033-document-index.md) | 030, 032 | todo |
-| 034 | [Obsidian vault mirror and access rules](034-obsidian-vault-mirror-and-access.md) | 010, 015 | todo |
-| 035 | [Obsidian integration](035-obsidian-integration.md) | 018, 033, 034 | todo |
-| 036 | [Web search integration](036-web-search-integration.md) | 032 | todo |
-| 037 | [Vision input](037-vision-input.md) | 006, 017 | todo |
-| 038 | [Scheduled captures](038-scheduled-captures.md) | 018, 027 | todo |
-| 039 | [Web follow-ups](039-web-follow-ups.md) | 009, 038 | todo |
+| 031 | [Lookup passes](031-lookup-passes.md) | 016 | todo |
+| 032 | [Document index](032-document-index.md) | 029, 031 | todo |
+| 033 | [Obsidian vault mirror and access rules](033-obsidian-vault-mirror-and-access.md) | 010, 014 | todo |
+| 034 | [Obsidian integration](034-obsidian-integration.md) | 017, 032, 033 | todo |
+| 035 | [Web search integration](035-web-search-integration.md) | 031 | todo |
+| 036 | [Vision input](036-vision-input.md) | 006, 016 | todo |
+| 037 | [Scheduled captures](037-scheduled-captures.md) | 017, 026 | todo |
+| 038 | [Web follow-ups](038-web-follow-ups.md) | 009, 037 | todo |
 
-## iOS app
+## Self-hosted inference
 
-Starts only after the web client is complete.
+Starts after the web client is complete, and before any iOS ticket.
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 040 | [iOS project scaffold](040-ios-project-scaffold.md) | 026, 028, 031, 039 | todo |
+| 039 | [Inference server deployment](039-inference-server-deployment.md) | 022, 025, 027, 030, 038 | todo |
+
+## iOS app
+
+Starts only after the web client is complete and 039 is `done`.
+
+| ID | Ticket | Depends on | Status |
+| --- | --- | --- | --- |
+| 040 | [iOS project scaffold](040-ios-project-scaffold.md) | 039 | todo |
 | 041 | [iOS sync engine](041-ios-sync-engine.md) | 005, 006, 040 | todo |
 | 042 | [iOS text capture and inbox](042-ios-text-capture-and-inbox.md) | 041 | todo |
 | 043 | [iOS voice capture and App Intent](043-ios-voice-capture-and-app-intent.md) | 042 | todo |
 | 044 | [iOS photo capture and share extension](044-ios-photo-capture-and-share-extension.md) | 042 | todo |
-| 045 | [iOS capture detail and approvals](045-ios-capture-detail-and-approvals.md) | 042, 018, 024 | todo |
-| 046 | [iOS clarifications](046-ios-clarifications.md) | 045, 025, 026 | todo |
-| 047 | [iOS action log, undo and approval settings](047-ios-action-log-and-approval-settings.md) | 045, 027, 028, 013 | todo |
-| 048 | [iOS memory](048-ios-memory.md) | 042, 029, 031 | todo |
-| 049 | [Badge pushes and widgets](049-badge-push-and-widgets.md) | 025, 027, 042 | todo |
-| 050 | [iOS follow-ups](050-ios-follow-ups.md) | 042, 038, 039 | todo |
+| 045 | [iOS capture detail and approvals](045-ios-capture-detail-and-approvals.md) | 042, 017, 023 | todo |
+| 046 | [iOS clarifications](046-ios-clarifications.md) | 045, 024, 025 | todo |
+| 047 | [iOS action log, undo and approval settings](047-ios-action-log-and-approval-settings.md) | 045, 026, 027, 013 | todo |
+| 048 | [iOS memory](048-ios-memory.md) | 042, 028, 030 | todo |
+| 049 | [Badge pushes and widgets](049-badge-push-and-widgets.md) | 024, 026, 042 | todo |
+| 050 | [iOS follow-ups](050-ios-follow-ups.md) | 042, 037, 038 | todo |
 
 ## Phase 5: Email
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 051 | [Email forwarding intake](051-email-forwarding-intake.md) | 015, 027 | todo |
+| 051 | [Email forwarding intake](051-email-forwarding-intake.md) | 014, 026 | todo |
 | 052 | [Gmail label intake](052-gmail-label-intake.md) | 051 | todo |
-| 053 | [Email sending and reply tracking](053-email-send-and-reply-tracking.md) | 038, 052 | todo |
+| 053 | [Email sending and reply tracking](053-email-send-and-reply-tracking.md) | 037, 052 | todo |
 
 ## Phase 6: Dashboard
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 054 | [E-ink dashboard](054-e-ink-dashboard.md) | 019, 021 | todo |
+| 054 | [E-ink dashboard](054-e-ink-dashboard.md) | 018, 020 | todo |
 
 ## Phase 7: Integrations
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 055 | [Integration authoring guide and scaffold](055-integration-authoring-guide.md) | 020, 021, 022 | todo |
-| 056 | [MCP adapter](056-mcp-adapter.md) | 032, 055 | todo |
+| 055 | [Integration authoring guide and scaffold](055-integration-authoring-guide.md) | 019, 020, 021 | todo |
+| 056 | [MCP adapter](056-mcp-adapter.md) | 031, 055 | todo |
 
 ## Optional and stretch
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 057 | [OpenTelemetry tracing and MLflow](057-tracing-and-mlflow.md) | 017, 022 | todo |
-| 058 | [Server-side transcription](058-server-side-transcription.md) | 006, 014 | todo |
+| 057 | [OpenTelemetry tracing and MLflow](057-tracing-and-mlflow.md) | 016, 021 | todo |
+| 058 | [Server-side transcription](058-server-side-transcription.md) | 006, 039 | todo |
 | 059 | [Watch app](059-watch-app.md) | 043, 046 | todo |
 
 ## Ticket format

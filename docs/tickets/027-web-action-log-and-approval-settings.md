@@ -1,8 +1,8 @@
-# 028: Web action log, undo and approval settings
+# 027: Web action log, undo and approval settings
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 024, 027
+- **Depends on:** 023, 026
 - **Spec:** §12.1
 
 ## Goal
@@ -17,7 +17,7 @@ See everything Donna did and undo it; manage approval rules from the browser.
 
 ## Out of scope
 
-    20|Memory screen (031). Inference base URL and model (013).
+    20|Memory screen (030). Inference base URL and model (013).
 
 ## Acceptance criteria
 

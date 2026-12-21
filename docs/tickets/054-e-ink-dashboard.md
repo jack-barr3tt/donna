@@ -2,7 +2,7 @@
 
 - **Phase:** 6, Dashboard
 - **Status:** todo
-- **Depends on:** 019, 021
+- **Depends on:** 018, 020
 - **Spec:** §13.1, §8.4 (`PanelProvider`)
 
 ## Goal

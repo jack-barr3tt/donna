@@ -1,8 +1,8 @@
-# 035: Obsidian integration
+# 034: Obsidian integration
 
 - **Phase:** 4, Notes, images and lookups
 - **Status:** todo
-- **Depends on:** 018, 033, 034
+- **Depends on:** 017, 032, 033
 - **Spec:** §8.5.3, §8.8 (example)
 
 ## Goal
@@ -20,7 +20,7 @@ Donna can find, read and write Obsidian notes as an integration: indexer, contex
 
 ## Out of scope
 
-Image identification (037, 036).
+Image identification (036, 035).
 
 ## Acceptance criteria
 

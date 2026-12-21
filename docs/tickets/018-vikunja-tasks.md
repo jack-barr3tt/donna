@@ -1,8 +1,8 @@
-# 019: Vikunja: tasks
+# 018: Vikunja: tasks
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
-- **Depends on:** 015
+- **Depends on:** 014
 - **Spec:** §8.5.1, §8.4
 
 ## Goal
@@ -20,13 +20,13 @@ The Vikunja integration's context, lookup and task actions, with a fake for eval
 
 ## Out of scope
 
-Projects, labels and comments (020).
+Projects, labels and comments (019).
 
 ## Acceptance criteria
 
 - [ ] Unit tests for each action's validate, execute and undo against an `httptest` Vikunja emulation.
 - [ ] Optional integration test against a real Vikunja container (testcontainers), skipped without Docker.
-- [ ] The fake loads the fixture format and the eval cases parse (runnable once 022 exists).
+- [ ] The fake loads the fixture format and the eval cases parse (runnable once 021 exists).
 
 ## Notes
 

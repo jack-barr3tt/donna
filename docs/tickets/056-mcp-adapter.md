@@ -2,7 +2,7 @@
 
 - **Phase:** 7, Integrations
 - **Status:** todo
-- **Depends on:** 032, 055
+- **Depends on:** 031, 055
 - **Spec:** §2.2, §13.2
 
 ## Goal

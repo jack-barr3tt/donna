@@ -1,8 +1,8 @@
-# 039: Web follow-ups
+# 038: Web follow-ups
 
 - **Phase:** 4, Notes, images and lookups
 - **Status:** todo
-- **Depends on:** 009, 038
+- **Depends on:** 009, 037
 - **Spec:** §12.1
 
 ## Goal

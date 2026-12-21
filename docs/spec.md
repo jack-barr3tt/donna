@@ -1,6 +1,6 @@
 # Donna: specification
 
-Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. The iOS app is built only after that web client is complete, and adds instant offline capture on the phone. An AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
+Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. The iOS app is built only after that web client is complete and the home GPU server is deployed, and adds instant offline capture on the phone. An AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
 
 Status: draft, 2026-12-21. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
 
@@ -403,7 +403,7 @@ Integration-owned tables live in a Postgres schema named after the integration (
 
 `inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next triage or embedding job without a restart.
 
-`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. Ticket 015 keeps integration tokens in `integration_credentials` and reuses the same encryption helper.
+`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. Ticket 014 keeps integration tokens in `integration_credentials` and reuses the same encryption helper.
 
 ### 5.2 Capture lifecycle
 
@@ -875,7 +875,7 @@ Self-hosted (default):
 
 - `llama-server` (llama.cpp build b11556 or later; older builds load Bonsai's `Q2_0` file and produce nonsense), context 32k, `--jinja`, reasoning on, `--mmproj` for vision.
 - Starting model: Bonsai 27B from PrismML (ternary weights of Qwen3.8 27B; 2.5 is the current release). The upstream-compatible `Q2_0` file is about 7.6 GB and uses roughly 10 GB of VRAM at 32k context, plus about 0.6 GB for the vision projector. PrismML's llama.cpp fork offers the smaller `PTQ1_0` file and multi-token prediction for faster decoding; try it only if latency matters, since it adds a forked dependency.
-- Baseline for comparison: Gemma 4 12B instruct, Q4_K_M. Other candidates can be added; the eval suite (10) decides, and the choice is recorded with its scores.
+- Baseline for comparison: Gemma 4 12B instruct, Q4_K_M. Other candidates can be added; the eval suite (10) decides when the home GPU server is deployed, and the choice is recorded with its scores.
 - Constrained decoding through `response_format: {"type": "json_schema", ...}` for lookup passes and the plan; the design avoids relying on parallel tool calls.
 - The model name in Settings must match the model the server is serving. Changing the loaded weights is still a home-server deploy.
 
@@ -973,7 +973,7 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 
 ## 12. Clients
 
-The web app is built first and finished before any iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
+The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. The home GPU server is deployed after that, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
 
 ### 12.1 Web app
 
@@ -1042,10 +1042,11 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; ready alongside self-hosted serving; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B, and the OpenAI model used for early testing); context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Early testing may use OpenAI before the home GPU server is up |
+| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases against the OpenAI model used for early testing; context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client |
 | 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings (self-hosted or OpenAI) and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type |
 | 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
-| iOS app | After the web client is complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
+| Self-hosted inference | After the web client is complete and before iOS: home GPU serving for chat and embeddings; local model comparison (Bonsai 27B against Gemma 4 12B) | Smoke script succeeds over the tailnet; the default local model is recorded with its scores |
+| iOS app | After the web client is complete and self-hosted inference is deployed: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
 | 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
 | 7. Integrations | Authoring guide, MCP adapter and others | Per integration |

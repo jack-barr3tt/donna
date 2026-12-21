@@ -2,7 +2,7 @@
 
 - **Phase:** 5, Email
 - **Status:** todo
-- **Depends on:** 015, 027
+- **Depends on:** 014, 026
 - **Spec:** §13.2, §11
 
 ## Goal

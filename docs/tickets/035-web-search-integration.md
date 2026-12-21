@@ -1,8 +1,8 @@
-# 036: Web search integration
+# 035: Web search integration
 
 - **Phase:** 4, Notes, images and lookups
 - **Status:** todo
-- **Depends on:** 032
+- **Depends on:** 031
 - **Spec:** §8.5.4, §11, §3.1
 
 ## Goal
@@ -17,12 +17,12 @@ Untrusted web lookups via a SearXNG instance the user hosts, and a safe page fet
 
 ## Out of scope
 
-Image understanding (037).
+Image understanding (036).
 
 ## Acceptance criteria
 
 - [ ] SSRF tests: private IPs, redirects to private IPs, DNS rebinding, non-HTTP schemes all refused.
-- [ ] Results are labelled untrusted and a run using them cannot auto-execute (test with 027 if done).
+- [ ] Results are labelled untrusted and a run using them cannot auto-execute (test with 026 if done).
 - [ ] `web.search` succeeds against the configured SearXNG URL (manual check recorded, or pending with the user's URL).
 
 ## Notes

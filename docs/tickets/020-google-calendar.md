@@ -1,8 +1,8 @@
-# 021: Google Calendar
+# 020: Google Calendar
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
-- **Depends on:** 015
+- **Depends on:** 014
 - **Spec:** §8.5.2, §7 (Google OAuth), §11
 
 ## Goal

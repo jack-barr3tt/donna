@@ -1,4 +1,4 @@
-# 016: Date table and prompt templates
+# 015: Date table and prompt templates
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
@@ -13,12 +13,12 @@ Two pure, well-tested building blocks for triage: the date table the model picks
 
 - `backend/triage/dates/`: given `captured_at` and an IANA zone, produce the table in spec §8.2 (today, tomorrow, this week, following week, each weekday's next occurrence) as both text for the prompt and a lookup structure for validation: is a date or datetime within range, does a string contain an explicit date. Also ISO 8601 duration parsing (`P2D`, `PT4H`) resolved to an absolute time in the zone.
 - `backend/triage/prompts/`: `*.tmpl` files embedded with `go:embed`, rendered with `text/template` using typed data structs, partials via `{{template}}`, `missingkey=error`. `Render(name, data) (text, version)` where version is the SHA-256 of the template sources (not the rendered output).
-- Initial templates: `triage.tmpl` skeleton with sections for role, schema, lookup and action docs (filled from the registry by 017), date rules, clarification rules, trust rules, and `_dates.tmpl`; `repair.tmpl`. Content can be refined in later tickets, but the structure follows §8.11.
+- Initial templates: `triage.tmpl` skeleton with sections for role, schema, lookup and action docs (filled from the registry by 016), date rules, clarification rules, trust rules, and `_dates.tmpl`; `repair.tmpl`. Content can be refined in later tickets, but the structure follows §8.11.
 - Golden-file tests for rendered prompts (update with a `-update` flag).
 
 ## Out of scope
 
-Calling the model, plan validation (017).
+Calling the model, plan validation (016).
 
 ## Acceptance criteria
 

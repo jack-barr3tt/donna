@@ -1,8 +1,8 @@
-# 018: Action execution and undo
+# 017: Action execution and undo
 
 - **Phase:** 2, Triage v1
 - **Status:** todo
-- **Depends on:** 017
+- **Depends on:** 016
 - **Spec:** §8.1 (execute), §8.4.1, §8.6 (rule 4), §6.1 (action ops)
 
 ## Goal
@@ -21,7 +21,7 @@ Approved actions execute through their integration in dependency order, record w
 
 ## Out of scope
 
-Automatic execution and blocking rules (027).
+Automatic execution and blocking rules (026).
 
 ## Acceptance criteria
 

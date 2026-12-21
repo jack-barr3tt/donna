@@ -1,8 +1,8 @@
-# 026: Web clarifications
+# 025: Web clarifications
 
 - **Phase:** 3, Clarifications, memory and approval rules
 - **Status:** todo
-- **Depends on:** 024, 025
+- **Depends on:** 023, 024
 - **Spec:** §8.10, §12.1
 
 ## Goal
@@ -17,7 +17,7 @@ Answer Donna's questions in the browser, with free text always available.
 
 ## Out of scope
 
-    20|iOS clarifications (046), which start after the web client is complete.
+    20|iOS clarifications (046), which start after the web client is complete and 039 is done.
 
 ## Acceptance criteria
 
