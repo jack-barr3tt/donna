@@ -319,6 +319,22 @@ paths:
                 $ref: "#/components/schemas/InferenceModels"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /integrations:
+    get:
+      operationId: listIntegrations
+      summary: List integrations
+      description: Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
+      responses:
+        "200":
+          description: Registered integrations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IntegrationStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /devices:
     post:
       operationId: registerDevice
@@ -887,6 +903,22 @@ components:
           type: array
           items:
             type: string
+    IntegrationStatus:
+      type: object
+      required:
+        - name
+        - enabled
+        - healthy
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+        healthy:
+          type: boolean
+        error:
+          type: string
+          description: Health error when healthy is false
     RegisterDeviceRequest:
       type: object
       required:

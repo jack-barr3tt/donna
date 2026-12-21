@@ -1,7 +1,7 @@
 # 014: Integration registry and credentials
 
 - **Phase:** 2, Triage v1
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 002, 012
 - **Spec:** §8.4, §8.4.1, §8.5.5, §5.1 (`integration_credentials`), §7 (`GET /integrations`)
 
@@ -25,8 +25,16 @@ MCP adapter and MCP-backed integrations (018 onwards). Native integrations for s
 
 ## Acceptance criteria
 
-- [ ] Tests: registering the toy integration exposes its types, schemas, docs and defaults; disabling it removes them; a name clash fails startup with a clear message.
-- [ ] Credentials round-trip encrypted; the stored bytes are not the plaintext; a wrong key fails to decrypt with a clear error.
-- [ ] No package outside `integrations/` imports an integration package (add a test or lint rule, e.g. `depguard`, that enforces this).
+- [x] Tests: registering the toy integration exposes its types, schemas, docs and defaults; disabling it removes them; a name clash fails startup with a clear message.
+- [x] Credentials round-trip encrypted; the stored bytes are not the plaintext; a wrong key fails to decrypt with a clear error.
+- [x] No package outside `integrations/` imports an integration package (add a test or lint rule, e.g. `depguard`, that enforces this).
 
 ## Notes
+
+- `config.Integrations` is `map[string]map[string]any`. Each integration decodes its section with `integrations.Decode`. `integrations.Enabled` treats a missing section or missing `enabled` as disabled. Core still sets defaults for the example sections in `config.example.yaml`; each later integration ticket validates its own keys at registration.
+- `main.go` builds the registry, registers core types (`none` for now), and will register each real integration. Ticket 016 should take the registry from `main.go`. Later tickets that need tokens should keep the `integrations.Credentials` value created at startup (`Get`/`Put`/`Delete`).
+- Core types are registered with `RegisterCore` and omitted from `GET /integrations`. Disabled integrations are recorded with `RegisterDisabled` so the endpoint can list them.
+- Lookup and action `Params` are JSON Schema fragments (`json.RawMessage`). `index.Writer` is a stub for ticket 032.
+- The toy integration lives in `backend/integrations/testint` with no build tag, so later core tests can import it. Production `main.go` does not. It pretends to manage a pond of rubber ducks (`ducks.search`, `duck.add`): concrete enough to picture, and not a real Donna integration. `depguard` allows `main.go`, the `integrations` tree, and `_test` packages to import integration packages.
+- `GET /integrations` returns `{name, enabled, healthy, error?}`.
+- `app_secrets` and `integration_credentials` stay separate. Both stores use `crypto.LoadKey` and `crypto.Key` for encrypt and decrypt.

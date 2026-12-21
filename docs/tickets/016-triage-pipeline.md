@@ -34,3 +34,4 @@ Executing actions (017), clarifications (024), approval rules (026), memory (028
 ## Notes
 
 - Replace the placeholder worker in `backend/captures/worker.go` (registered from `main.go`). It currently marks every queued capture `no_action` with reason "triage not implemented".
+- Take the `integrations.Registry` from `main.go`. Core already registers `none`. Tests use `backend/integrations/testint`, the toy duck-pond integration (`ducks.search`, `duck.add`).

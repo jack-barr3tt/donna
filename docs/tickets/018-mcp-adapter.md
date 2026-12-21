@@ -36,3 +36,4 @@ Vikunja and Google Calendar allow-lists (019, 020). Native integrations for serv
 ## Notes
 
 - The model never talks MCP. Go lists tools at startup, and lookup passes and approved actions call those tools. Plan-then-execute, approval rules and the action log stay as they are.
+- Register each configured server from `main.go` through `integrations.Registry`. Decode `integrations.<name>` with `integrations.Decode`. Store tokens with `integrations.Credentials`.

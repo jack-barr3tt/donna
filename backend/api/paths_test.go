@@ -16,6 +16,7 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/inference"))
 	assert.True(t, api.RequiresAuth(http.MethodPut, "/inference"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/inference/models"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/integrations"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
@@ -34,6 +35,7 @@ func TestAPIPathFromSpec(t *testing.T) {
 		"/devices":          true,
 		"/inference":        true,
 		"/inference/models": true,
+		"/integrations":     true,
 		"/river":            true,
 		"/river/jobs":       true,
 		"/settings":         false,

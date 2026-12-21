@@ -88,46 +88,6 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	if c.Integrations.Vikunja.Enabled {
-		if err := requireHTTPURL("integrations.vikunja.base_url", c.Integrations.Vikunja.BaseURL); err != nil {
-			return err
-		}
-	}
-	if c.Integrations.GCal.Enabled && strings.TrimSpace(c.Integrations.GCal.CalendarID) == "" {
-		return fmt.Errorf("integrations.gcal.calendar_id is required when Google Calendar is enabled")
-	}
-	if c.Integrations.Obsidian.Enabled {
-		if strings.TrimSpace(c.Integrations.Obsidian.VaultPath) == "" {
-			return fmt.Errorf("integrations.obsidian.vault_path is required when Obsidian is enabled")
-		}
-		if strings.TrimSpace(c.Integrations.Obsidian.AttachmentsFolder) == "" {
-			return fmt.Errorf("integrations.obsidian.attachments_folder is required when Obsidian is enabled")
-		}
-		if err := requireAccess("integrations.obsidian.access.default", c.Integrations.Obsidian.Access.Default); err != nil {
-			return err
-		}
-		for i, rule := range c.Integrations.Obsidian.Access.Rules {
-			prefix := fmt.Sprintf("integrations.obsidian.access.rules[%d]", i)
-			if strings.TrimSpace(rule.Path) == "" {
-				return fmt.Errorf("%s.path is required", prefix)
-			}
-			if err := requireAccess(prefix+".access", rule.Access); err != nil {
-				return err
-			}
-			if rule.Trust != "" && rule.Trust != "trusted" && rule.Trust != "untrusted" {
-				return fmt.Errorf("%s.trust must be trusted or untrusted", prefix)
-			}
-		}
-	}
-	if c.Integrations.Web.Enabled {
-		if err := requireHTTPURL("integrations.web.searxng_url", c.Integrations.Web.SearxngURL); err != nil {
-			return err
-		}
-		if err := requirePositive("integrations.web.fetch_max_bytes", c.Integrations.Web.FetchMaxBytes); err != nil {
-			return err
-		}
-	}
-
 	return nil
 }
 
@@ -161,14 +121,5 @@ func requireApprovalMode(name, mode string) error {
 		return nil
 	default:
 		return fmt.Errorf("%s must be auto, manual or blocking", name)
-	}
-}
-
-func requireAccess(name, access string) error {
-	switch access {
-	case "none", "read", "write":
-		return nil
-	default:
-		return fmt.Errorf("%s must be none, read or write", name)
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/inference"
+	"github.com/jack-barr3tt/donna/backend/integrations"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
@@ -93,6 +94,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if _, err := integrations.NewCredentials(pool, secrets.EncryptionKey); err != nil {
+		return err
+	}
+	integrationsReg := integrations.NewRegistry()
+	if err := integrations.RegisterCore(integrationsReg); err != nil {
+		return err
+	}
 	settingsStore := inference.NewStore(pool, secretStore)
 	runtime, err := inference.NewRuntime(ctx, settingsStore, inference.RuntimeConfig{
 		Timeout:    cfg.Inference.LLM.Timeout,
@@ -140,6 +148,7 @@ func run() error {
 	apiServer.SetDatabase(pool)
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
+	apiServer.SetIntegrations(integrationsReg)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))

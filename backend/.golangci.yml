@@ -7,7 +7,20 @@ linters:
     - staticcheck
     - unused
     - testifylint
+    - depguard
   exclusions:
     paths:
       - api/gen.go
       - api/mocks/
+  settings:
+    depguard:
+      rules:
+        integration-boundary:
+          files:
+            - $all
+            - "!$test"
+            - "!**/main.go"
+            - "!**/integrations/**"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/backend/integrations/
+              desc: only main.go and integrations packages may import an integration package
