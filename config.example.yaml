@@ -13,14 +13,14 @@ sync:
 
 inference:
   llm:
-    base_url: http://inference:8080/v1
-    model: bonsai-27b
+    base_url: http://inference:8080/v1   # any OpenAI-compatible URL, including https://api.openai.com/v1
+    model: bonsai-27b            # Settings can override
     vision: true
     timeout: 10m
   embedding:
-    base_url: http://inference:8081/v1
-    model: embeddinggemma-300m
-    dimensions: 768
+    base_url: http://inference:8081/v1   # independent of llm.base_url; OpenAI is https://api.openai.com/v1
+    model: embeddinggemma-300m   # Settings can override; e.g. text-embedding-3-small
+    dimensions: 768              # stored vector size; OpenAI v3 models are asked for this many dimensions
 
 triage:
   max_actions_per_plan: 10

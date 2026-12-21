@@ -29,6 +29,10 @@ export interface Health {
   status: string;
   /** ok when Postgres answers a ping, otherwise unreachable */
   database: string;
+  /** ok when the chat URL answers a probe, otherwise unavailable */
+  inference: string;
+  /** ok when the embedding URL answers a probe, otherwise unavailable */
+  embedding: string;
 }
 
 export interface Error {
@@ -355,7 +359,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
  * @summary Service health
  */
 export const getHealth = (
@@ -404,7 +408,7 @@ export type GetHealthQueryError = ErrorType<Health>
 
 
 /**
- * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -418,7 +422,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -432,7 +436,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -440,7 +444,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up and whether Postgres is reachable. Later tickets add inference, embedding and vault mirror status.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(

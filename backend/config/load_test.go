@@ -37,6 +37,12 @@ func TestLoadExample(t *testing.T) {
 	if cfg.Inference.LLM.Timeout != 10*time.Minute {
 		t.Errorf("timeout = %s", cfg.Inference.LLM.Timeout)
 	}
+	if cfg.Inference.LLM.BaseURL != "http://inference:8080/v1" {
+		t.Errorf("llm base_url = %q", cfg.Inference.LLM.BaseURL)
+	}
+	if cfg.Inference.Embedding.BaseURL != "http://inference:8081/v1" {
+		t.Errorf("embedding base_url = %q", cfg.Inference.Embedding.BaseURL)
+	}
 	if cfg.Scheduling.MaxDelay != 2160*time.Hour {
 		t.Errorf("max_delay = %s", cfg.Scheduling.MaxDelay)
 	}
@@ -94,6 +100,9 @@ func TestSecretInYAMLIsNotRead(t *testing.T) {
 	t.Setenv("ENCRYPTION_KEY", "env-key")
 	t.Setenv("STORAGE_ACCESS_KEY", "access-from-env")
 	t.Setenv("STORAGE_SECRET_KEY", "secret-from-env")
+	t.Setenv("OPENAI_API_KEY", "openai-from-env")
+	t.Setenv("LLM_API_KEY", "llm-from-env")
+	t.Setenv("EMBEDDING_API_KEY", "embedding-from-env")
 
 	src, err := os.ReadFile(examplePath(t))
 	if err != nil {
@@ -121,6 +130,15 @@ func TestSecretInYAMLIsNotRead(t *testing.T) {
 	if secrets.StorageSecretKey != "secret-from-env" {
 		t.Errorf("StorageSecretKey = %q", secrets.StorageSecretKey)
 	}
+	if secrets.OpenAIAPIKey != "openai-from-env" {
+		t.Errorf("OpenAIAPIKey = %q", secrets.OpenAIAPIKey)
+	}
+	if secrets.LLMAPIKey != "llm-from-env" {
+		t.Errorf("LLMAPIKey = %q", secrets.LLMAPIKey)
+	}
+	if secrets.EmbeddingAPIKey != "embedding-from-env" {
+		t.Errorf("EmbeddingAPIKey = %q", secrets.EmbeddingAPIKey)
+	}
 }
 
 func TestLoadSecretsFromDotEnv(t *testing.T) {
@@ -130,6 +148,9 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	t.Setenv("ENCRYPTION_KEY", "")
 	t.Setenv("STORAGE_ACCESS_KEY", "")
 	t.Setenv("STORAGE_SECRET_KEY", "")
+	t.Setenv("OPENAI_API_KEY", "")
+	t.Setenv("LLM_API_KEY", "")
+	t.Setenv("EMBEDDING_API_KEY", "")
 	if err := os.Unsetenv("DATABASE_URL"); err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +163,17 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	if err := os.Unsetenv("STORAGE_SECRET_KEY"); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Unsetenv("OPENAI_API_KEY"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Unsetenv("LLM_API_KEY"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Unsetenv("EMBEDDING_API_KEY"); err != nil {
+		t.Fatal(err)
+	}
 
-	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\n"
+	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\nOPENAI_API_KEY=dotenv-openai\nLLM_API_KEY=dotenv-llm\nEMBEDDING_API_KEY=dotenv-embedding\n"
 	if err := os.WriteFile(".env", []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +193,15 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	}
 	if secrets.StorageSecretKey != "dotenv-secret" {
 		t.Errorf("StorageSecretKey = %q", secrets.StorageSecretKey)
+	}
+	if secrets.OpenAIAPIKey != "dotenv-openai" {
+		t.Errorf("OpenAIAPIKey = %q", secrets.OpenAIAPIKey)
+	}
+	if secrets.LLMAPIKey != "dotenv-llm" {
+		t.Errorf("LLMAPIKey = %q", secrets.LLMAPIKey)
+	}
+	if secrets.EmbeddingAPIKey != "dotenv-embedding" {
+		t.Errorf("EmbeddingAPIKey = %q", secrets.EmbeddingAPIKey)
 	}
 }
 

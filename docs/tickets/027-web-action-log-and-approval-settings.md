@@ -17,7 +17,7 @@ See everything Donna did and undo it; manage approval rules from the browser.
 
 ## Out of scope
 
-    20|Memory screen (030). Inference provider and model (012).
+    20|Memory screen (030). Inference base URL and model (012).
 
 ## Acceptance criteria
 

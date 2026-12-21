@@ -21,6 +21,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/db"
+	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 	"github.com/jack-barr3tt/donna/backend/webui"
@@ -121,8 +122,18 @@ func run() error {
 		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
 	}))
 	app.Use(auth.Middleware(devices))
+	chat, err := inference.NewChat(cfg.Inference.LLM, inference.APIKey(cfg.Inference.LLM.BaseURL, secrets.LLMAPIKey, secrets.OpenAIAPIKey))
+	if err != nil {
+		return err
+	}
+	embed, err := inference.NewEmbedding(cfg.Inference.Embedding, inference.APIKey(cfg.Inference.Embedding.BaseURL, secrets.EmbeddingAPIKey, secrets.OpenAIAPIKey))
+	if err != nil {
+		return err
+	}
+
 	apiServer := api.NewServer(svc, devices, syncService, attSvc)
 	apiServer.SetDatabase(pool)
+	apiServer.SetInference(chat, embed)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))

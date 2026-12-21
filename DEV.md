@@ -30,7 +30,9 @@ In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
-`GET /health` needs no API key. It reports process status and whether Postgres is reachable:
+`GET /health` needs no API key. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while triage waits:
+
+
 
 ```bash
 curl -sS http://127.0.0.1:8080/health
