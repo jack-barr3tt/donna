@@ -248,7 +248,7 @@ func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error 
 }
 
 // Requeue sends any capture back to queued and stores note in metadata.notes[].
-// Ticket 029 will migrate those notes onto a synthetic clarification.
+// Ticket 024 will migrate those notes onto a synthetic clarification.
 func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

@@ -1,8 +1,8 @@
 # Donna: specification
 
-Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. An iOS app follows, with instant offline capture on the phone. A self-hosted AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient.
+Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. The iOS app is built only after that web client is complete, and adds instant offline capture on the phone. An AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient. Inference defaults to self-hosted models; the user can instead bring an OpenAI API key and choose the chat and embedding models independently.
 
-Status: draft, 2026-12-20. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
+Status: draft, 2026-12-21. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
 
 ## 1. Goals and non-goals
 
@@ -15,7 +15,7 @@ Goals:
 - Donna can schedule its own follow-ups ("check in two days whether this email got a reply").
 - New integrations (inbound, outbound or both) can be added without changing the triage core.
 - Every action Donna takes is logged, explained and undoable, and runs only as its approval rule allows.
-- All inference runs on hardware the user owns.
+- Inference runs on hardware the user owns by default. The user can instead use their own OpenAI API key and pick the chat model and the embedding model separately.
 
 Non-goals:
 
@@ -32,7 +32,7 @@ Non-goals:
 | Database | PostgreSQL with pgvector in the VPS Compose stack, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
-| LLM client | `openai-go` with a custom base URL | Any OpenAI-compatible server; this is the model abstraction (2.2) |
+| LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2) |
 | Agent shape | Plan-then-execute: up to a few read-only lookup passes, then one structured JSON plan per run | Reliable on small local models; writes always go through validation, approval and undo |
 | Integrations | In-process Go registry; each integration contributes capture sources, context providers, lookups and/or action types; the core, app and eval format know no integration-specific concepts | See 8.4; MCP servers can be wrapped as integrations later |
 | Tasks | Vikunja (API v2), viewed on iOS with mDone; Donna has full control, subject to approval rules | Native offline iOS client, local reminders, no subscription |
@@ -40,16 +40,16 @@ Non-goals:
 | Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; native Go integration over the files | See 8.5.3 |
 | Web lookups | Self-hosted SearXNG on the home server | Free, no API key; a residential IP is blocked less by search engines; results untrusted |
 | Memory | Postgres table with hybrid (full-text plus vector) search; pinned memories always in context | See 8.7 |
-| Embeddings | EmbeddingGemma 300M on the home server's CPU | See 9.2 |
+| Embeddings | Default: EmbeddingGemma 300M on the home server's CPU. Optional: OpenAI embeddings with the user's API key and a chosen model | See 9.2 |
 | Prompts | One template file per prompt, Go `text/template`, embedded in the binary, versioned by content hash | See 8.12 |
 | Tracing | OpenTelemetry spans from the Go service; a trace UI (MLflow or Phoenix) is optional | See 8.12 |
 | Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `backend/openapi.yaml`; served by the Go binary in production | Built first. Desktop and other browsers get capture, inbox, approvals and settings. The web app is online-first |
-| iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Built after the matching web screens. Background uploads, App Intents and share extension are needed for offline-first capture |
-| Inference | llama.cpp `llama-server` with Bonsai 27B (Q2_0, with its vision projector); final choice by eval | See 9.1 |
-| Inference hardware | A GPU server at home | See 9.5 |
+| iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Built after the web app is complete. Background uploads, App Intents and share extension are needed for offline-first capture |
+| Inference | Default: llama.cpp `llama-server` with Bonsai 27B (Q2_0, with its vision projector); final local choice by eval. Optional: OpenAI with the user's API key; chat and embedding models chosen separately | See 9.1, 9.2 |
+| Inference hardware | A GPU server at home for the default self-hosted path; not required when chat and embeddings both use OpenAI BYOK | See 9.5 |
 | Transcription | On device only, Apple SpeechAnalyzer `SpeechTranscriber` | See 9.3 |
 | Notifications | App icon badge only (count needing attention); silent pushes for sync | No banners at this stage |
-| Network | VPS and home server on the same Tailscale tailnet | Inference is never exposed publicly |
+| Network | VPS and home server on the same Tailscale tailnet | Self-hosted inference is never exposed publicly. OpenAI BYOK calls `api.openai.com` over HTTPS |
 | Hosting, CI and releases | Public GitHub repository; Woodpecker CI; images on GHCR; GitHub Releases; change-type labels and `scripts/tagbump` | Built in the open; see 2.4 |
 | Licence | Apache-2.0, from the first commit | Permissive with a patent grant; compatible with App Store distribution and with every dependency so far |
 
@@ -70,14 +70,14 @@ All River usage sits behind `backend/jobs/`, so replacing it would touch one pac
 
 Donna runs its own agent loop, so it keeps control of the model choice and the approval flow. The pieces it needs are:
 
-- **Model independence**: the OpenAI-compatible chat completions API. llama.cpp, vLLM, Ollama, MLX servers and hosted providers all speak it, so the model is a config change.
+- **Model independence**: the OpenAI-compatible chat completions and embeddings APIs. llama.cpp, vLLM, Ollama, MLX servers and OpenAI all speak them, so each provider and model is a Settings or config change.
 - **Tool independence**: the integration registry (8.4). The Model Context Protocol (MCP) is the standard for exposing tools to agents; an MCP adapter integration can later wrap a configured MCP server's tools as Donna lookups and action types, so they get schemas, validation, approval rules and logging like built-in ones (13.2).
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, RustFS access key and secret) come only from the environment, never the file. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, RustFS access key and secret, OpenAI API key) come only from the environment, never the file. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Changes take effect on restart; there is no hot reload.
 
-Settings the user changes from the app, such as approval rules, live in the database. `config.yaml` can set their defaults.
+Settings the user changes from the app, such as approval rules and the chat and embedding providers and models, live in the database. `config.yaml` can set their defaults. An OpenAI API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. `OPENAI_API_KEY` in the environment is used when Settings has no stored key. The same key is used for OpenAI chat and OpenAI embeddings.
 
 ```yaml
 server:
@@ -95,14 +95,16 @@ sync:
 
 inference:
   llm:
-    base_url: http://inference:8080/v1
-    model: bonsai-27b
+    provider: local              # local or openai; Settings can override
+    base_url: http://inference:8080/v1   # ignored when provider is openai (uses https://api.openai.com/v1)
+    model: bonsai-27b            # Settings can override; any model the chosen provider serves
     vision: true
     timeout: 10m
   embedding:
-    base_url: http://inference:8081/v1
-    model: embeddinggemma-300m
-    dimensions: 768
+    provider: local              # local or openai; Settings can override, independently of llm.provider
+    base_url: http://inference:8081/v1   # ignored when provider is openai (uses https://api.openai.com/v1)
+    model: embeddinggemma-300m   # Settings can override; e.g. text-embedding-3-small
+    dimensions: 768              # stored vector size; OpenAI v3 models are asked for this many dimensions
 
 triage:
   max_actions_per_plan: 10
@@ -192,6 +194,7 @@ flowchart LR
   REG --> GC[Google Calendar]
   REG --> VAULT[Vault directory]
   W <-->|Tailscale| LLM
+  W <-->|HTTPS| OAI[OpenAI API]
   W <-->|Tailscale| EMB
   REG <-->|Tailscale| SX
   subgraph Home["Home GPU server"]
@@ -211,23 +214,23 @@ flowchart LR
 VPS:
 
 - `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
-- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to whatever URLs `config.yaml` names: public HTTPS such as Google Calendar and APNs, tailnet services such as inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to whatever URLs `config.yaml` names: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
 - RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the Compose network, not the host or the public reverse proxy.
 - Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
 
 Donna's deploy stack runs Donna, Postgres and RustFS. Integration services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately and reached through `config.yaml`. Donna does not ship Compose files or runbooks for those services.
 
-Home server (a Linux machine with an NVIDIA GPU; 9.5):
+Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self-hosted chat model and for self-hosted embeddings:
 
 - `llama-server` serving the triage model and its vision projector on the GPU, tailnet only.
 - A second `llama-server` serving the embedding model on the CPU.
 
-Moving inference to another machine only changes `inference.llm.base_url`.
+Moving self-hosted inference to another machine only changes the matching `base_url`. Chat and embeddings each have their own provider in Settings (9.1, 9.2), so either can use OpenAI while the other stays local. If both use OpenAI, the home GPU server is not required. If embeddings are unreachable, search falls back to full-text.
 
 The production image is built from `deploy/Dockerfile` and run with `deploy/docker-compose.yml`. The container entrypoint applies pending goose migrations, then starts the binary. `scripts/deploy.sh` applies migrations with the new image before replacing the running container, so a failed migration leaves the previous container up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
 
-The web app and the phone talk only to the VPS. When the home server is unreachable, triage jobs snooze and resume when it is back.
+The web app and the phone talk only to the VPS. When the configured chat provider is unreachable, triage jobs snooze and resume when it is back.
 
 Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
 
@@ -512,6 +515,7 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `GET /captures/{id}` | Capture with attachment metadata and, later, all its rounds, lookups, actions and clarifications |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
 | `GET/PUT /approval-rules` | Per action type mode and threshold; the response lists every registered type with its default |
+| `GET/PUT /inference` | Chat provider, model and vision; embedding provider and model; whether an OpenAI key is stored. Chat and embeddings are chosen independently. `PUT` may include a new OpenAI key; `GET` never returns the key. `GET /inference/models` lists chat and embedding models for the current providers |
 | `GET /integrations` | Registered integrations, whether enabled, and their health (read-only; configured in `config.yaml`) |
 | `GET /integrations/google/start`, `GET /integrations/google/callback` | Google OAuth |
 | Integration routes | Capture sources may register their own routes, e.g. `POST /captures/email` (phase 5) |
@@ -789,7 +793,7 @@ The model can also search memory explicitly with the `memory.search` lookup.
 
 The context shows each memory with its ID, so the plan can update an existing memory rather than duplicating it. The model writes memory through actions: `memory.create` (`kind`, `subject`, `content`, `tags?`), `memory.update` (`memory_id`, changed fields) and `memory.link` (`from`, `to`, `relation`). Memories derived from a clarification answer are stored `confirmed`; others are unconfirmed until the user confirms them in the app.
 
-**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model on the home server's CPU. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory or note chunk written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The same search is used for the document index (8.4.2).
+**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory or note chunk written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The same search is used for the document index (8.4.2).
 
 Storage alternatives considered:
 
@@ -802,7 +806,7 @@ Photos are captured from the in-app camera, the share sheet (including from Phot
 
 - On the device, the app reads the image's EXIF (date taken, GPS) and reverse-geocodes the location with `CLGeocoder`, storing a summary in `metadata.images[]`: `taken_at`, `lat`, `lon`, `place_name` (e.g. "John Lewis, Manchester"), `locality`. Location is included only if the user granted it. The original file is uploaded unchanged.
 - The capture waits in `awaiting_attachments` until its images are uploaded.
-- Before each model call, the server resizes images to `triage.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs a model with vision (`inference.llm.vision: true`); llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B). If vision is off, image captures are triaged from their text and metadata only, and the prompt says the image could not be seen.
+- Before each model call, the server resizes images to `triage.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs a model with vision (`inference.llm.vision: true`); llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are triaged from their text and metadata only, and the prompt says the image could not be seen.
 
 Example: a photo of a mug with "good christmas gift idea for priya".
 
@@ -868,16 +872,30 @@ Integration rules run in each action type's `Validate`: that referenced records 
 
 ### 9.1 Model and serving
 
+Donna talks to one chat provider at a time. The default is a self-hosted OpenAI-compatible server. The user can instead choose OpenAI, supply their own API key, and pick any chat model that key can use. Provider, model and vision are defaults in `inference.llm.*` and can be changed in Settings without a restart. The chosen model must support JSON-schema constrained decoding (`response_format: json_schema`).
+
+Self-hosted (default):
+
 - `llama-server` (llama.cpp build b11556 or later; older builds load Bonsai's `Q2_0` file and produce nonsense), context 32k, `--jinja`, reasoning on, `--mmproj` for vision.
 - Starting model: Bonsai 27B from PrismML (ternary weights of Qwen3.8 27B; 2.5 is the current release). The upstream-compatible `Q2_0` file is about 7.6 GB and uses roughly 10 GB of VRAM at 32k context, plus about 0.6 GB for the vision projector. PrismML's llama.cpp fork offers the smaller `PTQ1_0` file and multi-token prediction for faster decoding; try it only if latency matters, since it adds a forked dependency.
 - Baseline for comparison: Gemma 4 12B instruct, Q4_K_M. Other candidates can be added; the eval suite (10) decides, and the choice is recorded with its scores.
 - Constrained decoding through `response_format: {"type": "json_schema", ...}` for lookup passes and the plan; the design avoids relying on parallel tool calls.
+- The model name in Settings must match the model the server is serving. Changing the loaded weights is still a home-server deploy.
 
-The model is configuration (`inference.llm.*`), so swapping it is a config change plus an eval run.
+OpenAI BYOK:
+
+- `provider: openai` sends chat completions to `https://api.openai.com/v1` with the user's key.
+- The key comes from Settings (encrypted at rest) or from `OPENAI_API_KEY`. It is never written to `config.yaml`, logs or API responses.
+- Settings lists models from OpenAI's models API so the user can pick one. A model that cannot accept images is treated as `vision: false`.
+- Capture text, images, memories and lookup results are sent to OpenAI for that run. Self-hosted inference keeps that data on the user's hardware.
+
+The eval runner uses the provider and model currently configured, so a hosted model can be scored the same way as a local one.
 
 ### 9.2 Embeddings
 
-EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` on the home server's CPU, using 768 dimensions.
+Embeddings use their own provider and model, chosen independently of chat. The default is EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` on the home server's CPU, using 768 dimensions. The user can instead set `provider: openai` and pick an OpenAI embedding model; the same OpenAI API key is used. OpenAI v3 models accept a `dimensions` parameter, so Donna requests `inference.embedding.dimensions` (768) and the `vector(768)` columns stay unchanged. OpenAI embeddings do not use EmbeddingGemma's query and document prefixes.
+
+Stored vectors record `embedding_model`. Changing the provider, model or dimensions re-embeds everything in a background job, during which search falls back to full-text. Memories, note chunks and search queries are sent to OpenAI when that provider is selected.
 
 | Model | Size (Q8) | MTEB English v2 | Notes |
 | --- | --- | --- | --- |
@@ -887,7 +905,7 @@ EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` o
 
 EmbeddingGemma is chosen because it is as good as Qwen3-Embedding 0.6B in practice (independent retrieval tests put it slightly ahead on recall), is harder to misconfigure, and is fast enough on a CPU for Donna's volume: a few hundred memories and a vault of a few thousand chunks, embedded once and then incrementally. Running it on the CPU keeps the GPU's memory for the chat model. Memories and note chunks are short, so the 2k input limit does not matter.
 
-Queries and documents use the model's query and document prefixes, set in `inference/`. Vectors record `embedding_model`; changing the model re-embeds everything in a background job, during which search falls back to full-text.
+For self-hosted models, queries and documents use the model's query and document prefixes, set in `inference/`.
 
 ### 9.3 Transcription
 
@@ -899,11 +917,11 @@ If real captures show transcription errors causing bad plans (names and places a
 
 ### 9.4 Availability
 
-Workers probe `GET /health` on the inference server before claiming a triage job. When it is unreachable they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for home server" on queued captures when the health endpoint reports inference down. SearXNG being down fails only the lookups that need it; the model sees the error as the lookup result.
+Workers probe the chat provider before claiming a triage job: `GET /health` on a self-hosted server, or a lightweight authenticated request to OpenAI. When it is unreachable, or OpenAI rejects the key, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding provider the same way and snooze when it is down; search falls back to full-text until vectors are filled in. SearXNG being down fails only the lookups that need it; the model sees the error as the lookup result.
 
 ### 9.5 Hardware
 
-Inference runs on a GPU server at home, reached over the tailnet. Requirements for the default setup:
+Self-hosted inference runs on a GPU server at home, reached over the tailnet. OpenAI BYOK does not need that GPU for chat, and OpenAI embeddings do not need the home server's CPU. Requirements for the default self-hosted setup:
 
 - An NVIDIA GPU with at least 12 GB of VRAM. Bonsai 27B `Q2_0` at 32k context with the vision projector uses about 10.6 GB. Larger or non-ternary models need more (Qwen3.8 27B at Q4_K_M uses about 21 GB at 32k), and the eval suite (10) decides whether they are worth it.
 - Spare CPU and a few GB of RAM for the embedding model.
@@ -948,15 +966,17 @@ Start with about 30 cases drawn from real brain dumps, kept in the private eval 
 
 ## 11. Security
 
-- The API is public behind TLS with per-device API keys; inference and embeddings are reachable only over Tailscale. Integration services the user hosts should likewise stay off the public internet unless that service is meant to be public.
-- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token.
+- The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Integration services the user hosts should likewise stay off the public internet unless that service is meant to be public.
+- Credentials are encrypted at rest; the Vikunja token is a dedicated Donna user's token. An OpenAI API key is stored the same way and is never returned by the API.
+- When the chat provider is OpenAI, capture content, images, memories and lookup results leave the user's hardware and are sent to OpenAI for that run.
+- When the embedding provider is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
 - **Prompt injection.** Email bodies, shared web pages, web search results, fetched pages, MCP tool output and any other third-party text are untrusted. Each capture source, context provider and lookup declares a trust level; untrusted text is passed to the model in a clearly delimited block, and plans from untrusted captures, or runs that used untrusted lookup results, never auto-execute (8.6). Scheduled captures inherit their parent's trust. Validation rules apply regardless of what the model says.
 - `web.fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
 
 ## 12. Clients
 
-The web app is built first. Each iOS screen starts only after the matching web screen is done, so the browser is a usable client before the phone app exists. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
+The web app is built first and finished before any iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
 
 ### 12.1 Web app
 
@@ -964,7 +984,7 @@ The first client: capture and review from a browser. It is online-first: every r
 
 Auth is a device API key created with `donna apikey create --name web`, stored in the browser. No per-integration code: actions, lookups and context come from `display` fields.
 
-Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, API key, approval rules, integration status). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, device API key, approval rules, integration status, chat provider and model, embedding provider and model, OpenAI API key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
@@ -996,7 +1016,7 @@ Screens:
 - **Action log**: what Donna did, why, with undo.
 - **Follow-ups**: scheduled captures with their instruction and time, cancellable.
 - **Memory**: search, view, edit, pin, confirm and delete memories.
-- **Settings**: server, API key (Keychain), approval rules with approval rates per action type, integration status, sync status.
+- **Settings**: server, API key (Keychain), approval rules with approval rates per action type, integration status, chat provider and model, embedding provider and model, sync status.
 
 The app has no per-integration code. Actions, lookups and context are rendered from their `display` fields and text, approval rules are listed from `GET /approval-rules`, and integration status from `GET /integrations`, so integrations can be added or removed without an app release.
 
@@ -1024,10 +1044,11 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 
 | Phase | Scope | Done when |
 | --- | --- | --- |
-| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox; then iOS capture (text, voice with on-device transcription, photo, App Intent, share extension), outbox and inbox list | A capture made in the web app appears in the web inbox. After the iOS tickets, a capture made in flight mode appears on the server after landing, without opening the app |
-| 2. Triage v1 | Inference on the home GPU server; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B); context, plan, validation; everything `manual`; web approvals, then iOS approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app |
-| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory, then the matching iOS screens, badge pushes and widgets | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type. After the iOS tickets, the same answer can be given offline |
-| 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups, then iOS follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
+| 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
+| 2. Triage v1 | Inference client with OpenAI BYOK; chat and embedding providers and models chosen independently; ready alongside self-hosted serving; integration registry with Vikunja and Google Calendar; prompt templates; eval runner and 30 cases; model comparison (Bonsai 27B against Gemma 4 12B, and the OpenAI model used for early testing); context, plan, validation; everything `manual`; web approvals | Eval pass^4 at least 80% on unambiguous cases; real captures produce plans that can be approved in the web app. Early testing may use OpenAI before the home GPU server is up |
+| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; memory storage, embeddings (self-hosted or OpenAI) and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type |
+| 4. Notes, images and lookups | Obsidian integration (vault directory, index, note actions); lookup passes; SearXNG lookups; vision input; scheduled captures; web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and sees its refs' current state |
+| iOS app | After the web client is complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
 | 5. Email | Forwarding intake, then Gmail labels, then sending and reply tracking | Forwarded mail produces approvable plans, never auto-executed |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
 | 7. Integrations | Authoring guide, MCP adapter and others | Per integration |

@@ -13,9 +13,9 @@ Per-device API key authentication and a `captures` service that owns capture cre
 
 - API keys: `donna apikey create --name <device>` subcommand prints a random key once and stores its SHA-256 hash on a new `devices` row; `donna apikey revoke`. Bearer auth middleware on every route except `/health`; it records `last_seen_at`. Mount River UI under `/river` behind the same auth.
 - `backend/captures/`: `Create` (insert capture, then either enqueue a `triage` job in the same transaction or set `awaiting_transcript` or `awaiting_attachments` per §5.2), `Dismiss`, `Requeue(note)`, `Retry`, and a single `transition` function that enforces the state machine in §5.2, sets and clears `resolved_at`, and rejects illegal transitions. Creation is idempotent on `id`.
-- A placeholder `triage` worker that logs and marks the capture `no_action` with reason "triage not implemented", replaced by 020.
+- A placeholder `triage` worker that logs and marks the capture `no_action` with reason "triage not implemented", replaced by 016.
 - OpenAPI: `POST /captures` (body, source, captured_at, captured_tz, metadata; server generates the ID if absent), `GET /captures/{id}`, `POST /captures/{id}/retry`, `POST /devices` (register APNs token for the calling device). Regenerate and implement.
-- `capture.requeue` notes need the synthetic clarification described in §5.2; until 029 exists, store the note in `metadata.notes[]` and add a note to ticket 029 to migrate it.
+- `capture.requeue` notes need the synthetic clarification described in §5.2; until 024 exists, store the note in `metadata.notes[]` and add a note to ticket 024 to migrate it.
 
 ## Out of scope
 
@@ -33,7 +33,7 @@ Sync ops (005), attachments upload (006).
 - River refuses `Start` until at least one worker is registered. After adding the placeholder triage worker, start the client from `main.go` and stop it on shutdown.
 - `donna apikey revoke` takes `--id` or `--name` and sets `devices.revoked_at`. Spec §5.1 and §7 were updated.
 - `POST /captures` accepts optional `attachments` (`kind`, `content_type`, optional `id`) so a capture can enter `awaiting_attachments` before ticket 006. Ticket 006 still owns upload and creating rows from `capture.create`.
-- `GET /captures/{id}` returns the capture row. Rounds, lookups, actions and clarifications are added by 020 and 029.
-- Requeue notes live in `metadata.notes[]` until 029.
+- `GET /captures/{id}` returns the capture row. Rounds, lookups, actions and clarifications are added by 016 and 024.
+- Requeue notes live in `metadata.notes[]` until 024.
 - River UI is mounted at `/river` behind the same bearer auth. The UI's own frontend does not send that header, so a browser needs a client that can add `Authorization: Bearer …`.
 - HTTP errors use Fiber's `ErrorHandler`: handlers and auth middleware return `fiber.NewError`, and the handler writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.
