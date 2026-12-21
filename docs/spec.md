@@ -163,7 +163,7 @@ Nothing personal goes into the repository:
 - Examples in docs, tests and fixtures use invented people, places and data.
 - Woodpecker never exposes secrets to pull request pipelines from forks, and fork pipelines need maintainer approval. Only tag pipelines on the main repository can publish images or deploy.
 - Check pipelines run lint, generate, test and migrations in one Go step, with the module and build caches mounted from the agent.
-- Check pipelines run lint, generate, test and migrations in one Go step, with the module and build caches mounted from the agent.
+- Tag pipelines install `scripts/` dependencies, then decide whether to publish the image with `scripts/release-publish.mjs`. A failure fails the tag pipeline.
 
 ## 3. Architecture
 
