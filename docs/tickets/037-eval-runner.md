@@ -2,31 +2,33 @@
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 016, 019, 024, 025, 026, 030, 031, 032, 033, 036
+- **Depends on:** 028, 029, 030, 031, 032, 036
 - **Spec:** §10
 
 ## Goal
 
-`go run ./cmd/eval` runs triage cases against the configured model with faked integrations and reports reliability. This lands after the web client and email, and before iOS.
+`go run ./cmd/eval` runs cases through the real agent loop with fake tool servers and reports how reliable it is.
 
 ## Scope
 
-- Case format per spec §10: core fields (`captured_at`, `tz`, `body`, `images`, `documents`, `pure_actions`, `rounds`), `fixtures.<integration>` passed untouched to that integration's `Fake` (including `fixtures.memory`), and `expect` (`either`, `clarify`, `actions` with `type`, `params` exact, `params_contains`). Unknown core keys are errors.
-- Discovery from `evals/cases/`, `backend/integrations/*/evals/` and `DONNA_EVALS_PRIVATE_DIR` when set (private cases from real captures, outside the repository; spec §2.4); cases needing a disabled integration are skipped and reported.
-- Runs the real pipeline (context, pure passes, plan, validation, repair, clarifications, rejections, scheduled captures) with fakes, the chat URL and model from Settings (self-hosted or OpenAI), and a fixed clock at `captured_at`.
-- `-k N` repetitions; flags to filter by case ID or tag and to override model URL and name.
-- Report: pass^k per case and per action type, schema failure rate, repair rate, clarification rate, latency percentiles, tokens; written as JSON to `evals/results/<timestamp>-<model>.json` (gitignored) and a readable summary to stdout.
-- A self-test mode using the scripted chat fake so the runner itself is unit-tested without a model.
-- Canned `pure_actions` fixtures for any type.
+- Case format per §10. Unknown keys are errors.
+- Discovery from `evals/cases/` and `DONNA_EVALS_PRIVATE_DIR`.
+- Fake MCP servers that use the real tools' schemas and classification and return canned results; a throwaway Memory store; a clock fixed at `captured_at`; the chat model from Settings.
+- The runner approves plans unless the case scripts otherwise, returns canned results, and runs rounds until `done`, a question with no scripted answer, or the round limit.
+- `-k N`, filters by ID or tag, and model overrides.
+- Report per §10 as JSON in `evals/results/` (gitignored) and a summary on stdout.
+- A self-test using the scripted chat fake.
 
 ## Out of scope
 
-Writing the full case set (038). MLflow logging (039).
+The case set (038). MLflow (039).
 
 ## Acceptance criteria
 
-- [ ] Runner unit tests with the scripted fake: pass, fail, `either` matching, `params_contains`, skipped cases, pass^k arithmetic.
+- [ ] Runner tests: pass, fail, `either`, `arguments_contain`, multi-round answers and rejections, pass^k arithmetic.
 - [ ] A malformed case fails with the file name and field.
-- [ ] Multi-round cases with scripted answers and rejections run.
+- [ ] No case can reach a real tool server.
 
 ## Notes
+
+- Stored `agent_runs` can be exported as a starting point for a private case.

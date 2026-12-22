@@ -11,7 +11,7 @@ View and manage what Donna knows.
 
 ## Scope
 
-- Local memories table from pull. The Memory screen manages the always-on `memory` integration's records.
+- Local memories table from pull.
 - Memory screen: search (local text search), filter by kind, unconfirmed section at the top with "Confirm" and "Delete", detail view to edit subject, content, tags and kind, pin toggle with the pinned budget warning when the server flags it, linked memories listed.
 - Edits enqueue `memory.update`, `memory.delete`, `memory.pin` ops.
 
@@ -22,6 +22,6 @@ Creating memories manually (can be added later; Donna creates them from captures
 ## Acceptance criteria
 
 - [ ] Editing and pinning offline sync later and survive a pull.
-- [ ] Confirming an unconfirmed memory updates its label in the next triage context (server-side check recorded in Notes).
+- [ ] Confirming an unconfirmed memory updates its label in the next `memory_search` result (server-side check recorded in Notes).
 
 ## Notes

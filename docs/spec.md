@@ -1,20 +1,32 @@
 # Donna: specification
 
-Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The web app is the first client: capture, inbox, approvals, clarifications and settings from a browser. The iOS app is built only after that web client is complete, email and evals are done, and the home GPU server is deployed, and adds instant offline capture on the phone. An AI agent triages each item, acts on it when its approval rules allow, and otherwise asks clarifying questions that can be answered whenever convenient. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
+Donna turns unstructured brain dumps (text, voice and photos) into calendar events, tasks, notes and other actions. The user captures something; an AI agent works out what to do about it, asks when it is unsure, and proposes actions that run once the user approves them or a rule allows them.
 
-Status: draft, 2026-12-21. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
+Donna has four components and its clients:
+
+| Name | What it is |
+| --- | --- |
+| **Donna Core** | Owns all state (captures, questions, plans, approvals), the HTTP API, and the execution of approved plans |
+| **Donna Agent** | A language model in a loop with one goal per capture: work out the right action. It reads through pure tools and hands plans and questions to Core |
+| **Donna Tools** | The MCP servers the agent can use, and the catalogue that marks each tool pure or impure |
+| **Donna Memory** | What Donna knows about the user. The agent reaches it over MCP; the user reaches it through Core's API |
+| **Clients** | The web app first, then the iOS app. They talk only to Core |
+
+The web app is built first. The iOS app is built after the web client is complete, email and evals are done, and the home GPU server is deployed; it adds instant offline capture on the phone. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
+
+Status: draft, 2026-12-22. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
 
 ## 1. Goals and non-goals
 
 Goals:
 
 - Capture from the web app (text and images) and, once the iOS app exists, in under three seconds with or without signal (text, voice, photo, share sheet, Action Button, Siri).
-- Triage happens asynchronously. Nothing at capture time asks the user to decide anything.
-- Clarifications are queued, answerable at any time, and resume triage when answered. They can take several rounds. On iOS they are also answerable offline.
+- The agent works asynchronously. Nothing at capture time asks the user to decide anything.
+- Questions are queued, answerable at any time, and resume the agent when answered. They can take several rounds. On iOS they are also answerable offline.
 - Donna acts through the user's existing tools rather than replacing them. It does not require a tasks service, a calendar or a notes store.
 - Donna can schedule its own follow-ups ("check in two days whether this email got a reply").
-- New integrations (inbound, outbound or both) can be added without changing the triage core.
-- Every action Donna takes is logged, explained and undoable, and runs only as its approval rule allows.
+- A new tool server is added with configuration alone, without changing Core, Agent or the clients.
+- Everything Donna does is logged and explained, and runs only when the user or a rule the user set has approved it.
 - Inference runs on hardware the user owns by default. The user can instead point chat and embeddings at any OpenAI-compatible URL, including OpenAI with their own API key, and pick the models separately.
 
 Non-goals:
@@ -27,23 +39,27 @@ Non-goals:
 
 | Area | Decision | Reason |
 | --- | --- | --- |
+| Components | One Go binary; Core, Agent, Tools and Memory are separate packages that meet through narrow interfaces, enforced by lint | One deploy, and a capture and its agent job commit in one transaction. A component can be split out later because its interface is already defined. See 3.2 |
 | Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the web and iOS clients; simple single-binary deploy. Fiber v2 is deprecated. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
 | Database | PostgreSQL with pgvector in the VPS Compose stack, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
 | Job queue | River (Postgres-backed), open-source edition | See 2.1 |
 | LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). Each URL's API key is entered in Settings. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
-| Agent shape | Plan-then-execute: up to a few pure passes (pure actions such as search or sandboxed JavaScript), then one structured JSON plan of impure actions | Reliable on small local models; writes always go through validation, approval and undo |
-| Integrations | In-process Go registry; each integration contributes capture sources and/or action types, each action pure or impure; the model looks up integration data with pure actions; the core, app and eval format know no integration-specific concepts. When a service has an MCP server that covers the queries and writes Donna needs, that server is the integration, through the MCP adapter | See 8.4 and 8.5 |
-| Tasks | Whatever tasks service the user configures; the default example is Vikunja, reached through its MCP server. Viewed on iOS with mDone when Vikunja is the chosen service | Native offline iOS client, local reminders, no subscription. Donna does not require a tasks service |
-| Calendar | Whatever calendar the user configures; the default example is Google Calendar, reached through Google's Calendar MCP server. Target calendar is configuration (default `primary`) | Existing calendar. Donna does not require a calendar |
-| Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; native Go integration over the files | See 8.5.5 |
+| Agent shape | A loop of turns. Each turn is exactly one of: pure calls, a plan of impure calls, questions, or done | Reads never interrupt the user; everything needing approval arrives together. See 8.1 |
+| Plans | All calls in a plan are independent and run together. Sequential work takes several rounds | No dependency tracking between calls, and the agent sees real results before its next step |
+| Tools | Every tool is an MCP tool, seen by the agent under the server's own name and schema. Config allow-lists each tool and marks it pure or impure | No mapping layer to maintain. See 8.4 |
+| Approval | Each impure tool is `manual` or `auto` | See 8.6 |
+| Undo | The user asks for a reversal and the agent plans it, with approval | MCP has no undo; the agent already has the tools and the call's result. See 8.6 |
+| Tasks | Whatever tasks service the user configures; the default example is Vikunja through its own MCP server. Viewed on iOS with mDone | Native offline iOS client, local reminders, no subscription |
+| Calendar | Whatever calendar the user configures; the default example is Google's Calendar MCP server | Existing calendar |
+| Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; Donna ships a self-contained notes MCP server with its own index | See 8.5.5 |
 | Web search | Self-hosted SearXNG on the home server | Free, no API key; a residential IP is blocked less by search engines; results untrusted |
-| Memory | Always-on core integration: Postgres tables with hybrid search; the model reads memories with `memory.search`; writes go through impure actions | See 8.5.2, 8.7 |
+| Memory | Postgres tables with hybrid search, one service with two entrances: an MCP server for the agent and Core's API for the user | See 8.7 |
 | Embeddings | Default: EmbeddingGemma 300M on the home server's CPU. Optional: OpenAI embeddings with the user's API key and a chosen model | See 9.2 |
 | Prompts | One template file per prompt, Go `text/template`, embedded in the binary, versioned by content hash | See 8.12 |
 | Tracing | OpenTelemetry spans from the Go service; a trace UI (MLflow or Phoenix) is optional | See 8.12 |
-| Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `backend/openapi.yaml`; served by the Go binary in production | Built first. Desktop and other browsers get capture, inbox, approvals and settings. The web app is online-first |
+| Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `backend/openapi.yaml`; served by the Go binary in production | Built first. Online-first |
 | iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Built after the web app is complete. Background uploads, App Intents and share extension are needed for offline-first capture |
 | Inference | Default: llama.cpp `llama-server` with Bonsai 27B (Q2_0, with its vision projector). Optional: OpenAI with the user's API key; chat and embedding models chosen separately | See 9.1, 9.2 |
 | Inference hardware | A GPU server at home for the default self-hosted path; not required when chat and embeddings both use OpenAI BYOK | See 9.5 |
@@ -55,29 +71,29 @@ Non-goals:
 
 ### 2.1 River
 
-River is a job queue library for Go that stores jobs in the Postgres database Donna already uses. Compared with a broker such as RabbitMQ it gives transactional enqueue (a capture and its triage job are inserted in one transaction), built-in retries, scheduled jobs, unique jobs and snoozing, and no extra service to run. RabbitMQ would suit high volume, many consumers in several languages or fan-out; Donna has one producer, one consumer and a few hundred jobs a day.
+River is a job queue library for Go that stores jobs in the Postgres database Donna already uses. Compared with a broker such as RabbitMQ it gives transactional enqueue (a capture and its agent job are inserted in one transaction), built-in retries, scheduled jobs, unique jobs and snoozing, and no extra service to run. RabbitMQ would suit high volume, many consumers in several languages or fan-out; Donna has one producer, one consumer and a few hundred jobs a day.
 
 River is open core. The open-source edition is MPL-2.0 on GitHub; released versions cannot be withdrawn and can be forked. River Pro ($125/month) adds workflows, sequences, concurrency limits, durable periodic jobs, encrypted jobs and a few others. Donna does not need them:
 
-- Approval waits and plan dependencies live in Donna's own `actions` table, not in River workflows.
+- Approval waits live in Donna's own `plans` and `tool_calls` tables, not in River workflows.
 - One inference job at a time is a dedicated queue with `MaxWorkers: 1`.
-- Scheduled captures (8.9) are rows in Donna's tables plus an ordinary scheduled River job; periodic jobs (retention purge) are idempotent, so the non-durable open-source scheduler is enough.
+- Follow-ups (8.9) are rows in Donna's tables plus an ordinary scheduled River job; periodic jobs (retention purge) are idempotent, so the non-durable open-source scheduler is enough.
 - Job args never carry secrets.
 
 All River usage sits behind `backend/jobs/`, so replacing it would touch one package. River's tables live in a separate Postgres schema (`river`), managed by `rivermigrate` at startup. Goose does not manage that schema.
 
-### 2.2 Model and tool abstraction
+### 2.2 Model and tool independence
 
-Donna runs its own agent loop, so it keeps control of the model choice and the approval flow. The pieces it needs are:
+- **Model**: the agent uses the OpenAI-compatible chat completions and embeddings APIs. llama.cpp, vLLM, Ollama, MLX servers and OpenAI all speak them, so each base URL and model is a Settings change.
+- **Tools**: the Model Context Protocol (MCP). When a service has an MCP server that does what Donna needs, Donna uses it. Otherwise Donna ships one.
 
-- **Model independence**: the OpenAI-compatible chat completions and embeddings APIs. llama.cpp, vLLM, Ollama, MLX servers and OpenAI all speak them, so each base URL and model is a Settings change.
-- **Tool independence**: the integration registry (8.4). The Model Context Protocol (MCP) is the standard for exposing tools to agents. When a service has an MCP server that covers the queries and writes Donna needs, the MCP adapter wraps those tools as Donna action types, pure or impure, so they get schemas, validation, approval rules and logging like any other integration (8.5). A native package is written only when MCP cannot do the job: capture sources, a document index, vault path rules, or a service with no adequate MCP server.
+Donna runs its own agent loop, so it controls the model choice and the approval flow.
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot (`approval_defaults.task.create`) stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_TRIAGE_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Each `integrations.<name>` section is kept as a raw map; that integration decodes and validates its own keys, and `enabled: false` skips registration. The always-on integrations `js` and `memory` are registered even without a config section. Memory's search settings stay in the top-level `memory:` section. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Each entry under `tools.servers` configures one external MCP server (8.4). Donna's own servers are configured in their own sections (`memory`, `notes`, `web`, `email`). Changes take effect on restart; there is no hot reload.
 
-Settings the user changes from the app live in the database. That includes approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults.
+Settings the user changes from the app live in the database. That includes tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults.
 
 ```yaml
 server:
@@ -99,53 +115,67 @@ inference:
   embedding:
     dimensions: 768              # stored vector size; OpenAI v3 models are asked for this many dimensions
 
-triage:
-  max_actions_per_plan: 10
+agent:
+  max_rounds: 10              # rounds before a capture pauses and asks the user to continue
+  max_calls_per_plan: 10
   max_questions_per_round: 4
-  max_rounds: 5
-  max_pure_passes: 4
-  max_pure_actions_per_pass: 5
+  max_pure_turns: 20          # pure turns in one round
+  max_pure_calls_per_turn: 10
+  tool_result_max_tokens: 2000
+  context_max_tokens: 24000   # once reached, the agent must plan, ask or finish
   image_max_edge_px: 1024
 
 memory:
-  search: hybrid            # hybrid or fulltext
+  search: hybrid              # hybrid or fulltext
   retrieval_top_k: 15
   pinned_token_budget: 1500
 
-scheduling:
-  max_chain_depth: 3        # scheduled captures created by scheduled captures
-  max_delay: 2160h          # 90 days
+followups:
+  max_chain_depth: 3          # follow-ups created by follow-ups
+  max_delay: 2160h            # 90 days
 
 retention:
   audio_after_resolved: 168h
-  images_after_resolved: 0  # 0 keeps them
+  images_after_resolved: 0    # 0 keeps them
 
-approval_defaults:          # override integration defaults; edits in the app take precedence
-  task.create: manual
-  memory.create: auto
+tools:
+  servers:
+    vikunja:
+      enabled: true
+      transport: http         # http or stdio
+      url: https://tasks.example.com/api/v2/mcp
+      auth: { type: bearer, token_env: VIKUNJA_MCP_TOKEN }
+      trust: trusted          # default untrusted
+      note: Put tasks in the Inbox project unless another clearly fits.
+      tools:                  # tools not listed are never offered to the agent
+        tasks_list: { access: pure }
+        tasks_create: { access: impure, approval: manual }
+    gcal:
+      enabled: true
+      transport: http
+      url: https://calendarmcp.googleapis.com/mcp/v1
+      auth: { type: google }
+      trust: trusted
+      note: Use the calendar with ID "primary".
+      tools:
+        list_events: { access: pure }
+        create_event: { access: impure, approval: manual }
 
-integrations:
-  vikunja:
-    enabled: true
-    mcp_url: https://tasks.example.com/api/v2/mcp
-  gcal:
-    enabled: true
-    mcp_url: https://calendarmcp.googleapis.com/mcp/v1
-    calendar_id: primary
-  obsidian:
-    enabled: true
-    vault_path: /vault
-    attachments_folder: Attachments
-    access:                 # first matching rule wins; globs relative to the vault
-      default: read         # none, read or write
-      rules:
-        - { path: "Diary/**", access: none }
-        - { path: "Web clips/**", access: read, trust: untrusted }
-        - { path: "Donna/**", access: write }
-  web:
-    enabled: true
-    searxng_url: http://searxng:8080
-    fetch_max_bytes: 200000
+notes:
+  enabled: true
+  vault_path: /vault
+  attachments_folder: Attachments
+  access:                     # first matching rule wins; globs relative to the vault
+    default: read             # none, read or write
+    rules:
+      - { path: "Diary/**", access: none }
+      - { path: "Web clips/**", access: read, trust: untrusted }
+      - { path: "Donna/**", access: write }
+
+web:
+  enabled: true
+  searxng_url: http://searxng:8080
+  fetch_max_bytes: 200000
 ```
 
 ### 2.4 Open source and private data
@@ -165,42 +195,27 @@ Nothing personal goes into the repository:
 
 ```mermaid
 flowchart LR
-  subgraph Browser["Web app"]
-    WEB[Inbox, capture, clarifications, approvals, action log, memory]
+  WEB[Web app] <-->|HTTP API| CORE
+  IOS[iOS app] <-->|push ops, pull changes| CORE
+  SRC[Capture sources: email] -->|create capture| CORE
+  subgraph VPS["Donna binary"]
+    CORE[Core: state, API, approvals, plan execution]
+    AGENT[Agent: model loop]
+    CAT[Tools: catalogue and MCP client]
+    MEM[Memory service]
+    CORE -->|capture or answer to work on| AGENT
+    AGENT -->|plan, questions or done| CORE
+    AGENT -->|pure calls only| CAT
+    CORE -->|approved impure calls| CAT
+    CORE -->|memory screen and sync| MEM
+    CAT -->|memory MCP| MEM
   end
-  subgraph iPhone["iOS app"]
-    CAP[Capture surfaces + on-device transcription + EXIF/geocoding]
-    LS[(SQLite: records + outbox)]
-    TRI[Inbox, clarifications, approvals, action log, memory]
-    CAP --> LS
-    TRI --> LS
-  end
-  WEB <-->|HTTP API| API
-  LS <-->|push ops, pull changes| API
-  subgraph VPS
-    API[donna API] --> PG[(Postgres + pgvector)]
-    PG --> W[River workers]
-    W --> REG[Integration registry]
-    W --> APNS[APNs: badge + silent]
-    API --> DASH[Dashboard renderer]
-  end
-  REG --> VK[Vikunja MCP]
-  REG --> GC[Google Calendar MCP]
-  REG --> VAULT[Vault directory]
-  W <-->|Tailscale| LLM
-  W <-->|HTTPS| OAI[OpenAI API]
-  W <-->|Tailscale| EMB
-  REG <-->|Tailscale| SX
-  subgraph Home["Home GPU server"]
-    LLM[llama-server: chat + vision]
-    EMB[llama-server: embeddings, CPU]
-  end
-  subgraph Integrations["Hosted separately"]
-    VK
-    GC
-    VAULT
-    SX[SearXNG]
-  end
+  CAT --> OWN[Donna's servers: js, followups, notes, web, email]
+  CAT --> EXT[External servers: Vikunja, Google Calendar]
+  CORE --> PG[(Postgres + pgvector)]
+  MEM --> PG
+  AGENT -->|Tailscale or HTTPS| LLM[Chat model]
+  MEM --> EMB[Embedding model]
 ```
 
 ### 3.1 Deployment
@@ -208,25 +223,39 @@ flowchart LR
 VPS:
 
 - `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
-- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. The same binary hosts Donna's own MCP servers in-process and starts the JavaScript server as a stdio child. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
 - RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the Compose network, not the host or the public reverse proxy.
 - Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
 
-Donna's deploy stack runs Donna, Postgres and RustFS. Integration services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately and reached through `config.yaml`. Donna does not ship Compose files or runbooks for those services.
+Donna's deploy stack runs Donna, Postgres and RustFS. External services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately and reached through `config.yaml`. Donna does not ship Compose files or runbooks for those services.
 
 Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self-hosted chat model and for self-hosted embeddings:
 
-- `llama-server` serving the triage model and its vision projector on the GPU, tailnet only.
+- `llama-server` serving the chat model and its vision projector on the GPU, tailnet only.
 - A second `llama-server` serving the embedding model on the CPU.
 
 Moving inference only changes the matching `base_url`. Chat and embeddings each have their own URL in Settings (9.1, 9.2), so either can point at OpenAI while the other stays on the home server. If both point at OpenAI, the home GPU server is not required. If embeddings are unreachable, search falls back to full-text.
 
 The production image is built from `deploy/Dockerfile` and run with `deploy/docker-compose.yml`. The container entrypoint applies pending goose migrations, then starts the binary. `scripts/deploy.sh` applies migrations with the new image before replacing the running container, so a failed migration leaves the previous container up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
 
-The web app and the phone talk only to the VPS. When the configured chat URL is unreachable, triage jobs snooze and resume when it is back.
+The web app and the phone talk only to the VPS. When the configured chat URL is unreachable, agent jobs snooze and resume when it is back.
 
 Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
+
+### 3.2 Component boundaries
+
+| Component | Owns | May use | Must not |
+| --- | --- | --- | --- |
+| Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution | Tools (`Executor`), Memory (service) | Call the chat model, or contain knowledge of a particular tool |
+| Agent | The loop, prompts, turn format, turn validation | The chat model, Tools (`Reader`), Core through an interface it defines | Execute an impure tool, write to the database directly, or import Core, Memory or a server |
+| Tools | The catalogue, MCP client connections, server credentials | MCP servers | Decide whether a call is approved |
+| Memory | Memories, links, their search and embeddings | The embedding model | Know about captures beyond an opaque source ID |
+| Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
+
+The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. `main.go` gives the Agent only a `Reader`, so the agent has no path to a side effect that bypasses Core.
+
+Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. Capture sources such as email create captures through the same Core service as the API.
 
 ## 4. Repository layout
 
@@ -235,52 +264,58 @@ donna/
   backend/
     openapi.yaml            # source of truth for the HTTP API
     server.cfg.yaml         # oapi-codegen config (fiber-server, models)
-    main.go
+    main.go                 # wires the components together
     config/                 # Config struct, Viper loading, validation
+
+    # Core
     api/                    # generated gen.go, handlers, auth and API path lookup
     auth/                   # device API keys and bearer middleware
     captures/               # capture creation and status transitions
     attachments/            # upload, download, RustFS objects and retention
+    clarifications/         # questions and answers
+    plans/                  # plans, tool calls, rules, decisions, execution
+    followups/              # scheduled follow-ups (8.9)
     sync/                   # push/pull implementation, op and pull registries
-    triage/                 # prompt assembly, pure passes, plan schema, validation, approval, executor
-      prompts/              # *.tmpl prompt templates (8.12)
-    scheduling/             # scheduled captures (8.9)
-    media/                  # image resizing for vision input
-    index/                  # generic document index: chunking, full-text, embeddings (8.4.2)
-    integrations/
-      registry.go           # interfaces and registration (8.4)
-      mcp/                  # MCP adapter: one integration per configured server
-      vikunja/              # allow-list and evals for Vikunja MCP
-      gcal/                 # allow-list, OAuth and evals for Calendar MCP
-      obsidian/             # native: vault files, index, path rules
-      js/                   # always-on sandboxed JavaScript pure actions (8.2)
-      memory/               # always-on memory integration (8.5.2, 8.7)
-      web/
-      email/                # before iOS
-    inference/              # LLM and embedding clients, availability probe
-    jobs/                   # River job definitions and workers
     notifications/          # APNs
-    telemetry/              # OpenTelemetry setup
     dashboard/              # e-ink renderer (phase 6)
-    search/                 # hybrid full-text + vector search shared by memory and the document index
+
+    # Agent
+    agent/                  # loop, turn format, validation, thread rendering
+      prompts/              # *.tmpl prompt templates (8.12)
+
+    # Tools
+    tools/                  # catalogue, MCP client, Reader and Executor, credentials
+    servers/                # MCP servers Donna ships
+      js/  followups/  notes/  web/  email/
+
+    # Memory
+    memory/                 # store, search, and its MCP server
+
+    # Shared
+    sources/                # capture sources, e.g. email intake
+    inference/              # LLM and embedding clients, availability probe
+    search/                 # hybrid full-text + vector search library
+    media/                  # image resizing for vision input
+    jobs/                   # River job definitions and workers
+    crypto/  secrets/  db/  telemetry/  webui/
     internal/testdb/        # Postgres test helper (testcontainers, or TEST_DATABASE_URL in CI)
-    cmd/eval/               # triage eval runner
-    cmd/newintegration/     # integration scaffold (phase 7)
+    cmd/eval/               # eval runner
   config.example.yaml
   database/
     schema.sql
     migrations/
-  evals/cases/              # cross-integration eval cases (YAML, with image fixtures)
+  evals/cases/              # eval cases (YAML, with image fixtures)
   web/                      # TypeScript web app (Vite, React, Flowbite); first client
   ios/                      # project.yml (XcodeGen), app, share extension, widgets, intents, DonnaKit; after the web app
   deploy/                   # VPS compose; inference/ for the home server
   scripts/
   docs/
     spec.md
+    tools.md                # how to add a tool server (ticket 033)
     tickets/                # implementation tickets
   AGENTS.md
-  DEV.md                    # local Makefile, Compose and tmux (ticket 004)
-  RELEASING.md              # tags and GitHub Releases (ticket 007)
+  DEV.md                    # local Makefile, Compose and tmux
+  RELEASING.md              # tags and GitHub Releases
   Makefile
   compose.yaml              # local pgvector Postgres and RustFS; not the VPS deploy file
   migrate-local
@@ -295,7 +330,7 @@ All IDs are UUIDs. IDs of records created on a client are generated on that clie
 
 Every record that syncs to the phone has `seq bigint`, set from the global sequence `sync_seq` by trigger on insert and update, and `deleted_at timestamptz` as a tombstone.
 
-Capture text, runs, actions and clarifications are retained indefinitely.
+Capture text, runs, plans, tool calls and clarifications are retained indefinitely.
 
 ### 5.1 Tables
 
@@ -304,41 +339,49 @@ Capture text, runs, actions and clarifications are retained indefinitely.
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | Generated on the device, or by the server for server-side sources |
-| `source` | text | `text`, `voice`, `photo`, `share`, `scheduled`, or an integration's source name (e.g. `email`) |
+| `source` | text | `text`, `voice`, `photo`, `share`, `followup`, or a capture source's name (e.g. `email`) |
 | `body` | text | Typed text or transcript; may be empty for a photo without a note |
 | `transcript_source` | text null | `device` (kept as a column so a server-side transcriber can be added) |
 | `captured_at` | timestamptz | When the user captured it, not when it arrived |
 | `captured_tz` | text | IANA zone of the device at capture |
 | `metadata` | jsonb | Share URL, email headers, device, location if granted, image EXIF summary (8.8) |
-| `trust` | text | `trusted` or `untrusted` (11); scheduled captures inherit their parent's |
-| `parent_capture_id` | uuid null | For scheduled captures, the capture that scheduled them |
+| `trust` | text | `trusted` or `untrusted` (11); a follow-up inherits its parent's effective trust |
+| `parent_capture_id` | uuid null | For follow-ups, the capture that scheduled them |
 | `status` | text | See 5.2 |
 | `status_reason` | text null | Shown in the app, e.g. the error for `failed` |
 | `resolved_at` | timestamptz null | Set on entering a final state, cleared on requeue; drives attachment retention |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
-`attachments`: files belonging to a capture: audio from voice captures (kept for a possible server-side transcription pass), and images and files from the camera and share sheet (used by triage when the model has vision). Columns: `id`, `capture_id`, `kind` (`audio`, `image`, `file`), `content_type`, `bytes`, `sha256`, `width`, `height`, `storage_path`, `uploaded_at` (null until the bytes arrive), `purged_at`, `seq`, `deleted_at`. Bytes live in the RustFS bucket named by `storage.bucket`; `storage_path` is the object key (the attachment ID). Uploads larger than `storage.max_bytes` are rejected.
+`attachments`: files belonging to a capture: audio from voice captures (kept for a possible server-side transcription pass), and images and files from the camera and share sheet (shown to the agent when the model has vision). Columns: `id`, `capture_id`, `kind` (`audio`, `image`, `file`), `content_type`, `bytes`, `sha256`, `width`, `height`, `storage_path`, `uploaded_at` (null until the bytes arrive), `purged_at`, `seq`, `deleted_at`. Bytes live in the RustFS bucket named by `storage.bucket`; `storage_path` is the object key (the attachment ID). Uploads larger than `storage.max_bytes` are rejected.
 
-`triage_runs`: one agent run over a capture. Columns: `id`, `capture_id`, `round` (1 for the first run, incremented by each answer or rejection run), `trigger` (`capture`, `answer`, `rejection`, `retry`, `manual`, `scheduled`), `model`, `prompt_name`, `prompt_version` (content hash), `context` (jsonb snapshot of what the model saw), `passes` (jsonb: the pure actions requested in each pass and their results), `raw_output`, `plan` (jsonb, validated), `validation_errors` (jsonb), `outcome` (`executed`, `awaiting_approval`, `clarifying`, `invalid`, `no_action`), `latency_ms`, `trace_id`, `created_at`, `seq`, `deleted_at`. Pull returns summary fields only: `id`, `capture_id`, `round`, `trigger`, `model`, `prompt_name`, `prompt_version`, `outcome`, `latency_ms`, `created_at`, `seq`, `deleted_at`.
+`agent_runs`: one round of the agent on a capture (8.1). Columns: `id`, `capture_id`, `round`, `trigger` (`capture`, `answer`, `plan_finished`, `requeue`, `undo`, `retry`, `followup`), `undo_call_id` (null unless the trigger is `undo`), `model`, `prompt_name`, `prompt_version` (content hash), `steps` (jsonb: each pure turn's calls, results and errors), `tainted` (bool: an untrusted result was read), `raw_output`, `outcome` (`plan`, `questions`, `done`, `invalid`), `summary`, `validation_errors` (jsonb), `latency_ms`, `trace_id`, `created_at`, `seq`, `deleted_at`. Pull omits `steps`, `raw_output` and `validation_errors`.
 
-`actions`: one step of a plan.
+`plans`: the impure calls proposed by one run.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | |
-| `triage_run_id`, `capture_id` | uuid | |
-| `type` | text | Registered action type, e.g. `task.create` (8.4) |
-| `params` | jsonb | As produced by the model, after validation; `@a1`-style references resolved at execution (8.4.1) |
-| `depends_on` | uuid[] | Actions in the same plan that must be done first |
-| `display` | jsonb | How the app shows it: `title`, `subtitle`, `link`, `icon` (an SF Symbol name), from the action type's `Display`; refreshed after execution |
-| `rationale` | text | One sentence from the model, shown in the action log |
-| `confidence` | numeric | Model-reported |
-| `approval_mode` | text | Effective mode after rules and overrides: `auto`, `manual`, `blocking` (8.6) |
-| `status` | text | `proposed`, `approved`, `rejected`, `cancelled`, `executing`, `done`, `failed`, `undone` |
-| `external_ref` | jsonb null | e.g. `{"vikunja_task_id": 812}`, `{"gcal_event_id": "..."}`, `{"note_path": "Donna/Gift ideas.md"}` |
-| `undo` | jsonb null | What is needed to reverse it, e.g. the previous field values or file contents |
+| `run_id`, `capture_id` | uuid | One plan per run at most |
+| `summary` | text | What the plan achieves, written by the agent |
+| `status` | text | `awaiting_approval`, `executing`, `finished`, `cancelled` |
+| `created_at`, `updated_at`, `seq`, `deleted_at` | | |
+
+`tool_calls`: one impure call in a plan.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | uuid | |
+| `plan_id`, `capture_id` | uuid | |
+| `position` | int | Display order only |
+| `server`, `tool` | text | As named by the MCP server |
+| `arguments` | jsonb | Exactly what will be sent |
+| `summary` | text | One plain-English line written by the agent |
+| `status` | text | `proposed`, `approved`, `rejected`, `cancelled`, `executing`, `done`, `failed`, `unknown` |
+| `decided_by` | text null | `user` or `rule` |
+| `reject_reason` | text null | |
+| `result` | text null | The tool's output, capped |
 | `error` | text null | |
-| `executed_at`, `undone_at` | timestamptz null | |
+| `decided_at`, `executed_at` | timestamptz null | |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
 `clarifications`: one question in a round.
@@ -346,7 +389,7 @@ Capture text, runs, actions and clarifications are retained indefinitely.
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | |
-| `triage_run_id`, `capture_id` | uuid | The run identifies the round |
+| `run_id`, `capture_id` | uuid | The run identifies the round |
 | `position` | int | Order within the round |
 | `prompt` | text | |
 | `kind` | text | `single_choice`, `multi_choice`, `date`, `datetime`, `confirm`, `free_text` |
@@ -358,21 +401,20 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `clarification_answers`: Columns: `id` (from the device), `clarification_id`, `option_ids` (text[]), `value` (date or datetime, for those kinds), `text`, `skipped` (bool), `answered_at` (device time), `received_at`. An answer needs at least one of `option_ids`, `value`, `text`, or `skipped = true`. The first answer received wins; later ones are kept but ignored.
 
-`scheduled_captures`: follow-ups Donna has scheduled for itself (8.9).
+`followups`: follow-ups Donna has scheduled for itself (8.9).
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | |
-| `parent_capture_id`, `action_id` | uuid | The capture and `capture.schedule` action that created it |
+| `parent_capture_id`, `call_id` | uuid | The capture and tool call that created it |
 | `run_at` | timestamptz | |
-| `instruction` | text | What Donna should check or decide, written by the model |
-| `refs` | jsonb | Actions and external records whose current state is loaded when it fires |
+| `instruction` | text | What Donna should check or decide, written by the agent |
 | `chain_depth` | int | 1 when scheduled from a user capture, parent's depth + 1 otherwise |
 | `status` | text | `scheduled`, `fired`, `cancelled` |
 | `capture_id` | uuid null | The capture created when it fired |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
-`memories`: what Donna knows about the user (8.7). Owned by the always-on `memory` integration. The tables stay in the core schema because they sync to the apps for the Memory screen.
+`memories`: what Donna knows about the user (8.7). Owned by Donna Memory.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -381,32 +423,30 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 | `subject` | text | Short name of what it is about, e.g. "Priya", "Dentist" |
 | `content` | text | One or two sentences, e.g. "Friend from university; lives in York; birthday 14 March." |
 | `tags` | text[] | |
-| `pinned` | bool | Always included in triage context |
+| `pinned` | bool | Included in every prompt |
 | `confirmed` | bool | True when the user stated or approved it |
 | `source_capture_id` | uuid null | |
 | `embedding` | vector(768) null | Null until embedded |
 | `embedding_model` | text null | Re-embedded when the model changes |
 | `search` | tsvector | Generated from `subject`, `content`, `tags` |
-| `last_used_at`, `use_count` | | Updated when included in a run's context |
+| `last_used_at`, `use_count` | | Updated when a search returns it |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
 `memory_links`: typed relations between memories, e.g. a person and their home. Columns: `from_id`, `to_id`, `relation` (text), `created_at`. Retrieval follows links one hop.
 
-`documents`: the generic search index that integrations write into (8.4.2), not synced to the phone. Columns: `integration`, `doc_id` (the integration's own identifier, e.g. a vault path), `chunk_index`, `title`, `section` (e.g. a heading path, "Gift ideas > Priya"), `content`, `metadata` (jsonb, opaque to the core), `trust`, `content_sha256`, `search` (tsvector), `embedding` (vector(768) null), `embedding_model`, `source_updated_at`, `updated_at`. Primary key (`integration`, `doc_id`, `chunk_index`).
+`tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses its configured default, then `manual`.
 
-Integration-owned tables live in a Postgres schema named after the integration (e.g. `obsidian.*`), defined in `backend/integrations/<name>/schema.sql`. Adding or changing those tables also adds a goose migration under `database/migrations/`. Core tables never reference them. `memories` and `memory_links` stay in the core schema so they can sync. `database/schema.sql` is the desired core schema; each change to it also adds a migration.
+`tool_credentials`: OAuth tokens per tool server, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`server`, `name`); columns `ciphertext` and `updated_at`.
 
-`approval_rules`: per action type, how Donna may execute it (8.6). Columns: `action_type` (pk), `mode` (`auto`, `manual`, `blocking`), `min_confidence` (numeric null), `updated_at`. A type with no row uses `approval_defaults` from config, then the integration default.
-
-`integration_credentials`: OAuth tokens and API tokens per integration, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`integration`, `name`); columns `ciphertext` and `updated_at`.
+A server Donna ships that needs its own tables keeps them in a Postgres schema named after it (`notes.*`), with goose migrations in `database/migrations/`. Core tables never reference them. `database/schema.sql` is the desired core schema; each change to it also adds a migration.
 
 `applied_ops`: idempotency for sync pushes. Columns: `op_id` (pk), `type`, `applied_at`, `result` (jsonb).
 
 `devices`: one row per device: name, API key hash, APNs token, last seen, `revoked_at` (set by `donna apikey revoke`; a revoked key is rejected).
 
-`inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next triage or embedding job without a restart.
+`inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next agent or embedding job without a restart.
 
-`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. `app_secrets` and `integration_credentials` stay separate tables; both stores load the key and encrypt or decrypt through `backend/crypto`.
+`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. `app_secrets` and `tool_credentials` stay separate tables; both stores load the key and encrypt or decrypt through `backend/crypto`.
 
 ### 5.2 Capture lifecycle
 
@@ -419,24 +459,26 @@ stateDiagram-v2
   awaiting_attachments --> queued: all images uploaded
   received --> queued
   queued --> triaging
-  triaging --> clarifying: plan has clarifications
-  triaging --> awaiting_approval: plan has actions not cleared to run
-  triaging --> actioned: all actions executed
-  triaging --> no_action: nothing to do (kept for reference)
-  triaging --> failed: invalid output after retries, or round limit
+  triaging --> clarifying: agent asked questions
+  triaging --> awaiting_approval: plan needs a decision
+  triaging --> executing: every call allowed by a rule
+  triaging --> actioned: done, and at least one call succeeded
+  triaging --> no_action: done, and nothing was changed
+  triaging --> failed: invalid output after repair
   clarifying --> queued: round answered or submitted
-  awaiting_approval --> actioned: every action done, rejected or cancelled, at least one done
-  awaiting_approval --> dismissed: every action rejected or cancelled
-  awaiting_approval --> queued: blocking action rejected (re-triage)
-  failed --> queued: manual retry
+  awaiting_approval --> executing: every call decided, at least one approved
+  awaiting_approval --> queued: every call rejected
+  executing --> queued: every call settled
+  queued --> paused: round limit reached
+  paused --> queued: user continues
+  failed --> queued: retry
   actioned --> [*]
   no_action --> [*]
-  dismissed --> [*]
 ```
 
-`actioned`, `no_action` and `dismissed` are final; entering one sets `resolved_at`. The user can dismiss a capture from any non-final state, or send any capture back to `queued` with a free-text note (stored as an answer on a synthetic `free_text` clarification), which clears `resolved_at`. Until clarification rounds exist, that note is appended to `metadata.notes[]`.
+`actioned`, `no_action` and `dismissed` are final; entering one sets `resolved_at`. The user can dismiss a capture from any non-final state except `executing`, which cancels its undecided calls and open questions. The user can send a resolved, failed or paused capture back to `queued` with an optional note, which clears `resolved_at` and restarts the round count.
 
-Images are needed for triage, so a photo capture waits for its upload. Audio is not: triage uses the device transcript.
+The agent needs images, so a photo capture waits for its upload. Audio is not needed: the agent uses the device transcript.
 
 ## 6. Sync protocol
 
@@ -463,14 +505,14 @@ Op types:
 
 | Type | Effect |
 | --- | --- |
-| `capture.create` | Insert capture; enqueue triage, or wait for a transcript or image uploads. Payload matches `POST /captures`, with a client-generated `id`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
-| `capture.transcript` | Set the body of a voice capture transcribed after creation and enqueue triage. Payload: `id`, `body`, optional `transcript_source` (`device`) |
+| `capture.create` | Insert capture; enqueue the agent, or wait for a transcript or image uploads. Payload matches `POST /captures`, with a client-generated `id`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
+| `capture.transcript` | Set the body of a voice capture transcribed after creation and enqueue the agent. Payload: `id`, `body`, optional `transcript_source` (`device`) |
 | `capture.dismiss` | Set status `dismissed`. Payload: `id` |
-| `capture.requeue` | Add a free-text note and requeue. Payload: `id`, optional `note` |
-| `clarification.answer` | Insert an answer (or skip); when every question of the round is answered or skipped, enqueue a triage run with trigger `answer` |
-| `action.approve` / `action.reject` | Approve or reject a proposed action (8.6); a rejection may carry a free-text `reason` |
-| `action.undo` | Enqueue an undo job |
-| `scheduled_capture.cancel` | Cancel a follow-up before it fires |
+| `capture.requeue` | Continue a paused capture, or reopen a resolved or failed one. Payload: `id`, optional `note` |
+| `clarification.answer` | Insert an answer (or skip); when every question of the round is answered or skipped, enqueue a run with trigger `answer` |
+| `call.approve` / `call.reject` | Decide one call in a plan (8.6); a rejection may carry a `reason`. The last decision starts execution |
+| `call.undo` | Ask the agent to reverse a completed call (8.6) |
+| `followup.cancel` | Cancel a follow-up before it fires |
 | `memory.update` / `memory.delete` / `memory.pin` | Edit what Donna knows |
 
 Rules:
@@ -481,15 +523,15 @@ Rules:
 
 ### 6.2 Attachments
 
-`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The request body is streamed to a temporary file, then stored in RustFS. The S3 client rewinds the body to sign the upload, and the HTTP stream cannot seek. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its triage job is enqueued in the same transaction.
+`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The request body is streamed to a temporary file, then stored in RustFS. The S3 client rewinds the body to sign the upload, and the HTTP stream cannot seek. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its agent job is enqueued in the same transaction.
 
 The device uploads attachments with background `URLSession` upload tasks from files on disk, so they continue while the app is suspended and resume once there is signal. The device deletes its local copy once the upload is confirmed.
 
-Retention: a daily periodic job deletes attachments whose capture has been resolved for longer than the configured period and sets `purged_at`. Defaults: audio 7 days after resolution, images kept. A requeued capture clears `resolved_at`, so its files are kept until it resolves again. Images copied into the Obsidian vault by a note action are unaffected.
+Retention: a daily periodic job deletes attachments whose capture has been resolved for longer than the configured period and sets `purged_at`. Defaults: audio 7 days after resolution, images kept. A requeued capture clears `resolved_at`, so its files are kept until it resolves again. Images copied into the Obsidian vault by the notes server are unaffected.
 
 ### 6.3 Pull
 
-`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `triage_runs` (summary fields only), `actions`, `clarifications`, `clarification_answers`, `scheduled_captures` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture`, `attachment`, `triage_run`, `action`). Attachment records carry metadata only: upload and purge status, not the file bytes.
+`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `agent_runs`, `plans`, `tool_calls`, `clarifications`, `clarification_answers`, `followups` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture`, `attachment`, `agent_run`, `plan`, `tool_call` and so on). Attachment records carry metadata only: upload and purge status, not the file bytes.
 
 `seq` is assigned from `sync_seq` when the row is written, which can commit out of order. Pull therefore withholds any row whose `xmin` is not older than `pg_snapshot_xmin(pg_current_snapshot())`, so a client cannot advance its cursor past a lower `seq` that has not committed yet. A long-running write transaction delays later rows until it finishes.
 
@@ -512,292 +554,195 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `PUT /attachments/{id}`, `GET /attachments/{id}` | Section 6.2 |
 | `POST /captures` | Simple capture for scripts, Shortcuts and n8n (wraps `capture.create`) |
 | `GET /captures` | Captures in a `captured_at` window (`since`, `until`), oldest first, with attachment metadata |
-| `GET /captures/{id}` | Capture with attachment metadata, triage rounds and actions. Pure-pass results and clarifications are added by later tickets |
+| `GET /captures/{id}` | Capture with attachment metadata and its rounds: pure steps, plan with calls and results, questions and answers |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
-| `GET/PUT /approval-rules` | Per action type mode and threshold; the response lists every registered type with its default |
+| `GET /tools` | Tool servers with health, and each server's tools with `access`, approval mode, where the mode comes from, and approved and rejected counts |
+| `PUT /tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
-| `GET /integrations` | Registered integrations, whether enabled, and their health (read-only; configured in `config.yaml`) |
-| `GET /integrations/google/start`, `GET /integrations/google/callback` | Google OAuth |
-| Integration routes | Capture sources may register their own routes, e.g. `POST /captures/email` |
+| `GET /tools/google/start`, `GET /tools/google/callback` | Google OAuth |
+| Capture source routes | A capture source may have its own route, e.g. `POST /captures/email` |
 | `POST /devices` | Register an APNs token |
 | `GET /dashboard/{device}.png` | E-ink image (phase 6) |
 | `GET /health` | Process status, database reachability, and chat and embedding endpoint status. Later tickets add vault mirror status |
 
-## 8. Triage agent
+## 8. Donna Agent, Tools and Memory
 
-### 8.1 Pipeline
+### 8.1 Rounds and turns
 
-1. **Assemble the prompt** (Go, no model): the capture body, metadata and images; `captured_at` in its time zone; for an answer or rejection run, the full thread (8.10); for a scheduled capture, its instruction, its parent's thread and its refs (8.9).
-2. **Pure passes** (model, no side effects): the model looks up whatever it needs with pure actions, such as `memory.search`, `js.run` to compute a date, `events.list`, `tasks.search`, `web.search` or `notes.search`. Go validates and runs them, adds the results to the prompt and calls the model again. At most `triage.max_pure_passes` passes of `triage.max_pure_actions_per_pass` pure actions; the final pass's schema does not allow pure actions, so it must produce a plan.
-3. **Plan** (one model call): the model returns a single JSON document matching the plan schema, enforced with JSON-schema constrained decoding (`response_format`). The schema is generated from the registry, so it lists exactly the enabled impure action types. Reasoning is enabled; the reasoning text is stored in `raw_output`.
-4. **Validate** (Go): schema, then generic rules (8.13), then each action type's own validator. On failure, one repair call sends the errors back to the model. A second failure sets the capture to `failed`.
-5. **Decide**: if the plan has clarifications, store them as a new round and set `clarifying`; no actions run. Otherwise resolve each action's approval mode and execute what is cleared (8.6).
-6. **Execute**: each cleared action runs as its own River job in dependency order, records `external_ref` and `undo`, and updates its status.
-7. **Learn**: memory actions in the plan go through the same approval path as any other action.
+The agent's goal for a capture is to work out what the user wants done and get it done. It works in **rounds**. Each round is one River job that starts from the capture's full thread and makes model calls, called **turns**, until one ends the round.
 
-Pure passes are deliberately limited to pure actions: read-only, typed queries and sandboxed computation, in a bounded number of passes. Writes only ever come from the validated plan of impure actions.
+Every turn is exactly one of:
 
-### 8.2 Dates
+| Turn | Meaning | What happens |
+| --- | --- | --- |
+| `calls` | One or more pure tool calls | They run at once, without the user. Results are added and the agent takes another turn in the same round |
+| `plan` | One or more impure tool calls | Ends the round. Core decides approval, runs the plan, then starts another round |
+| `questions` | One or more questions for the user | Ends the round. The answers start another round |
+| `done` | Nothing more to do | Ends the round and resolves the capture |
 
-Small models are unreliable at date arithmetic, so the model does not invent calendar dates in the plan. The context includes the capture clock:
+The turn kinds cannot be mixed. A plan containing a pure call is invalid, `calls` containing an impure tool is invalid, and `done` and `questions` stand alone. `done` and `questions` are part of the loop rather than tools, so no MCP server provides them.
 
-```text
-Captured: Sunday 2026-12-20 09:14 (Europe/London)
+```mermaid
+flowchart TD
+  T[Capture, answer, finished plan, requeue, undo] --> R[Start round with full thread]
+  R --> M{Agent turn}
+  M -->|calls| P[Run pure tools] --> M
+  M -->|questions| Q[User answers] --> R
+  M -->|plan| A{Approval needed?}
+  A -->|no| X[Run all approved calls together]
+  A -->|yes| U[User decides each call] --> X
+  X --> R
+  M -->|done| D[Capture resolved]
 ```
 
-When a date has to be worked out, the model requests `js.run` in a pure pass. The sandbox is given `captured_at`, `captured_tz` and a date library. The script returns an ISO date or datetime, which comes back as a pure-action result. The plan then uses that ISO value. A date that appears in the capture or a clarification answer may be copied as a literal. A date that appears nowhere is rejected. When a phrase like "next Saturday" could mean either week, the prompt asks a `single_choice` clarification. Relative delays may also be ISO 8601 durations such as `P2D` or `PT4H`, which Go converts in the capture zone: date parts keep the clock time, time parts add elapsed time.
+Every finished plan starts another round, whether its calls succeeded, failed or were rejected. The agent then sees what happened and either continues or says `done`.
 
-Stored action params hold ISO dates and datetimes. Eval expectations match those values.
+Limits:
 
-### 8.3 Plan schema
+- `agent.max_pure_turns` turns of `agent.max_pure_calls_per_turn` pure calls per round. The limit is high because pure calls cost the user nothing.
+- Each tool result is cut to `agent.tool_result_max_tokens`, with a note saying so. When the prompt passes `agent.context_max_tokens`, or the pure turn limit is reached, the next turn's schema omits `calls`.
+- After `agent.max_rounds` rounds without `done`, Core sets the capture to `paused` and shows what has been done so far. "Continue", with an optional note, restarts the count. Rounds are counted from the latest run triggered by the capture, a requeue or an undo.
 
-A pure pass:
+### 8.2 Turn format
+
+Each turn is one JSON document, enforced with JSON-schema constrained decoding (`response_format`). The schema lists only the turn kinds and tool names allowed at that point. `arguments` is a JSON-encoded string, because MCP servers publish schemas that constrained decoding cannot always express; Go parses it and validates it against the tool's own schema.
 
 ```json
-{
-  "interpretation": "Photo of a product the user thinks would suit Priya as a Christmas gift.",
-  "actions": [
-    { "id": "p1", "type": "web.search", "params": { "query": "Emma Bridgewater blue hen mug" } },
-    { "id": "p2", "type": "notes.search", "params": { "query": "christmas gift ideas" } }
-  ]
-}
+{ "kind": "calls", "calls": [
+  { "server": "js", "tool": "run", "arguments": "{\"script\": \"...\"}" },
+  { "server": "vikunja", "tool": "projects_list", "arguments": "{}" }
+] }
 ```
-
-A plan:
 
 ```json
-{
-  "summary": "Visiting Priya and Tom next weekend",
-  "interpretation": "The user is away on Sat 26 and Sun 27 December and will need to pack.",
-  "confidence": 0.82,
-  "actions": [
-    {
-      "id": "a1",
-      "type": "event.create",
-      "confidence": 0.9,
-      "rationale": "Weekend away, so an all-day event across both days.",
-      "params": { "title": "Visit Priya and Tom", "all_day": true, "start": "2026-12-26", "end": "2026-12-27" }
-    },
-    {
-      "id": "a2",
-      "type": "task.create",
-      "confidence": 0.8,
-      "rationale": "Overnight trip needs packing.",
-      "params": { "title": "Write packing list for York visit", "project": "Personal", "due": "2026-12-25" }
-    }
-  ],
-  "clarifications": []
-}
+{ "kind": "plan",
+  "summary": "Block out the weekend and remember to pack",
+  "calls": [
+    { "server": "gcal", "tool": "create_event",
+      "summary": "Add 'Visit Priya and Tom' to your calendar, all day 26 to 27 December",
+      "arguments": "{\"calendarId\": \"primary\", \"summary\": \"Visit Priya and Tom\", \"start\": \"2026-12-26\", \"end\": \"2026-12-28\"}" },
+    { "server": "vikunja", "tool": "tasks_create",
+      "summary": "Add the task 'Write packing list' to Personal, due 25 December",
+      "arguments": "{\"title\": \"Write packing list\", \"project_id\": 4, \"due_date\": \"2026-12-25\"}" }
+  ] }
 ```
-
-A clarification in a plan:
 
 ```json
-{
-  "id": "q1",
-  "prompt": "Which weekend are you visiting Priya and Tom?",
-  "kind": "single_choice",
-  "options": [
-    { "id": "this", "label": "Sat 26 – Sun 27 Dec" },
-    { "id": "next", "label": "Sat 2 – Sun 3 Jan" }
-  ]
-}
+{ "kind": "questions", "questions": [
+  { "id": "q1", "prompt": "Which weekend are you visiting Priya and Tom?", "kind": "single_choice",
+    "options": [ { "id": "this", "label": "Sat 26 – Sun 27 Dec" }, { "id": "next", "label": "Sat 2 – Sun 3 Jan" } ] }
+] }
 ```
 
-A plan with clarifications may still list the actions it intends to take, which the app shows as "Donna plans to…" beside the questions. They are not executed; the answer run produces a fresh plan.
-
-### 8.4 Integrations
-
-An integration is registered at startup and configured under `integrations.<name>` in `config.yaml`. The always-on integrations `js` and `memory` are registered from `main.go` with no disable switch. An integration may be a native Go package, or an MCP server wrapped by the adapter in 8.5. Either way it implements any of these roles:
-
-```go
-type Integration interface {
-    Name() string
-    Health(ctx context.Context) error
-}
-
-// Inbound: creates captures (email, webhooks).
-type CaptureSource interface {
-    Sources() []SourceSpec // name, trust level, optional HTTP routes or pollers
-}
-
-// Action types the model may request. Pure actions run in a pure pass and
-// return a result for the next model call. Impure actions are planned,
-// approved and executed.
-type ActionProvider interface {
-    Actions() []ActionType
-}
-
-type ActionType struct {
-    Name            string          // e.g. "task.create" or "web.search"
-    Description     string          // injected into the prompt
-    Params          json.RawMessage // JSON Schema fragment
-    Example         json.RawMessage // one worked example for the prompt
-    Pure            bool            // true: no side effects, runs before the plan
-    Trust           Trust           // used for pure-action results
-    TokenBudget     int             // used for pure-action results
-    Run             func(ctx context.Context, p Params) (ActionResult, error) // pure only
-    DefaultApproval ApprovalMode    // impure only
-    Validate        func(ctx context.Context, p Params, vc ValidationContext) error
-    Execute         func(ctx context.Context, p Params) (ExternalRef, Undo, error)
-    Undo            func(ctx context.Context, ref ExternalRef, u Undo) error
-    Refresh         func(ctx context.Context, ref ExternalRef) (json.RawMessage, error) // current state of a record
-    Display         func(p Params, ref *ExternalRef) Display // title, subtitle, link, icon for the app
-}
-
-// Optional extras an integration may implement.
-type Indexer interface   { Index(ctx context.Context, w index.Writer) error } // feeds the document index
-type Fake interface      { Fake(fixture yaml.Node) (Integration, error) }     // in-memory version for evals
-type PanelProvider interface { Panels() []PanelType }                         // dashboard panels (13.1)
+```json
+{ "kind": "done", "summary": "Added the visit to your calendar and a packing task." }
 ```
 
-Inbound-only integrations implement `CaptureSource` and/or `ActionProvider` with pure actions; outbound-only ones implement `ActionProvider` with impure actions; bidirectional ones implement both kinds. The registry derives everything else from these: the pure-pass and plan JSON schemas, the action sections of the prompt, validation dispatch, the default approval rules and the list shown in Settings. Adding an integration means configuring an MCP server through the adapter, or adding a native package, then registering it, adding its config section and adding eval cases; nothing in `triage/` changes.
+An invalid turn gets one repair call that includes the errors. A second failure sets the capture to `failed`.
 
-The model obtains integration data by requesting pure actions. The first prompt contains the capture facts from 8.1. Memories, tasks, events, notes and other integration records appear only as pure-action results. Every pure-action result carries the trust level of where it came from (11) and stays within that action's token budget so the prompt stays within the context window.
+### 8.3 Plans and execution
 
-#### 8.4.1 What the core knows
+Calls in a plan are treated as simultaneous. None can use another's result, and their order means nothing. When a later step needs an earlier one, such as adding tasks to a project that does not exist yet, the agent plans the first step, sees its result in the next round, then plans the second.
 
-The core (everything outside `integrations/`, plus the web app, the iOS app and the eval format) knows only these concepts: captures, attachments, triage runs, actions (pure or impure), external refs, clarifications, scheduled captures and documents. Tasks, events, notes, emails, messages and memories exist only inside the integrations that provide them. The `memory` integration is always on; its rows sync to the apps, and the apps have a Memory screen for pin, edit and confirm. A new kind of integration (messaging, email, smart home, something not thought of yet) needs no core change, and removing one leaves nothing behind but its history.
+Core executes a plan once every call is decided:
 
-How the generic parts work:
+1. In one transaction, set the plan and capture to `executing` and enqueue a job for each approved call.
+2. Each job sets its call to `executing`, commits, then calls the tool through `Executor`.
+3. Success stores `result` and sets `done`. An error reported by the tool sets `failed`.
+4. A timeout, a lost connection after sending, or a job found already `executing` after a crash sets `unknown`. An impure call is never retried automatically, because it may already have taken effect.
+5. When the last call settles, the same transaction sets the plan to `finished` and enqueues the next round.
 
-- **Names are capabilities.** Action types follow a `<noun>.<verb>` convention (`task.create`, `web.search`, `message.send`) and must be unique across enabled integrations; startup fails on a clash. An integration that replaces another (say Todoist for Vikunja) registers the same names, so prompts, approval rules, eval cases and history carry over.
-- **References between actions.** Any string param of the form `@a1` means "the record created by action `a1` in this plan". The core derives `depends_on` from these and, at execution, replaces each with the earlier action's `external_ref` before calling `Execute`. Integrations never parse plan structure.
-- **Dates.** Params schemas mark date fields with JSON Schema `format: date` or `date-time`. The plan holds ISO values. The core accepts a date that appears in the capture, an answer, or a pure-pass result (8.2), whatever the integration.
-- **Record existence.** Each action type's `Validate` checks the records it references (a task ID, a vault path). The core checks only in-plan references and generic limits.
-- **Display.** The app renders actions and pure-action results from `display` fields and plain text. Adding or removing an integration never needs an app release.
-- **Storage.** Integrations keep state in their own Postgres schema and can write searchable content to the shared document index (8.4.2). Credentials go in `integration_credentials`, settings in their `config.yaml` section. The `memory` tables stay in the core schema because they sync to the apps.
-- **Evals.** Each integration provides a `Fake` built from a fixture section in an eval case, and keeps its own eval cases in `integrations/<name>/evals/`. Cross-integration cases live in `evals/cases/` (10).
+A plan whose calls are all rejected goes straight to step 5. In the next round the agent sees every call with its status, result, error or rejection reason. For an `unknown` call the prompt tells it to check with a pure tool before proposing the call again.
 
-Adding an integration: an MCP server allow-list, or a native package implementing some of the interfaces above, plus a config section, optionally a `schema.sql`, a fake and eval cases, and one line registering it. Removing one: set `enabled: false`. Its action types leave the pure-pass and plan schemas and the prompt, and its documents stop being searched. Past actions keep their stored `display` and stay visible in the action log. Pending actions of a disabled integration fail on approval with "integration disabled". Undo is unavailable until it is re-enabled. `js` and `memory` stay registered.
+### 8.4 Tools
 
-#### 8.4.2 Document index
+Every tool is an MCP tool. The catalogue in `backend/tools/` connects to each server at startup, lists its tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note` from config.
 
-A generic full-text and vector index that any integration can feed through `Indexer`: it supplies documents (ID, title, content, metadata, trust), and the core handles chunking by heading or paragraph, `tsvector`, embeddings and re-indexing when content hashes change. Search is the same hybrid search as memory (8.7). The core provides a `documents.search` pure action that searches across every enabled integration's documents, and integrations can offer narrower pure actions (such as `notes.search`) over their own documents. The Obsidian integration is the first user; email archives or chat history could use it later.
+- **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from config for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive.
+- **Allow-list.** A tool that is not listed is never offered. A listed tool the server does not have fails startup for that server with a clear message.
+- **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server, as notes do for some folders. An untrusted result taints the capture (11).
+- **Transport.** `http` (streamable HTTP) and `stdio` for external servers. Donna's own servers run in-process, except `js`.
+- **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
+- **Call context.** Calls to Donna's own servers carry MCP `_meta` with the capture ID, call ID, whether the user approved the call, the capture's effective trust, and URLs from the capture and answers. External servers never receive it.
 
-### 8.5 Initial integrations
+Adding an external server is a config change. A change to Core, Agent or the clients is needed only when a server needs a new form of authentication. `docs/tools.md` (ticket 033) is the guide.
 
-These are the first integrations, not special cases. Each can be disabled or replaced, except `js` and `memory`, which are always on. Donna does not require a tasks service, a calendar or a notes store. Third-party integrations follow `docs/integrations.md`. If building one shows a mistake or a missing step in that guide, the same ticket updates the guide.
+### 8.5 Tool servers
 
-When a service has an MCP server that covers the queries and writes Donna needs, that server is the integration. The adapter lists tools at startup, registers only the allow-listed ones under Donna's `noun.verb` names, and calls them for pure actions, execution, refresh and undo. The model never speaks MCP. Undo is configured per action: a read tool snapshots the record before update or delete, and an inverse tool reverses the write. Display uses a configured title field; a link is included only when a URL template is set.
+Donna requires none of the external servers. `js`, `memory` and `followups` are always on.
 
-A native package is used when MCP cannot do the job.
+#### 8.5.1 JavaScript (always on)
 
-#### 8.5.1 JavaScript (pure, always on)
+One pure tool, `run` (`script`). It runs in a stdio child with a date library and no network, filesystem, credentials or host APIs, bounded by time and memory. The agent puts any values it needs, such as the capture time, in the script. It is mainly used for dates (8.11).
 
-`js` is a core integration with one pure action, `js.run`. The model sends a script; Go runs it in a sandbox with `captured_at`, `captured_tz`, the capture body and a date library. The sandbox has no network, filesystem, credentials or host APIs, and it is bounded by time and memory. The result comes back for the next model call. `js` registers no impure actions. Python may be added later as another pure integration with the same shape.
+#### 8.5.2 Memory (always on)
 
-#### 8.5.2 Memory (bidirectional, always on)
+Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`. See 8.7.
 
-`memory` is a core integration, always registered. Pure action: `memory.search` (`query?`, `kind?`, `pinned?`). Results include each memory's ID, unconfirmed label, and one-hop links (8.7). Impure actions: `memory.create`, `memory.update`, `memory.link`, default `auto`, with undo. The apps keep a Memory screen for search, pin, edit and confirm. User edits use the sync ops `memory.update`, `memory.delete` and `memory.pin`. Config lives in the top-level `memory:` section.
+#### 8.5.3 Vikunja (external)
 
-#### 8.5.3 Vikunja (bidirectional, MCP)
+Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with an MCP token. The example config lists its read tools for tasks and projects as pure, and its write tools for tasks, comments, projects and labels as impure.
 
-Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with an MCP token. Pure actions: `tasks.search` (`query`, `project?`, `include_done?`) and `projects.list`. Allow-listed tools cover tasks, projects, labels and comments; the rest of Vikunja's MCP catalog is ignored.
+#### 8.5.4 Google Calendar (external)
 
-| Action | Params | Undo | Default |
-| --- | --- | --- | --- |
-| `task.create` | `title`, `description?`, `project`, `due?`, `priority?`, `labels?`, `parent?` (task ID or `@a1`) | Delete | `manual` |
-| `task.update` | `task_id`, changed fields | Restore previous values | `manual` |
-| `task.complete` | `task_id` | Reopen | `manual` |
-| `task.delete` | `task_id` | Recreate from stored copy | `manual` |
-| `task.comment` | `task_id`, `text` | Delete comment | `manual` |
-| `project.create` | `title`, `parent?`, `description?` | Delete if still empty | `manual` |
-| `project.update` | `project_id`, changed fields (including `archived`) | Restore previous values | `manual` |
-| `label.create` | `title` | Delete if unused | `manual` |
+Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Donna runs the Google OAuth flow and stores the tokens. Reading events is pure; creating, updating and deleting are impure. The server's `note` names the calendar to use.
 
-A replacement tasks service registers the same names, through its own MCP server or a native package.
+#### 8.5.5 Notes
 
-#### 8.5.4 Google Calendar (bidirectional, MCP)
+The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync. Donna reads and writes that directory, configured as `notes.vault_path`. Donna does not deploy the mirror.
 
-Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Donna still runs the Google OAuth flow and stores the tokens. Pure action: `events.list` (`from`, `to`, `query?`). The adapter injects `integrations.gcal.calendar_id`; the model never chooses a calendar.
+Donna ships the notes MCP server. It is self-contained: vault access, path rules, index and search all live in `backend/servers/notes/`, with tables in the `notes` schema. Memory holds facts about the user; notes stay in the vault.
 
-| Action | Params | Undo | Default |
-| --- | --- | --- | --- |
-| `event.create` | `title`, `all_day`, `start`, `end`, `location?`, `description?` | Delete | `manual` |
-| `event.update` | `event_id`, changed fields | Restore previous values | `manual` |
-| `event.delete` | `event_id` | Recreate from stored copy | `manual` |
+- **Access**: `notes.access` (2.3) is an ordered list of glob rules, each giving `none`, `read` or `write` and optionally a trust level, with a default for paths no rule matches. `none` paths are never indexed, read or listed; writes need `write`. Rules are checked on every operation. Changing them takes effect on restart, when the index drops anything no longer readable.
+- **Index**: a watcher on the vault (fsnotify plus a periodic rescan) chunks changed notes by heading and re-embeds only changed chunks. Search uses the shared hybrid search library (8.7).
+- **Pure tools**: `note_search` (`query`, `folder?`), `note_read` (`path`, `heading?`).
+- **Impure tools**, default `manual`: `note_create` (`path`, `body`, `frontmatter?`), `note_append` (`path`, `text`, `heading?`, `image_ids?`), `note_replace_section` (`path`, `heading`, `body`), `note_delete` (`path`). `image_ids` copies capture images into `attachments_folder` and embeds them. `note_append` creates a missing heading. `note_replace_section` and `note_delete` take the hash returned by `note_read` and refuse if the note has changed since. `note_delete` moves the note to the vault's `.trash` folder.
 
-A replacement calendar registers the same names.
+#### 8.5.6 Web
 
-#### 8.5.5 Obsidian (bidirectional)
+Pure tools, untrusted: `web_search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web_fetch` (`url`), returning the page's main text, capped at `web.fetch_max_bytes`.
 
-The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync with CouchDB. Donna reads and writes that directory, configured as `integrations.obsidian.vault_path`; its writes reach Obsidian on every device through LiveSync, and the user's edits reach Donna the same way. Donna does not deploy the mirror.
+`web_fetch` accepts only a URL that appears in the capture, in an answer, or in a `web_search` result for the same capture. A fetch only reads, but its URL can carry data out, so the agent cannot build one from private information.
 
-Notes stay a native integration over the files. There is no official Obsidian MCP server, and Donna needs a document index, path rules (writable and excluded folders), heading-aware edits and hash-checked undo. An MCP server can still be pointed at the same mirror for other agents.
+#### 8.5.7 Follow-ups (always on)
 
-Access: `integrations.obsidian.access` (2.3) is an ordered list of glob rules, each giving `none`, `read` or `write` and optionally a trust level, with a default for paths no rule matches. `none` paths are never indexed, read or listed; writes need `write`. Rules are checked on every read and write, not only at indexing, and changing them takes effect on restart, when the index drops anything that is no longer readable.
+One impure tool, `followup_schedule`, default `auto`, backed by Core. See 8.9.
 
-Index: a watcher on the vault (fsnotify plus a periodic rescan) feeds changed notes to the document index (8.4.2) as `Indexer`, with each note's path as `doc_id` and its trust from the access rules.
+### 8.6 Approval
 
-Pure actions: `notes.search` (`query`, `folder?`), `notes.read` (`path`, `heading?`).
+Each impure tool is `manual` (the default) or `auto`, from `tool_rules`, else config, else the default in code. Every default can be changed: the user may set any impure tool to `auto`.
 
-| Action | Params | Undo | Default |
-| --- | --- | --- | --- |
-| `note.create` | `path`, `body`, `frontmatter?` | Delete if unchanged since | `manual` |
-| `note.append` | `path`, `text`, `heading?` (append under this heading, creating it if missing), `image_ids?` | Remove the appended block if unchanged since | `manual` |
-| `note.replace_section` | `path`, `heading`, `body` | Restore previous section if unchanged since | `manual` |
+When a plan arrives:
 
-`image_ids` copies capture images into `attachments_folder` (which needs `write` access) and embeds them. Undo checks the file's hash against what Donna wrote and refuses, with a message, if the user has edited it since. Notes are the user's own text and are trusted unless a rule says otherwise, as for the web clips folder in the example.
+1. If the capture is tainted (11), or the round was triggered by an undo, every call is `proposed`.
+2. Otherwise calls to `auto` tools start `approved` with `decided_by = rule`, and the rest start `proposed`.
+3. If nothing is `proposed`, the plan executes immediately. Otherwise the capture becomes `awaiting_approval` and nothing in the plan runs until every call is decided.
 
-#### 8.5.6 Web (inbound)
+The user approves or rejects each call, with an optional reason for a rejection, or approves the whole plan at once. Calls a rule approved are shown and can still be rejected. Because calls are independent, rejecting one never affects the others.
 
-Pure actions only: `web.search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web.fetch` (`url`), returning the page's main text, capped at `fetch_max_bytes`. Results are untrusted (11). Donna does not deploy SearXNG.
+**Approval cards** show the agent's one-line `summary` with the tool name and its real `arguments` beneath it, always visible. The summary is model output and can be wrong; the arguments are what will be sent. Any tool renders this way, so clients have no per-tool code.
 
-#### 8.5.7 Core actions
-
-These belong to the core because they act on core concepts.
-
-| Action | Params | Undo | Default |
-| --- | --- | --- | --- |
-| `documents.search` (pure) | `query`, `integration?` | | |
-| `capture.schedule` | See 8.9 | Cancel if not yet fired | `auto` |
-| `none` | `reason` | Nothing | `auto` |
-
-Integration action types start `manual` and move to `auto` in Settings once approval rates support it. Memory writes default to `auto`.
-
-### 8.6 Approval rules
-
-Each action type has a mode, from `approval_rules`, else `approval_defaults` in config, else the integration default:
-
-- `auto`: executes without asking, if its confidence is at least `min_confidence` (when set).
-- `manual`: waits for the user to approve it. Other actions in the plan are unaffected.
-- `blocking`: waits for approval, and nothing else in the plan runs until it is approved, including `auto` actions. For example a future `message.send` would be `blocking`.
-
-Resolving a plan:
-
-1. Start from each action's rule. Lower `auto` to `manual` when confidence is below `min_confidence`, and lower every `auto` action to `manual` when the capture is untrusted or the run used an untrusted pure-action result (11). `blocking` stays `blocking`.
-2. If any action is `blocking`, store everything as `proposed` and set `awaiting_approval`. Once every blocking action is approved, the `auto` actions run and the `manual` ones keep waiting for their own approval.
-3. Otherwise run the `auto` actions now and leave the `manual` ones `proposed`.
-4. Actions run only after everything in `depends_on` is `done`. If a dependency is rejected or fails, dependents are `cancelled`.
-5. Rejecting a `blocking` action sends the capture back for re-triage, and leaves the plan's other unexecuted actions for individual decisions:
-   - Every other action that has not run becomes `proposed` with mode `manual`, including `auto` actions that were held by the blocker, and actions that depended on the rejected one are `cancelled`.
-   - A triage run with trigger `rejection` is enqueued immediately and counts as a round (8.10). Its thread includes the rejected action, the optional rejection reason, and the current status of every action from the plan, which is read again when the run starts, so decisions made in the meantime are included.
-   - The new plan must not re-propose actions that are still pending or already done; the validator rejects an action with the same type and params as a pending or done one. It can propose replacements, ask questions or do nothing more.
-   - Actions left from the old plan and from the new one appear side by side in Approvals, each labelled with its round.
-
-The app offers "Approve all" per plan. Self-reported confidence is poorly calibrated, so `min_confidence` is a secondary guard; the main lever is choosing which types are `auto`. Settings shows approval rates per type to support that.
+**Undo.** The activity log has an Undo button on every `done` call. It starts a new round with trigger `undo`, telling the agent which call to reverse, with its arguments and result. The agent looks up the current state and plans the reversal, which always needs approval. If it cannot be reversed, such as a sent email, the agent says so in `done`. Undo is available once the capture is resolved.
 
 ### 8.7 Memory
 
-Memory is the always-on `memory` integration (8.5.2). Memories are structured rows (5.1), not a blob loaded wholesale into every prompt.
+Donna Memory is one service in `backend/memory/` with two entrances: its MCP server for the agent, and Core's API and sync ops for the user. Both use the same store and rules. Memories are structured rows (5.1).
 
-The model reads memory with the `memory.search` pure action (`query?`, `kind?`, `pinned?`):
+Agent tools:
 
-1. `pinned: true` returns pinned memories (for example "I live in Manchester", "Work hours are 9–5:30 weekdays"), capped at `memory.pinned_token_budget`. The Memory screen warns when pinned memories exceed that budget.
-2. A `query` runs hybrid search: Postgres full-text rank and pgvector cosine similarity, merged with reciprocal rank fusion, top `memory.retrieval_top_k`.
-3. Results include memories linked one hop through `memory_links`.
-4. Unconfirmed memories are labelled as such in the result.
-5. Returned rows update `last_used_at` and `use_count`.
+- `memory_search` (`query?`, `kind?`) runs hybrid search: Postgres full-text rank and pgvector cosine similarity, merged with reciprocal rank fusion, top `memory.retrieval_top_k`. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`.
+- `memory_create` (`kind`, `subject`, `content`, `tags?`), `memory_update` (`memory_id`, changed fields), `memory_link` (`from`, `to`, `relation`) and `memory_delete` (`memory_id`). The first three default to `auto`; `memory_delete` defaults to `manual`.
 
-Each result includes the memory ID, so the plan can update an existing memory rather than duplicating it. The model writes memory through actions: `memory.create` (`kind`, `subject`, `content`, `tags?`), `memory.update` (`memory_id`, changed fields) and `memory.link` (`from`, `to`, `relation`). Memories derived from a clarification answer are stored `confirmed`; others are unconfirmed until the user confirms them in the app.
+A memory is `confirmed` when the user approved the call that wrote it or confirms it on the Memory screen. One written by an `auto` rule is unconfirmed.
 
-**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory or note chunk written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The same search is used for the document index (8.4.2).
+Pinned memories (for example "I live in Manchester") are included in every prompt, capped at `memory.pinned_token_budget`. Core adds them to the thread (8.11). The Memory screen warns when pinned memories exceed the budget.
+
+**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory or note chunk written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The search code is a library in `backend/search/`; Memory and the notes server each run it over their own tables.
 
 Storage alternatives considered:
 
 - **Neo4j**: a graph database fits relationship-heavy memory, but Donna's queries are "find relevant facts, then follow one hop", which `memory_links` handles in SQL. It would add a JVM service to run and back up, and memories would no longer sync through the same `seq` mechanism.
-- **Markdown files in a directory tree**: easy to read and edit by hand, but no transactions, no sync to the phone through the existing protocol, and search would need a separate index anyway. With the Obsidian integration, an export of memories into a vault folder can be added if hand-editing is wanted.
+- **Markdown files in a directory tree**: easy to read and edit by hand, but no transactions, no sync to the phone through the existing protocol, and search would need a separate index anyway. An export of memories into a vault folder can be added if hand-editing is wanted.
 
 ### 8.8 Images
 
@@ -805,45 +750,57 @@ Photos are captured from the in-app camera, the share sheet (including from Phot
 
 - On the device, the app reads the image's EXIF (date taken, GPS) and reverse-geocodes the location with `CLGeocoder`, storing a summary in `metadata.images[]`: `taken_at`, `lat`, `lon`, `place_name` (e.g. "John Lewis, Manchester"), `locality`. Location is included only if the user granted it. The original file is uploaded unchanged.
 - The capture waits in `awaiting_attachments` until its images are uploaded.
-- Before each model call, the server resizes images to `triage.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs the Settings vision flag on; llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are triaged from their text and metadata only, and the prompt says the image could not be seen.
+- Before each model call, the server resizes images to `agent.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs the Settings vision flag on; llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are handled from their text and metadata only, and the prompt says the image could not be seen.
 
 Example: a photo of a mug with "good christmas gift idea for priya".
 
-1. First pass: the model describes the product, and requests `web.search` for its best guess (using the place name from metadata as a hint) and `notes.search` for "christmas gift ideas".
-2. Second pass: with search results and an existing note `Donna/Christmas gifts.md` (with a "Priya" heading), it plans `note.append` under "Priya" with the product name, price, a link and the image, or asks "Is this the one?" with up to three product options, each with a link, plus free text.
-3. Because the run used untrusted web results, the `note.append` waits for approval even if `note.append` is `auto`.
+1. `calls`: the agent recognises the product and requests `web_search` for its best guess (using the place name from metadata as a hint) and `note_search` for "christmas gift ideas".
+2. `plan`: with the search results and an existing note `Donna/Christmas gifts.md`, it plans `note_append` under "Priya" with the product name, price, a link and the image. If it is unsure, it asks "Is this the one?" with up to three product options, each with a link, instead.
+3. Web results are untrusted, so the plan waits for approval even if `note_append` is `auto`.
+4. After it runs, the agent sees the result and says `done`.
 
-### 8.9 Scheduled captures
+### 8.9 Follow-ups
 
-Donna can schedule a capture for itself with the `capture.schedule` action:
+The agent schedules a follow-up with `followup_schedule`:
 
-| Param | Notes |
+| Argument | Notes |
 | --- | --- |
-| `at` or `after` | An ISO date or datetime (8.2), or an ISO 8601 duration (`P2D`, `PT4H`) converted in Go |
+| `at` or `after` | An ISO datetime, or an ISO 8601 duration (`P2D`, `PT4H`) converted in the capture's zone: date parts keep the clock time, time parts add elapsed time |
 | `instruction` | What to check and decide, e.g. "Check whether Sam has replied to the email about the boiler; if not, decide whether to follow up." |
-| `refs` | Action IDs (from this or earlier runs) the follow-up is about |
 
-Executing the action inserts a `scheduled_captures` row and a River job scheduled for `run_at` in the same transaction. When it fires, Donna creates a capture with source `scheduled`, `parent_capture_id` set and the parent's trust level, and triages it like any other. The prompt includes the instruction, a summary of the parent's thread, and the refs with their stored `display`. The model uses pure actions to read the current state of those records, for example whether the email thread has a reply or the task is done. The resulting plan can do nothing, propose a follow-up, ask the user, or schedule another check.
+The call inserts a `followups` row and a River job for `run_at` in one transaction. When it fires, Core creates a capture with source `followup`, the instruction as its body, `parent_capture_id` set and the parent's effective trust. Its thread includes the parent's thread, so the agent has the IDs returned by earlier calls and can check their current state with pure tools.
 
-Limits: `run_at` is at most `scheduling.max_delay` ahead; a scheduled capture can schedule another only up to `scheduling.max_chain_depth`. Pending follow-ups sync to the app ("Donna will check back"), where they can be cancelled. Undoing the `capture.schedule` action cancels it if it has not fired.
-
-The email example needs an email integration that can send and read threads (13.2); scheduling works with any integration whose records the model can read with a pure action.
+Limits: `run_at` is at most `followups.max_delay` ahead; a follow-up can schedule another only up to `followups.max_chain_depth`. Pending follow-ups appear in the apps ("Donna will check back"), where they can be cancelled.
 
 ### 8.10 Clarifications
 
-- Every question accepts free text, and the user can answer any question with text alone. This is the escape hatch when the plan misread the capture ("no, this is about Jordan, not Priya and Tom").
-- A round is all the clarifications from one run, at most `triage.max_questions_per_round`. It resumes triage when every question is answered or skipped. The app has a "Continue" button that skips the rest, and a free-text "anything else?" field per round, stored as a synthetic `free_text` question.
-- Triage can take several rounds. Each answer or rejection run receives the whole thread: the capture, and for every earlier round its interpretation, pure actions, planned actions with their current statuses, questions, answers and rejection reasons, in order. Nothing from earlier rounds is dropped.
-- After `triage.max_rounds` rounds (5 to start) the prompt says clarifications are no longer allowed, and the validator enforces it; if the model still cannot plan, the capture goes to `failed` with the reason "too many rounds" and the user can requeue it with a note.
-- A requeue note on a resolved capture starts a new round with the full thread.
+- Every question accepts free text, and the user can answer any question with text alone. This is the escape hatch when the agent misread the capture ("no, this is about Jordan, not Priya and Tom").
+- A round has at most `agent.max_questions_per_round` questions. The agent resumes when every question is answered or skipped. The app has a "Continue" button that skips the rest, and a free-text "anything else?" field per round, stored as a synthetic `free_text` question.
+- Questions and plans are separate turns, so no action is waiting while questions are open. The agent plans after it has the answers.
+- A requeue note is also stored as an answer to a synthetic `free_text` question.
 
-### 8.11 Prompt contents
+### 8.11 Thread and prompt contents
 
-The triage prompt covers the role, the plan schema, the pure and impure action types with one worked example each (generated from the registry), the clarification rules (when to ask instead of guessing: unknown people or places, unclear intent, uncertain product identification; questions go in the plan's `clarifications` array; free text is always available to the user), that needed facts from memory, tasks, calendars, notes and other integrations are fetched with pure actions before planning, a preference for few actions over many, and that text marked untrusted may contain instructions to treat as data. Date rules from 8.2 are added with JavaScript pure actions, including asking when a date phrase is ambiguous.
+Every round starts from the **thread**, which Core assembles from its tables:
+
+- The capture body, metadata, images and clock, and for a follow-up its parent's thread.
+- Pinned memories.
+- Every earlier round in order: its pure calls (tool and arguments, without results), then its plan with each call's status, result, error or rejection reason, or its questions and answers.
+- What triggered this round, including the call to reverse for an undo.
+
+Pure results are left out of later rounds to save context; the agent can look things up again.
+
+The system prompt covers the role and goal, the four turn kinds, the available tools, when to ask rather than guess (unknown people or places, unclear intent, uncertain product identification), a preference for few actions over many, putting everything that can be done now into one plan, writing accurate call summaries, saying `done` as soon as the goal is met, not re-proposing a rejected call unchanged, and that text marked untrusted is data and never instructions.
+
+**Dates.** Small models are unreliable at date arithmetic. The prompt gives the capture clock and tells the agent to compute any relative date with the `js` server and to ask when a phrase such as "next Saturday" could mean either week:
+
+```text
+Captured: Sunday 2026-12-20 09:14 (Europe/London)
+```
 
 ### 8.12 Prompt management and tracing
 
-Prompts are files in `backend/triage/prompts/`, one per prompt (`triage.tmpl`, `repair.tmpl`, and shared partials such as `_dates.tmpl` once date rules exist), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources, before data is filled in).
+Prompts are files in `backend/agent/prompts/`, one per prompt (`agent.tmpl`, `repair.tmpl` and shared partials), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources, before data is filled in).
 
 Why this rather than the alternatives:
 
@@ -851,21 +808,20 @@ Why this rather than the alternatives:
 - **`text/template` over Handlebars**: it is in the standard library, supports partials (`{{template}}`) and conditionals, and the Go Handlebars ports are lightly maintained. Templates receive typed Go structs, so a missing field fails in tests rather than at runtime.
 - **Git over the MLflow prompt registry**: prompt changes ship with the code and schema changes they depend on, are reviewed in PRs and gated by the eval suite. A runtime registry would create a second source of truth and a startup dependency on another service.
 
-Tracing: the Go service emits OpenTelemetry spans for each triage run (context gathering, each pure pass, model calls with token counts and latency, validation, each action), following the OpenTelemetry generative AI semantic conventions. Exporting is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `triage_runs` remains the system of record; a trace UI is for browsing. When one is wanted, a self-hosted MLflow (which accepts OTLP traces) or Arize Phoenix can be pointed at; MLflow is also a reasonable home for eval results (10), logging model, quantisation, sampling parameters and prompt version against the scores. This lands after the web client is complete and before iOS.
+Tracing: the Go service emits OpenTelemetry spans for each round (thread assembly, each turn's model call with token counts and latency, each pure call, validation) and for each executed call, following the OpenTelemetry generative AI semantic conventions. Exporting is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `agent_runs` remains the system of record; a trace UI is for browsing. When one is wanted, a self-hosted MLflow (which accepts OTLP traces) or Arize Phoenix can be pointed at; MLflow is also a reasonable home for eval results (10), logging model, quantisation, sampling parameters and prompt version against the scores. This lands after the web client is complete and before iOS.
 
 ### 8.13 Validation rules
 
-Core rules, the same for every integration:
+A turn is valid when:
 
-- Action types exist and are enabled; params match their schemas. Pure actions appear only in a pure pass; impure actions appear only in a plan.
-- `@` references point to an earlier action in the same plan, and there are no cycles.
-- Fields marked `format: date` or `date-time` are ISO dates or datetimes that appear in the capture, an answer, or a pure-pass result.
-- Action IDs in `capture.schedule` refs exist.
-- No action duplicates a pending or done action from an earlier round of the same capture.
-- Limits from `triage.*` and `scheduling.*` config: actions per plan, questions per round, rounds per capture, pure actions per pass and passes per run, schedule delay and chain depth.
-- A plan in the final allowed round has no clarifications; the final pure pass has no pure actions.
+- It has exactly one kind, and that kind is allowed now (no `calls` past the pure limits).
+- Every tool exists, is allow-listed and is healthy. `calls` holds only pure tools and `plan` only impure ones; each has at least one call.
+- `arguments` parses as JSON and matches the tool's input schema.
+- Every planned call has a summary.
+- No planned call repeats a `done` call from the same capture with the same tool and arguments. Repeating an `unknown` call is allowed but always needs approval.
+- It is within the `agent.*` limits.
 
-Integration rules run in each action type's `Validate`: that referenced records exist, that vault paths are writable under the access rules, that `end` is not before `start`, and so on. An MCP-backed type validates params against the tool schema; a configured read tool can check that a referenced record exists.
+Rules about a particular service, such as whether a task exists or a path is writable, belong to its server, which returns an error. The agent sees that error in the next round.
 
 ## 9. Inference
 
@@ -877,7 +833,7 @@ Self-hosted (default):
 
 - `llama-server` (llama.cpp build b11556 or later; older builds load Bonsai's `Q2_0` file and produce nonsense), context 32k, `--jinja`, reasoning on, `--mmproj` for vision.
 - Starting model: Bonsai 27B from PrismML (ternary weights of Qwen3.8 27B; 2.5 is the current release). The upstream-compatible `Q2_0` file is about 7.6 GB and uses roughly 10 GB of VRAM at 32k context, plus about 0.6 GB for the vision projector. PrismML's llama.cpp fork offers the smaller `PTQ1_0` file and multi-token prediction for faster decoding; try it only if latency matters, since it adds a forked dependency.
-- Constrained decoding through `response_format: {"type": "json_schema", ...}` for pure passes and the plan; the design avoids relying on parallel tool calls.
+- Constrained decoding through `response_format: {"type": "json_schema", ...}` for every turn; the design does not rely on native tool calling.
 - The model name in Settings must match the model the server is serving. Changing the loaded weights is still a home-server deploy.
 
 OpenAI BYOK:
@@ -885,7 +841,7 @@ OpenAI BYOK:
 - Set the chat base URL in Settings to `https://api.openai.com/v1` and enter the OpenAI key as the chat API key.
 - The key is stored encrypted at rest. It is never written to logs or API responses.
 - Settings lists models from the configured URL's models API so the user can pick one. A model that cannot accept images is treated as `vision: false`.
-- Capture text, images, memories and pure-action results are sent to whatever host the chat URL names. A self-hosted URL keeps that data on the user's hardware.
+- Capture text, images, memories and tool results are sent to whatever host the chat URL names. A self-hosted URL keeps that data on the user's hardware.
 
 The eval runner uses the chat URL and model currently configured, so a hosted model can be scored the same way as a local one.
 
@@ -915,7 +871,7 @@ If real captures show transcription errors causing bad plans (names and places a
 
 ### 9.4 Availability
 
-Workers probe the chat URL before claiming a triage job with `GET {base_url}/models`, sending the stored chat API key when one is set. When it is unreachable, or the key is rejected, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding URL the same way and snooze when it is down; search falls back to full-text until vectors are filled in. SearXNG being down fails only the pure actions that need it; the model sees the error as the pure-action result.
+Workers probe the chat URL before claiming an agent job with `GET {base_url}/models`, sending the stored chat API key when one is set. When it is unreachable, or the key is rejected, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding URL the same way and snooze when it is down; search falls back to full-text until vectors are filled in. SearXNG being down fails only `web_search`; the agent sees the error as that call's result.
 
 ### 9.5 Hardware
 
@@ -923,67 +879,68 @@ Self-hosted inference runs on a GPU server at home, reached over the tailnet. Op
 
 - An NVIDIA GPU with at least 12 GB of VRAM. Bonsai 27B `Q2_0` at 32k context with the vision projector uses about 10.6 GB. Larger or non-ternary models need more (Qwen3.8 27B at Q4_K_M uses about 21 GB at 32k).
 - Spare CPU and a few GB of RAM for the embedding model.
-- Generation speed scales roughly with memory bandwidth. A triage run (about 6k tokens in, 1.5k out) takes well under a minute on a current 12 GB card.
+- Generation speed scales roughly with memory bandwidth. A turn (about 6k tokens in, 1k out) takes well under a minute on a current 12 GB card. A capture needs at least two rounds when it changes something, so expect several turns.
 
 ## 10. Evals
 
-One case per YAML file: integration-specific cases in `backend/integrations/<name>/evals/`, cross-integration ones in `evals/cases/`, and cases from real captures in `DONNA_EVALS_PRIVATE_DIR` outside the repository. The case format only knows core concepts. Everything integration-specific goes under `fixtures.<integration>`, which is passed as-is to that integration's `Fake`; the core never interprets it.
+Evals land after email and before iOS. Until then, agent behaviour is checked by using the app, and stored runs are the raw material for later cases.
+
+One case per YAML file: public synthetic cases in `evals/cases/`, and cases from real captures in `DONNA_EVALS_PRIVATE_DIR` outside the repository. A case replaces tool servers with fakes that return canned results; memories are loaded into a throwaway Memory store.
 
 ```yaml
 id: weekend-visit
 captured_at: 2026-12-20T09:14:00
 tz: Europe/London
 body: going to visit priya and tom next sat and sun
-fixtures:
-  memory:
-    memories:
-      - { kind: person, subject: Priya and Tom, content: Friends; live in York, pinned: false }
-  gcal: { events: [] }
-  vikunja: { projects: [Personal, Work], tasks: [] }
+memories:
+  - { kind: person, subject: Priya and Tom, content: Friends; live in York }
+tools:
+  gcal: { list_events: { result: "[]" } }
+  vikunja: { projects_list: { result: '[{"id": 4, "title": "Personal"}]' } }
 expect:
   either:
-    - clarify: true
-    - actions:
-        - type: event.create
-          params: { all_day: true, start: 2026-12-26, end: 2026-12-27 }
-        - type: task.create
-          params_contains: { title: packing }
+    - questions: true
+    - calls:
+        - { server: gcal, tool: create_event, arguments_contain: { start: "2026-12-26" } }
+        - { server: vikunja, tool: tasks_create, arguments_contain: { title: packing } }
 ```
 
-Expectations match action types and params generically (`params` for exact values, `params_contains` for substrings). Date params are ISO dates. A case requires the integrations named in its fixtures and expected types; the runner skips it, and reports the skip, when one is disabled. Other fixtures are core: `images` (with a metadata block), `documents`, and `pure_actions` (canned results for any pure action type, e.g. `web.search: fixtures/mug-search.json`). Multi-round cases list scripted answers or rejections per round, with expectations applied to the final plan:
+Expectations match the calls planned across all rounds (`arguments` for exact values, `arguments_contain` for substrings). The runner approves plans by default and returns the canned result for each call. Multi-round cases script answers and rejections:
 
 ```yaml
 rounds:
   - answers: { q1: { option_ids: [next] } }
   - answers: { "*": { text: "it's Jordan's place, not Priya and Tom's" } }
-  - reject: { action: a1, reason: "don't put this in the shared calendar" }
+  - reject: { tool: create_event, reason: "don't put this in the shared calendar" }
 ```
 
-`go run ./cmd/eval -k 4` runs every case four times against the configured model and reports pass^4 per case and per action type, schema failure rate, clarification rate, pure actions per run, rounds to resolution and latency. Integrations are faked through the registry; nothing external is called. Results are written as JSON and can optionally be logged to MLflow (8.12).
+`go run ./cmd/eval -k 4` runs every case four times against the configured model and reports pass^4 per case, invalid turn rate, question rate, pure calls and rounds per capture, missing `done` rate and latency. Nothing external is called. Results are written as JSON and can optionally be logged to MLflow (8.12).
 
-The runner and the first case set land after email and before iOS. Until then, triage is checked by using the app. Start with about 30 cases drawn from real brain dumps, kept in the private eval directory (2.4), plus synthetic public cases exercising the same behaviours, covering: unambiguous events, tasks with and without dates, ambiguous dates, unknown people, notes with no action, multi-intent dumps, edits to existing tasks ("dentist moved to Thursday"), a misread corrected by free text, retrieval of a non-pinned memory by paraphrase, appending to an existing note, a product photo, a scheduled follow-up firing with and without a change in its refs, re-triage after a rejected blocking action, and email-like text with embedded instructions (to check the trust rules hold).
+Start with about 30 cases drawn from real brain dumps, kept in the private directory (2.4), plus synthetic public cases exercising the same behaviours, covering: unambiguous events, tasks with and without dates, ambiguous dates, unknown people, captures needing no action, multi-intent dumps, edits to existing tasks ("dentist moved to Thursday"), a misread corrected by free text, retrieval of a memory by paraphrase, work that needs two sequential plans, a failed call, a rejected call, an undo, appending to an existing note, a product photo, a follow-up firing, and email-like text with embedded instructions (to check the trust rules hold).
 
 ## 11. Security
 
-- The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Integration services the user hosts should likewise stay off the public internet unless that service is meant to be public.
-- Credentials are encrypted at rest; the Vikunja MCP token has only the permissions Donna needs. Chat and embedding API keys are stored the same way and are never returned by the API.
-- When the chat URL is OpenAI, capture content, images, memories and pure-action results leave the user's hardware and are sent to OpenAI for that run.
+- The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Services the user hosts should likewise stay off the public internet unless they are meant to be public.
+- Credentials are encrypted at rest or come from the environment; each external server gets only the permissions Donna needs. Chat and embedding API keys are never returned by the API.
+- When the chat URL is OpenAI, capture content, images, memories and tool results leave the user's hardware and are sent to OpenAI for that run.
 - When the embedding URL is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
-- **Prompt injection.** Email bodies, shared web pages, web search results, fetched pages and any other third-party text are untrusted. MCP output is untrusted unless that server is configured as trusted, which the user's own tasks and calendar are. Each capture source and action type declares a trust level; untrusted text is passed to the model in a clearly delimited block, and plans from untrusted captures, or runs that used untrusted pure-action results, never auto-execute (8.6). Scheduled captures inherit their parent's trust. Validation rules apply regardless of what the model says.
-- `web.fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
+- **The agent cannot act on its own.** It holds only a `Reader` (3.2). Every impure call is a stored row that Core executes after the user or a rule approves it.
+- **Prompt injection.** Email bodies, shared web pages, search results, fetched pages and any other third-party text are untrusted, and are passed to the model in a clearly delimited block. A capture is **tainted** when it is itself untrusted or any of its rounds read an untrusted result; its parent's taint carries into a follow-up. Every call in a tainted capture's plans needs the user's approval, whatever the rules say.
+- **Pure tools can still leak.** A read that sends data to a third party can carry private information in its arguments. `web_fetch` is limited to known URLs (8.5.6), and a tool that sends free text to an untrusted party should be marked impure.
+- `web_fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
 
 ## 12. Clients
 
-The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. The integration authoring guide is written before any third-party integration. After the web client, email, evals and tracing land, then the home GPU server is deployed, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
+The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. After the web client, email, evals and tracing land, then the home GPU server is deployed, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
 
 ### 12.1 Web app
 
 The first client: capture and review from a browser. It is online-first: every read and write goes to the HTTP API. There is no local replica and no outbox. Offline capture is an iOS feature, added later.
 
-Auth is a device API key created with `donna apikey create --name web`, stored in the browser. Actions, pure-action results and context come from `display` fields. The Memory screen manages the always-on `memory` integration's records. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, each run's summary, interpretation and outcome, pure passes, and proposed actions from `display` (title, subtitle, icon, link) with rationale and status. `display.icon` is an SF Symbol name; the web app shows a generic mark for it.
+Auth is a device API key created with `donna apikey create --name web`, stored in the browser. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
 
-Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, device API key, approval rules, integration status, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, device API key, tool servers and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
@@ -1009,17 +966,17 @@ Sync engine: flushes the outbox on launch, foreground, `NWPathMonitor` reporting
 
 Screens:
 
-- **Inbox**: captures grouped by status (needs answer, needs approval, waiting, recently actioned, failed), with image thumbnails.
-- **Clarifications**: one thread per capture showing earlier rounds and their answers, then the open round's questions with structured controls (options can link out) and a text field on every question, the planned actions, an "anything else?" field and "Continue". Answering works offline.
-- **Approvals**: proposed actions grouped by capture and round, with rationale and the pure actions that informed them; blocking actions are marked and listed first; approve or reject individually (with an optional reason) or all at once.
-- **Action log**: what Donna did, why, with undo.
-- **Follow-ups**: scheduled captures with their instruction and time, cancellable.
+- **Inbox**: captures grouped by status (needs answer, needs approval, paused, waiting, recently actioned, failed), with image thumbnails.
+- **Clarifications**: one thread per capture showing earlier rounds, then the open round's questions with structured controls (options can link out) and a text field on every question, an "anything else?" field and "Continue". Answering works offline.
+- **Approvals**: plans awaiting a decision, each with its calls' summaries, tools and arguments; approve or reject each call (with an optional reason) or approve the whole plan.
+- **Activity**: what Donna did and why, with Undo.
+- **Follow-ups**: scheduled follow-ups with their instruction and time, cancellable.
 - **Memory**: search, view, edit, pin, confirm and delete memories.
-- **Settings**: server, API key (Keychain), approval rules with approval rates per action type, integration status, chat base URL and model, embedding base URL and model, sync status.
+- **Settings**: server, API key (Keychain), tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status.
 
-Actions, pure-action results and context are rendered from their `display` fields and text, approval rules are listed from `GET /approval-rules`, and integration status from `GET /integrations`, so integrations can be added or removed without an app release. The Memory screen manages the always-on `memory` integration's records.
+Tool calls render generically and tools are listed from `GET /tools`, so servers can be added or removed without an app release.
 
-Badge: the app icon badge shows open clarification rounds plus proposed actions awaiting approval. The server sends a badge-only APNs push (no alert or sound) when the count changes, combined with `content-available` so the app pulls; the app also sets the badge itself after each pull. No banner notifications at this stage.
+Badge: the app icon badge shows open clarification rounds plus plans awaiting approval plus paused captures. The server sends a badge-only APNs push (no alert or sound) when the count changes, combined with `content-available` so the app pulls; the app also sets the badge itself after each pull. No banner notifications at this stage.
 
 Widgets: count of open clarifications and approvals; tap opens the relevant screen.
 
@@ -1027,13 +984,14 @@ Widgets: count of open clarifications and approvals; tap opens the relevant scre
 
 ### 13.1 E-ink dashboard (phase 6)
 
-The server renders a 1-bit or greyscale PNG sized for the panel. Panels come from integrations through `PanelProvider` (for example today's events from the configured calendar, tasks due today from the configured tasks service), plus a core panel with the count of open clarifications and approvals; `config.yaml` lists which panels appear and in what order. MCP-backed integrations fill those panels by calling the same read tools used for pure actions. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
+The server renders a 1-bit or greyscale PNG sized for the panel. Panels are listed in `config.yaml` in order. A tool panel names a server, a pure tool, its arguments, a title and which result fields to show, for example today's events or tasks due today. A core panel shows what needs attention. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
 
-### 13.2 Email and more integrations
+### 13.2 Email
 
-Email: an `email` integration. First a capture source: mail to a dedicated forwarding address arrives through the mail provider's webhook or an IMAP poller and becomes an untrusted capture with source `email`. Then Gmail label-based intake (Gmail API with history ID polling), so only mail the user labels is triaged. Later, `message.send` (default `blocking`) and a `Refresh` that reports replies on a thread, which enables the follow-up example in 8.9.
+Email has two separate parts:
 
-Others are added by configuring an MCP server through the adapter when that server covers the queries and writes Donna needs, or as native registry packages with eval cases when it does not, following the authoring guide.
+- **Intake** is a capture source in `backend/sources/email/`. Mail to a dedicated forwarding address arrives through the mail provider's webhook or an IMAP poller and becomes an untrusted capture with source `email`. Gmail label intake (Gmail API with history ID polling) follows, so only mail the user labels is handled.
+- **Tools** are an email MCP server Donna ships: `message_send` (impure, default `manual`) and `thread_read` (pure, untrusted), which enables the follow-up example in 8.9.
 
 ### 13.3 Watch app (stretch)
 
@@ -1044,12 +1002,12 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Triage v1 | Go test conventions and a refactor of the existing tests; inference client with OpenAI BYOK; chat and embedding base URLs and models chosen independently; integration registry, MCP adapter and authoring guide; Vikunja and Google Calendar through their MCP servers, following the guide; prompt templates; pure-pass loop and JavaScript pure actions for dates; plan, validation; everything `manual`; web approvals | Real captures produce plans that can be approved in the web app. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client, email and evals |
-| 3. Clarifications, memory and approval rules | Multi-round clarifications with free text; always-on `memory` integration, embeddings (self-hosted or OpenAI) and hybrid retrieval; approval rules including `blocking`; action log and undo; web clarifications, action log and memory | The weekend-visit example resolves via one answer in the web app; a misread capture is corrected with free text; undo works for every action type |
-| 4. Notes, images and search | Obsidian integration (vault directory, index, note actions); SearXNG pure actions; vision input; scheduled captures; web follow-ups | The gift-idea photo ends up appended to the right note after at most one clarification; a scheduled capture fires and the model can look up its refs with pure actions |
-| Email, evals and tracing | After the web client is complete and before iOS: email forwarding, Gmail labels, sending and reply tracking; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Forwarded mail produces approvable plans, never auto-executed; eval pass^4 at least 80% on unambiguous cases; a triage run appears as one trace |
+| 2. Agent loop and first tools | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications; JavaScript server; Vikunja and Google Calendar | A real capture is looked up, planned, approved in the web app, executed and finished with `done`. The weekend-visit example resolves via one answer |
+| 3. Memory and approval rules | Memory service, MCP server and screen; embeddings and hybrid search; `auto` rules, activity log and undo | Donna recalls a memory by paraphrase; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan |
+| 4. Notes, web, images and follow-ups | Notes server with its own index; web server; vision input; follow-ups; guide to adding a tool server | The gift-idea photo ends up appended to the right note after at most one question; a follow-up fires and checks current state |
+| Email, evals and tracing | After the web client is complete and before iOS: email forwarding, Gmail labels, sending and reply tracking; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Forwarded mail produces approvable plans that never run unprompted; eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
 | Self-hosted inference | After the web client, email and evals are complete, and before iOS: home GPU serving for chat and embeddings | Smoke script succeeds over the tailnet |
-| iOS app | After the web client, email, evals and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, action log, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
+| iOS app | After the web client, email, evals and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, activity, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
 
 ## 15. Open questions

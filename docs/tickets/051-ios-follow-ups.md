@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 043, 033
+- **Depends on:** 043, 032
 - **Spec:** §12.2 (Follow-ups)
 
 ## Goal
@@ -11,8 +11,8 @@ See and cancel the follow-ups Donna has scheduled.
 
 ## Scope
 
-- Local table for scheduled captures.
-- Follow-ups screen: pending follow-ups by time with instruction and a link to the originating capture; fired ones link to the capture they created; swipe to cancel (`scheduled_capture.cancel`).
+- Local table for follow-ups.
+- Follow-ups screen: pending follow-ups by time with instruction and a link to the originating capture; fired ones link to the capture they created; swipe to cancel (`followup.cancel`).
 - Capture detail shows follow-ups scheduled from it.
 
 ## Out of scope

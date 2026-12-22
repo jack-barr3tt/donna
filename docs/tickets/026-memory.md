@@ -1,41 +1,36 @@
-# 026: Memory
+# 026: Donna Memory
 
-- **Phase:** 3, Clarifications, memory and approval rules
+- **Phase:** 3, Memory and approval rules
 - **Status:** todo
-- **Depends on:** 009, 016, 019, 021
-- **Spec:** §8.5.2, §8.7, §5.1 (`memories`, `memory_links`), §12.1
+- **Depends on:** 021
+- **Spec:** §8.7, §8.5.2, §5.1 (`memories`, `memory_links`), §12.1
 
 ## Goal
 
-An always-on core integration, `memory`, like `js`. The model reads memories with the pure action `memory.search` and writes them through approvable impure actions. Full-text retrieval only; 027 adds embeddings. View and manage what Donna knows from the browser.
+One memory service that the agent uses over MCP and the user manages from the browser. Full-text search only; 027 adds embeddings.
 
 ## Scope
 
-- Follow `docs/integrations.md`. If a step is wrong or missing, update the guide in this ticket.
-- `backend/integrations/memory/`: always-on integration, registered from `main.go`. Config stays in the top-level `memory:` section. Pure action `memory.search` (`query?`, `kind?`, `pinned?`), impure actions `memory.create`, `memory.update`, `memory.link` (default `auto`) with undo. Memories created from a clarification answer are `confirmed`. Provide a `Fake` for evals.
-- Tables `memories` (embedding columns nullable and unused until 027) and `memory_links` in `database/schema.sql`, because they sync; pull registration for memories.
-- Sync ops `memory.update`, `memory.delete`, `memory.pin` (last write by `client_time` wins), and confirming an unconfirmed memory.
-- `memory.search`: `pinned: true` returns pinned memories, capped at `memory.pinned_token_budget` (warn in logs and expose a flag when over budget); a `query` runs full-text search, top `memory.retrieval_top_k`; results include one-hop links and memory IDs; mark unconfirmed; update `last_used_at` and `use_count`. Keep the search behind an interface so 027 can swap in hybrid search. The Memory screen warns when pinned memories exceed the budget.
-- Memory screen: search, filter by kind, unconfirmed section with Confirm and Delete, detail view to edit subject, content, tags and kind, pin toggle, linked memories.
-- Edits use `memory.update`, `memory.delete`, `memory.pin`.
-- Triage and the eval format treat memory as an integration: no memory-specific handling in `triage/`.
+- `backend/memory/`: store and rules, with search behind an interface so 027 can replace it. Tables `memories` and `memory_links`, with pull registration.
+- In-process MCP server with `memory_search` (pure) and `memory_create`, `memory_update`, `memory_link` and `memory_delete` (impure). Declared defaults per §8.7; `auto` takes effect with 028.
+- `confirmed` and `source_capture_id` come from the call context, not from the model.
+- Pinned memories in the thread, capped at `memory.pinned_token_budget`.
+- Ops `memory.update`, `memory.delete` and `memory.pin`, including confirming a memory; last write by `client_time` wins.
+- Memory page: search, filter by kind, unconfirmed section with Confirm and Delete, edit, pin with a budget warning, linked memories.
+- Prompt guidance: search before asking who someone is; update rather than duplicate.
 
 ## Out of scope
 
-Embeddings (027). Creating memories manually. iOS (049) starts after the web client is complete and 040 is done.
+Embeddings (027). Creating memories by hand.
 
 ## Acceptance criteria
 
-- [ ] `memory` is registered at startup even when config has no disable switch for it.
-- [ ] `memory.search` tests: `pinned: true` returns pinned memories, a keyword query finds a match, linked memories are included, unconfirmed memories are labelled.
-- [ ] Memories appear in a triage prompt only after `memory.search` returns them.
-- [ ] A plan's `memory.create` executes automatically by default and can be undone.
-- [ ] Memory edits from the device win by `client_time`.
-- [ ] Editing and pinning in the browser persist and survive a refresh.
-- [ ] Confirming an unconfirmed memory updates its label in the next `memory.search` result (server-side check recorded in Notes).
-- [ ] The plan schema and triage prompt get memory actions from the registry, the same way as any other integration.
+- [ ] The agent's tools and the API give the same results for the same data.
+- [ ] A memory written by an approved call is confirmed.
+- [ ] Search returns linked memories and labels unconfirmed ones.
+- [ ] Pinned memories appear in every prompt and respect the budget.
+- [ ] Edits and pins in the browser persist, and an older `client_time` loses.
 
 ## Notes
 
-- Replace the Memory placeholder from ticket 008. Add the page under `web/src/pages/` and the route in `web/src/router.tsx`. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.
-- The Memory screen manages this integration's records directly. Other screens render actions from `display`.
+- Replace the Memory placeholder from 008, and delete `web/src/components/Placeholder.tsx` if it is unused.

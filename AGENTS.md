@@ -1,6 +1,13 @@
 # Donna: agent instructions
 
-Donna turns brain dumps (text, voice and photos) into tasks, calendar events, notes and other actions, using a self-hosted LLM or the user's OpenAI key to triage each capture, ask clarifying questions when unsure, and act within per-action approval rules. Chat and embeddings can each use a self-hosted model or OpenAI. The web app is built first and finished before any iOS work; chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client, email and evals; the iOS app is offline first. The full design is in [`docs/spec.md`](docs/spec.md); read the sections a ticket cites before starting it.
+Donna turns brain dumps (text, voice and photos) into tasks, calendar events, notes and other actions. It has four components (spec §3.2), and every backend change belongs to one of them:
+
+- **Donna Core** owns all state, the HTTP API, approvals and the execution of approved plans.
+- **Donna Agent** is a language model in a loop. It reads through pure tools and hands Core a plan, questions or `done`. It never executes an impure tool.
+- **Donna Tools** is the MCP servers and the catalogue that marks each tool pure or impure.
+- **Donna Memory** is what Donna knows about the user, reached over MCP by the agent and through Core's API by the user.
+
+Clients (web, then iOS) talk only to Core. The web app is built first and finished before any iOS work; chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client, email and evals; the iOS app is offline first. The full design is in [`docs/spec.md`](docs/spec.md); read the sections a ticket cites before starting it.
 
 ## Working on tickets
 
@@ -37,19 +44,21 @@ See spec §4. In short: `backend/` (Go), `database/` (desired schema and goose m
 - Go, current stable release; Fiber v3 for HTTP; pgx (`pgxpool`) for Postgres, no ORM; `log/slog` for logging; errors wrapped with `fmt.Errorf("…: %w", err)`.
 - **OpenAPI first.** `backend/openapi.yaml` is the source of truth for the HTTP API. Run `go generate ./...` in `backend/` to regenerate `backend/api/gen.go` (config in `backend/server.cfg.yaml`). Never edit generated files. Handlers are methods on the API server type, one file per area. oapi-codegen embeds the spec in `gen.go`; `api.RequiresAuth` and `api.APIPath` read it, and auth middleware uses `api.RequiresAuth`.
 - **HTTP errors.** Handlers and auth middleware return `fiber.NewError`. `api.NewApp` installs an `ErrorHandler` that writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.
-- **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New static settings get a field, a default, validation and an entry in `config.example.yaml`. Each `integrations.<name>` section is a raw map that the integration decodes. Values the web UI can change live in the database. Secrets come from the environment. Locally, `backend/.env` is loaded with godotenv; a variable already set in the environment is left unchanged.
-- **Integration boundary** (spec §8.4.1). Code outside `backend/integrations/` must not import an integration package or mention integration-specific concepts (tasks, events, notes, emails, memories). Only `main.go` registers integrations. The web app, the iOS app and the eval case format follow the same rule. The Memory screen manages the always-on `memory` integration's records. New integrations follow [`docs/integrations.md`](docs/integrations.md) once ticket 021 has written it; if a step is wrong or missing, update the guide in the same change.
+- **Configuration** is `config.yaml` loaded with Viper into the typed struct in `backend/config/` (spec §2.3). New static settings get a field, a default, validation and an entry in `config.example.yaml`. External MCP servers are entries under `tools.servers`. Values the web UI can change live in the database. Secrets come from the environment. Locally, `backend/.env` is loaded with godotenv; a variable already set in the environment is left unchanged.
+- **Component boundaries** (spec §3.2) are enforced by `depguard` once ticket 018 is done. The agent package reaches Core through an interface it defines, and tools through `tools.Reader`, which refuses impure tools. Only Core uses `tools.Executor`. `main.go` wires the components.
+- **Tools** (spec §8.4). Every agent tool is an MCP tool, used under its server's own name and schema. Core, Agent and the clients contain no code for a particular tool or service. Prefer a service's own MCP server through config; otherwise add one in `backend/servers/`. A tool is impure unless it only reads or computes. Never retry an impure call automatically.
+- **Capture sources** such as email live in `backend/sources/` and create captures through Core's capture service. They are separate from tools.
 - **Jobs** use River, only through `backend/jobs/`. Enqueue in the same transaction as the write that causes the job.
-- **Time**: store `timestamptz`, compute in the capture's IANA zone. The model works dates out in a `js.run` pure pass and writes ISO values in the plan (spec §8.2).
-- **Tests**: standard `testing` package, with `github.com/stretchr/testify` `assert` and `require`. Use `require` when the rest of the test cannot continue; use `assert` otherwise. Prefer a `<package>_test` package so tests exercise exported behaviour. Use a same-package test only when the logic is complex enough that testing it through the exported API would be awkward or incomplete; record each remaining same-package test and why in the ticket Notes. Depend on interfaces at the call site. In tests, use an existing dedicated fake (`inference.FakeChat`, `inference.FakeEmbedding`, `attachments.MemoryStore`) or a mock generated by mockery (`backend/.mockery.yml`, run with `go generate ./...`). Do not add new hand-rolled stubs, and do not inject behaviour by swapping unexported package variables or other test-only hooks. Tests that need Postgres use the shared helper, never a developer database. Locally the helper starts testcontainers-go with the pgvector image. In CI it uses `TEST_DATABASE_URL` pointing at a throwaway pgvector service. Check pipelines run on pull requests, so they use a Woodpecker service container for Postgres. The tag pipeline mounts the agent Docker socket only in the image publish step. CI runs `go test -p 1 ./...` so packages share that server one at a time: pull visibility uses the cluster-wide snapshot xmin. The LLM, embeddings, integrations and attachment blob store are faked in tests; nothing external is called.
+- **Time**: store `timestamptz`, compute in the capture's IANA zone. The agent works out relative dates with the `js` server (spec §8.11).
+- **Tests**: standard `testing` package, with `github.com/stretchr/testify` `assert` and `require`. Use `require` when the rest of the test cannot continue; use `assert` otherwise. Prefer a `<package>_test` package so tests exercise exported behaviour. Use a same-package test only when the logic is complex enough that testing it through the exported API would be awkward or incomplete; record each remaining same-package test and why in the ticket Notes. Depend on interfaces at the call site. In tests, use an existing dedicated fake (`inference.FakeChat`, `inference.FakeEmbedding`, `attachments.MemoryStore`) or a mock generated by mockery (`backend/.mockery.yml`, run with `go generate ./...`). Do not add new hand-rolled stubs, and do not inject behaviour by swapping unexported package variables or other test-only hooks. Tests that need Postgres use the shared helper, never a developer database. Locally the helper starts testcontainers-go with the pgvector image. In CI it uses `TEST_DATABASE_URL` pointing at a throwaway pgvector service. Check pipelines run on pull requests, so they use a Woodpecker service container for Postgres. The tag pipeline mounts the agent Docker socket only in the image publish step. CI runs `go test -p 1 ./...` so packages share that server one at a time: pull visibility uses the cluster-wide snapshot xmin. The LLM, embeddings, MCP servers and attachment blob store are faked in tests; nothing external is called.
 - **CI Go cache**: the Woodpecker `backend` step mounts `/var/cache/woodpecker/donna/go-mod` and `/var/cache/woodpecker/donna/go-build` from the agent. That needs trusted volumes. Lint, generate, test and migrations run in that one step so they share the cache.
-- **Lint**: golangci-lint is pinned in `backend/golangci-lint.mod` and `backend/golangci-lint.sum`, separate from the application module, and run with `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...`. `backend/.golangci.yml` enables `errcheck`, `govet`, `ineffassign`, `staticcheck`, `unused`, `testifylint` and `depguard`, and excludes `api/gen.go` and mockery output. `depguard` stops packages outside `integrations/` (except `main.go`) from importing an integration package.
+- **Lint**: golangci-lint is pinned in `backend/golangci-lint.mod` and `backend/golangci-lint.sum`, separate from the application module, and run with `go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...`. `backend/.golangci.yml` enables `errcheck`, `govet`, `ineffassign`, `staticcheck`, `unused`, `testifylint` and `depguard`, and excludes `api/gen.go` and mockery output. `depguard` enforces the component boundaries in spec §3.2.
 
 ## Database
 
 Goose through the `./migrate-local` wrapper, which loads `backend/.env`. The goose CLI is pinned as a Go tool in `backend/`.
 
-1. Edit `database/schema.sql` (or an integration's `backend/integrations/<name>/schema.sql`) to the desired state.
+1. Edit `database/schema.sql` to the desired state. A server in `backend/servers/` that needs tables keeps them in a Postgres schema named after it.
 2. Add a new SQL file in `database/migrations/` (`NNNNN_name.sql`) with `-- +goose Up` and `-- +goose Down`. Wrap PL/pgSQL in `-- +goose StatementBegin` / `-- +goose StatementEnd`.
 3. `./migrate-local up` (and `./migrate-local status`).
 
@@ -60,7 +69,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 - TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`. Shared helpers such as settings and inbox formatting live in `web/src/lib/`.
 - Pages live in `web/src/pages/`. Each page has a directory with `index.tsx` for the page and any page-only components beside it. A component used by more than one page lives in `web/src/components/`. One React component per file.
 - Orval generates query hooks from `backend/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the device key and server URL.
-- The web app is online-first and talks only to the HTTP API. Render actions from `display` fields. The Memory screen manages the always-on `memory` integration's records. The iOS app follows the same rule.
+- The web app is online-first and talks only to the HTTP API. Render every tool call the same way, from its summary, tool, arguments, status and result. The iOS app follows the same rule.
 - oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.
 
 ## iOS conventions
@@ -68,7 +77,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 - Swift 6, SwiftUI, minimum iOS 26. The Xcode project is generated with XcodeGen from `ios/project.yml`; don't commit hand edits to `.xcodeproj`.
 - GRDB for the local database in the App Group container. All UI reads from the local database; only the sync engine talks to the network.
 - The API client is generated from `backend/openapi.yaml` with Swift OpenAPI Generator.
-- Render actions from `display` fields. The Memory screen manages the always-on `memory` integration's records.
+- Render every tool call the same way, from its summary, tool, arguments, status and result.
 - Tests use Swift Testing. Run them with `xcodebuild test` on a simulator.
 
 ## Checks
@@ -80,7 +89,7 @@ Run before finishing any change:
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
 - Web: `cd web && npm ci && npm run lint && npm run build` when web code changed. Verify user-visible web changes with the Cursor browser tool.
 - iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed. iOS tests run locally; Woodpecker has no macOS agent.
-- Evals: `cd backend && go run ./cmd/eval` when the eval runner exists and prompts, plan schema, validation or an integration's pure or impure actions changed (needs a reachable model; say so if you couldn't run it)
+- Evals: `cd backend && go run ./cmd/eval` when the eval runner exists and prompts, the turn schema, validation or a tool server changed (needs a reachable model; say so if you couldn't run it)
 
 These commands are created by the early tickets; until a ticket exists, skip its check and say so.
 

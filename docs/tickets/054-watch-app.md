@@ -23,6 +23,6 @@ Approvals and memory on the watch.
 ## Acceptance criteria
 
 - [ ] A capture made on the watch with the phone out of range reaches the server once either device has a connection.
-- [ ] A single-choice clarification answered on the watch resumes triage.
+- [ ] A single-choice clarification answered on the watch resumes the agent.
 
 ## Notes
