@@ -981,7 +981,7 @@ The web app is built first and finished before any iOS work starts. Until the we
 
 The first client: capture and review from a browser. It is online-first: every read and write goes to the HTTP API. There is no local replica and no outbox. Offline capture is an iOS feature, added later.
 
-Auth is a device API key created with `donna apikey create --name web`, stored in the browser. Actions, pure-action results and context come from `display` fields. The Memory screen manages the always-on `memory` integration's records. Capture detail shows the run's summary, interpretation, pure passes and proposed actions.
+Auth is a device API key created with `donna apikey create --name web`, stored in the browser. Actions, pure-action results and context come from `display` fields. The Memory screen manages the always-on `memory` integration's records. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, each run's summary, interpretation and outcome, pure passes, and proposed actions from `display` (title, subtitle, icon, link) with rationale and status. `display.icon` is an SF Symbol name; the web app shows a generic mark for it.
 
 Screens: Inbox, capture (text and images), Clarifications, Approvals, Action log, Follow-ups, Memory, Settings (server URL, device API key, approval rules, integration status, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
