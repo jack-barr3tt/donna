@@ -16,7 +16,7 @@ A TypeScript web app with a generated API client, settings, and a shell, ready f
 - Settings: server URL and API key. The key is a device key from `donna apikey create --name web`. Store it in `localStorage`. "Test connection" calls an authenticated route (or `/health` plus a trivial authenticated request).
 - App shell: navigation with placeholder screens for Inbox, Approvals, Memory and Settings.
 - The web app is online-first: it talks to the HTTP API. It has no local replica or outbox. Offline capture is added later with the iOS app.
-- The app has no per-integration code. Later screens render actions, lookups and context from `display` fields. The iOS app follows the same rule.
+- The app has no per-integration code. Later screens render actions, pure-action results and context from `display` fields. The iOS app follows the same rule.
 - Vite proxies `/api` (or the API paths) to the local backend during development.
 - Update the Makefile: `make web` runs the Vite dev server; `make dev` adds a `web` tmux window; `make generate` regenerates the backend and web clients. Update `DEV.md`.
 - Production: the Go binary serves the built static files. If ticket 010 is already done, update the Dockerfile and deploy docs; otherwise leave a note on 010.
@@ -38,4 +38,4 @@ Capture and inbox (009). Approvals, clarifications, memory and follow-ups (later
 - Leave the settings server URL blank to use the page origin. Vite proxies `/health`, `/captures`, `/sync`, `/attachments`, `/devices`, `/inference` and `/river` to `http://127.0.0.1:8080`. Test connection calls `GET /health` and `GET /sync/pull`.
 - The Go process serves `web/dist`, or `DONNA_WEB_DIST` when set. `GET`/`HEAD` paths that are not API routes skip bearer auth and fall back to `index.html`. API auth and API paths come from `backend/openapi.yaml`. Ticket 010 must build `web/` into the image and point the binary at that directory.
 - CORS allows browser calls when the settings server URL is a different origin.
-- Approvals and Memory still use `web/src/components/Placeholder.tsx`. Tickets 024 and 031 replace those pages. Delete the component when no route uses it.
+- Approvals and Memory still use `web/src/components/Placeholder.tsx`. Tickets 018 and 026 replace those pages. Delete the component when no route uses it.

@@ -12,12 +12,12 @@ The prompt template system triage uses: embedded files, typed rendering, and a c
 ## Scope
 
 - `backend/triage/prompts/`: `*.tmpl` files embedded with `go:embed`, rendered with `text/template` using typed data structs, partials via `{{template}}`, `missingkey=error`. `Render(name, data) (text, version)` where version is the SHA-256 of the template sources (not the rendered output).
-- Initial templates: `triage.tmpl` skeleton with sections for role, schema, lookup and action docs (filled from the registry by 016), clarification rules and trust rules; `repair.tmpl`. Content can be refined in later tickets, but the structure follows §8.11. Date rules wait for 017.
+- Initial templates: `triage.tmpl` skeleton with sections for role, schema, lookup and action docs (filled from the registry by 016), clarification rules and trust rules; `repair.tmpl`. Content can be refined in later tickets, but the structure follows §8.11. Date rules wait for 019.
 - Golden-file tests for rendered prompts (update with a `-update` flag).
 
 ## Out of scope
 
-Calling the model, plan validation (016), date computation (017).
+Calling the model, plan validation (016), date computation (019).
 
 ## Acceptance criteria
 
@@ -27,4 +27,4 @@ Calling the model, plan validation (016), date computation (017).
 ## Notes
 
 - `prompts.Render(name, data)` returns the rendered text and a SHA-256 of the template plus any partials it includes. Golden files live in `backend/triage/prompts/testdata/`; rewrite them with `go test ./triage/prompts/ -update`.
-- Ticket 016 fills `prompts.TriageData` (`Schema`, `Lookups`, `Actions`) from the registry. The capture clock is added in 017.
+- Ticket 016 fills `prompts.TriageData` (`Schema`, `Lookups`, `Actions`) from the registry. The capture clock is added in 019, which also replaces the Lookups prompt section with pure actions.
