@@ -41,4 +41,4 @@ Approval rules, action log and settings (025). Clarifications (024).
 
 - Replace the Approvals placeholder from ticket 008. Add the page under `web/src/pages/` and the route in `web/src/router.tsx`. Do not use an API path such as `/captures/{id}` as a browser route. If `web/src/components/Placeholder.tsx` is unused after this ticket, delete it.
 - The inbox is a chronological thread, not grouped by status. Add the "needs approval" count without restoring status groups unless the spec changes again.
-- Capture detail (017) can land first so a triaged capture is readable before this ticket.
+- Capture detail (017) can land first so a triaged capture is readable before this ticket. Reuse `web/src/components/ActionCard.tsx` for action rendering.

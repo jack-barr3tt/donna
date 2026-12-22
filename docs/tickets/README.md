@@ -31,7 +31,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 014 | [Integration registry and credentials](014-integration-registry.md) | 002, 012 | done |
 | 015 | [Prompt templates](015-prompt-templates.md) | 001, 012 | done |
 | 016 | [Triage pipeline](016-triage-pipeline.md) | 003, 011, 013, 014, 015 | done |
-| 017 | [Web capture detail](017-web-capture-detail.md) | 009, 016 | todo |
+| 017 | [Web capture detail](017-web-capture-detail.md) | 009, 016 | done |
 | 018 | [Action execution, undo and web approvals](018-action-execution-undo-and-web-approvals.md) | 016, 017 | todo |
 | 019 | [Pure actions and JavaScript](019-javascript-pure-actions.md) | 014, 016, 017 | todo |
 | 020 | [MCP adapter](020-mcp-adapter.md) | 014, 019 | todo |

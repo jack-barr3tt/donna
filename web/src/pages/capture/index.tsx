@@ -8,6 +8,7 @@ import { AttachmentThumb } from "../../components/AttachmentThumb";
 import { Page } from "../../components/Page";
 import { isFinalStatus, statusLabel } from "../../lib/inbox";
 import { loadSettings } from "../../lib/settings";
+import { TriageRoundView } from "./TriageRoundView";
 
 export function CaptureDetail() {
   const { captureId } = useParams({ from: "/inbox/$captureId" });
@@ -114,6 +115,13 @@ export function CaptureDetail() {
               </ul>
             </section>
           ) : null}
+          {capture.rounds.map((round) => (
+            <TriageRoundView
+              key={round.id}
+              round={round}
+              showRound={capture.rounds.length > 1}
+            />
+          ))}
           {!isFinalStatus(capture.status) ? (
             <p>
               <Button
