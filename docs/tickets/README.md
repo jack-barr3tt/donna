@@ -33,8 +33,9 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 016 | [Triage pipeline](016-triage-pipeline.md) | 003, 011, 013, 014, 015 | done |
 | 017 | [Web capture detail](017-web-capture-detail.md) | 009, 016 | done |
 | 018 | [Action execution, undo and web approvals](018-action-execution-undo-and-web-approvals.md) | 016, 017 | todo |
-| 019 | [Pure actions and JavaScript](019-javascript-pure-actions.md) | 014, 016, 017 | todo |
+| 019 | [Pure actions](019-pure-actions.md) | 014, 016, 017 | todo |
 | 020 | [MCP adapter](020-mcp-adapter.md) | 014, 019 | todo |
+| 055 | [JavaScript MCP server](055-javascript-mcp-server.md) | 016, 017, 020 | todo |
 | 021 | [Integration authoring guide and scaffold](021-integration-authoring-guide.md) | 014, 019, 020 | todo |
 | 022 | [Vikunja via MCP](022-vikunja-mcp.md) | 020, 021 | todo |
 | 023 | [Google Calendar via MCP](023-google-calendar-mcp.md) | 020, 021 | todo |
@@ -45,19 +46,19 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | --- | --- | --- | --- |
 | 024 | [Clarifications](024-clarifications.md) | 016, 017, 019 | todo |
 | 025 | [Approval rules, action log and settings](025-approval-rules-action-log-and-settings.md) | 018, 024 | todo |
-| 026 | [Memory](026-memory.md) | 009, 016, 019, 021 | todo |
+| 026 | [Memory](026-memory.md) | 009, 016, 019, 020, 021 | todo |
 | 027 | [Embeddings and hybrid search](027-embeddings-and-hybrid-search.md) | 011, 026 | todo |
 
 ## Phase 4: Notes, images and search
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 028 | [Document index](028-document-index.md) | 019, 027 | todo |
+| 028 | [Document index](028-document-index.md) | 019, 020, 027 | todo |
 | 029 | [Obsidian vault mirror and access rules](029-obsidian-vault-mirror-and-access.md) | 010, 014 | todo |
 | 030 | [Obsidian integration](030-obsidian-integration.md) | 018, 021, 028, 029 | todo |
-| 031 | [Web search integration](031-web-search-integration.md) | 019, 021 | todo |
+| 031 | [Web search integration](031-web-search-integration.md) | 019, 020, 021 | todo |
 | 032 | [Vision input](032-vision-input.md) | 006, 016, 019 | todo |
-| 033 | [Scheduled captures and web follow-ups](033-scheduled-captures-and-web-follow-ups.md) | 009, 017, 018, 019, 025 | todo |
+| 033 | [Scheduled captures and web follow-ups](033-scheduled-captures-and-web-follow-ups.md) | 009, 017, 018, 019, 020, 025 | todo |
 
 ## Email, evals and tracing
 
@@ -69,7 +70,7 @@ Starts after the web client is complete, and before self-hosted inference and iO
 | 035 | [Gmail label intake](035-gmail-label-intake.md) | 021, 023, 034 | todo |
 | 036 | [Email sending and reply tracking](036-email-send-and-reply-tracking.md) | 021, 033, 035 | todo |
 | 037 | [Eval runner](037-eval-runner.md) | 016, 019, 024, 025, 026, 030, 031, 032, 033, 036 | todo |
-| 038 | [Eval cases](038-eval-cases.md) | 013, 022, 023, 024, 025, 026, 027, 030, 031, 032, 033, 034, 036, 037 | todo |
+| 038 | [Eval cases](038-eval-cases.md) | 013, 022, 023, 024, 025, 026, 027, 030, 031, 032, 033, 034, 036, 037, 055 | todo |
 | 039 | [OpenTelemetry tracing and MLflow](039-tracing-and-mlflow.md) | 037, 038 | todo |
 
 ## Self-hosted inference

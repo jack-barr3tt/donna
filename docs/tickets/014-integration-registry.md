@@ -21,7 +21,7 @@ The integration interfaces and registry that the triage core uses for everything
 
 ## Out of scope
 
-MCP adapter and MCP-backed integrations (020 onwards). Native integrations for services MCP cannot cover. Plan schema assembly and validation (016).
+MCP adapter and MCP servers (020 onwards). Plan schema assembly and validation (016).
 
 ## Acceptance criteria
 
@@ -35,7 +35,7 @@ MCP adapter and MCP-backed integrations (020 onwards). Native integrations for s
 - `main.go` builds the registry, registers core types (`none` for now), and will register each real integration. Ticket 016 should take the registry from `main.go`. Later tickets that need tokens should keep the `integrations.Credentials` value created at startup (`Get`/`Put`/`Delete`).
 - Core types are registered with `RegisterCore` and omitted from `GET /integrations`. Disabled integrations are recorded with `RegisterDisabled` so the endpoint can list them.
 - Lookup and action `Params` are JSON Schema fragments (`json.RawMessage`). `index.Writer` is a stub for ticket 028.
-- Ticket 019 replaces `LookupProvider` with pure actions on `ActionType`.
+- Ticket 019 replaces `LookupProvider` with pure actions on `ActionType`. Ticket 020 maps MCP tools onto those types and moves `none` onto the core MCP server. Ticket 055 adds `js.run` through that adapter.
 - The toy integration lives in `backend/integrations/testint` with no build tag, so later core tests can import it. Production `main.go` does not. It pretends to manage a pond of rubber ducks (`ducks.search`, `duck.add`): concrete enough to picture, and not a real Donna integration. `depguard` allows `main.go`, the `integrations` tree, and `_test` packages to import integration packages.
 - `GET /integrations` returns `{name, enabled, healthy, error?}`.
 - `app_secrets` and `integration_credentials` stay separate. Both stores use `crypto.LoadKey` and `crypto.Key` for encrypt and decrypt.

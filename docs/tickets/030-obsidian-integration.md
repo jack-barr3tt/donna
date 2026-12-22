@@ -7,14 +7,14 @@
 
 ## Goal
 
-Donna can find, read and write Obsidian notes as an integration: indexer, pure actions and note actions with safe undo.
+Donna can find, read and write Obsidian notes: a native indexer, and a notes MCP server for search, read and write with safe undo.
 
 ## Scope
 
 - Follow `docs/integrations.md`. If a step is wrong or missing, update the guide in this ticket.
-- `Indexer`: fsnotify watcher on the vault plus a periodic rescan, feeding readable notes to the document index with path as `doc_id` and trust from access rules; dropping notes that become unreadable after a rules change.
-- Pure actions `notes.search` (`query`, `folder?`) and `notes.read` (`path`, `heading?`).
-- Actions `note.create`, `note.append` (with `heading?` and `image_ids?`), `note.replace_section`, default `manual`; `Validate` checks write access and existence; undo checks the file hash and refuses with a message if the user edited the note since; `Display` with an `obsidian://` link.
+- Native `Indexer`: fsnotify watcher on the vault plus a periodic rescan, feeding readable notes to the document index with path as `doc_id` and trust from access rules; dropping notes that become unreadable after a rules change.
+- In-process notes MCP server, registered through the adapter from 020. Pure tools `notes.search` (`query`, `folder?`) and `notes.read` (`path`, `heading?`).
+- Impure tools `note.create`, `note.append` (with `heading?` and `image_ids?`), `note.replace_section`, default `manual`; validation checks write access and existence; undo checks the file hash and refuses with a message if the user edited the note since; display includes an `obsidian://` link.
 - `Fake` from `fixtures.obsidian` (`notes` map of path to content, `access` rules).
 
 ## Out of scope

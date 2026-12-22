@@ -30,3 +30,5 @@ A Google Calendar REST client. Other Google services.
 - [ ] `docs/integrations.md` matches this integration, including any corrections found while building it.
 
 ## Notes
+
+- Event times already present in the capture can be planned without `js.run`. Ticket 055 adds reliable computation for relative dates.

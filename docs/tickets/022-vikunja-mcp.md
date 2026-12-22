@@ -33,3 +33,4 @@ A Vikunja REST client. Anything outside Vikunja.
 ## Notes
 
 - Vikunja MCP is available from 2.7.0. Use an MCP token with the permissions Donna needs, not a broader account token.
+- Due dates already present in the capture can be planned without `js.run`. Ticket 055 adds reliable computation for relative dates.
