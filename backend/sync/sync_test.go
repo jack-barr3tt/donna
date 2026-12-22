@@ -216,13 +216,14 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	pool := testdb.Open(t)
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers, capSvc)
+	captures.AddWorker(workers)
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
+	syncsvc.RegisterTriage(reg)
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }
 

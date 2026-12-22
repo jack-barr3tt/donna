@@ -90,7 +90,7 @@ paths:
     get:
       operationId: getCapture
       summary: Get a capture
-      description: Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
+      description: Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
       parameters:
         - $ref: "#/components/parameters/CaptureId"
       responses:
@@ -99,7 +99,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Capture"
+                $ref: "#/components/schemas/CaptureDetail"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -523,6 +523,153 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AttachmentMeta"
+    CaptureDetail:
+      allOf:
+        - $ref: "#/components/schemas/Capture"
+        - type: object
+          required:
+            - rounds
+          properties:
+            rounds:
+              type: array
+              items:
+                $ref: "#/components/schemas/TriageRound"
+    TriageRound:
+      type: object
+      required:
+        - id
+        - capture_id
+        - round
+        - trigger
+        - created_at
+        - actions
+      properties:
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        round:
+          type: integer
+        trigger:
+          type: string
+        model:
+          type: string
+          nullable: true
+        prompt_name:
+          type: string
+          nullable: true
+        prompt_version:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        latency_ms:
+          type: integer
+          nullable: true
+        plan:
+          type: object
+          additionalProperties: true
+          nullable: true
+        validation_errors:
+          type: array
+          items:
+            type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Action"
+    Action:
+      type: object
+      required:
+        - id
+        - triage_run_id
+        - capture_id
+        - type
+        - params
+        - depends_on
+        - display
+        - rationale
+        - confidence
+        - approval_mode
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        triage_run_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+        depends_on:
+          type: array
+          items:
+            type: string
+            format: uuid
+        display:
+          $ref: "#/components/schemas/ActionDisplay"
+        rationale:
+          type: string
+        confidence:
+          type: number
+        approval_mode:
+          type: string
+          enum: [auto, manual, blocking]
+        status:
+          type: string
+        external_ref:
+          type: object
+          additionalProperties: true
+          nullable: true
+        undo:
+          type: object
+          additionalProperties: true
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        executed_at:
+          type: string
+          format: date-time
+          nullable: true
+        undone_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ActionDisplay:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+        subtitle:
+          type: string
+        link:
+          type: string
+        icon:
+          type: string
     AttachmentMeta:
       type: object
       required:
@@ -715,11 +862,15 @@ components:
       oneOf:
         - $ref: "#/components/schemas/CaptureSyncRecord"
         - $ref: "#/components/schemas/AttachmentSyncRecord"
+        - $ref: "#/components/schemas/TriageRunSyncRecord"
+        - $ref: "#/components/schemas/ActionSyncRecord"
       discriminator:
         propertyName: type
         mapping:
           capture: "#/components/schemas/CaptureSyncRecord"
           attachment: "#/components/schemas/AttachmentSyncRecord"
+          triage_run: "#/components/schemas/TriageRunSyncRecord"
+          action: "#/components/schemas/ActionSyncRecord"
     CaptureSyncRecord:
       type: object
       required:
@@ -830,6 +981,138 @@ components:
           type: string
           format: date-time
           nullable: true
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    TriageRunSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - capture_id
+        - round
+        - trigger
+        - created_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [triage_run]
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        round:
+          type: integer
+        trigger:
+          type: string
+        model:
+          type: string
+          nullable: true
+        prompt_name:
+          type: string
+          nullable: true
+        prompt_version:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        latency_ms:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ActionSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - triage_run_id
+        - capture_id
+        - action_type
+        - params
+        - depends_on
+        - display
+        - rationale
+        - confidence
+        - approval_mode
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [action]
+        id:
+          type: string
+          format: uuid
+        triage_run_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        action_type:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+        depends_on:
+          type: array
+          items:
+            type: string
+            format: uuid
+        display:
+          $ref: "#/components/schemas/ActionDisplay"
+        rationale:
+          type: string
+        confidence:
+          type: number
+        approval_mode:
+          type: string
+        status:
+          type: string
+        external_ref:
+          type: object
+          additionalProperties: true
+          nullable: true
+        undo:
+          type: object
+          additionalProperties: true
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        executed_at:
+          type: string
+          format: date-time
+          nullable: true
+        undone_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
         seq:
           type: integer
           format: int64

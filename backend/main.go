@@ -26,6 +26,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
+	"github.com/jack-barr3tt/donna/backend/triage"
 	"github.com/jack-barr3tt/donna/backend/webui"
 )
 
@@ -111,7 +112,15 @@ func run() error {
 	}
 
 	workers := jobs.NewWorkers()
-	captures.AddWorkerWithChat(workers, svc, runtime.ChatProbe(), runtime.ChatModel)
+	pipeline := triage.New(triage.Options{
+		Pool:     pool,
+		Captures: svc,
+		Registry: integrationsReg,
+		Limits:   cfg.Triage,
+		Chat:     func() inference.Chat { return runtime.Chat() },
+		Model:    runtime.ChatModel,
+	})
+	triage.AddWorker(workers, pipeline, svc, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
 	attachments.AddWorker(workers, attSvc)
 	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
 	if err != nil {
@@ -138,6 +147,7 @@ func run() error {
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, svc)
 	syncsvc.RegisterAttachments(reg)
+	syncsvc.RegisterTriage(reg)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{
@@ -149,6 +159,7 @@ func run() error {
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
 	apiServer.SetIntegrations(integrationsReg)
+	apiServer.SetTriage(pipeline.Store())
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))

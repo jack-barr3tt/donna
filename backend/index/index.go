@@ -1,5 +1,5 @@
 // Package index is the shared document index integrations write into (spec §8.4.2).
-// Ticket 033 fills in chunking, search and storage.
+// Ticket 030 fills in chunking, search and storage.
 package index
 
 import "context"

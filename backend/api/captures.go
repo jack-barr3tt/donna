@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/triage"
 )
 
 // ListCaptures returns captures in [since, until), oldest first.
@@ -105,7 +107,11 @@ func (s *Server) GetCapture(c fiber.Ctx, id CaptureId) error {
 	if err != nil {
 		return err
 	}
-	return c.Status(http.StatusOK).JSON(listed)
+	detail, err := s.captureDetail(c, listed)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(detail)
 }
 
 // RetryCapture requeues a failed capture.
@@ -126,6 +132,155 @@ func (s *Server) RetryCapture(c fiber.Ctx, id CaptureId) error {
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(listed)
+}
+
+func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) {
+	detail := CaptureDetail{
+		Attachments:      cap.Attachments,
+		Body:             cap.Body,
+		CapturedAt:       cap.CapturedAt,
+		CapturedTz:       cap.CapturedTz,
+		CreatedAt:        cap.CreatedAt,
+		Id:               cap.Id,
+		Metadata:         cap.Metadata,
+		ParentCaptureId:  cap.ParentCaptureId,
+		ResolvedAt:       cap.ResolvedAt,
+		Rounds:           []TriageRound{},
+		Source:           cap.Source,
+		Status:           cap.Status,
+		StatusReason:     cap.StatusReason,
+		TranscriptSource: cap.TranscriptSource,
+		Trust:            cap.Trust,
+		UpdatedAt:        cap.UpdatedAt,
+	}
+	if s.triage == nil {
+		return detail, nil
+	}
+	id := uuid.UUID(cap.Id)
+	runs, err := s.triage.RunsByCapture(c.Context(), id)
+	if err != nil {
+		return CaptureDetail{}, err
+	}
+	actions, err := s.triage.ActionsByCapture(c.Context(), id)
+	if err != nil {
+		return CaptureDetail{}, err
+	}
+	byRun := make(map[uuid.UUID][]Action, len(runs))
+	for _, action := range actions {
+		byRun[action.TriageRunID] = append(byRun[action.TriageRunID], toAPIAction(action))
+	}
+	for _, run := range runs {
+		detail.Rounds = append(detail.Rounds, toAPIRound(run, byRun[run.ID]))
+	}
+	return detail, nil
+}
+
+func toAPIRound(run triage.Run, actions []Action) TriageRound {
+	if actions == nil {
+		actions = []Action{}
+	}
+	out := TriageRound{
+		Actions:   actions,
+		CaptureId: openapi_types.UUID(run.CaptureID),
+		CreatedAt: run.CreatedAt,
+		Id:        openapi_types.UUID(run.ID),
+		Round:     run.Round,
+		Trigger:   run.Trigger,
+	}
+	if run.LatencyMS != 0 {
+		ms := run.LatencyMS
+		out.LatencyMs = &ms
+	}
+	if run.Model != "" {
+		model := run.Model
+		out.Model = &model
+	}
+	if run.Outcome != "" {
+		outcome := run.Outcome
+		out.Outcome = &outcome
+	}
+	if run.PromptName != "" {
+		name := run.PromptName
+		out.PromptName = &name
+	}
+	if run.PromptVersion != "" {
+		version := run.PromptVersion
+		out.PromptVersion = &version
+	}
+	if len(run.Plan) > 0 {
+		var plan map[string]any
+		if err := json.Unmarshal(run.Plan, &plan); err == nil {
+			out.Plan = &plan
+		}
+	}
+	if len(run.ValidationErrors) > 0 {
+		var errs []string
+		if err := json.Unmarshal(run.ValidationErrors, &errs); err == nil {
+			out.ValidationErrors = &errs
+		}
+	}
+	return out
+}
+
+func toAPIAction(action triage.Action) Action {
+	deps := make([]openapi_types.UUID, 0, len(action.DependsOn))
+	for _, id := range action.DependsOn {
+		deps = append(deps, openapi_types.UUID(id))
+	}
+	params := map[string]any{}
+	if len(action.Params) > 0 {
+		_ = json.Unmarshal(action.Params, &params)
+	}
+	out := Action{
+		ApprovalMode: ActionApprovalMode(action.ApprovalMode),
+		CaptureId:    openapi_types.UUID(action.CaptureID),
+		Confidence:   float32(action.Confidence),
+		CreatedAt:    action.CreatedAt,
+		DependsOn:    deps,
+		Display:      toAPIDisplay(action.Display.Title, action.Display.Subtitle, action.Display.Link, action.Display.Icon),
+		Error:        action.Error,
+		ExecutedAt:   action.ExecutedAt,
+		Id:           openapi_types.UUID(action.ID),
+		Params:       params,
+		Rationale:    action.Rationale,
+		Status:       action.Status,
+		TriageRunId:  openapi_types.UUID(action.TriageRunID),
+		Type:         action.Type,
+		UndoneAt:     action.UndoneAt,
+		UpdatedAt:    action.UpdatedAt,
+	}
+	if ref := rawObject(action.ExternalRef); ref != nil {
+		out.ExternalRef = &ref
+	}
+	if undo := rawObject(action.Undo); undo != nil {
+		out.Undo = &undo
+	}
+	return out
+}
+
+func toAPIDisplay(title, subtitle, link, icon string) ActionDisplay {
+	out := ActionDisplay{Title: title}
+	if subtitle != "" {
+		out.Subtitle = &subtitle
+	}
+	if link != "" {
+		out.Link = &link
+	}
+	if icon != "" {
+		out.Icon = &icon
+	}
+	return out
+}
+
+func rawObject(raw []byte) map[string]any {
+	if len(raw) == 0 {
+		return nil
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	return out
 }
 
 func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (Capture, error) {
