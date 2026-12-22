@@ -10,6 +10,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/integrations"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
+	"github.com/jack-barr3tt/donna/backend/triage"
 )
 
 // Pinger is the database ping used by GET /health.
@@ -39,6 +40,7 @@ type Server struct {
 	embedding    Availability
 	runtime      *inference.Runtime
 	integrations *integrations.Registry
+	triage       *triage.Store
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -60,4 +62,9 @@ func (s *Server) SetInference(chat, embedding Availability) {
 // SetInferenceRuntime sets the live settings used by GET/PUT /inference.
 func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 	s.runtime = runtime
+}
+
+// SetTriage sets the store used by GET /captures/{id} to include rounds and actions.
+func (s *Server) SetTriage(store *triage.Store) {
+	s.triage = store
 }

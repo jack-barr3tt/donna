@@ -221,7 +221,7 @@ func start(t *testing.T, opt attachments.Options) (*attachments.Service, *captur
 	pool := testdb.Open(t)
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers, capSvc)
+	captures.AddWorker(workers)
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	capSvc.SetJobs(client)

@@ -16,8 +16,6 @@ import (
 	"github.com/jack-barr3tt/donna/backend/jobs"
 )
 
-const placeholderReason = "triage not implemented"
-
 var (
 	// ErrNotFound is returned when the capture does not exist.
 	ErrNotFound = errors.New("capture not found")
@@ -217,13 +215,18 @@ func (s *Service) Transition(ctx context.Context, id uuid.UUID, to Status, reaso
 		return fmt.Errorf("begin transition: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := s.transitionTx(ctx, tx, id, to, reason, kindNormal); err != nil {
+	if err := s.TransitionTx(ctx, tx, id, to, reason); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transition: %w", err)
 	}
 	return nil
+}
+
+// TransitionTx moves a capture to to on tx, enforcing the §5.2 state machine.
+func (s *Service) TransitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to Status, reason *string) error {
+	return s.transitionTx(ctx, tx, id, to, reason, kindNormal)
 }
 
 // Dismiss marks a non-final capture dismissed.

@@ -1,7 +1,7 @@
 # 016: Triage pipeline
 
 - **Phase:** 2, Triage v1
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 003, 011, 014, 015, 013
 - **Spec:** §8.1, §8.3, §8.4.1, §8.13, §5.1 (`triage_runs`, `actions`)
 
@@ -25,13 +25,15 @@ Web capture detail (017), action execution and web approvals (018), pure actions
 
 ## Acceptance criteria
 
-- [ ] Tests with the scripted chat fake and the toy integration: a valid plan creates proposed actions; an invalid plan triggers exactly one repair; two invalid plans fail the capture with validation errors stored.
-- [ ] `@a1` forward references and cycles are rejected; valid ones produce `depends_on`.
-- [ ] Inference down: the job snoozes and the capture stays `queued`.
-- [ ] The plan schema sent to the model contains only enabled action types.
+- [x] Tests with the scripted chat fake and the toy integration: a valid plan creates proposed actions; an invalid plan triggers exactly one repair; two invalid plans fail the capture with validation errors stored.
+- [x] `@a1` forward references and cycles are rejected; valid ones produce `depends_on`.
+- [x] Inference down: the job snoozes and the capture stays `queued`.
+- [x] The plan schema sent to the model contains only enabled action types.
 
 ## Notes
 
-- Replace the placeholder worker in `backend/captures/worker.go` (registered from `main.go`). It currently marks every queued capture `no_action` with reason "triage not implemented".
-- Take the `integrations.Registry` from `main.go`. Core already registers `none`. Tests use `backend/integrations/testint`, the toy duck-pond integration (`ducks.search`, `duck.add`).
-- Prompts: `prompts.Render("triage", prompts.TriageData{...})` and `prompts.Render("repair", prompts.RepairData{...})`. Fill `Schema`, `Lookups` and `Actions` from the registry. Store the returned version as `prompt_version`. Golden files: `go test ./triage/prompts/ -update`. The capture clock is added in 019.
+- The pipeline lives in `backend/triage/`. `main.go` builds it from the registry and registers `triage.AddWorker`, which calls `Runtime.Chat()` on each job. `captures.TriageArgs` is unchanged. Tests that only insert triage jobs register `captures.AddWorker`, a no-op worker so River accepts the kind.
+- Context providers run concurrently with a 15s timeout. A failing provider adds an untrusted error block. Token budgets are applied as about four characters per token. The capture clock is still added in 019. Ticket 019 changes prompt assembly so the model fetches integration data with pure actions.
+- `raw_output` stores JSON `{"content":"...","reasoning":"..."}`. `triage_runs` has `seq` and `deleted_at` so pull can sync run summaries. `GET /captures/{id}` returns rounds and actions. Pull types are `triage_run` and `action`. Ticket 017 shows that plan in the browser.
+- Clarifications are in the plan schema. A non-empty `clarifications` array currently fails validation; ticket 024 stores the round and removes that rejection.
+- Date-field rules wait for 019. Until then a date is left as the model wrote it.

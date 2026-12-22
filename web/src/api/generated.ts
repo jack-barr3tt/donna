@@ -126,6 +126,92 @@ export interface Capture {
   attachments?: AttachmentMeta[];
 }
 
+export interface ActionDisplay {
+  title: string;
+  subtitle?: string;
+  link?: string;
+  icon?: string;
+}
+
+export type ActionApprovalMode = typeof ActionApprovalMode[keyof typeof ActionApprovalMode];
+
+
+export const ActionApprovalMode = {
+  auto: 'auto',
+  manual: 'manual',
+  blocking: 'blocking',
+} as const;
+
+export type ActionParams = { [key: string]: unknown };
+
+/**
+ * @nullable
+ */
+export type ActionExternalRef = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type ActionUndo = { [key: string]: unknown } | null;
+
+export interface Action {
+  id: string;
+  triage_run_id: string;
+  capture_id: string;
+  type: string;
+  params: ActionParams;
+  depends_on: string[];
+  display: ActionDisplay;
+  rationale: string;
+  confidence: number;
+  approval_mode: ActionApprovalMode;
+  status: string;
+  /** @nullable */
+  external_ref?: ActionExternalRef;
+  /** @nullable */
+  undo?: ActionUndo;
+  /** @nullable */
+  error?: string | null;
+  /** @nullable */
+  executed_at?: string | null;
+  /** @nullable */
+  undone_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * @nullable
+ */
+export type TriageRoundPlan = { [key: string]: unknown } | null;
+
+export interface TriageRound {
+  id: string;
+  capture_id: string;
+  round: number;
+  trigger: string;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  prompt_name?: string | null;
+  /** @nullable */
+  prompt_version?: string | null;
+  /** @nullable */
+  outcome?: string | null;
+  /** @nullable */
+  latency_ms?: number | null;
+  /** @nullable */
+  plan?: TriageRoundPlan;
+  /** @nullable */
+  validation_errors?: string[] | null;
+  created_at: string;
+  actions: Action[];
+}
+
+export type CaptureDetail = Capture & {
+  rounds: TriageRound[];
+};
+
 export type CaptureCreatePayloadTranscriptSource = typeof CaptureCreatePayloadTranscriptSource[keyof typeof CaptureCreatePayloadTranscriptSource];
 
 
@@ -305,7 +391,85 @@ export interface AttachmentSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord;
+export type TriageRunSyncRecordType = typeof TriageRunSyncRecordType[keyof typeof TriageRunSyncRecordType];
+
+
+export const TriageRunSyncRecordType = {
+  triage_run: 'triage_run',
+} as const;
+
+export interface TriageRunSyncRecord {
+  type: TriageRunSyncRecordType;
+  id: string;
+  capture_id: string;
+  round: number;
+  trigger: string;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  prompt_name?: string | null;
+  /** @nullable */
+  prompt_version?: string | null;
+  /** @nullable */
+  outcome?: string | null;
+  /** @nullable */
+  latency_ms?: number | null;
+  created_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type ActionSyncRecordType = typeof ActionSyncRecordType[keyof typeof ActionSyncRecordType];
+
+
+export const ActionSyncRecordType = {
+  action: 'action',
+} as const;
+
+export type ActionSyncRecordParams = { [key: string]: unknown };
+
+/**
+ * @nullable
+ */
+export type ActionSyncRecordExternalRef = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type ActionSyncRecordUndo = { [key: string]: unknown } | null;
+
+export interface ActionSyncRecord {
+  type: ActionSyncRecordType;
+  id: string;
+  triage_run_id: string;
+  capture_id: string;
+  action_type: string;
+  params: ActionSyncRecordParams;
+  depends_on: string[];
+  display: ActionDisplay;
+  rationale: string;
+  confidence: number;
+  approval_mode: string;
+  status: string;
+  /** @nullable */
+  external_ref?: ActionSyncRecordExternalRef;
+  /** @nullable */
+  undo?: ActionSyncRecordUndo;
+  /** @nullable */
+  error?: string | null;
+  /** @nullable */
+  executed_at?: string | null;
+  /** @nullable */
+  undone_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | TriageRunSyncRecord | ActionSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -681,7 +845,7 @@ export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse
     }
 
 /**
- * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
  * @summary Get a capture
  */
 export const getCapture = (
@@ -690,7 +854,7 @@ export const getCapture = (
 ) => {
 
 
-      return customInstance<Capture>(
+      return customInstance<CaptureDetail>(
       {url: `/captures/${id}`, method: 'GET', signal
     },
       options);
@@ -730,7 +894,7 @@ export type GetCaptureQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
 
 
 /**
- * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -744,7 +908,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -758,7 +922,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -766,7 +930,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture and its attachment metadata. Later tickets add rounds, lookups, actions and clarifications.
+ * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(

@@ -31,7 +31,7 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers, svc)
+	captures.AddWorker(workers)
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	svc.SetJobs(client)
@@ -93,7 +93,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers, svc)
+	captures.AddWorker(workers)
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	svc.SetJobs(client)

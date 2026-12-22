@@ -22,6 +22,42 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ActionApprovalMode.
+const (
+	Auto     ActionApprovalMode = "auto"
+	Blocking ActionApprovalMode = "blocking"
+	Manual   ActionApprovalMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the ActionApprovalMode enum.
+func (e ActionApprovalMode) Valid() bool {
+	switch e {
+	case Auto:
+		return true
+	case Blocking:
+		return true
+	case Manual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ActionSyncRecordType.
+const (
+	ActionSyncRecordTypeAction ActionSyncRecordType = "action"
+)
+
+// Valid indicates whether the value is a known member of the ActionSyncRecordType enum.
+func (e ActionSyncRecordType) Valid() bool {
+	switch e {
+	case ActionSyncRecordTypeAction:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AttachmentMetaKind.
 const (
 	AttachmentMetaKindAudio AttachmentMetaKind = "audio"
@@ -241,6 +277,82 @@ func (e SyncStoredResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for TriageRunSyncRecordType.
+const (
+	TriageRun TriageRunSyncRecordType = "triage_run"
+)
+
+// Valid indicates whether the value is a known member of the TriageRunSyncRecordType enum.
+func (e TriageRunSyncRecordType) Valid() bool {
+	switch e {
+	case TriageRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Action defines model for Action.
+type Action struct {
+	ApprovalMode ActionApprovalMode   `json:"approval_mode"`
+	CaptureId    openapi_types.UUID   `json:"capture_id"`
+	Confidence   float32              `json:"confidence"`
+	CreatedAt    time.Time            `json:"created_at"`
+	DependsOn    []openapi_types.UUID `json:"depends_on"`
+	Display      ActionDisplay        `json:"display"`
+	Error        *string              `json:"error"`
+	ExecutedAt   *time.Time           `json:"executed_at"`
+	ExternalRef  *map[string]any      `json:"external_ref"`
+	Id           openapi_types.UUID   `json:"id"`
+	Params       map[string]any       `json:"params"`
+	Rationale    string               `json:"rationale"`
+	Status       string               `json:"status"`
+	TriageRunId  openapi_types.UUID   `json:"triage_run_id"`
+	Type         string               `json:"type"`
+	Undo         *map[string]any      `json:"undo"`
+	UndoneAt     *time.Time           `json:"undone_at"`
+	UpdatedAt    time.Time            `json:"updated_at"`
+}
+
+// ActionApprovalMode defines model for Action.ApprovalMode.
+type ActionApprovalMode string
+
+// ActionDisplay defines model for ActionDisplay.
+type ActionDisplay struct {
+	Icon     *string `json:"icon,omitempty"`
+	Link     *string `json:"link,omitempty"`
+	Subtitle *string `json:"subtitle,omitempty"`
+	Title    string  `json:"title"`
+}
+
+// ActionSyncRecord defines model for ActionSyncRecord.
+type ActionSyncRecord struct {
+	ActionType   string               `json:"action_type"`
+	ApprovalMode string               `json:"approval_mode"`
+	CaptureId    openapi_types.UUID   `json:"capture_id"`
+	Confidence   float32              `json:"confidence"`
+	CreatedAt    time.Time            `json:"created_at"`
+	DeletedAt    *time.Time           `json:"deleted_at"`
+	DependsOn    []openapi_types.UUID `json:"depends_on"`
+	Display      ActionDisplay        `json:"display"`
+	Error        *string              `json:"error"`
+	ExecutedAt   *time.Time           `json:"executed_at"`
+	ExternalRef  *map[string]any      `json:"external_ref"`
+	Id           openapi_types.UUID   `json:"id"`
+	Params       map[string]any       `json:"params"`
+	Rationale    string               `json:"rationale"`
+	Seq          int64                `json:"seq"`
+	Status       string               `json:"status"`
+	TriageRunId  openapi_types.UUID   `json:"triage_run_id"`
+	Type         ActionSyncRecordType `json:"type"`
+	Undo         *map[string]any      `json:"undo"`
+	UndoneAt     *time.Time           `json:"undone_at"`
+	UpdatedAt    time.Time            `json:"updated_at"`
+}
+
+// ActionSyncRecordType defines model for ActionSyncRecord.Type.
+type ActionSyncRecordType string
+
 // AttachmentMeta defines model for AttachmentMeta.
 type AttachmentMeta struct {
 	Bytes       *int64             `json:"bytes"`
@@ -314,6 +426,26 @@ type CaptureCreatePayload struct {
 
 // CaptureCreatePayloadTranscriptSource defines model for CaptureCreatePayload.TranscriptSource.
 type CaptureCreatePayloadTranscriptSource string
+
+// CaptureDetail defines model for CaptureDetail.
+type CaptureDetail struct {
+	Attachments      *[]AttachmentMeta   `json:"attachments,omitempty"`
+	Body             string              `json:"body"`
+	CapturedAt       time.Time           `json:"captured_at"`
+	CapturedTz       string              `json:"captured_tz"`
+	CreatedAt        time.Time           `json:"created_at"`
+	Id               openapi_types.UUID  `json:"id"`
+	Metadata         map[string]any      `json:"metadata"`
+	ParentCaptureId  *openapi_types.UUID `json:"parent_capture_id"`
+	ResolvedAt       *time.Time          `json:"resolved_at"`
+	Rounds           []TriageRound       `json:"rounds"`
+	Source           string              `json:"source"`
+	Status           string              `json:"status"`
+	StatusReason     *string             `json:"status_reason"`
+	TranscriptSource *string             `json:"transcript_source"`
+	Trust            string              `json:"trust"`
+	UpdatedAt        time.Time           `json:"updated_at"`
+}
 
 // CaptureDismissPayload defines model for CaptureDismissPayload.
 type CaptureDismissPayload struct {
@@ -511,6 +643,43 @@ type SyncStoredResultReason string
 
 // SyncStoredResultStatus defines model for SyncStoredResult.Status.
 type SyncStoredResultStatus string
+
+// TriageRound defines model for TriageRound.
+type TriageRound struct {
+	Actions          []Action           `json:"actions"`
+	CaptureId        openapi_types.UUID `json:"capture_id"`
+	CreatedAt        time.Time          `json:"created_at"`
+	Id               openapi_types.UUID `json:"id"`
+	LatencyMs        *int               `json:"latency_ms"`
+	Model            *string            `json:"model"`
+	Outcome          *string            `json:"outcome"`
+	Plan             *map[string]any    `json:"plan"`
+	PromptName       *string            `json:"prompt_name"`
+	PromptVersion    *string            `json:"prompt_version"`
+	Round            int                `json:"round"`
+	Trigger          string             `json:"trigger"`
+	ValidationErrors *[]string          `json:"validation_errors"`
+}
+
+// TriageRunSyncRecord defines model for TriageRunSyncRecord.
+type TriageRunSyncRecord struct {
+	CaptureId     openapi_types.UUID      `json:"capture_id"`
+	CreatedAt     time.Time               `json:"created_at"`
+	DeletedAt     *time.Time              `json:"deleted_at"`
+	Id            openapi_types.UUID      `json:"id"`
+	LatencyMs     *int                    `json:"latency_ms"`
+	Model         *string                 `json:"model"`
+	Outcome       *string                 `json:"outcome"`
+	PromptName    *string                 `json:"prompt_name"`
+	PromptVersion *string                 `json:"prompt_version"`
+	Round         int                     `json:"round"`
+	Seq           int64                   `json:"seq"`
+	Trigger       string                  `json:"trigger"`
+	Type          TriageRunSyncRecordType `json:"type"`
+}
+
+// TriageRunSyncRecordType defines model for TriageRunSyncRecord.Type.
+type TriageRunSyncRecordType string
 
 // UpdateInferenceRequest defines model for UpdateInferenceRequest.
 type UpdateInferenceRequest struct {
@@ -750,6 +919,74 @@ func (t *SyncRecord) MergeAttachmentSyncRecord(v AttachmentSyncRecord) error {
 	return err
 }
 
+// AsTriageRunSyncRecord returns the union data inside the SyncRecord as a TriageRunSyncRecord
+func (t SyncRecord) AsTriageRunSyncRecord() (TriageRunSyncRecord, error) {
+	var body TriageRunSyncRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTriageRunSyncRecord overwrites any union data inside the SyncRecord as the provided TriageRunSyncRecord
+func (t *SyncRecord) FromTriageRunSyncRecord(v TriageRunSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"triage_run"}`))
+	t.union = b
+	return err
+}
+
+// MergeTriageRunSyncRecord performs a merge with any union data inside the SyncRecord, using the provided TriageRunSyncRecord
+func (t *SyncRecord) MergeTriageRunSyncRecord(v TriageRunSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"triage_run"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsActionSyncRecord returns the union data inside the SyncRecord as a ActionSyncRecord
+func (t SyncRecord) AsActionSyncRecord() (ActionSyncRecord, error) {
+	var body ActionSyncRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromActionSyncRecord overwrites any union data inside the SyncRecord as the provided ActionSyncRecord
+func (t *SyncRecord) FromActionSyncRecord(v ActionSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"action"}`))
+	t.union = b
+	return err
+}
+
+// MergeActionSyncRecord performs a merge with any union data inside the SyncRecord, using the provided ActionSyncRecord
+func (t *SyncRecord) MergeActionSyncRecord(v ActionSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"action"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t SyncRecord) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -764,10 +1001,14 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return nil, err
 	}
 	switch discriminator {
+	case "action":
+		return t.AsActionSyncRecord()
 	case "attachment":
 		return t.AsAttachmentSyncRecord()
 	case "capture":
 		return t.AsCaptureSyncRecord()
+	case "triage_run":
+		return t.AsTriageRunSyncRecord()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -1287,62 +1528,70 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"gqfRZ51VrlJIn3C0StPuPNGH2+3t9t8DAA==",
+	"7Fzbb9w2s/9XCJ3zcgB517m0OPWbG/e0BtLGsBOcDwiMBVeaXTGWSIakvNkG+79/4EUXrqjLxl437tc3",
+	"W+JlOPObC2dG+zVKWMEZBapkdPY14ljgAhQI89+5UjjJCqDqMtX/ExqdRRyrLIojiguIziKSRnEk4HNJ",
+	"BKTRmRIlxJFMMiiwnrFiosAqOovK0oxUW65nSSUIXUe7XRy9wVyVAo61wU5PlpxRCeZIfzD1f6ykZreE",
+	"UQVU6T8x5zlJsCKMzj9JRvWzZpP/FrCKzqL/mjfMmtu3cv6LEEzYjVKQiSBcLxKdRdeQMJEiyhRamR13",
+	"cfSB4lJlTJA/4Qko+J1ISegaMYEIvcc5SdH51SW6g63hvJtvBJ3YKV8jLhgHoYjlFuZcsHucLwqWgn4A",
+	"tCyis48RLhWL4qjAtMR5FEfLnCV3muO3HRHEUWJFvCDpBInFmikrkgJNzI7uNS2LJQjzWgBWkC6w8lZL",
+	"sYITRQoILZkCB5rKhT0jUVDISaS4B1gIvDXrEMlzvB2TiGXnhRu8iyMwIjr7GtEyz/EyhwrInR3hCyTl",
+	"yPEmLKJAUJwvDI1fI5ymRFOE86uWeO3knsXY8hMkSi82UWrGcsix3TqrC2yHtmXdLCoVVqUMvlKC4DUs",
+	"REmn4so+CCxV0pQ9mE16EQoPElvJ0wORvWubxo/WVvqM8bTPza+F5SlGg+62VDx1jPcMQi0gTyu9g9wG",
+	"WOWrR8fokMSqaYc/OaF3wReyXCqiejDU92aPd3ZYP7k3W5pYkx4wk2bEohdgHTP6XZrIHB5qd/4xs8/U",
+	"zMJnb3NC1Y+vm90JVbC2yDqKQa6DCiPPYAjxtzHRzgCPW+q2TXlKg23RELSD9W3gd1C4awWXWwUyiKMe",
+	"trZwdbj9U0BVv8XNgKwzNWAKWntP3POO0NRDa5kSpkVZ4DVEcbQinv9oJvJSrB9oaWSGX/7w4yTLVvKc",
+	"4fSB+21IqrIp3AsFIB6MDdf2BDYMriFH+z1B7DEc5t8NptP9yHRAd7xEjZTo9nvDf9u6j6pBv6V1OZFA",
+	"oFmfXXoR1mCU5JvtQLi1ZOl2KCo9LJCsJ6k/w4t+Q3A6EfsFKJxihccihQ7DORZaLMMmYhQ1AiTL7x+q",
+	"Q6wUycG3YftqIQC71NG4WglMbbJo0Ww5YVYpVfgS/SiXV0eKw6SPQB9aLWlXZH3jddRp2xsz5Qpvtf14",
+	"HNWzSzYK+Ncr37EVaQC9QcBVRj2Fe5KE/NIgSPrRMSDnC1CY5OZkef5uFZ19HBGinRbt4n1ICJ3WnY6G",
+	"9ybcv65ywT4Q9s7plu4e47Z1ECILImUvYifJusvfAdZdw+cSSnjYjnFEmZqQkBkmZTBK/O792WPEjv9J",
+	"PnF6XPlMved+kOu43hPhPmIO4tgOdzTIfV9zstes9Orz1DzTo3keQ0nwMPuevnOI0fvkce93e6eZei23",
+	"52qbf6n+iY2+z9joG8OiX6qkuS/TOpc+vKkdFlr3N8C5yroLa94tsTRH9OvV7A5tMqDoikm1FiARpnID",
+	"QiKMOKHrGDGVgdgQCaikAnCSGWurE/G44LnZ/i4kMiiWkKb6n949VQaoHoY+XL9tby7YEvzd8T0m+cTd",
+	"CV2BqGo1/bsnGVaPu3Hj8YZH7uOosum1pNpnaHMzJPbLauTvLIVcBgxhhpVnJUbLQZ74pk7bO5TZdTLt",
+	"N6AUoese6heaKYtS5GHbpEfcwXYhQXUl/l6UYGWOrcRdRwYiEknFBKRoJViBKgpm6H0G1QAK9yCQAFUK",
+	"CumskeSSsRwwrbfXyf4wdTUDhg/RDJtyEtpSncc+T0NJ/6HuiSRezbieH0BBc3CPWfUqQR516dgTdIhl",
+	"YYgpWNtqzU2tnnuWl2r9TkPHaZU4fWFYY4vMWyuUzDwxbF7hXAY9ohsT3sn2X43ZfzMqrmlu1gwd/hrW",
+	"RCoQF8aj9YcTnMqFYndAx/dvjQ3tqK+J73hAjXNi4h5SgOf0BwMIxheTq7R1KOvL6R1H7t0M3WSYA3IF",
+	"PcQo0stoJWAUpucl/LTVLp40qRt0T5y4l3OYOGsvb2CSGFUcvN80ZxECKWLcMgRdZVgCeoFwkgBXErmA",
+	"ZmavHHH9fxNENc9SSy/CNK2fCUvNbNQRWnnH1X2pjZlGxP2ouwZZ5gF4T4dRcyGtYsGS3lG2obrjoPbH",
+	"rrdvof22/t/8h3tL6aIma0hy+gg3xn67Y/jxRHX50E2LRu3T0rYvagIEaEZAOh6yVhx2K/fx8qrM82vX",
+	"xdnlZ4blomACeswYfFETkwfC5JOmX2FaOajRfJ5b2tETN0T3n1lmvRaS8cOofMdHKdRLDtPSx38LqEMJ",
+	"amA1wji7eB9pTQ4wJVr5C0Kxsh6ywJy7oNF1lgz2EbVWi9tFxtGymjexStwMG0RvStMGMpI5LqmPOCeG",
+	"7R/GU1v+7A50H96KUwuJB0wKkz6lr6s94dZJ27NIASAewVwOGb3phm7AwLXLAj2dhQcUe8340CXq0PaH",
+	"41Vpc6yAJttFIQeSpi2zXMf9o/lVVqqEFdNysTzH9MEdZVywgqtFFSqPb2rH34OoLiyjU0QFjC5jlCBr",
+	"/WfwSlSjemEuBXL47txDRtgmd9sbLJENRXv54ArFA/AvBxtsnwC8T1iS+U4U4C/F7vSSzhDK98smLVd6",
+	"e0gV5BAw99UzPpiiR51C6o3dTNoAc6LTBN0L0P/ruztl9AQKrrYxEsBznIA0KUKXUGnnjWboXUGU/sQn",
+	"B3wPyExDiqE7AG4mJaUQQJUZHFSWaRmtKSmlB52qk0J6+NEOTnZ9XymmLsqM4iSlIGp7oz2+q48BFiDO",
+	"S5ttN6GAodA8bviSKcXtZ2KErkw3tfs0IrpglGLNdk1ipd/R6ezF7NTmPYBiTqKz6NXsdPbKXH5VZrae",
+	"t0o/868k3emH61C68EYJwIUncV2qmqFrk/6T6PXpa0RW5n2zqE5fFfYztth8SrcFhaoWv1hjw7YtmrQJ",
+	"B5tY098SRr+CahWXYu/Lxp7QuBky97583N3ufUT48vR04Os9lihQJ9Kc1/+Kr7Z2S0Kx2IY/V9zLsmZg",
+	"+IRs6+sujl6fvuiLAmsi596HhmbS6/FJ9beRBmdlUWgaNTo2VDNc53mxV6/j5YigBd5YwrXaWhAb4eM1",
+	"2ESwxAWgywu0ISpDqnpw89v5ycsffnSZYYlenp4GhqdkZWytcluIGkg/deFwVT4eHGL3oWoGODUKZn1o",
+	"9K8Td6k6uXzgV7E9G7yxgDt5b11X/wb7C97awSDVz66kegTsxrYWPS/468OnmvL1/BOH9bfO5XT9Ddrm",
+	"83AXVnQf4D8btFkbZkwQzgXgdOse7WE5wzKzGnh6/C9+L91nvk7YT2Uu9ISfjn+6G6f9lf0PmgEjEVVZ",
+	"zQ2WzkMYKl+8Oj6VWsMQfEkAUlkbuwJ/WTgL7tnWDzxkWXdxNHchqex1qJXfrAaiTcYkoFbxXztPQtFH",
+	"SWgCMSqpIvn/xIjlKUiFVkRIFVsethxu1d7goi+MllrG2n7bKEzp4FOSFBDjQLuG9i2R6k1Fe8fOGrP2",
+	"uQSxbayaIS8K2sfBnqbwauaUh692mIvvQmVaz0vdSrp/we6gqGKhFqDxpFajDehpyjZPblIsm7/NoHiQ",
+	"1wCpQasX5EyGwgiiOxaqgWjFBLKvZYxuMiZUUipb16H/S110AELXk9dANSDd7eLyQkeVeCmBKh1scsC6",
+	"EN0Y6MuLOnLQz+ALkWZAVS7qINzriYqmetbDxBHsu5rusB6HhgqtveisPZ9hmrWxL09fPCUF7mr+zDys",
+	"pxBW1rofpD5uy/4P36quW8h1M2JElAxZ9BjZ9AiyzeVGd1xmbobeMnZXcvswybEgK8c4ibAWdKr97XKL",
+	"cqxAIEWSO1AyeOtqFOOwGLv5IZgHG+MphWz7FUDPjStpDPWTX7d+BTWIhbkAJezPJjjD6YvgWr9+HkIY",
+	"UmxXpU//ZjFsdTwi7S8DYZJ3DIKRIMLupQ8F2wwq2+Lfv34z4Vzf+dUf+uJ9B9S4T2sj8lw7N7tMV3/9",
+	"Dp0jObdwG9Ak7/Y60IdmDmjvXs/ZDVRc0ZeBRnJW6lndSzvoBTYZqAyspLlgCUipgVbyuH5V99YSieoW",
+	"2tiY/fZsk2LWD72eWOsL6mlB8+/afo9oPNwOoQsiCI0oe2ZDvj5L1cbqHVlL7IfTV09A1Ps9Etqty+2E",
+	"bnT28baNh+owWbVyHM29VuLxgKArREOElSRNkUkzy9gMtqlptMrx2oeDJhYBTTkjNtXetHbWzZxmv0JC",
+	"fg8WI93Ozg5QLlstxUfDSrejN2STXRmh5i6S9eiH6/Wv0LdyMH1qy0gyJDxZ99C+6by0bCfUthOau855",
+	"U3FB7aKTTpB0ajbtkgxWVSrLVGHeZJiutVw5z039RcNFtzFV8WR7PfSJLU1OgZU6jBEgFRYqmI/1AfD4",
+	"bqanIPfEt6hJCLSkpr0IfJ4ezZ4qeCjPmM2L+lOBoE3TGQNpjRW6vJC2odwYOP1LN+uyrol2HdYMndO2",
+	"xdUP0ZZAbu4/rqSY64yEjZBcbiuc1tr/tOEpUOO2Cv26o3ljmWFsdIsbH67fPlqqphFfUdFihFf3sY+n",
+	"KEXT1dueF/s+hkjk2sitA9LXWOv8ZqjVNm8tXeuwhLr/Zltc5H2ia5H7FKm+bp//hKTfdZhPjyjK9qJa",
+	"jHJLkzkv83w8oNhy0NbB9LHarLGEz2htkhdGdShyiWZCk7w0KqhYsZSKUZuWT83Jlls9cYau2UaijSBK",
+	"AdUPTfu2y0dYTTSBBFMmYe120Frv8teEnqxy/fM57ZlmjiYugzxFkumbtGnbRgmmei15RzjCKGcbEOYA",
+	"ZqcM2+tYwopCE5TqOnMXSVUv8rfmtVNYYdO5eBp3O18KQklRFuZl92dmwlvkpCDK26Je5UVglWNe6Tt9",
+	"2gF8nyNu4oVVhaPnm8XWR621wUhaQ60UkglPs2TWf1U/1+cEiRg3aX6jIDP0i7aFjCNRUvNYm0G2oW2U",
+	"69hOmEy2+U5iYdy2VdO6D79VhrSxnO2ktlNt26reJWVgoS8V4y67x7jsw77MjhSs7be8P3GU1ulyD2Do",
+	"CsQJ446Pf1lgpqPtJVZJhhRjKMdiDY+DZ5lVppJxF3C0rqZ+l9HH293t7t8DAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

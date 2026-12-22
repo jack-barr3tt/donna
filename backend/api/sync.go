@@ -71,6 +71,14 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 			if err := item.FromAttachmentSyncRecord(toAPIAttachmentSync(rec)); err != nil {
 				return err
 			}
+		case syncsvc.TriageRunRecord:
+			if err := item.FromTriageRunSyncRecord(toAPITriageRunSync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.ActionRecord:
+			if err := item.FromActionSyncRecord(toAPIActionSync(rec)); err != nil {
+				return err
+			}
 		default:
 			return fiber.NewError(http.StatusInternalServerError, "internal server error")
 		}
@@ -148,4 +156,78 @@ func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) AttachmentSyncRecord {
 		UploadedAt:  rec.UploadedAt,
 		Width:       rec.Width,
 	}
+}
+
+func toAPITriageRunSync(rec syncsvc.TriageRunRecord) TriageRunSyncRecord {
+	return TriageRunSyncRecord{
+		CaptureId:     openapi_types.UUID(rec.CaptureID),
+		CreatedAt:     rec.CreatedAt,
+		DeletedAt:     rec.DeletedAt,
+		Id:            openapi_types.UUID(rec.ID),
+		LatencyMs:     rec.LatencyMS,
+		Model:         rec.Model,
+		Outcome:       rec.Outcome,
+		PromptName:    rec.PromptName,
+		PromptVersion: rec.PromptVersion,
+		Round:         rec.Round,
+		Seq:           rec.Seq,
+		Trigger:       rec.Trigger,
+		Type:          "triage_run",
+	}
+}
+
+func toAPIActionSync(rec syncsvc.ActionRecord) ActionSyncRecord {
+	deps := make([]openapi_types.UUID, 0, len(rec.DependsOn))
+	for _, id := range rec.DependsOn {
+		deps = append(deps, openapi_types.UUID(id))
+	}
+	params := rec.Params
+	if params == nil {
+		params = map[string]any{}
+	}
+	display := ActionDisplay{}
+	if rec.Display != nil {
+		if title, ok := rec.Display["title"].(string); ok {
+			display.Title = title
+		}
+		if subtitle, ok := rec.Display["subtitle"].(string); ok && subtitle != "" {
+			display.Subtitle = &subtitle
+		}
+		if link, ok := rec.Display["link"].(string); ok && link != "" {
+			display.Link = &link
+		}
+		if icon, ok := rec.Display["icon"].(string); ok && icon != "" {
+			display.Icon = &icon
+		}
+	}
+	out := ActionSyncRecord{
+		ActionType:   rec.ActionType,
+		ApprovalMode: rec.ApprovalMode,
+		CaptureId:    openapi_types.UUID(rec.CaptureID),
+		Confidence:   float32(rec.Confidence),
+		CreatedAt:    rec.CreatedAt,
+		DeletedAt:    rec.DeletedAt,
+		DependsOn:    deps,
+		Display:      display,
+		Error:        rec.Error,
+		ExecutedAt:   rec.ExecutedAt,
+		Id:           openapi_types.UUID(rec.ID),
+		Params:       params,
+		Rationale:    rec.Rationale,
+		Seq:          rec.Seq,
+		Status:       rec.Status,
+		TriageRunId:  openapi_types.UUID(rec.TriageRunID),
+		Type:         "action",
+		UndoneAt:     rec.UndoneAt,
+		UpdatedAt:    rec.UpdatedAt,
+	}
+	if rec.ExternalRef != nil {
+		ref := rec.ExternalRef
+		out.ExternalRef = &ref
+	}
+	if rec.Undo != nil {
+		undo := rec.Undo
+		out.Undo = &undo
+	}
+	return out
 }

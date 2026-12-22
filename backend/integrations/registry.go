@@ -434,6 +434,20 @@ func (r *Registry) DefaultApproval(name string) (ApprovalMode, bool) {
 	return item.typ.DefaultApproval, true
 }
 
+// ContextProviders returns enabled integrations that add triage context.
+func (r *Registry) ContextProviders() []ContextProvider {
+	var out []ContextProvider
+	for _, item := range r.items {
+		if !item.enabled {
+			continue
+		}
+		if cp, ok := item.integration.(ContextProvider); ok {
+			out = append(out, cp)
+		}
+	}
+	return out
+}
+
 // Integrations returns enabled integrations, excluding core.
 func (r *Registry) Integrations() []Integration {
 	var out []Integration
