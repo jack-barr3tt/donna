@@ -29,7 +29,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 012 | [Go test improvements](012-go-test-improvements.md) | 011 | done |
 | 013 | [Web inference settings and OpenAI BYOK](013-web-inference-settings.md) | 008, 011, 012 | done |
 | 014 | [Integration registry and credentials](014-integration-registry.md) | 002, 012 | done |
-| 015 | [Prompt templates](015-prompt-templates.md) | 001, 012 | todo |
+| 015 | [Prompt templates](015-prompt-templates.md) | 001, 012 | done |
 | 016 | [Triage pipeline](016-triage-pipeline.md) | 003, 011, 013, 014, 015 | todo |
 | 017 | [JavaScript pure actions](017-javascript-pure-actions.md) | 014, 016 | todo |
 | 018 | [Action execution and undo](018-action-execution-and-undo.md) | 016 | todo |

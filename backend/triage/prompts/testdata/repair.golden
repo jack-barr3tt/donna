@@ -1,0 +1,7 @@
+The previous plan failed validation. Return a corrected JSON plan that matches the schema. Fix every error listed below. Do not repeat the invalid plan unchanged.
+
+## Validation errors
+actions[0].type is not enabled
+
+## Previous plan
+{"summary":"example"}

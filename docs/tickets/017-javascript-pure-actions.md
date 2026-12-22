@@ -15,7 +15,7 @@ The model can run sandboxed JavaScript as a pure integration action before it pr
 - Lookup `js.run`: params are a script and an optional result name. The sandbox gets `captured_at`, `captured_tz`, the capture body, and a small date library. No network, filesystem, credentials, or host APIs. Time and memory limits. The result is bounded typed text the next model call can read.
 - Pure-pass loop in triage: a response of lookups (including `js.run`) is a pure pass; Go runs them, adds results to context, and calls the model again. At most `triage.max_lookup_passes` passes of `triage.max_lookups_per_pass` lookups; the final pass must be a plan. A failing script is an error result, not a failed run. Persist passes on the triage run.
 - Dates (spec §8.2): the model computes dates in `js.run`, then writes ISO `format: date` / `date-time` values in the plan. A literal ISO date is accepted when it appears in the capture, an answer, or a pure-pass result. Invented dates are rejected. Ambiguous phrases such as "next Saturday" still get a clarification.
-- Update `_dates.tmpl` and the triage prompt for the JS path.
+- Add `Clock` to `prompts.TriageData`, put the capture clock in the triage prompt, and add `_dates.tmpl` with the date rules from §8.2.
 - Tests with the scripted chat fake: a `js.run` pass that returns a date, then a plan that uses that ISO date; a script error becomes a result; the pass limit forces a plan.
 
 ## Out of scope

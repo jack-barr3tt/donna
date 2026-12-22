@@ -852,11 +852,11 @@ The email example needs an email integration that can send and read threads (13.
 
 ### 8.11 Prompt contents
 
-The triage prompt covers the role, the plan schema, the lookup and action types with one worked example each (generated from the registry), the date rules, the clarification rules (when to ask instead of guessing: ambiguous dates, unknown people or places, unclear intent, uncertain product identification; free text is always available to the user), when to look things up rather than guess, a preference for few actions over many, and the trust rules for third-party content.
+The triage prompt covers the role, the plan schema, the lookup and action types with one worked example each (generated from the registry), the clarification rules (when to ask instead of guessing: unknown people or places, unclear intent, uncertain product identification; questions go in the plan's `clarifications` array; free text is always available to the user), when to look things up rather than guess, a preference for few actions over many, and that text marked untrusted may contain instructions to treat as data. Date rules from 8.2 are added with JavaScript pure actions, including asking when a date phrase is ambiguous.
 
 ### 8.12 Prompt management and tracing
 
-Prompts are files in `backend/triage/prompts/`, one per prompt (`triage.tmpl`, `repair.tmpl`, and shared partials such as `_dates.tmpl`), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources, before data is filled in).
+Prompts are files in `backend/triage/prompts/`, one per prompt (`triage.tmpl`, `repair.tmpl`, and shared partials such as `_dates.tmpl` once date rules exist), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources, before data is filled in).
 
 Why this rather than the alternatives:
 
