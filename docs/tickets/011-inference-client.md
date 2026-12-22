@@ -11,7 +11,7 @@
 
 ## Scope
 
-- Chat client on `openai-go` with the configured base URL, model and API key: `Plan(ctx, messages, jsonSchema) (raw string, reasoning string, usage, error)` using `response_format: json_schema`, supporting image content parts (used by 037), timeouts from config, and capturing reasoning text when the server returns it (llama.cpp `reasoning_content`, or the equivalent OpenAI field when present).
+- Chat client on `openai-go` with the configured base URL, model and API key: `Plan(ctx, messages, jsonSchema) (raw string, reasoning string, usage, error)` using `response_format: json_schema`, supporting image content parts (used by 032), timeouts from config, and capturing reasoning text when the server returns it (llama.cpp `reasoning_content`, or the equivalent OpenAI field when present).
 - Chat and embeddings each use their configured `base_url` and the API key stored for that URL in Settings.
 - Embedding client: `Embed(ctx, texts, kind)` where kind is `query` or `document`. Applies the configured model's prefixes from one table (EmbeddingGemma's `task: search result | query: ` and `title: none | text: `). Models named `text-embedding-*` request `dimensions` from config. Returns `[]float32` of `inference.embedding.dimensions`.
 - Availability: `Probe(ctx)` for chat and for embeddings (`GET {base_url}/models`), cached briefly; `ErrUnavailable` for connection failures and rejected keys so callers can snooze instead of failing.
@@ -22,7 +22,7 @@
 
 ## Out of scope
 
-Prompt construction (015, 016). Server deployment (045). Settings UI and listing OpenAI models (013).
+Prompt construction (015, 016). Server deployment (040). Settings UI and listing OpenAI models (013).
 
 ## Acceptance criteria
 
@@ -36,6 +36,6 @@ Prompt construction (015, 016). Server deployment (045). Settings UI and listing
 - Clients live in `backend/inference/`. Ticket 013 rebuilds these clients from Settings. Each URL's API key is stored from Settings.
 - Point `base_url` at the server you want. If that server needs a key, set it in Settings. The client stays on `openai-go` v4. The SDK refuses to attach a key to remote HTTP, so the HTTP client adds `Authorization` after the SDK builds the request.
 - Embedding prefixes live in `prefixes` in `embed.go` and are chosen by model name. A model missing from that table is sent unprefixed. `text-embedding-*` models request `dimensions`.
-- `jobs.SnoozeIfUnavailable` maps `ErrUnavailable` to River `JobSnooze` with backoff from 30s doubling up to 15 minutes, using the job's `snoozes` metadata. Ticket 016 and 030 should call it from workers.
+- `jobs.SnoozeIfUnavailable` maps `ErrUnavailable` to River `JobSnooze` with backoff from 30s doubling up to 15 minutes, using the job's `snoozes` metadata. Ticket 016 and 027 should call it from workers.
 - `GET /health` now includes `inference` and `embedding` (`ok` or `unavailable`). Database failure is still 503; inference being down returns 200 with `status: degraded`.
 - Optional live check: `DONNA_TEST_LLM_URL` (and optionally `DONNA_TEST_LLM_MODEL`) against a local OpenAI-compatible server.
