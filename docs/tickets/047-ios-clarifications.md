@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 046, 024
+- **Depends on:** 046, 022
 - **Spec:** §8.10, §12.2 (Clarifications)
 
 ## Goal
@@ -12,7 +12,7 @@ Answer Donna's questions offline in a thread per capture, with free text always 
 ## Scope
 
 - Local tables for clarifications and answers.
-- Clarification thread screen: earlier rounds with their answers (collapsed), then the open round. Each question shows controls for its kind (single and multi choice, date, datetime, confirm) plus a text field; option links open in Safari. "Anything else?" field, and "Continue" which skips unanswered questions after confirmation. The planned actions are shown beneath as "Donna plans to…".
+- Clarification thread screen: earlier rounds with their answers (collapsed), then the open round. Each question shows controls for its kind (single and multi choice, date, datetime, confirm) plus a text field; option links open in Safari. "Anything else?" field, and "Continue" which skips unanswered questions after confirmation.
 - Answers enqueue `clarification.answer` ops; the round shows as submitted locally at once.
 - Inbox "needs answer" group links here.
 

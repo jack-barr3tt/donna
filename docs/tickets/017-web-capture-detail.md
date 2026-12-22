@@ -28,6 +28,7 @@ Approving and rejecting actions (018). Blocking-mode styling and approval-rule s
 
 ## Notes
 
+- This ticket records what was built at the time. The current design is in spec §3.2 and §8; ticket 018 moves this page to rounds, plans and tool calls. Ticket numbers above 017 mentioned here refer to an earlier plan.
 - Capture detail stays at `/inbox/$captureId` and loads `GET /captures/{id}`, including `rounds` and each round's `actions`. Each round shows `plan.summary`, `plan.interpretation` and `outcome`. Actions render from `display` only.
 - Shared action rendering is `web/src/components/ActionCard.tsx`. Ticket 018 reuses it on Approvals. Ticket 019 adds pure passes to `web/src/pages/capture/TriageRoundView.tsx`.
 - `display.icon` is an SF Symbol name. The web card shows a generic mark from that name. `display.link` is used only when it is an `http` or `https` URL.

@@ -31,6 +31,7 @@ MCP adapter and MCP servers (020 onwards). Plan schema assembly and validation (
 
 ## Notes
 
+- This ticket records what was built at the time. The current design is in spec §3.2 and §8; ticket 018 replaces the registry with the tool catalogue and keeps the credential store. Ticket numbers above 017 mentioned here refer to an earlier plan.
 - `config.Integrations` is `map[string]map[string]any`. Each integration decodes its section with `integrations.Decode`. `integrations.Enabled` treats a missing section or missing `enabled` as disabled. Core still sets defaults for the example sections in `config.example.yaml`; each later integration ticket validates its own keys at registration.
 - `main.go` builds the registry, registers core types (`none` for now), and will register each real integration. Ticket 016 should take the registry from `main.go`. Later tickets that need tokens should keep the `integrations.Credentials` value created at startup (`Get`/`Put`/`Delete`).
 - Core types are registered with `RegisterCore` and omitted from `GET /integrations`. Disabled integrations are recorded with `RegisterDisabled` so the endpoint can list them.
