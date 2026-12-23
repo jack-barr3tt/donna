@@ -12,7 +12,7 @@ Donna has four components and its clients:
 | **Donna Memory** | What Donna knows about the user. The agent reaches it over MCP; the user reaches it through Core's API |
 | **Clients** | The web app first, then the iOS app. They talk only to Core |
 
-The web app is built first. The iOS app is built after the web client is complete, email and evals are done, and the home GPU server is deployed; it adds instant offline capture on the phone. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
+The web app is built first. The iOS app is built after the web client is complete, evals and tracing are done, and the home GPU server is deployed; it adds instant offline capture on the phone. Inference defaults to self-hosted models; the user can instead point chat and embeddings at OpenAI with their own API key and choose the models independently.
 
 Status: draft, 2026-12-22. Implementation is tracked in [`docs/tickets/`](tickets/README.md); agent conventions are in [`AGENTS.md`](../AGENTS.md).
 
@@ -24,7 +24,7 @@ Goals:
 - The agent works asynchronously. Nothing at capture time asks the user to decide anything.
 - Questions are queued, answerable at any time, and resume the agent when answered. They can take several rounds. On iOS they are also answerable offline.
 - Donna acts through the user's existing tools rather than replacing them. It does not require a tasks service, a calendar or a notes store.
-- Donna can schedule its own follow-ups ("check in two days whether this email got a reply").
+- Donna can schedule its own follow-ups ("check in two days whether that task is done").
 - A new external tool server is added from Settings, without changing Core, Agent or the clients.
 - Everything Donna does is logged and explained, and runs only when the user or a rule the user set has approved it.
 - Inference runs on hardware the user owns by default. The user can instead point chat and embeddings at any OpenAI-compatible URL, including OpenAI with their own API key, and pick the models separately.
@@ -91,7 +91,7 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Shipped servers that need settings of their own are configured under `tools` (`tools.notes`, `tools.web`, and later `tools.email`). `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Shipped servers that need settings of their own are configured under `tools` (`tools.notes`, `tools.web`). `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes external MCP servers and their tool classification, tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key, a bearer token or an OAuth secret entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults. Adding or changing an external MCP server takes effect without a restart.
 
@@ -174,7 +174,7 @@ Nothing personal goes into the repository:
 flowchart LR
   WEB[Web app] <-->|HTTP API| CORE
   IOS[iOS app] <-->|push ops, pull changes| CORE
-  SRC[Capture sources: email] -->|create capture| CORE
+  ROBOT[Robot API] -->|create capture| CORE
   subgraph VPS["Donna binary"]
     CORE[Core: state, API, approvals, plan execution]
     AGENT[Agent: model loop]
@@ -187,7 +187,7 @@ flowchart LR
     CORE -->|memory screen and sync| MEM
     CAT -->|memory MCP| MEM
   end
-  CAT --> OWN[Donna's servers: js, followups, notes, web, email]
+  CAT --> OWN[Donna's servers: js, followups, notes, web]
   CAT --> EXT[External servers: Vikunja, Google Calendar]
   CORE --> PG[(Postgres + pgvector)]
   MEM --> PG
@@ -232,7 +232,7 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 
 The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. `main.go` gives the Agent only a `Reader`, so the agent has no path to a side effect that bypasses Core.
 
-Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. Capture sources such as email create captures through the same Core service as the API.
+Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. The robot API creates captures through the same Core service as the app API.
 
 ## 4. Repository layout
 
@@ -246,7 +246,7 @@ donna/
 
     # Core
     api/                    # generated gen.go, handlers, auth and API path lookup
-    auth/                   # device API keys and bearer middleware
+    auth/                   # account login, JWTs, refresh tokens and bearer middleware
     captures/               # capture creation and status transitions
     attachments/            # upload, download, RustFS objects and retention
     clarifications/         # questions and answers
@@ -254,7 +254,7 @@ donna/
     followups/              # scheduled follow-ups (8.9)
     sync/                   # push/pull implementation, op and pull registries
     notifications/          # APNs
-    dashboard/              # e-ink renderer (phase 6)
+    dashboard/              # e-ink renderer (phase 7)
 
     # Agent
     agent/                  # loop, turn format, validation, thread rendering
@@ -263,14 +263,13 @@ donna/
     # Tools
     tools/                  # catalogue, MCP client, Reader and Executor, credentials
     servers/                # MCP servers Donna ships
-      js/  followups/  notes/  web/  email/
+      js/  followups/  notes/  web/
 
     # Memory
     memory/                 # store, search, and its MCP server
 
     # Shared
     agentcontract/              # Agent/Core contract: thread load and round store
-    sources/                # capture sources, e.g. email intake
     inference/              # LLM and embedding clients, availability probe
     search/                 # hybrid full-text + vector search library
     media/                  # image resizing for vision input
@@ -316,12 +315,12 @@ Capture text, runs, plans, tool calls and clarifications are retained indefinite
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | Generated on the device, or by the server for server-side sources |
-| `source` | text | `text`, `voice`, `photo`, `share`, `followup`, or a capture source's name (e.g. `email`) |
+| `source` | text | `text`, `voice`, `photo`, `share`, `followup`, or `api` for a robot capture |
 | `body` | text | Typed text or transcript; may be empty for a photo without a note |
 | `transcript_source` | text null | `device` (kept as a column so a server-side transcriber can be added) |
 | `captured_at` | timestamptz | When the user captured it, not when it arrived |
 | `captured_tz` | text | IANA zone of the device at capture |
-| `metadata` | jsonb | Share URL, email headers, device, location if granted, image EXIF summary (8.8) |
+| `metadata` | jsonb | Share URL, robot-supplied fields, device, location if granted, image EXIF summary (8.8) |
 | `trust` | text | `trusted` or `untrusted` (11); a follow-up inherits its parent's effective trust |
 | `parent_capture_id` | uuid null | For follow-ups, the capture that scheduled them |
 | `status` | text | See 5.2 |
@@ -424,7 +423,13 @@ A server Donna ships that needs its own tables keeps them in a Postgres schema n
 
 `applied_ops`: idempotency for sync pushes. Columns: `op_id` (pk), `type`, `applied_at`, `result` (jsonb).
 
-`devices`: one row per device: name, API key hash, APNs token, last seen, `revoked_at` (set by `donna apikey revoke`; a revoked key is rejected).
+`account`: the single user. Columns: `id`, `password_hash` (Argon2id), `created_at`.
+
+`sessions`: one login. Columns: `id`, `refresh_token_hash`, `expires_at`, `revoked_at`, `created_at`, `last_seen_at`.
+
+`robots`: one automation client. Columns: `id`, `name`, `credential_hash`, `created_at`, `revoked_at`.
+
+`devices`: one row per device: name, APNs token, last seen.
 
 `inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next agent or embedding job without a restart.
 
@@ -528,13 +533,18 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored hashed. The auth middleware reads each operation's `security` from that spec: the default is the bearer key, and an operation with `security: []` is public. `GET /health` is public. River UI at `/river` is outside the spec and requires the bearer key. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Keys are created with `donna apikey create --name <device>` and revoked with `donna apikey revoke`. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, setup and login are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+
+The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token. Refresh rotates the refresh token. Logout revokes it. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT.
 
 | Path | Purpose |
 | --- | --- |
 | `POST /sync/push`, `GET /sync/pull` | Section 6 |
 | `PUT /attachments/{id}`, `GET /attachments/{id}` | Section 6.2 |
-| `POST /captures` | Simple capture for scripts, Shortcuts and n8n (wraps `capture.create`) |
+| `POST /auth/setup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Create the account, log in, refresh, log out |
+| `POST /captures` | Simple capture from the apps (wraps `capture.create`) |
+| `GET/POST /robots`, `DELETE /robots/{id}` | List, create and revoke robot users |
+| `POST /robot/v1/token`, `POST /robot/v1/captures`, `GET /robot/v1/captures/{id}` | Robot credential exchange, create a capture, read its status |
 | `GET /captures` | Captures in a `captured_at` window (`since`, `until`), oldest first, with attachment metadata |
 | `GET /captures/{id}` | Capture with attachment metadata and its rounds: pure steps, plan with calls and results, questions and answers |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
@@ -545,9 +555,8 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `GET /tools/oauth/start`, `GET /tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server |
 | `PUT /tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
-| Capture source routes | A capture source may have its own route, e.g. `POST /captures/email` |
 | `POST /devices` | Register an APNs token |
-| `GET /dashboard/{device}.png` | E-ink image (phase 6) |
+| `GET /dashboard/{device}.png` | E-ink image (phase 7) |
 | `GET /health` | Process status, database reachability, and chat and embedding endpoint status. Later tickets add vault mirror status |
 
 ## 8. Donna Agent, Tools and Memory
@@ -710,7 +719,7 @@ The user approves or rejects each call, with an optional reason for a rejection,
 
 **Approval cards** show the agent's one-line `summary` with the tool name and its real `arguments` beneath it, always visible. The summary is model output and can be wrong; the arguments are what will be sent. Any tool renders this way, so clients have no per-tool code.
 
-**Undo.** The activity log has an Undo button on every `done` call. It starts a new round with trigger `undo`, telling the agent which call to reverse, with its arguments and result. The agent looks up the current state and plans the reversal, which always needs approval. If it cannot be reversed, such as a sent email, the agent says so in `done`. Undo is available once the capture is resolved.
+**Undo.** The activity log has an Undo button on every `done` call. It starts a new round with trigger `undo`, telling the agent which call to reverse, with its arguments and result. The agent looks up the current state and plans the reversal, which always needs approval. If it cannot be reversed, the agent says so in `done`. Undo is available once the capture is resolved.
 
 ### 8.7 Memory
 
@@ -754,7 +763,7 @@ The agent schedules a follow-up with `followup_schedule`:
 | Argument | Notes |
 | --- | --- |
 | `at` or `after` | An ISO datetime, or an ISO 8601 duration (`P2D`, `PT4H`) converted in the capture's zone: date parts keep the clock time, time parts add elapsed time |
-| `instruction` | What to check and decide, e.g. "Check whether Sam has replied to the email about the boiler; if not, decide whether to follow up." |
+| `instruction` | What to check and decide, e.g. "Check whether the boiler task is done; if not, decide whether to follow up." |
 
 The call inserts a `followups` row and a River job for `run_at` in one transaction. When it fires, Core creates a capture with source `followup`, the instruction as its body, `parent_capture_id` set and the parent's effective trust. Its thread includes the parent's thread, so the agent has the IDs returned by earlier calls and can check their current state with pure tools.
 
@@ -871,7 +880,7 @@ Self-hosted inference runs on a GPU server at home, reached over the tailnet. Op
 
 ## 10. Evals
 
-Evals land after email and before iOS. Until then, agent behaviour is checked by using the app, and stored runs are the raw material for later cases.
+Evals land after the web client and before iOS. Until then, agent behaviour is checked by using the app, and stored runs are the raw material for later cases.
 
 One case per YAML file: public synthetic cases in `evals/cases/`, and cases from real captures in `DONNA_EVALS_PRIVATE_DIR` outside the repository. A case replaces tool servers with fakes that return canned results; memories are loaded into a throwaway Memory store.
 
@@ -904,31 +913,31 @@ rounds:
 
 `go run ./cmd/eval -k 4` runs every case four times against the configured model and reports pass^4 per case, invalid turn rate, question rate, pure calls and rounds per capture, missing `done` rate and latency. Nothing external is called. Results are written as JSON and can optionally be logged to MLflow (8.12).
 
-Start with about 30 cases drawn from real brain dumps, kept in the private directory (2.4), plus synthetic public cases exercising the same behaviours, covering: unambiguous events, tasks with and without dates, ambiguous dates, unknown people, captures needing no action, multi-intent dumps, edits to existing tasks ("dentist moved to Thursday"), a misread corrected by free text, retrieval of a memory by paraphrase, work that needs two sequential plans, a failed call, a rejected call, an undo, appending to an existing note, a product photo, a follow-up firing, and email-like text with embedded instructions (to check the trust rules hold).
+Start with about 30 cases drawn from real brain dumps, kept in the private directory (2.4), plus synthetic public cases exercising the same behaviours, covering: unambiguous events, tasks with and without dates, ambiguous dates, unknown people, captures needing no action, multi-intent dumps, edits to existing tasks ("dentist moved to Thursday"), a misread corrected by free text, retrieval of a memory by paraphrase, work that needs two sequential plans, a failed call, a rejected call, an undo, appending to an existing note, a product photo, a follow-up firing, and untrusted text with embedded instructions (to check the trust rules hold).
 
 ## 11. Security
 
-- The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Services the user hosts should likewise stay off the public internet unless they are meant to be public.
+- The API is public behind TLS. The account logs in with a password; requests use short-lived JWTs. Self-hosted inference and embeddings are reachable only over Tailscale. Services the user hosts should likewise stay off the public internet unless they are meant to be public.
 - Credentials are encrypted at rest or come from the environment; each external server gets only the permissions Donna needs. Chat and embedding API keys, MCP bearer tokens and OAuth secrets are never returned by the API.
 - When the chat URL is OpenAI, capture content, images, memories and tool results leave the user's hardware and are sent to OpenAI for that run.
 - When the embedding URL is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
 - **The agent cannot act on its own.** It holds only a `Reader` (3.2). Every impure call is a stored row that Core executes after the user or a rule approves it.
-- **Prompt injection.** Email bodies, shared web pages, search results, fetched pages and any other third-party text are untrusted, and are passed to the model in a clearly delimited block. A capture is **tainted** when it is itself untrusted or any of its rounds read an untrusted result; its parent's taint carries into a follow-up. Every call in a tainted capture's plans needs the user's approval, whatever the rules say.
+- **Prompt injection.** Robot captures, shared web pages, search results, fetched pages and any other third-party text are untrusted, and are passed to the model in a clearly delimited block. A capture is **tainted** when it is itself untrusted or any of its rounds read an untrusted result; its parent's taint carries into a follow-up. Every call in a tainted capture's plans needs the user's approval, whatever the rules say.
 - **Pure tools can still leak.** A read that sends data to a third party can carry private information in its arguments. `web_fetch` is limited to known URLs (8.5.6), and a tool that sends free text to an untrusted party should be marked impure.
 - `web_fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
 
 ## 12. Clients
 
-The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. After the web client, email, evals and tracing land, then the home GPU server is deployed, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
+The web app is built first and finished before any iOS work starts. Until the web client is complete, chat and embeddings use OpenAI BYOK. After the web client, evals and tracing land, then the home GPU server is deployed, then iOS work starts. The browser is a complete client for capture, inbox, approvals, clarifications, memory, follow-ups and settings. Voice capture, App Intents, widgets, badge pushes and offline use stay on iOS.
 
 ### 12.1 Web app
 
 The first client: capture and review from a browser. It is online-first: every read and write goes to the HTTP API. There is no local replica and no outbox. Offline capture is an iOS feature, added later.
 
-Auth is a device API key created with `donna apikey create --name web`, stored in the browser. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
+The first visit creates the account. Later visits log in. The browser keeps the refresh token and holds the access JWT in memory. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
 
-Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, device API key, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, robots, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
 
@@ -936,7 +945,7 @@ Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
-The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. Settings store the server URL and device API key in the browser.
+The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. Settings store the server URL in the browser.
 
 ### 12.2 iOS app
 
@@ -974,16 +983,13 @@ Widgets: count of open clarifications and approvals; tap opens the relevant scre
 
 ## 13. Later phases
 
-### 13.1 E-ink dashboard (phase 6)
+### 13.1 E-ink dashboard (phase 7)
 
 The server renders a 1-bit or greyscale PNG sized for the panel. Panels are listed in `config.yaml` in order. A tool panel names a server, a pure tool, its arguments, a title and which result fields to show, for example today's events or tasks due today. A core panel shows what needs attention. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
 
-### 13.2 Email
+### 13.2 Robot API
 
-Email has two separate parts:
-
-- **Intake** is a capture source in `backend/sources/email/`. Mail to a dedicated forwarding address arrives through the mail provider's webhook or an IMAP poller and becomes an untrusted capture with source `email`. Gmail label intake (Gmail API with history ID polling) follows, so only mail the user labels is handled.
-- **Tools** are an email MCP server Donna ships: `message_send` (impure, default `manual`) and `thread_read` (pure, untrusted), which enables the follow-up example in 8.9.
+Captures can be created via the API. A robot user has a long-lived credential and a capture-only API under `/robot/v1`, with its own OpenAPI schema. The robot API calls the same capture service as the apps. Robot captures are untrusted. Donna does not take in or send email; a robot can post whatever text an automation collected.
 
 ### 13.3 Watch app (stretch)
 
@@ -994,13 +1000,14 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Agent loop and first tools | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications; Settings wizard for external MCP servers; JavaScript server | A real capture is looked up, planned, approved in the web app, executed and finished with `done` |
-| 3. Memory and approval rules | Memory service, MCP server and screen; embeddings and hybrid search; `auto` rules, activity log and undo | Donna recalls a memory by paraphrase; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan |
-| 4. Notes, web, images and follow-ups | Notes server with its own index; web server; vision input; follow-ups | The gift-idea photo ends up appended to the right note after at most one question; a follow-up fires and checks current state |
-| Email, evals and tracing | After the web client is complete and before iOS: known MCP templates; email forwarding, Gmail labels, sending and reply tracking; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Forwarded mail produces approvable plans that never run unprompted; eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
-| Self-hosted inference | After the web client, email and evals are complete, and before iOS: home GPU serving for chat and embeddings | Smoke script succeeds over the tailnet |
-| iOS app | After the web client, email, evals and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, activity, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
-| 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
+| 2. Agent loop | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications | A real capture is looked up, planned, approved in the web app, executed and finished with `done` |
+| 3. Account, tools and intake | Account login; Settings wizard for external MCP servers; robot API | The user logs in, adds a tool server from Settings, and a robot can create an untrusted capture |
+| 4. Memory | Memory service, MCP server and screen; embeddings and hybrid search | Donna recalls a memory by paraphrase |
+| 5. JavaScript, notes, web, images, approval rules and follow-ups | JavaScript server; notes server with its own index; web server; vision input; `auto` rules, activity log and undo; follow-ups | The gift-idea photo ends up appended to the right note after at most one question; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan; a follow-up fires and checks current state |
+| Templates, evals and tracing | After the web client is complete and before iOS: known MCP templates; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
+| Self-hosted inference | After the web client, evals and tracing are complete, and before iOS: home GPU serving for chat and embeddings | Smoke script succeeds over the tailnet |
+| iOS app | After the web client, evals, tracing and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, activity, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
+| 7. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |
 
 ## 15. Open questions
 

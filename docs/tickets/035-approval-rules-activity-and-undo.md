@@ -1,8 +1,8 @@
-# 029: Approval rules, activity and undo
+# 035: Approval rules, activity and undo
 
-- **Phase:** 3, Memory and approval rules
+- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
 - **Status:** todo
-- **Depends on:** 022, 027
+- **Depends on:** 022, 028, 029, 034
 - **Spec:** §8.6, §5.1 (`tool_rules`), §7, §11, §12.1
 
 ## Goal

@@ -1,8 +1,8 @@
-# 030: Notes server
+# 032: Notes server
 
-- **Phase:** 4, Notes, web, images and follow-ups
+- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
 - **Status:** todo
-- **Depends on:** 028
+- **Depends on:** 030
 - **Spec:** §8.5.5, §2.3 (`tools.notes`)
 
 ## Goal

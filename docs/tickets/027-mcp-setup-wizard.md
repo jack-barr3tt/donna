@@ -1,8 +1,8 @@
-# 025: MCP setup wizard
+# 027: MCP setup wizard
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 3, Account, tools and intake
 - **Status:** todo
-- **Depends on:** 024
+- **Depends on:** 024, 026
 - **Spec:** §8.4, §12.1, §11
 
 ## Goal
@@ -18,7 +18,7 @@ The user adds, edits and removes an external MCP server from web Settings, witho
 
 ## Out of scope
 
-Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates for known servers (034).
+Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates for known servers (037).
 
 ## Acceptance criteria
 

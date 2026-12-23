@@ -1,6 +1,6 @@
 # 022: Clarifications
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 2, Agent loop
 - **Status:** done
 - **Depends on:** 021
 - **Spec:** §8.1, §8.10, §5.1 (`clarifications`, `clarification_answers`), §12.1
@@ -32,5 +32,5 @@ iOS UI (048).
 
 ## Notes
 
-- Manual check on 23 Dec 2026: with chat model `gpt-6.1-terra` and no tool servers, live captures of "going to visit priya and tom next sat and sun" finished as `done` without asking. A clarifying weekend-visit capture was then answered in the browser with free text; round 2 used that answer and finished as `done` because no calendar tools were available. Ticket 034 checks that the same example leads to a plan once Calendar is connected.
+- Manual check on 23 Dec 2026: with chat model `gpt-6.1-terra` and no tool servers, live captures of "going to visit priya and tom next sat and sun" finished as `done` without asking. A clarifying weekend-visit capture was then answered in the browser with free text; round 2 used that answer and finished as `done` because no calendar tools were available. Ticket 037 checks that the same example leads to a plan once Calendar is connected.
 - `GET /clarifications` is the web thread list. Open questions are listed from `GET /captures` filtered by `clarifying`.

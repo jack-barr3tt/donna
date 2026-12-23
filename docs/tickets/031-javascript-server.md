@@ -1,6 +1,6 @@
-# 026: JavaScript server
+# 031: JavaScript server
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
 - **Status:** todo
 - **Depends on:** 022
 - **Spec:** §8.5.1, §8.11 (Dates), §11

@@ -1,6 +1,6 @@
 # 021: Plan approval and execution
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 2, Agent loop
 - **Status:** done
 - **Depends on:** 020
 - **Spec:** §8.3, §8.6, §5.2, §6.1, §12.1
@@ -22,7 +22,7 @@ The user decides each call in a plan. Approved calls run together, and the agent
 
 ## Out of scope
 
-`auto` rules, activity log and undo (029).
+`auto` rules, activity log and undo (035).
 
 ## Acceptance criteria
 

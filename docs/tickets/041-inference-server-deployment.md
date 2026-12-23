@@ -2,12 +2,12 @@
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 037, 039
+- **Depends on:** 039
 - **Spec:** §3.1, §9.1, §9.2, §9.5
 
 ## Goal
 
-Reproducible configs for serving the chat model and the embedding model on the home GPU server over the tailnet, so that moving to other hardware is only a config change in Donna. Starts after the web client, email and evals are complete. Until this ticket, chat and embeddings use OpenAI BYOK (011, 013).
+Reproducible configs for serving the chat model and the embedding model on the home GPU server over the tailnet, so that moving to other hardware is only a config change in Donna. Starts after the web client, evals and tracing are complete. Until this ticket, chat and embeddings use OpenAI BYOK (011, 013).
 
 ## Scope
 
