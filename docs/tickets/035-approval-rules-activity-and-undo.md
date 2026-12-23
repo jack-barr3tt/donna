@@ -30,3 +30,5 @@ iOS screens (049).
 - [ ] Every impure tool can be set to `auto`; setting a rule on a pure or unknown tool returns 400.
 
 ## Notes
+
+- Plan execution currently sends `donna/approved` as true for every call, because every call is user-approved. Pass false when a rule approved the call, so a memory written by `memory_create` or `memory_update` stays unconfirmed.

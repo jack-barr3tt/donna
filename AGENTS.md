@@ -70,7 +70,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 - Pages live in `web/src/pages/`. Each page has a directory with `index.tsx` for the page and any page-only components beside it. A component used by more than one page lives in `web/src/components/`. One React component per file.
 - Orval generates query hooks from `backend/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the access JWT and uses the page origin.
 - The web app is online-first and talks only to the HTTP API. Render every tool call the same way, from its summary, tool, arguments, status and result. The iOS app follows the same rule.
-- oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.
+- oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Local `make dev` keeps a development account whose password is `donna-local-dev`; log in with that password for logged-in checks. That account is local only and is not used in production. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.
 
 ## iOS conventions
 
@@ -87,7 +87,7 @@ Run before finishing any change:
 - Backend: `cd backend && go generate ./... && go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./... && go test ./...`
 - Scripts: `npm ci --prefix scripts && npm test --prefix scripts` when `scripts/` changed
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
-- Web: `cd web && npm ci && npm run lint && npm run build` when web code changed. Verify user-visible web changes with the Cursor browser tool.
+- Web: `cd web && npm ci && npm run lint && npm run build` when web code changed. Verify user-visible web changes with the Cursor browser tool, logging in with the local development account when the screen needs it.
 - iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed. iOS tests run locally; Woodpecker has no macOS agent.
 - Evals: `cd backend && go run ./cmd/eval` when the eval runner exists and prompts, the turn schema, validation or a tool server changed (needs a reachable model; say so if you couldn't run it)
 

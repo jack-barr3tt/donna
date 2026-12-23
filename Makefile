@@ -35,7 +35,7 @@ migrate:
 
 server:
 	@test -f $(ROOT)/backend/.env || { echo "backend/.env is missing. Copy backend/.env.example to backend/.env."; exit 1; }
-	cd $(ROOT)/backend && go run github.com/air-verse/air@$(AIR_VERSION) -c .air.toml
+	cd $(ROOT)/backend && DONNA_DEV_ACCOUNT=1 go run github.com/air-verse/air@$(AIR_VERSION) -c .air.toml
 
 web:
 	@command -v npm >/dev/null 2>&1 || { echo "npm is required. Install Node.js."; exit 1; }

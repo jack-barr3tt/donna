@@ -40,13 +40,13 @@ curl -sS http://127.0.0.1:8080/health
 
 ## Web app
 
-Open `http://127.0.0.1:5173`. On first visit the app asks you to create the account. Later visits show the login screen. The browser talks to Vite, which proxies API calls to the local backend. After login, set chat and embedding URLs, keys, models and vision on Settings.
+Open `http://127.0.0.1:5173`. `make server` sets `DONNA_DEV_ACCOUNT`, so the local account password is `donna-local-dev`. Log in with that password. The browser talks to Vite, which proxies API calls to the local backend. After login, set chat and embedding URLs, keys, models and vision on Settings.
 
 After `npm run build` in `web/`, the Go process serves `web/dist` (or `DONNA_WEB_DIST` if set). Open `http://127.0.0.1:8080` in that case.
 
 ## Account login
 
-The first visit creates the one account. Later visits log in. The browser keeps the refresh token and holds the access JWT in memory.
+Local `make server` creates the account if needed and sets its password to `donna-local-dev`. Production leaves `DONNA_DEV_ACCOUNT` unset: the first visit creates the account, and later visits log in. The browser keeps the refresh token and holds the access JWT in memory.
 
 `GET /auth/status` reports whether setup is still required. `POST /auth/setup` and `POST /auth/login` take `{"password":"..."}` and return `access_token`, `refresh_token` and `expires_in`. Send the access token as `Authorization: Bearer <access_token>` on every route except `/health` and the `/auth` routes. `POST /auth/refresh` with `{"refresh_token":"..."}` returns a new pair and invalidates the previous refresh token. `POST /auth/logout` with the current refresh token revokes it.
 

@@ -25,6 +25,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/memory"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	"github.com/jack-barr3tt/donna/backend/robotapi"
 	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
@@ -109,6 +110,27 @@ func run() error {
 		PublicURL:       cfg.Server.PublicURL,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})
+
+	memSvc := memory.New(pool, memory.Options{
+		TopK:              cfg.Memory.RetrievalTopK,
+		PinnedTokenBudget: cfg.Memory.PinnedTokenBudget,
+	})
+	allow := map[string]tools.Allow{}
+
+	for name, item := range memory.Allow() {
+		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
+	}
+
+	if err := catalogue.RegisterOwn(tools.OwnServer{
+		Name:  memory.ServerName,
+		Trust: string(tools.TrustTrusted),
+		Note:  memory.ServerNote,
+		Tools: allow,
+		MCP:   memSvc.MCP(),
+	}); err != nil {
+		return err
+	}
+
 	if err := catalogue.Start(ctx); err != nil {
 		return err
 	}
@@ -131,6 +153,7 @@ func run() error {
 	planSvc := plans.New(pool, svc, cfg.Agent.MaxRounds)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
+	planSvc.SetMemory(memSvc)
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
@@ -182,12 +205,17 @@ func run() error {
 		return err
 	}
 
+	if err := accounts.ApplyDevAccount(ctx, cfg.Server.PublicURL, os.Getenv("DONNA_DEV_ACCOUNT")); err != nil {
+		return err
+	}
+
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, svc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
 	syncsvc.RegisterClarifications(reg, clarifySvc)
+	syncsvc.RegisterMemory(reg, memSvc)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{
@@ -203,6 +231,7 @@ func run() error {
 	apiServer.SetPlans(planSvc)
 	apiServer.SetClarifications(clarifySvc)
 	apiServer.SetTools(catalogue)
+	apiServer.SetMemory(memSvc)
 	api.RegisterHandlers(app, apiServer)
 	robotapi.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))

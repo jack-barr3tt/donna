@@ -32,7 +32,17 @@ type Thread struct {
 	Parent     *Thread
 	Rounds     []Round
 	Notes      []Question
+	Pinned     []PinnedMemory
 	Skip       bool
+}
+
+// PinnedMemory is one pinned memory Core added to the thread.
+type PinnedMemory struct {
+	ID        uuid.UUID
+	Subject   string
+	Content   string
+	Tags      []string
+	Confirmed bool
 }
 
 // Round is one earlier agent round on the thread.

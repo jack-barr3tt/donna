@@ -27,3 +27,5 @@ Notes (032).
 - [ ] "Book a doctor's appointment" finds a memory about "GP" with a real model (recorded in Notes).
 
 ## Notes
+
+- Ticket 029 left search behind `memory.Searcher`. Replace the full-text implementation; keep `GET /memories` and `memory_search` on the same path.

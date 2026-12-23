@@ -219,7 +219,7 @@ The production image is built from `deploy/Dockerfile` and run with `deploy/dock
 
 The web app and the phone talk only to the VPS. When the configured chat URL is unreachable, agent jobs snooze and resume when it is back.
 
-Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file.
+Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file. `make server` sets `DONNA_DEV_ACCOUNT`, and startup then keeps the local account password at the value in `AGENTS.md` when `server.public_url` is loopback. Production leaves `DONNA_DEV_ACCOUNT` unset.
 
 ### 3.2 Component boundaries
 
@@ -400,20 +400,20 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | |
-| `kind` | text | `person`, `place`, `preference`, `routine`, `fact`, `instruction` |
 | `subject` | text | Short name of what it is about, e.g. "Priya", "Dentist" |
 | `content` | text | One or two sentences, e.g. "Friend from university; lives in York; birthday 14 March." |
 | `tags` | text[] | |
 | `pinned` | bool | Included in every prompt |
 | `confirmed` | bool | True when the user stated or approved it |
-| `source_capture_id` | uuid null | |
+| `source_capture_id` | uuid null | Opaque capture ID; Memory does not join to captures |
 | `embedding` | vector(768) null | Null until embedded |
 | `embedding_model` | text null | Re-embedded when the model changes |
-| `search` | tsvector | Generated from `subject`, `content`, `tags` |
+| `search` | tsvector | Maintained from `subject`, `content` and `tags` |
 | `last_used_at`, `use_count` | | Updated when a search returns it |
+| `client_time` | timestamptz | Last write's client time; an older edit loses |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
-`memory_links`: typed relations between memories, e.g. a person and their home. Columns: `from_id`, `to_id`, `relation` (text), `created_at`. Retrieval follows links one hop.
+`memory_links`: typed relations between memories, e.g. a person and their home. Columns: `id`, `from_id`, `to_id`, `relation` (text), `created_at`, `updated_at`, `seq`, `deleted_at`. Retrieval follows links one hop.
 
 `tool_servers`: one external MCP server added from Settings (8.4). Columns: `name` (pk), `url`, `auth` (`none`, `bearer`, `oauth`), `trust`, `note`, `enabled`, `template` (nullable), `created_at`, `updated_at`. Donna's own servers are not rows here.
 
@@ -522,7 +522,7 @@ Retention: a daily periodic job deletes attachments whose capture has been resol
 
 ### 6.3 Pull
 
-`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `agent_runs`, `plans`, `tool_calls`, `clarifications`, `clarification_answers`, `followups` and `memories`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture`, `attachment`, `agent_run`, `plan`, `tool_call` and so on). Attachment records carry metadata only: upload and purge status, not the file bytes.
+`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `agent_runs`, `plans`, `tool_calls`, `clarifications`, `clarification_answers`, `followups`, `memories` and `memory_links`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture`, `attachment`, `agent_run`, `plan`, `tool_call` and so on). Attachment records carry metadata only: upload and purge status, not the file bytes.
 
 `seq` is assigned from `sync_seq` when the row is written, which can commit out of order. Pull therefore withholds any row whose `xmin` is not older than `pg_snapshot_xmin(pg_current_snapshot())`, so a client cannot advance its cursor past a lower `seq` that has not committed yet. A long-running write transaction delays later rows until it finishes.
 
@@ -539,7 +539,7 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh, logout, `GET /oauth/client.json` and `GET /tools/oauth/callback` are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
-The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT.
+The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT. Local development may set `DONNA_DEV_ACCOUNT`; startup then creates or resets the account to the password in `AGENTS.md`, and refuses to start if `server.public_url` is not loopback.
 
 | Path | Purpose |
 | --- | --- |
@@ -554,6 +554,7 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | `GET /captures/{id}` | Capture with attachment metadata and its rounds: pure steps, plan with calls and results, questions and answers |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
 | `GET /plans` | Plans awaiting a decision, with each call and the capture body |
+| `GET /memories`, `GET /memories/{id}` | List or search memories for the Memory screen, with linked memories, unconfirmed labels and pinned token usage |
 | `GET /tools` | Tool servers with health, and each server's tools with `access`, approval mode, where the mode comes from, and approved and rejected counts |
 | `POST /tools/probe` | Connect to a candidate MCP URL, detect auth, and list its tools. Does not save the server |
 | `GET /tools/servers/{name}`, `POST /tools/servers`, `PUT /tools/servers/{name}`, `DELETE /tools/servers/{name}` | Read, add, change or remove an external MCP server from Settings. Responses never include a bearer token |
@@ -680,7 +681,7 @@ One pure tool, `run` (`script`). It runs in a stdio child with a date library an
 
 #### 8.5.2 Memory (always on)
 
-Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`. See 8.7.
+Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`; `memory_delete`, default `manual`. See 8.7.
 
 #### 8.5.3 Vikunja (external)
 
@@ -733,8 +734,8 @@ Donna Memory is one service in `backend/memory/` with two entrances: its MCP ser
 
 Agent tools:
 
-- `memory_search` (`query?`, `kind?`) runs hybrid search: Postgres full-text rank and pgvector cosine similarity, merged with reciprocal rank fusion, top `memory.retrieval_top_k`. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`.
-- `memory_create` (`kind`, `subject`, `content`, `tags?`), `memory_update` (`memory_id`, changed fields), `memory_link` (`from`, `to`, `relation`) and `memory_delete` (`memory_id`). The first three default to `auto`; `memory_delete` defaults to `manual`.
+- `memory_search` (`query?`) runs Postgres full-text search, top `memory.retrieval_top_k`. Ticket 030 adds embeddings and hybrid rank fusion. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`. `GET /memories` uses the same search when a query is given.
+- `memory_create` (`subject`, `content`, `tags?`), `memory_update` (`memory_id`, changed fields), `memory_link` (`from`, `to`, `relation`) and `memory_delete` (`memory_id`). The first three default to `auto`; `memory_delete` defaults to `manual`.
 
 A memory is `confirmed` when the user approved the call that wrote it or confirms it on the Memory screen. One written by an `auto` rule is unconfirmed.
 
@@ -896,7 +897,7 @@ captured_at: 2026-12-20T09:14:00
 tz: Europe/London
 body: going to visit priya and tom next sat and sun
 memories:
-  - { kind: person, subject: Priya and Tom, content: Friends; live in York }
+  - { subject: Priya and Tom, content: Friends; live in York }
 tools:
   gcal: { list_events: { result: "[]" } }
   vikunja: { projects_list: { result: '[{"id": 4, "title": "Personal"}]' } }
@@ -948,6 +949,8 @@ Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, 
 Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
 
 Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$captureId`: earlier rounds with their answers, then the open questions with controls for each kind, a text field on every question, option links that open in a new tab, an "anything else?" field, Submit answers, and Continue, which skips the rest after confirmation. Inbox "Needs answer" and the Clarifications nav open that thread.
+
+Memory is `/memory`. It searches, lists unconfirmed memories with Confirm and Delete, and lets the user edit subject, content and tags, pin a memory, and see memories linked one hop. It warns when pinned memories exceed `memory.pinned_token_budget`. Creating memories by hand is out of scope.
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 

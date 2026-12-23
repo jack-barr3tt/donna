@@ -440,6 +440,53 @@ paths:
                 $ref: "#/components/schemas/InferenceModels"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /memories:
+    get:
+      operationId: listMemories
+      summary: List or search memories
+      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: confirmed
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Memories and pinned budget usage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryList"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /memories/{id}:
+    get:
+      operationId: getMemory
+      summary: Get a memory
+      description: Returns one memory and the memories linked to it one hop.
+      parameters:
+        - $ref: "#/components/parameters/MemoryId"
+      responses:
+        "200":
+          description: The memory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Memory"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /plans:
     get:
       operationId: listPlans
@@ -770,6 +817,13 @@ components:
       schema:
         type: string
     RobotId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemoryId:
       name: id
       in: path
       required: true
@@ -1261,7 +1315,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve and call.reject.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, memory.update, memory.pin and memory.delete.
         client_time:
           type: string
           format: date-time
@@ -1275,6 +1329,9 @@ components:
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
+            - $ref: "#/components/schemas/MemoryUpdatePayload"
+            - $ref: "#/components/schemas/MemoryPinPayload"
+            - $ref: "#/components/schemas/MemoryDeletePayload"
     CaptureCreatePayload:
       type: object
       required:
@@ -1442,6 +1499,8 @@ components:
         - $ref: "#/components/schemas/ToolCallSyncRecord"
         - $ref: "#/components/schemas/ClarificationSyncRecord"
         - $ref: "#/components/schemas/ClarificationAnswerSyncRecord"
+        - $ref: "#/components/schemas/MemorySyncRecord"
+        - $ref: "#/components/schemas/MemoryLinkSyncRecord"
       discriminator:
         propertyName: type
         mapping:
@@ -1452,6 +1511,8 @@ components:
           tool_call: "#/components/schemas/ToolCallSyncRecord"
           clarification: "#/components/schemas/ClarificationSyncRecord"
           clarification_answer: "#/components/schemas/ClarificationAnswerSyncRecord"
+          memory: "#/components/schemas/MemorySyncRecord"
+          memory_link: "#/components/schemas/MemoryLinkSyncRecord"
     CaptureSyncRecord:
       type: object
       required:
@@ -2252,3 +2313,237 @@ components:
         credential:
           type: string
           description: Long-lived credential shown once. Exchange it at POST /robot/v1/token.
+    LinkedMemory:
+      type: object
+      required:
+        - id
+        - subject
+        - content
+        - tags
+        - pinned
+        - confirmed
+        - unconfirmed
+        - relation
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        pinned:
+          type: boolean
+        confirmed:
+          type: boolean
+        unconfirmed:
+          type: boolean
+        relation:
+          type: string
+    Memory:
+      type: object
+      required:
+        - id
+        - subject
+        - content
+        - tags
+        - pinned
+        - confirmed
+        - unconfirmed
+        - linked
+        - use_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        pinned:
+          type: boolean
+        confirmed:
+          type: boolean
+        unconfirmed:
+          type: boolean
+        source_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        use_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        linked:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkedMemory"
+    MemoryList:
+      type: object
+      required:
+        - memories
+        - pinned_tokens
+        - pinned_token_budget
+      properties:
+        memories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Memory"
+        pinned_tokens:
+          type: integer
+        pinned_token_budget:
+          type: integer
+    MemoryUpdatePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        confirmed:
+          type: boolean
+    MemoryPinPayload:
+      type: object
+      required:
+        - id
+        - pinned
+      properties:
+        id:
+          type: string
+          format: uuid
+        pinned:
+          type: boolean
+    MemoryDeletePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    MemorySyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - subject
+        - content
+        - tags
+        - pinned
+        - confirmed
+        - use_count
+        - client_time
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [memory]
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        pinned:
+          type: boolean
+        confirmed:
+          type: boolean
+        source_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        use_count:
+          type: integer
+        client_time:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    MemoryLinkSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - from_id
+        - to_id
+        - relation
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [memory_link]
+        id:
+          type: string
+          format: uuid
+        from_id:
+          type: string
+          format: uuid
+        to_id:
+          type: string
+          format: uuid
+        relation:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true

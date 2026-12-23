@@ -12,7 +12,7 @@ View and manage what Donna knows.
 ## Scope
 
 - Local memories table from pull.
-- Memory screen: search (local text search), filter by kind, unconfirmed section at the top with "Confirm" and "Delete", detail view to edit subject, content, tags and kind, pin toggle with the pinned budget warning when the server flags it, linked memories listed.
+- Memory screen: search (local text search), unconfirmed section at the top with "Confirm" and "Delete", detail view to edit subject, content and tags, pin toggle with the pinned budget warning when the server flags it, linked memories listed.
 - Edits enqueue `memory.update`, `memory.delete`, `memory.pin` ops.
 
 ## Out of scope

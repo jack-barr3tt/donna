@@ -15,6 +15,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/memory"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
@@ -253,6 +254,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
 	syncsvc.RegisterClarifications(reg, clarifySvc)
+	syncsvc.RegisterMemory(reg, memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500}))
 
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }

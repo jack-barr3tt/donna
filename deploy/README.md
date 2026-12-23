@@ -75,7 +75,7 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - External MCP servers are added from Settings after login. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`.
 - `tools.notes` and `tools.web`: point at services you already run. Disable either shipped server you are not using. Startup checks URL shape, not reachability.
 
-Copy [`backend/.env.example`](../backend/.env.example) to `/opt/donna/backend/.env`:
+Copy [`backend/.env.example`](../backend/.env.example) to `/opt/donna/backend/.env`. Production does not set `DONNA_DEV_ACCOUNT`.
 
 ```bash
 DATABASE_URL=postgres://donna:replace-with-the-postgres-password@postgres:5432/donna?sslmode=disable

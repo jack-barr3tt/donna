@@ -300,13 +300,30 @@ export interface ClarificationAnswerPayload {
   answered_at?: string;
 }
 
+export interface MemoryUpdatePayload {
+  id: string;
+  subject?: string;
+  content?: string;
+  tags?: string[];
+  confirmed?: boolean;
+}
+
+export interface MemoryPinPayload {
+  id: string;
+  pinned: boolean;
+}
+
+export interface MemoryDeletePayload {
+  id: string;
+}
+
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve and call.reject. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, memory.update, memory.pin and memory.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload;
+  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryPinPayload | MemoryDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -580,7 +597,55 @@ export interface ClarificationAnswerSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord;
+export type MemorySyncRecordType = typeof MemorySyncRecordType[keyof typeof MemorySyncRecordType];
+
+
+export const MemorySyncRecordType = {
+  memory: 'memory',
+} as const;
+
+export interface MemorySyncRecord {
+  type: MemorySyncRecordType;
+  id: string;
+  subject: string;
+  content: string;
+  tags: string[];
+  pinned: boolean;
+  confirmed: boolean;
+  /** @nullable */
+  source_capture_id?: string | null;
+  /** @nullable */
+  last_used_at?: string | null;
+  use_count: number;
+  client_time: string;
+  created_at: string;
+  updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type MemoryLinkSyncRecordType = typeof MemoryLinkSyncRecordType[keyof typeof MemoryLinkSyncRecordType];
+
+
+export const MemoryLinkSyncRecordType = {
+  memory_link: 'memory_link',
+} as const;
+
+export interface MemoryLinkSyncRecord {
+  type: MemoryLinkSyncRecordType;
+  id: string;
+  from_id: string;
+  to_id: string;
+  relation: string;
+  created_at: string;
+  updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -900,6 +965,41 @@ export interface CreatedRobot {
   credential: string;
 }
 
+export interface LinkedMemory {
+  id: string;
+  subject: string;
+  content: string;
+  tags: string[];
+  pinned: boolean;
+  confirmed: boolean;
+  unconfirmed: boolean;
+  relation: string;
+}
+
+export interface Memory {
+  id: string;
+  subject: string;
+  content: string;
+  tags: string[];
+  pinned: boolean;
+  confirmed: boolean;
+  unconfirmed: boolean;
+  /** @nullable */
+  source_capture_id?: string | null;
+  /** @nullable */
+  last_used_at?: string | null;
+  use_count: number;
+  created_at: string;
+  updated_at: string;
+  linked: LinkedMemory[];
+}
+
+export interface MemoryList {
+  memories: Memory[];
+  pinned_tokens: number;
+  pinned_token_budget: number;
+}
+
 /**
  * Missing or invalid access token
  */
@@ -920,6 +1020,11 @@ export type SyncPullParams = {
   since?: number;
   /** @minimum 1 */
   limit?: number;
+};
+
+export type ListMemoriesParams = {
+  query?: string;
+  confirmed?: boolean;
 };
 
 export type StartToolOAuthParams = {
@@ -2426,6 +2531,221 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
   const queryOptions = getListInferenceModelsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * @summary List or search memories
+ */
+export const listMemories = (
+    params?: ListMemoriesParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<MemoryList>(
+      {url: `/memories`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListMemoriesQueryKey = (params?: ListMemoriesParams,) => {
+    const queryKey = [
+    `/memories`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMemories>>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
+
+export const getListMemoriesQueryOptions = <TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListMemoriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMemoriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMemories>>> = ({ signal }) => listMemories(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
+}
+
+export type ListMemoriesQueryResult = NonNullable<Awaited<ReturnType<typeof listMemories>>>
+export type ListMemoriesQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * @summary List or search memories
+ */
+export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListMemoriesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMemories>>,
+          TError,
+          Awaited<ReturnType<typeof listMemories>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
+/**
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * @summary List or search memories
+ */
+export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListMemoriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMemories>>,
+          TError,
+          Awaited<ReturnType<typeof listMemories>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
+/**
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * @summary List or search memories
+ */
+export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListMemoriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
+/**
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * @summary List or search memories
+ */
+export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListMemoriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> } {
+
+  const queryOptions = getListMemoriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns one memory and the memories linked to it one hop.
+ * @summary Get a memory
+ */
+export const getMemory = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<Memory>(
+      {url: `/memories/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetMemoryQueryKey = (id: string,) => {
+    const queryKey = [
+    `/memories/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMemory>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+
+export const getGetMemoryQueryOptions = <TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMemory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMemoryQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMemory>>> = ({ signal }) => getMemory(id, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMemory>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
+}
+
+export type GetMemoryQueryResult = NonNullable<Awaited<ReturnType<typeof getMemory>>>
+export type GetMemoryQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * Returns one memory and the memories linked to it one hop.
+ * @summary Get a memory
+ */
+export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMemory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMemory>>,
+          TError,
+          Awaited<ReturnType<typeof getMemory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
+/**
+ * Returns one memory and the memories linked to it one hop.
+ * @summary Get a memory
+ */
+export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMemory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMemory>>,
+          TError,
+          Awaited<ReturnType<typeof getMemory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
+/**
+ * Returns one memory and the memories linked to it one hop.
+ * @summary Get a memory
+ */
+export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMemory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
+/**
+ * Returns one memory and the memories linked to it one hop.
+ * @summary Get a memory
+ */
+export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMemory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> } {
+
+  const queryOptions = getGetMemoryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
