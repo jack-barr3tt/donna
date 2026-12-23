@@ -1,12 +1,18 @@
 import { pathToFileURL } from "node:url";
 import { changeTypeNames, selectChangeType, splitLabels } from "./notes.mjs";
+import { getPull } from "./pulls.mjs";
 
-export function resolveLabels(env) {
+export async function resolveLabels(env, loadPull) {
+  const number = String(env.CI_COMMIT_PULL_REQUEST || "").trim();
+  if (number) {
+    const pull = await loadPull(number);
+    return (pull.labels || []).map((label) => label.name).filter(Boolean);
+  }
   return splitLabels(env.CI_COMMIT_PULL_REQUEST_LABELS || "");
 }
 
 async function main() {
-  const labels = resolveLabels(process.env);
+  const labels = await resolveLabels(process.env, (number) => getPull(number));
   const { type, found } = selectChangeType(labels);
   if (type) {
     console.log(type);

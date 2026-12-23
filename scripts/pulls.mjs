@@ -83,6 +83,16 @@ export function octokit(token = githubToken()) {
   });
 }
 
+export async function getPull(number, token = githubToken()) {
+  const { owner, repo } = repoParts();
+  const { data } = await octokit(token).rest.pulls.get({
+    owner,
+    repo,
+    pull_number: Number(number),
+  });
+  return data;
+}
+
 export async function pullsBetween(repo, from, to, token) {
   const client = octokit(token);
   const { owner, repo: name } = repoParts(repo);
