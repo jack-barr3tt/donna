@@ -1,5 +1,5 @@
-// Package memory is Donna Memory: the store, full-text search, and the MCP
-// server the agent uses (spec §8.7). Embeddings and hybrid search arrive in 030.
+// Package memory is Donna Memory: the store, hybrid search, embeddings, and
+// the MCP server the agent uses (spec §8.7).
 package memory
 
 import (
@@ -14,6 +14,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jack-barr3tt/donna/backend/inference"
+	"github.com/jack-barr3tt/donna/backend/jobs"
 )
 
 const (
@@ -106,19 +109,18 @@ type UpdateInput struct {
 type Options struct {
 	TopK              int
 	PinnedTokenBudget int
-}
-
-// Searcher finds memories. Ticket 030 replaces the full-text implementation.
-type Searcher interface {
-	Search(ctx context.Context, q Query) ([]Memory, error)
+	Search            string
 }
 
 // Service is the memory store used by the MCP server, HTTP API and sync ops.
 type Service struct {
-	pool     *pgxpool.Pool
-	searcher Searcher
-	topK     int
-	budget   int
+	pool       *pgxpool.Pool
+	topK       int
+	budget     int
+	searchMode string
+	jobs       *jobs.Client
+	embedder   func() inference.Embedder
+	embedModel func() string
 }
 
 type querier interface {
@@ -127,7 +129,7 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// New returns a memory service. Search is full-text until ticket 030.
+// New returns a memory service. Hybrid search starts once an embedder is set.
 func New(pool *pgxpool.Pool, opt Options) *Service {
 	if opt.TopK <= 0 {
 		opt.TopK = 15
@@ -137,10 +139,16 @@ func New(pool *pgxpool.Pool, opt Options) *Service {
 		opt.PinnedTokenBudget = 1500
 	}
 
-	s := &Service{pool: pool, topK: opt.TopK, budget: opt.PinnedTokenBudget}
-	s.searcher = &fullText{db: pool}
+	if opt.Search == "" {
+		opt.Search = "hybrid"
+	}
 
-	return s
+	return &Service{
+		pool:       pool,
+		topK:       opt.TopK,
+		budget:     opt.PinnedTokenBudget,
+		searchMode: opt.Search,
+	}
 }
 
 // TopK is memory.retrieval_top_k.

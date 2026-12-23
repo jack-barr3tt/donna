@@ -56,6 +56,7 @@ func (f *FakeChat) Probe(context.Context) error {
 type FakeEmbedding struct {
 	Dimensions int
 	ProbeErr   error
+	EmbedErr   error
 
 	mu    sync.Mutex
 	Calls []EmbedCall
@@ -73,7 +74,12 @@ func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][
 
 	copied := append([]string(nil), texts...)
 	f.Calls = append(f.Calls, EmbedCall{Texts: copied, Kind: kind})
+	err := f.EmbedErr
 	f.mu.Unlock()
+
+	if err != nil {
+		return nil, err
+	}
 
 	dims := f.Dimensions
 	if dims <= 0 {

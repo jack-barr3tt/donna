@@ -20,6 +20,8 @@ type Runtime struct {
 	settings Settings
 	chat     *Client
 	embed    *EmbeddingClient
+
+	onEmbeddingChange func(context.Context) error
 }
 
 // RuntimeConfig is the static inference config.
@@ -82,12 +84,29 @@ func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, er
 		}
 	}
 
+	prev, err := r.store.Load(ctx)
+	if err != nil {
+		return PublicSettings{}, err
+	}
+
 	if err := r.store.Save(ctx, update); err != nil {
 		return PublicSettings{}, err
 	}
 
 	if err := r.reload(ctx); err != nil {
 		return PublicSettings{}, err
+	}
+
+	if prev.EmbeddingBaseURL != update.EmbeddingBaseURL || prev.EmbeddingModel != update.EmbeddingModel {
+		r.mu.RLock()
+		hook := r.onEmbeddingChange
+		r.mu.RUnlock()
+
+		if hook != nil {
+			if err := hook(ctx); err != nil {
+				return PublicSettings{}, err
+			}
+		}
 	}
 
 	return r.store.Public(ctx)
@@ -141,6 +160,23 @@ func (r *Runtime) ChatModel() string {
 	defer r.mu.RUnlock()
 
 	return r.settings.ChatModel
+}
+
+// EmbeddingModel returns the current embedding model name.
+func (r *Runtime) EmbeddingModel() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	return r.settings.EmbeddingModel
+}
+
+// SetOnEmbeddingChange registers a callback run after the embedding URL or
+// model changes in Settings.
+func (r *Runtime) SetOnEmbeddingChange(fn func(context.Context) error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.onEmbeddingChange = fn
 }
 
 // ProbeChat probes the current chat client.

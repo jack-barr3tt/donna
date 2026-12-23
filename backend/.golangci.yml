@@ -81,7 +81,13 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/jack-barr3tt/donna/backend/
-              desc: memory may import only memory
+              desc: memory may import only memory, search, inference and jobs
           allow:
             - github.com/jack-barr3tt/donna/backend/memory$
             - github.com/jack-barr3tt/donna/backend/memory/
+            - github.com/jack-barr3tt/donna/backend/search$
+            - github.com/jack-barr3tt/donna/backend/search/
+            - github.com/jack-barr3tt/donna/backend/inference$
+            - github.com/jack-barr3tt/donna/backend/inference/
+            - github.com/jack-barr3tt/donna/backend/jobs$
+            - github.com/jack-barr3tt/donna/backend/jobs/

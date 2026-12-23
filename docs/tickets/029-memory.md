@@ -33,7 +33,7 @@ Embeddings (030). Creating memories by hand.
 
 ## Notes
 
-- Search is `memory.Searcher`; 030 replaces the full-text implementation. `GET /memories?query=` uses the same search as `memory_search`. Without a query, the Memory screen lists every live memory.
+- `GET /memories?query=` uses the same search as `memory_search`. Without a query, the Memory screen lists every live memory. Hybrid search is ticket 030.
 - `confirmed` and `source_capture_id` come from MCP `_meta` (`donna/approved`, `donna/capture_id`). Until 033, every executed call is user-approved, so agent writes are confirmed. 033 must pass `donna/approved` false for rule-approved calls.
 - Memory edits store `client_time`. An older op is applied as a no-op and still recorded.
 - `memory_links` sync with `seq` and tombstones so the phone can list linked memories.

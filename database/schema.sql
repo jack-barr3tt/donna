@@ -379,6 +379,9 @@ CREATE TRIGGER memories_set_sync_seq
 
 CREATE INDEX memories_seq_idx ON memories (seq);
 CREATE INDEX memories_search_idx ON memories USING gin (search);
+CREATE INDEX memories_embedding_hnsw_idx
+  ON memories USING hnsw (embedding vector_cosine_ops)
+  WHERE embedding IS NOT NULL AND deleted_at IS NULL;
 
 CREATE TABLE memory_links (
   id uuid PRIMARY KEY,

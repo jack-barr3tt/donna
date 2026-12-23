@@ -63,7 +63,7 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
 
 	q.Touch = strings.TrimSpace(q.Text) != ""
 
-	found, err := s.searcher.Search(ctx, q)
+	found, err := s.searchMemories(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,22 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
 
 // Create inserts a memory.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Memory, error) {
-	return s.create(ctx, s.pool, in)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Memory{}, fmt.Errorf("begin create memory: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	m, err := s.create(ctx, tx, in)
+	if err != nil {
+		return Memory{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return Memory{}, fmt.Errorf("commit create memory: %w", err)
+	}
+
+	return m, nil
 }
 
 // CreateTx inserts a memory on tx.
@@ -129,12 +144,31 @@ func (s *Service) create(ctx context.Context, db querier, in CreateInput) (Memor
 		return Memory{}, fmt.Errorf("insert memory: %w", err)
 	}
 
+	if err := s.enqueueEmbed(ctx, asTx(db), id); err != nil {
+		return Memory{}, err
+	}
+
 	return getMemory(ctx, db, id)
 }
 
 // Update changes a memory. An older client_time is ignored.
 func (s *Service) Update(ctx context.Context, in UpdateInput) (Memory, error) {
-	return s.update(ctx, s.pool, in)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Memory{}, fmt.Errorf("begin update memory: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	m, err := s.update(ctx, tx, in)
+	if err != nil {
+		return Memory{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return Memory{}, fmt.Errorf("commit update memory: %w", err)
+	}
+
+	return m, nil
 }
 
 // UpdateTx changes a memory on tx.
@@ -199,14 +233,32 @@ func (s *Service) update(ctx context.Context, db querier, in UpdateInput) (Memor
 		pinned = *in.Pinned
 	}
 
-	_, err = db.Exec(ctx, `
-		UPDATE memories
-		SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
-		    client_time = $7, updated_at = now()
-		WHERE id = $1 AND deleted_at IS NULL
-	`, in.ID, subject, content, tags, confirmed, pinned, in.ClientTime)
+	reembed := textChanged(in) && (subject != current.Subject || content != current.Content || !sameTags(tags, current.Tags))
+
+	if reembed {
+		_, err = db.Exec(ctx, `
+			UPDATE memories
+			SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
+			    client_time = $7, updated_at = now(), embedding = NULL, embedding_model = NULL
+			WHERE id = $1 AND deleted_at IS NULL
+		`, in.ID, subject, content, tags, confirmed, pinned, in.ClientTime)
+	} else {
+		_, err = db.Exec(ctx, `
+			UPDATE memories
+			SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
+			    client_time = $7, updated_at = now()
+			WHERE id = $1 AND deleted_at IS NULL
+		`, in.ID, subject, content, tags, confirmed, pinned, in.ClientTime)
+	}
+
 	if err != nil {
 		return Memory{}, fmt.Errorf("update memory: %w", err)
+	}
+
+	if reembed {
+		if err := s.enqueueEmbed(ctx, asTx(db), in.ID); err != nil {
+			return Memory{}, err
+		}
 	}
 
 	m, err := getMemory(ctx, db, in.ID)
@@ -448,4 +500,23 @@ func qualify(columns, alias string) string {
 	}
 
 	return strings.Join(parts, ", ")
+}
+
+func asTx(db querier) pgx.Tx {
+	tx, _ := db.(pgx.Tx)
+	return tx
+}
+
+func sameTags(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+
+	return true
 }

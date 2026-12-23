@@ -53,6 +53,31 @@ func TestSettingsDefaultAndIndependentURLs(t *testing.T) {
 	assert.Equal(t, []string{"embed-model"}, embedding)
 }
 
+func TestUpdateCallsEmbeddingChangeHook(t *testing.T) {
+	runtime, _, _ := startRuntime(t, "")
+	called := 0
+
+	runtime.SetOnEmbeddingChange(func(context.Context) error {
+		called++
+		return nil
+	})
+
+	_, err := runtime.Update(context.Background(), inference.Update{Settings: runtimeDefaults()})
+	require.NoError(t, err)
+	assert.Equal(t, 1, called)
+
+	changed := runtimeDefaults()
+	changed.ChatModel = "other-chat"
+	_, err = runtime.Update(context.Background(), inference.Update{Settings: changed})
+	require.NoError(t, err)
+	assert.Equal(t, 1, called)
+
+	changed.EmbeddingModel = "other-embed"
+	_, err = runtime.Update(context.Background(), inference.Update{Settings: changed})
+	require.NoError(t, err)
+	assert.Equal(t, 2, called)
+}
+
 func TestStoredEndpointKeysAreEncrypted(t *testing.T) {
 	runtime, _, pool := startRuntime(t, hex.EncodeToString(bytes.Repeat([]byte{0x55}, crypto.KeySize)))
 	chatPlain := "chat-settings-key"
