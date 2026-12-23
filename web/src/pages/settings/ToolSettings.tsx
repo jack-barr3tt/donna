@@ -9,7 +9,7 @@ export function ToolSettings({ enabled }: { enabled: boolean }) {
     return (
       <section className="mt-10">
         <h2 className="mb-2 text-[1.25rem]">Tools</h2>
-        <p>Save a device API key to see tool servers.</p>
+        <p>Log in to see tool servers.</p>
       </section>
     );
   }

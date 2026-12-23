@@ -2,15 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { Alert } from "flowbite-react";
 import { useListCaptures } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { formatCaptureTime } from "../../lib/inbox";
-import { loadSettings } from "../../lib/settings";
 
 export function Clarifications() {
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const capturesQuery = useListCaptures(undefined, {
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },
@@ -21,18 +21,13 @@ export function Clarifications() {
     <Page>
       <main className="max-w-xl">
         <h1 className="mb-2 text-[1.6rem]">Clarifications</h1>
-        {!hasKey ? (
-          <Alert color="failure" role="status">
-            Save a device API key on Settings first.
-          </Alert>
-        ) : null}
         {capturesQuery.isPending ? <p>Loading…</p> : null}
         {capturesQuery.isError ? (
           <Alert color="failure" role="status">
             {requestError(capturesQuery.error, "Could not load clarifications.")}
           </Alert>
         ) : null}
-        {hasKey && capturesQuery.isSuccess && captures.length === 0 ? <p>No captures need an answer.</p> : null}
+        {loggedIn && capturesQuery.isSuccess && captures.length === 0 ? <p>No captures need an answer.</p> : null}
         <ul className="m-0 grid list-none gap-3 p-0">
           {captures.map((capture) => (
             <li key={capture.id}>

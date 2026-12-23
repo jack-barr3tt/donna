@@ -9,6 +9,16 @@ import (
 	"github.com/jack-barr3tt/donna/backend/auth"
 )
 
+// GetAuthStatus reports whether the one account still needs to be created.
+func (s *Server) GetAuthStatus(c fiber.Ctx) error {
+	required, err := s.account.SetupRequired(c.Context())
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(AuthStatus{SetupRequired: required})
+}
+
 // SetupAccount creates the one account and returns the first token pair.
 func (s *Server) SetupAccount(c fiber.Ctx) error {
 	var req PasswordRequest

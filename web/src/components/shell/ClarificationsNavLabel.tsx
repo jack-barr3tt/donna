@@ -1,11 +1,11 @@
 import { useListCaptures } from "../../api/generated";
-import { loadSettings } from "../../lib/settings";
+import { useAuth } from "../useAuth";
 
 export function ClarificationsNavLabel() {
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const captures = useListCaptures(undefined, {
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },

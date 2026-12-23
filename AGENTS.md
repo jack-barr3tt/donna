@@ -68,7 +68,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 
 - TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`. Shared helpers such as settings and inbox formatting live in `web/src/lib/`.
 - Pages live in `web/src/pages/`. Each page has a directory with `index.tsx` for the page and any page-only components beside it. A component used by more than one page lives in `web/src/components/`. One React component per file.
-- Orval generates query hooks from `backend/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the access JWT and server URL.
+- Orval generates query hooks from `backend/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the access JWT and uses the page origin.
 - The web app is online-first and talks only to the HTTP API. Render every tool call the same way, from its summary, tool, arguments, status and result. The iOS app follows the same rule.
 - oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.
 

@@ -12,6 +12,7 @@ import (
 func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.False(t, api.RequiresAuth(http.MethodGet, "/health"))
 	assert.False(t, api.RequiresAuth(http.MethodHead, "/health"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/auth/status"))
 	assert.False(t, api.RequiresAuth(http.MethodPost, "/auth/setup"))
 	assert.False(t, api.RequiresAuth(http.MethodPost, "/auth/login"))
 	assert.False(t, api.RequiresAuth(http.MethodPost, "/auth/refresh"))
@@ -31,10 +32,11 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 
 func TestAPIPathFromSpec(t *testing.T) {
 	cases := map[string]bool{
-		"/health":     true,
-		"/auth/setup": true,
-		"/auth/login": true,
-		"/captures":   true,
+		"/health":      true,
+		"/auth/status": true,
+		"/auth/setup":  true,
+		"/auth/login":  true,
+		"/captures":    true,
 		"/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8":       true,
 		"/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8/retry": true,
 		"/sync/pull": true,

@@ -4,6 +4,7 @@ import { Alert, Button } from "flowbite-react";
 import { useState } from "react";
 import { useGetCapture, useSyncPush } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { QuestionCard } from "../../components/QuestionCard";
 import {
@@ -16,16 +17,15 @@ import {
   skipPayload,
   type AnswerDraft,
 } from "../../lib/clarifications";
-import { loadSettings } from "../../lib/settings";
 
 export function ClarificationThread() {
   const { captureId } = useParams({ from: "/clarifications/$captureId" });
   const queryClient = useQueryClient();
   const push = useSyncPush();
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const captureQuery = useGetCapture(captureId, {
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },
@@ -118,11 +118,6 @@ export function ClarificationThread() {
           </Link>
         </p>
         <h1 className="mb-2 text-[1.6rem]">Questions</h1>
-        {!hasKey ? (
-          <Alert color="failure" role="status">
-            Save a device API key on Settings first.
-          </Alert>
-        ) : null}
         {captureQuery.isPending ? <p>Loading…</p> : null}
         {captureQuery.isError ? (
           <Alert color="failure" role="status">

@@ -73,6 +73,18 @@ func New(pool *pgxpool.Pool, secret string) (*Service, error) {
 	}, nil
 }
 
+// SetupRequired reports whether the one account still needs to be created.
+func (s *Service) SetupRequired(ctx context.Context) (bool, error) {
+	var exists bool
+
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM account)`).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check account: %w", err)
+	}
+
+	return !exists, nil
+}
+
 // Setup creates the one account and returns the first token pair.
 func (s *Service) Setup(ctx context.Context, password string) (Tokens, error) {
 	hash, err := hashPassword(password)

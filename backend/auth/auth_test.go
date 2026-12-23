@@ -27,11 +27,19 @@ func TestSetupOnce(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
 
+	required, err := svc.SetupRequired(ctx)
+	require.NoError(t, err)
+	assert.True(t, required)
+
 	tokens, err := svc.Setup(ctx, testPassword)
 	require.NoError(t, err)
 	assert.NotEmpty(t, tokens.AccessToken)
 	assert.NotEmpty(t, tokens.RefreshToken)
 	assert.Equal(t, 900, tokens.ExpiresIn)
+
+	required, err = svc.SetupRequired(ctx)
+	require.NoError(t, err)
+	assert.False(t, required)
 
 	_, err = svc.Setup(ctx, testPassword)
 	require.ErrorIs(t, err, auth.ErrAccountExists)

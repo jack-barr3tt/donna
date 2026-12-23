@@ -1,11 +1,11 @@
 import { useListPlans } from "../../api/generated";
-import { loadSettings } from "../../lib/settings";
+import { useAuth } from "../useAuth";
 
 export function ApprovalsNavLabel() {
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const plans = useListPlans({
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },

@@ -135,11 +135,11 @@ Until the first tag exists, build on a machine with the repository and copy the 
 
 ## Account login
 
-The first visit creates the one account. Ticket 024 adds the setup and login screens. Until then, `POST /auth/setup` with a password creates the account and returns tokens.
+The first visit creates the one account. Later visits log in. The browser keeps the refresh token; there is no device API key to paste.
 
 ## Web app
 
-Open `https://donna.example.com`. Leave the Settings server URL blank so the browser uses the page origin. Ticket 024 adds login; after that, capture and inbox work without pasting a key.
+Open `https://donna.example.com`. The browser uses the page origin. After login, capture and inbox work without pasting a key.
 
 Create a text capture and confirm it appears in the inbox.
 
