@@ -13,11 +13,11 @@ import {
   statusLabel,
   type InboxRange,
 } from "../../lib/inbox";
-import { loadSettings } from "../../lib/settings";
+import { useAuth } from "../../components/useAuth";
 import { CaptureForm } from "./CaptureForm";
 
 export function Inbox() {
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const [range, setRange] = useState<InboxRange>("24h");
   const [since, setSince] = useState<Date | null>(() => rangeStart("24h"));
   const listRef = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ export function Inbox() {
 
   const inbox = useListCaptures(since ? { since: since.toISOString() } : undefined, {
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
       placeholderData: (previous) => previous,
@@ -35,14 +35,14 @@ export function Inbox() {
   });
   const plans = useListPlans({
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },
   });
   const older = useListCaptures(since ? { until: since.toISOString() } : undefined, {
     query: {
-      enabled: hasKey && since !== null,
+      enabled: loggedIn && since !== null,
       refetchOnWindowFocus: true,
     },
   });
@@ -113,15 +113,10 @@ export function Inbox() {
           </Select>
         </label>
       </div>
-      {!hasKey ? (
-        <Alert className="mx-5" color="failure" role="status">
-          Save a device API key on Settings before capturing.
-        </Alert>
-      ) : null}
       {inbox.isError ? (
         <Alert className="mx-5 mb-3" color="failure" role="status">
           {isUnauthorized(inbox.error)
-            ? "The API key was rejected."
+            ? "The session was rejected."
             : requestError(inbox.error, "Could not load the inbox.")}
         </Alert>
       ) : null}
@@ -140,8 +135,8 @@ export function Inbox() {
             </Button>
           </div>
         ) : null}
-        {hasKey && inbox.isPending ? <p>Loading…</p> : null}
-        {hasKey && inbox.isSuccess && captures.length === 0 ? (
+        {loggedIn && inbox.isPending ? <p>Loading…</p> : null}
+        {loggedIn && inbox.isSuccess && captures.length === 0 ? (
           <p>No captures in this period.</p>
         ) : null}
         <ul className="m-0 grid list-none gap-3 p-0">
@@ -174,7 +169,7 @@ export function Inbox() {
           })}
         </ul>
       </div>
-      {hasKey ? <CaptureForm /> : null}
+      {loggedIn ? <CaptureForm /> : null}
     </main>
   );
 }

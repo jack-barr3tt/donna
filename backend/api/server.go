@@ -32,6 +32,7 @@ type deviceStore interface {
 }
 
 type accountAuth interface {
+	SetupRequired(ctx context.Context) (bool, error)
 	Setup(ctx context.Context, password string) (auth.Tokens, error)
 	Login(ctx context.Context, password string) (auth.Tokens, error)
 	Refresh(ctx context.Context, refreshToken string) (auth.Tokens, error)

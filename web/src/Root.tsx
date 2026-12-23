@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Outlet } from "@tanstack/react-router";
 import { ThemeProvider } from "flowbite-react";
 import { useState } from "react";
 import { ThemeInit } from "../.flowbite-react/init";
-import Shell from "./components/shell/Shell";
+import { AuthGate } from "./components/AuthGate";
+import { AuthProvider } from "./components/AuthProvider";
 import { theme } from "./theme";
 
 export function Root() {
@@ -20,9 +20,9 @@ export function Root() {
     <QueryClientProvider client={queryClient}>
       <ThemeInit />
       <ThemeProvider theme={theme}>
-        <Shell>
-          <Outlet />
-        </Shell>
+        <AuthProvider>
+          <AuthGate />
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

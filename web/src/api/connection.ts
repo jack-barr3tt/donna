@@ -1,15 +1,14 @@
 import { getHealth, syncPull } from "./generated";
 import { isUnauthorized } from "./mutator";
-import { loadSettings } from "../lib/settings";
+import { hasSession } from "../lib/session";
 
 export type ConnectionResult =
   | { ok: true; message: string }
   | { ok: false; message: string };
 
 export async function testConnection(): Promise<ConnectionResult> {
-  const settings = loadSettings();
-  if (!settings.apiKey) {
-    return { ok: false, message: "Save an API key first." };
+  if (!hasSession()) {
+    return { ok: false, message: "Log in first." };
   }
 
   try {
@@ -22,10 +21,10 @@ export async function testConnection(): Promise<ConnectionResult> {
     await syncPull({ since: 0, limit: 1 });
   } catch (error) {
     if (isUnauthorized(error)) {
-      return { ok: false, message: "The API key was rejected." };
+      return { ok: false, message: "The session was rejected." };
     }
     return { ok: false, message: "Authenticated request failed." };
   }
 
-  return { ok: true, message: "Connected. The API key works." };
+  return { ok: true, message: "Connected." };
 }

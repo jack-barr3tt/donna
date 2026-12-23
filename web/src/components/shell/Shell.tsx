@@ -1,6 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import { Navbar, NavbarBrand, NavbarLink } from "flowbite-react";
+import { Button, Navbar, NavbarBrand, NavbarLink } from "flowbite-react";
 import type { ReactNode } from "react";
+import { useAuth } from "../useAuth";
 import { ApprovalsNavLabel } from "./ApprovalsNavLabel";
 import { ClarificationsNavLabel } from "./ClarificationsNavLabel";
 
@@ -19,12 +20,13 @@ function routerLink(to: (typeof links)[number]["to"]) {
 
 export default function Shell({ children }: { children: ReactNode }) {
   const matchRoute = useMatchRoute();
+  const auth = useAuth();
 
   return (
     <div className="flex h-svh flex-col overflow-hidden">
       <Navbar fluid rounded={false}>
         <NavbarBrand as="p">Donna</NavbarBrand>
-        <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-3 p-0">
+        <ul className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-3 p-0">
           {links.map((link) => (
             <NavbarLink
               key={link.to}
@@ -34,6 +36,11 @@ export default function Shell({ children }: { children: ReactNode }) {
               {link.label}
             </NavbarLink>
           ))}
+          <li>
+            <Button color="light" type="button" onClick={() => void auth.logOut()}>
+              Log out
+            </Button>
+          </li>
         </ul>
       </Navbar>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>

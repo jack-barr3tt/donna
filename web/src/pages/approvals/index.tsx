@@ -3,18 +3,18 @@ import { Alert } from "flowbite-react";
 import { useState } from "react";
 import { useListPlans, useSyncPush } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
-import { loadSettings } from "../../lib/settings";
 import { AwaitingPlanCard } from "./AwaitingPlanCard";
 
 export function Approvals() {
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const queryClient = useQueryClient();
   const push = useSyncPush();
   const plansQuery = useListPlans({
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },
@@ -57,18 +57,13 @@ export function Approvals() {
     <Page>
       <main className="max-w-xl">
         <h1 className="mb-2 text-[1.6rem]">Approvals</h1>
-        {!hasKey ? (
-          <Alert color="failure" role="status">
-            Save a device API key on Settings first.
-          </Alert>
-        ) : null}
         {plansQuery.isPending ? <p>Loading…</p> : null}
         {plansQuery.isError ? (
           <Alert color="failure" role="status">
             {requestError(plansQuery.error, "Could not load approvals.")}
           </Alert>
         ) : null}
-        {hasKey && plansQuery.isSuccess && plans.length === 0 ? <p>No plans need a decision.</p> : null}
+        {loggedIn && plansQuery.isSuccess && plans.length === 0 ? <p>No plans need a decision.</p> : null}
         <ul className="m-0 grid list-none gap-4 p-0">
           {plans.map((plan) => (
             <li key={plan.id}>

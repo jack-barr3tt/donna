@@ -533,7 +533,7 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, setup, login, refresh and logout are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh and logout are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
 The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT.
 
@@ -541,6 +541,7 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | --- | --- |
 | `POST /sync/push`, `GET /sync/pull` | Section 6 |
 | `PUT /attachments/{id}`, `GET /attachments/{id}` | Section 6.2 |
+| `GET /auth/status` | Whether the one account still needs to be created |
 | `POST /auth/setup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Create the account, log in, refresh, log out |
 | `POST /captures` | Simple capture from the apps (wraps `capture.create`) |
 | `GET/POST /robots`, `DELETE /robots/{id}` | List, create and revoke robot users |
@@ -937,7 +938,7 @@ The first client: capture and review from a browser. It is online-first: every r
 
 The first visit creates the account. Later visits log in. The browser keeps the refresh token and holds the access JWT in memory. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
 
-Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, robots, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (robots, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
 
@@ -945,7 +946,7 @@ Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
-The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. Settings store the server URL in the browser.
+The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. The web app always calls the page origin. The iOS app cannot assume that and asks for the server URL.
 
 ### 12.2 iOS app
 
@@ -973,7 +974,7 @@ Screens:
 - **Activity**: what Donna did and why, with Undo.
 - **Follow-ups**: scheduled follow-ups with their instruction and time, cancellable.
 - **Memory**: search, view, edit, pin, confirm and delete memories.
-- **Settings**: server URL, tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status. The refresh token is kept in the Keychain. Adding an external MCP server is a web Settings flow; the phone lists the servers Core already has.
+- **Settings**: server URL, tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status. The phone cannot assume the page origin, so login and Settings keep the server URL. The refresh token is kept in the Keychain. Adding an external MCP server is a web Settings flow; the phone lists the servers Core already has.
 
 Tool calls render generically and tools are listed from `GET /tools`, so servers can be added or removed without an app release.
 

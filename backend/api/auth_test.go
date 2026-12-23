@@ -24,8 +24,20 @@ func TestAccountAuthAPI(t *testing.T) {
 	srv.SetAuth(svc)
 	api.RegisterHandlers(app, srv)
 
+	status := request(t, app, http.MethodGet, "/auth/status", "", nil)
+	require.Equal(t, http.StatusOK, status.StatusCode, status.Body)
+
+	var authStatus api.AuthStatus
+	require.NoError(t, json.Unmarshal([]byte(status.Body), &authStatus))
+	assert.True(t, authStatus.SetupRequired)
+
 	setup := request(t, app, http.MethodPost, "/auth/setup", "", map[string]any{"password": testPassword})
 	require.Equal(t, http.StatusCreated, setup.StatusCode, setup.Body)
+
+	status = request(t, app, http.MethodGet, "/auth/status", "", nil)
+	require.Equal(t, http.StatusOK, status.StatusCode, status.Body)
+	require.NoError(t, json.Unmarshal([]byte(status.Body), &authStatus))
+	assert.False(t, authStatus.SetupRequired)
 
 	var tokens api.TokenResponse
 	require.NoError(t, json.Unmarshal([]byte(setup.Body), &tokens))

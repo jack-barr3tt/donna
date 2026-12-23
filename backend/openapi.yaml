@@ -22,6 +22,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /auth/status:
+    get:
+      operationId: getAuthStatus
+      summary: Account setup status
+      description: Reports whether the one account still needs to be created.
+      security: []
+      responses:
+        "200":
+          description: Setup status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthStatus"
   /auth/setup:
     post:
       operationId: setupAccount
@@ -1691,6 +1704,14 @@ components:
           type: integer
         rejected_count:
           type: integer
+    AuthStatus:
+      type: object
+      required:
+        - setup_required
+      properties:
+        setup_required:
+          type: boolean
+          description: True when no account exists yet.
     PasswordRequest:
       type: object
       required:

@@ -5,21 +5,21 @@ import { useState, type SubmitEvent } from "react";
 import { useGetCapture, useSyncPush } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { AttachmentThumb } from "../../components/AttachmentThumb";
+import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { QuestionCard } from "../../components/QuestionCard";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
 import { isFinalStatus, statusLabel } from "../../lib/inbox";
-import { loadSettings } from "../../lib/settings";
 import { AgentRoundView } from "./AgentRoundView";
 
 export function CaptureDetail() {
   const { captureId } = useParams({ from: "/inbox/$captureId" });
   const queryClient = useQueryClient();
   const push = useSyncPush();
-  const hasKey = Boolean(loadSettings().apiKey);
+  const { loggedIn } = useAuth();
   const captureQuery = useGetCapture(captureId, {
     query: {
-      enabled: hasKey,
+      enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },
@@ -86,11 +86,6 @@ export function CaptureDetail() {
         </Link>
       </p>
       <h1 className="mb-2 text-[1.6rem]">Capture</h1>
-      {!hasKey ? (
-        <Alert color="failure" role="status">
-          Save a device API key on Settings first.
-        </Alert>
-      ) : null}
       {captureQuery.isPending ? <p>Loading…</p> : null}
       {captureQuery.isError ? (
         <Alert color="failure" role="status">

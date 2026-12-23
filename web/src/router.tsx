@@ -10,8 +10,10 @@ import { CaptureDetail } from "./pages/capture";
 import { ClarificationThread } from "./pages/clarification";
 import { Clarifications } from "./pages/clarifications";
 import { Inbox } from "./pages/inbox";
+import { Login } from "./pages/login";
 import { Memory } from "./pages/memory";
 import { Settings } from "./pages/settings";
+import { Setup } from "./pages/setup";
 
 const rootRoute = createRootRoute({
   component: Root,
@@ -23,6 +25,18 @@ const indexRoute = createRoute({
   beforeLoad: () => {
     throw redirect({ to: "/inbox" });
   },
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  component: Login,
+});
+
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/setup",
+  component: Setup,
 });
 
 const inboxRoute = createRoute({
@@ -69,6 +83,8 @@ const settingsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  loginRoute,
+  setupRoute,
   inboxRoute,
   captureRoute,
   approvalsRoute,

@@ -14,6 +14,7 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: {
       "/health": apiProxy,
+      "/auth": apiProxy,
       "/captures": apiProxy,
       "/plans": apiProxy,
       "/sync": apiProxy,

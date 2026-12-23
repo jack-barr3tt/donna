@@ -108,7 +108,7 @@ export function InferenceSettings({ enabled }: { enabled: boolean }) {
     return (
       <section className="mt-10">
         <h2 className="mb-2 text-[1.25rem]">Inference</h2>
-        <p>Save a device API key to change chat and embedding settings.</p>
+        <p>Log in to change chat and embedding settings.</p>
       </section>
     );
   }

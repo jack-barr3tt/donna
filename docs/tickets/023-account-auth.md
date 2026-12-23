@@ -34,5 +34,5 @@ Web login screens (024). Robot users and the robot API (028). iOS login (042).
 - `DONNA_JWT_SECRET` must be at least 32 bytes. Access JWTs last 15 minutes; refresh tokens last 30 days. Passwords must be at least 8 characters.
 - `POST /auth/refresh` and `POST /auth/logout` are public and take `refresh_token`, so a client can refresh or log out after the access JWT expires. Logout also rejects that session's access JWT.
 - `POST /devices` now takes a client-generated `id`, `name` and `apns_token`, because requests are no longer tied to a device API key.
-- Ticket 024 adds the web setup and login screens. Until then the web app still sends the old device key from Settings.
+- Ticket 024 adds the web setup and login screens.
 - Existing local `backend/.env` files need `DONNA_JWT_SECRET` before the server will start.
