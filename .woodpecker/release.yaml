@@ -42,6 +42,8 @@ steps:
         fi
         echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
         docker build \
+          --provenance=false \
+          --sbom=false \
           -f deploy/Dockerfile \
           -t "$REGISTRY/donna:$VERSION" \
           -t "$REGISTRY/donna:latest" \
