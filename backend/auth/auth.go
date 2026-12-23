@@ -23,6 +23,7 @@ const (
 	accessTTL      = 15 * time.Minute
 	refreshTTL     = 30 * 24 * time.Hour
 	tokenAudience  = "app"
+	robotAudience  = "robot"
 )
 
 // ErrEmptyToken is returned when an APNs token is blank.
@@ -41,7 +42,32 @@ var (
 	ErrWeakPassword = errors.New("password must be at least 8 characters")
 	// ErrSecret is returned when the JWT signing secret is missing or too short.
 	ErrSecret = errors.New("DONNA_JWT_SECRET must be at least 32 bytes")
+	// ErrRobotName is returned when a robot name is blank.
+	ErrRobotName = errors.New("robot name is required")
+	// ErrRobotNotFound is returned when the robot does not exist or is already revoked.
+	ErrRobotNotFound = errors.New("robot not found")
+	// ErrInvalidCredential is returned when a robot credential is unknown or revoked.
+	ErrInvalidCredential = errors.New("invalid robot credential")
 )
+
+// Robot is one automation client. The credential is never stored in this struct after create.
+type Robot struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+// CreatedRobot is a newly stored robot and the credential shown once.
+type CreatedRobot struct {
+	Robot
+	Credential string
+}
+
+// RobotToken is a short-lived JWT for the robot API.
+type RobotToken struct {
+	AccessToken string
+	ExpiresIn   int
+}
 
 // Tokens is an access JWT and the refresh token that can replace it.
 type Tokens struct {

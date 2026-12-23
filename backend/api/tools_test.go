@@ -129,7 +129,7 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 	t.Cleanup(func() { _ = cat.Close() })
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	apiServer := api.NewServer(nil, devices, nil, nil)
 	apiServer.SetTools(cat)
 	api.RegisterHandlers(app, apiServer)
@@ -221,7 +221,7 @@ func startToolsAPI(t *testing.T, persist bool) (*fiber.App, string, *tools.Catal
 	t.Cleanup(func() { _ = cat.Close() })
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	apiServer := api.NewServer(nil, devices, nil, nil)
 	apiServer.SetTools(cat)
 	api.RegisterHandlers(app, apiServer)

@@ -51,7 +51,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 025 | [External tool servers in the database](025-tool-server-store.md) | 023 | done |
 | 026 | [MCP OAuth](026-mcp-oauth.md) | 025 | done |
 | 027 | [MCP setup wizard](027-mcp-setup-wizard.md) | 024, 026 | done |
-| 028 | [Robot API](028-robot-api.md) | 027 | todo |
+| 028 | [Robot API](028-robot-api.md) | 027 | done |
 
 ## Phase 4: Memory
 

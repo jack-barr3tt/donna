@@ -240,14 +240,17 @@ Data reaches the agent only when Core creates work for it: a capture, an answer,
 ```text
 donna/
   backend/
-    openapi.yaml            # source of truth for the HTTP API
-    server.cfg.yaml         # oapi-codegen config (fiber-server, models)
+    openapi.yaml            # source of truth for the app HTTP API
+    openapi-robot.yaml      # source of truth for the robot API
+    server.cfg.yaml         # oapi-codegen config for the app API
+    robot.cfg.yaml          # oapi-codegen config for the robot API
     main.go                 # wires the components together
     config/                 # Config struct, Viper loading, validation
 
     # Core
     api/                    # generated gen.go, handlers, auth and API path lookup
-    auth/                   # account login, JWTs, refresh tokens and bearer middleware
+    robotapi/               # generated robot API
+    auth/                   # account login, JWTs, robot credentials and bearer middleware
     captures/               # capture creation and status transitions
     attachments/            # upload, download, RustFS objects and retention
     clarifications/         # questions and answers

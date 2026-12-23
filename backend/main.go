@@ -26,6 +26,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	"github.com/jack-barr3tt/donna/backend/plans"
+	"github.com/jack-barr3tt/donna/backend/robotapi"
 	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 	"github.com/jack-barr3tt/donna/backend/tools"
@@ -192,9 +193,10 @@ func run() error {
 	app.Use(cors.New(cors.Config{
 		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
 	}))
-	app.Use(auth.Middleware(accounts, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(accounts, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	apiServer := api.NewServer(svc, accounts, syncService, attSvc)
 	apiServer.SetAuth(accounts)
+	apiServer.SetRobots(accounts)
 	apiServer.SetDatabase(pool)
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
@@ -202,6 +204,7 @@ func run() error {
 	apiServer.SetClarifications(clarifySvc)
 	apiServer.SetTools(catalogue)
 	api.RegisterHandlers(app, apiServer)
+	robotapi.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))
 	webui.Mount(app, webui.FindDist())

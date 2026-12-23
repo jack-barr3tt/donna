@@ -32,7 +32,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	runtime := startAPIRuntime(t, pool, chatSrv.URL+"/v1", embedSrv.URL+"/v1")
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	srv := api.NewServer(nil, devices, nil, nil)
 	srv.SetDatabase(pool)
 	srv.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())

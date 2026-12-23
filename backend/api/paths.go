@@ -7,12 +7,15 @@ import (
 	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/jack-barr3tt/donna/backend/robotapi"
 )
 
 type operation struct {
 	method string
 	path   string
 	public bool
+	robot  bool
 }
 
 var (
@@ -23,25 +26,38 @@ var (
 
 func load() {
 	loadOnce.Do(func() {
-		doc, err := GetSpec()
+		appDoc, err := GetSpec()
 		if err != nil {
 			loadErr = fmt.Errorf("load openapi spec: %w", err)
 			return
 		}
 
-		for path, item := range doc.Paths.Map() {
-			for method, op := range item.Operations() {
-				ops = append(ops, operation{
-					method: method,
-					path:   path,
-					public: isPublic(doc, op),
-				})
-			}
+		appendOps(appDoc, false)
+
+		robotDoc, err := robotapi.GetSpec()
+		if err != nil {
+			loadErr = fmt.Errorf("load robot openapi spec: %w", err)
+			return
 		}
+
+		appendOps(robotDoc, true)
 	})
 
 	if loadErr != nil {
 		panic(loadErr)
+	}
+}
+
+func appendOps(doc *openapi3.T, robot bool) {
+	for path, item := range doc.Paths.Map() {
+		for method, op := range item.Operations() {
+			ops = append(ops, operation{
+				method: method,
+				path:   path,
+				public: isPublic(doc, op),
+				robot:  robot,
+			})
+		}
 	}
 }
 
@@ -64,6 +80,19 @@ func APIPath(path string) bool {
 
 	for _, op := range ops {
 		if matchPath(op.path, path) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// RobotAPIPath reports whether path is a robot API route.
+func RobotAPIPath(path string) bool {
+	load()
+
+	for _, op := range ops {
+		if op.robot && matchPath(op.path, path) {
 			return true
 		}
 	}

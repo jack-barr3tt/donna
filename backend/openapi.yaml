@@ -685,6 +685,61 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /robots:
+    get:
+      operationId: listRobots
+      summary: List robots
+      description: Returns robots that have not been revoked, oldest first. Credentials are never returned.
+      responses:
+        "200":
+          description: Active robots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Robot"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createRobot
+      summary: Create a robot
+      description: Creates a named robot and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRobotRequest"
+      responses:
+        "201":
+          description: Robot created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedRobot"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /robots/{id}:
+    delete:
+      operationId: revokeRobot
+      summary: Revoke a robot
+      description: Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.
+      parameters:
+        - $ref: "#/components/parameters/RobotId"
+      responses:
+        "204":
+          description: Robot revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 security:
   - bearerAuth: []
 components:
@@ -714,6 +769,13 @@ components:
       required: true
       schema:
         type: string
+    RobotId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     Unauthorized:
       description: Missing or invalid access token
@@ -2149,3 +2211,44 @@ components:
           type: string
         apns_token:
           type: string
+    Robot:
+      type: object
+      required:
+        - id
+        - name
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    CreateRobotRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    CreatedRobot:
+      type: object
+      required:
+        - id
+        - name
+        - created_at
+        - credential
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        credential:
+          type: string
+          description: Long-lived credential shown once. Exchange it at POST /robot/v1/token.

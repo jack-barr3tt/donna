@@ -5,6 +5,7 @@ import { testConnection } from "../../api/connection";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { InferenceSettings } from "./InferenceSettings";
+import { RobotSettings } from "./RobotSettings";
 import { ToolSettings } from "./ToolSettings";
 
 export function Settings() {
@@ -46,6 +47,7 @@ export function Settings() {
           </Alert>
         ) : null}
         <InferenceSettings enabled={auth.loggedIn} />
+        <RobotSettings enabled={auth.loggedIn} />
         <ToolSettings enabled={auth.loggedIn} oauth={search.oauth} />
       </main>
     </Page>

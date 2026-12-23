@@ -19,7 +19,7 @@ func TestAccountAuthAPI(t *testing.T) {
 	require.NoError(t, err)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(svc, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(svc, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	srv := api.NewServer(nil, svc, nil, nil)
 	srv.SetAuth(svc)
 	api.RegisterHandlers(app, srv)
