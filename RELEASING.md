@@ -2,7 +2,7 @@
 
 Pull requests and pushes to `main` lint the backend, check generated files, run the tests, check migrations, and run the script tests. Pull requests also need one change-type label.
 
-A pull request has one change-type label: `security`, `feature`, `fix`, `docs`, `test`, `deps`, or `chore`. Create those labels on the repository. The pull request check fails otherwise, and it reruns when the labels change. Other labels can sit alongside that one.
+A pull request has one change-type label: `security`, `feature`, `fix`, `docs`, `test`, `deps`, or `chore`. Create those labels on the repository. The pull request check reads `CI_COMMIT_PULL_REQUEST_LABELS` and fails otherwise, and it reruns when the labels change. Other labels can sit alongside that one.
 
 On `main`, with a clean working tree:
 
