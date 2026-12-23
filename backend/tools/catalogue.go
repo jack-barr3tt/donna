@@ -16,8 +16,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/jack-barr3tt/donna/backend/config"
 )
 
 const (
@@ -47,9 +45,18 @@ type OwnServer struct {
 	MCP   *mcp.Server
 }
 
+// ChildServer is one of Donna's stdio MCP servers.
+type ChildServer struct {
+	Name    string
+	Command string
+	Trust   string
+	Note    string
+	Tools   map[string]Allow
+}
+
 // Options configures a Catalogue.
 type Options struct {
-	Servers         map[string]config.ToolServer
+	Store           *Store
 	ResultMaxTokens int
 	CallTimeout     time.Duration
 	ReconnectEvery  time.Duration
@@ -64,6 +71,7 @@ type Catalogue struct {
 	mu      sync.Mutex
 	servers map[string]*server
 	closed  bool
+	started bool
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup
 }
@@ -79,7 +87,6 @@ type server struct {
 	url       string
 	command   string
 	authType  string
-	tokenEnv  string
 	mcpServer *mcp.Server
 
 	mu        sync.Mutex
@@ -94,6 +101,7 @@ type classified struct {
 	access         Access
 	approval       string
 	approvalSource string
+	enabled        bool
 }
 
 type listedTool struct {
@@ -121,56 +129,29 @@ func New(opt Options) *Catalogue {
 		opt.PingTimeout = defaultPingTimeout
 	}
 
-	c := &Catalogue{
+	return &Catalogue{
 		opt:     opt,
 		servers: make(map[string]*server),
 	}
-	for name, cfg := range opt.Servers {
-		c.servers[name] = externalServer(name, cfg)
-	}
-
-	return c
-}
-
-func externalServer(name string, cfg config.ToolServer) *server {
-	trust := TrustUntrusted
-	if cfg.Trust == string(TrustTrusted) {
-		trust = TrustTrusted
-	}
-
-	s := &server{
-		name:      name,
-		enabled:   cfg.Enabled,
-		trust:     trust,
-		note:      cfg.Note,
-		allow:     classifyAllow(cfg.Tools, false),
-		transport: cfg.Transport,
-		url:       cfg.URL,
-		command:   cfg.Command,
-		authType:  cfg.Auth.Type,
-		tokenEnv:  cfg.Auth.TokenEnv,
-		tools:     make(map[string]listedTool),
-	}
-	if !cfg.Enabled {
-		s.err = "disabled"
-	}
-
-	return s
-}
-
-func classifyAllow(tools map[string]config.ToolAllow, own bool) map[string]classified {
-	out := make(map[string]classified, len(tools))
-	for name, allow := range tools {
-		out[name] = classify(allow.Access, allow.Approval, own)
-	}
-
-	return out
 }
 
 func classifyOwn(tools map[string]Allow) map[string]classified {
 	out := make(map[string]classified, len(tools))
 	for name, allow := range tools {
-		out[name] = classify(allow.Access, allow.Approval, true)
+		c := classify(allow.Access, allow.Approval, true)
+		c.enabled = true
+		out[name] = c
+	}
+
+	return out
+}
+
+func classifyStored(tools []ToolRecord) map[string]classified {
+	out := make(map[string]classified, len(tools))
+	for _, tool := range tools {
+		c := classify(tool.Access, tool.Approval, false)
+		c.enabled = tool.Enabled
+		out[tool.Name] = c
 	}
 
 	return out
@@ -191,13 +172,37 @@ func classify(access, approval string, own bool) classified {
 		if own {
 			c.approvalSource = "code"
 		} else {
-			c.approvalSource = "config"
+			c.approvalSource = "stored"
 		}
 	} else if own {
 		c.approvalSource = "code"
 	}
 
 	return c
+}
+
+func externalFromRecord(rec ServerRecord) *server {
+	trust := TrustUntrusted
+	if rec.Trust == string(TrustTrusted) {
+		trust = TrustTrusted
+	}
+
+	s := &server{
+		name:      rec.Name,
+		enabled:   rec.Enabled,
+		trust:     trust,
+		note:      rec.Note,
+		allow:     classifyStored(rec.Tools),
+		transport: "http",
+		url:       rec.URL,
+		authType:  rec.Auth,
+		tools:     make(map[string]listedTool),
+	}
+	if !rec.Enabled {
+		s.err = "disabled"
+	}
+
+	return s
 }
 
 // RegisterOwn adds one of Donna's in-process servers. Call before or after Start.
@@ -216,13 +221,13 @@ func (c *Catalogue) RegisterOwn(own OwnServer) error {
 	}
 
 	c.mu.Lock()
-	defer c.mu.Unlock()
 
 	if _, exists := c.servers[own.Name]; exists {
+		c.mu.Unlock()
 		return fmt.Errorf("tool server %s is already registered", own.Name)
 	}
 
-	c.servers[own.Name] = &server{
+	s := &server{
 		name:      own.Name,
 		enabled:   true,
 		own:       true,
@@ -233,11 +238,64 @@ func (c *Catalogue) RegisterOwn(own OwnServer) error {
 		mcpServer: own.MCP,
 		tools:     make(map[string]listedTool),
 	}
+	c.servers[own.Name] = s
+
+	started := c.started && !c.closed
+	c.mu.Unlock()
+
+	if started {
+		c.connect(context.Background(), s)
+	}
 
 	return nil
 }
 
-// Start connects to every enabled server and begins health checks.
+// RegisterChild adds one of Donna's stdio servers. Call before or after Start.
+func (c *Catalogue) RegisterChild(child ChildServer) error {
+	if strings.TrimSpace(child.Name) == "" {
+		return fmt.Errorf("own server name is required")
+	}
+
+	if strings.TrimSpace(child.Command) == "" {
+		return fmt.Errorf("own server %s has no command", child.Name)
+	}
+
+	trust := TrustTrusted
+	if child.Trust == string(TrustUntrusted) {
+		trust = TrustUntrusted
+	}
+
+	c.mu.Lock()
+
+	if _, exists := c.servers[child.Name]; exists {
+		c.mu.Unlock()
+		return fmt.Errorf("tool server %s is already registered", child.Name)
+	}
+
+	s := &server{
+		name:      child.Name,
+		enabled:   true,
+		own:       true,
+		trust:     trust,
+		note:      child.Note,
+		allow:     classifyOwn(child.Tools),
+		transport: "stdio",
+		command:   child.Command,
+		tools:     make(map[string]listedTool),
+	}
+	c.servers[child.Name] = s
+
+	started := c.started && !c.closed
+	c.mu.Unlock()
+
+	if started {
+		c.connect(context.Background(), s)
+	}
+
+	return nil
+}
+
+// Start loads enabled external servers, connects to every enabled server and begins health checks.
 func (c *Catalogue) Start(ctx context.Context) error {
 	c.mu.Lock()
 	if c.closed {
@@ -245,8 +303,14 @@ func (c *Catalogue) Start(ctx context.Context) error {
 		return fmt.Errorf("catalogue is closed")
 	}
 
+	if err := c.loadExternalLocked(ctx); err != nil {
+		c.mu.Unlock()
+		return err
+	}
+
 	runCtx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
+	c.started = true
 	servers := c.snapshotServers()
 	c.mu.Unlock()
 
@@ -260,6 +324,94 @@ func (c *Catalogue) Start(ctx context.Context) error {
 
 	c.wg.Add(1)
 	go c.watch(runCtx)
+
+	return nil
+}
+
+// Reload reconnects external servers from the store. Own servers stay as they are.
+func (c *Catalogue) Reload(ctx context.Context) error {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return fmt.Errorf("catalogue is closed")
+	}
+
+	if err := c.loadExternalLocked(ctx); err != nil {
+		c.mu.Unlock()
+		return err
+	}
+
+	started := c.started
+	servers := c.snapshotServers()
+	c.mu.Unlock()
+
+	if !started {
+		return nil
+	}
+
+	for _, s := range servers {
+		if s.own {
+			continue
+		}
+
+		if !s.enabled {
+			if err := s.closeSession(); err != nil {
+				slog.Warn("close tool server session", "server", s.name, "err", err)
+			}
+
+			s.markDown("disabled")
+
+			continue
+		}
+
+		c.connect(ctx, s)
+	}
+
+	return nil
+}
+
+func (c *Catalogue) loadExternalLocked(ctx context.Context) error {
+	if c.opt.Store == nil {
+		return nil
+	}
+
+	records, err := c.opt.Store.List(ctx)
+	if err != nil {
+		return err
+	}
+
+	keep := make(map[string]struct{}, len(records))
+
+	for _, rec := range records {
+		keep[rec.Name] = struct{}{}
+		if existing, ok := c.servers[rec.Name]; ok {
+			if existing.own {
+				return fmt.Errorf("tool server %s conflicts with one of Donna's servers", rec.Name)
+			}
+
+			if err := existing.closeSession(); err != nil {
+				slog.Warn("close tool server session", "server", existing.name, "err", err)
+			}
+		}
+
+		c.servers[rec.Name] = externalFromRecord(rec)
+	}
+
+	for name, s := range c.servers {
+		if s.own {
+			continue
+		}
+
+		if _, ok := keep[name]; ok {
+			continue
+		}
+
+		if err := s.closeSession(); err != nil {
+			slog.Warn("close tool server session", "server", s.name, "err", err)
+		}
+
+		delete(c.servers, name)
+	}
 
 	return nil
 }
@@ -383,7 +535,7 @@ func (c *Catalogue) connect(ctx context.Context, s *server) {
 }
 
 func (c *Catalogue) dial(ctx context.Context, s *server) (*mcp.ClientSession, map[string]listedTool, error) {
-	transport, err := c.transport(s)
+	transport, err := c.transport(ctx, s, "")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -404,7 +556,7 @@ func (c *Catalogue) dial(ctx context.Context, s *server) (*mcp.ClientSession, ma
 	return session, listed, nil
 }
 
-func (c *Catalogue) transport(s *server) (mcp.Transport, error) {
+func (c *Catalogue) transport(ctx context.Context, s *server, tokenOverride string) (mcp.Transport, error) {
 	switch s.transport {
 	case "inprocess":
 		if s.mcpServer == nil {
@@ -420,16 +572,29 @@ func (c *Catalogue) transport(s *server) (mcp.Transport, error) {
 	case "http":
 		httpClient := &http.Client{Timeout: c.opt.CallTimeout}
 
-		if s.authType == "google" {
-			return nil, fmt.Errorf("google auth is not available yet")
+		if s.authType == "oauth" {
+			return nil, fmt.Errorf("oauth is not available yet")
 		}
 
-		if s.authType == "bearer" {
-			token := strings.TrimSpace(os.Getenv(s.tokenEnv))
-			if token == "" {
-				return nil, fmt.Errorf("environment variable %s is empty", s.tokenEnv)
+		token := strings.TrimSpace(tokenOverride)
+		if s.authType == "bearer" && token == "" {
+			if c.opt.Store == nil {
+				return nil, fmt.Errorf("bearer token is not stored")
 			}
 
+			stored, ok, err := c.opt.Store.BearerToken(ctx, s.name)
+			if err != nil {
+				return nil, err
+			}
+
+			if !ok || strings.TrimSpace(stored) == "" {
+				return nil, fmt.Errorf("bearer token is not stored")
+			}
+
+			token = stored
+		}
+
+		if token != "" {
 			httpClient.Transport = bearerRoundTripper{token: token, base: http.DefaultTransport}
 		}
 
@@ -465,32 +630,37 @@ func (c *Catalogue) loadTools(ctx context.Context, s *server, session *mcp.Clien
 		found[tool.Name] = tool
 	}
 
-	listed := make(map[string]listedTool, len(s.allow))
+	if !s.own && c.opt.Store != nil {
+		if err := c.discoverNewTools(ctx, s, found); err != nil {
+			return nil, err
+		}
+	}
+
+	s.mu.Lock()
+	allow := s.allow
+	s.mu.Unlock()
+
+	listed := make(map[string]listedTool)
 
 	var missing []string
 
-	for name, class := range s.allow {
+	for name, class := range allow {
+		if !class.enabled {
+			continue
+		}
+
 		tool, ok := found[name]
 		if !ok {
 			missing = append(missing, name)
 			continue
 		}
 
-		schema, err := json.Marshal(tool.InputSchema)
+		item, err := listedFromMCP(s, name, class, tool)
 		if err != nil {
-			return nil, fmt.Errorf("schema for %s: %w", name, err)
+			return nil, err
 		}
 
-		if class.access == AccessPure && destructiveHint(tool) {
-			slog.Warn("tool marked pure is hinted as destructive", "server", s.name, "tool", name)
-		}
-
-		listed[name] = listedTool{
-			name:        tool.Name,
-			description: tool.Description,
-			schema:      schema,
-			classified:  class,
-		}
+		listed[name] = item
 	}
 
 	if len(missing) > 0 {
@@ -498,6 +668,63 @@ func (c *Catalogue) loadTools(ctx context.Context, s *server, session *mcp.Clien
 	}
 
 	return listed, nil
+}
+
+func (c *Catalogue) discoverNewTools(ctx context.Context, s *server, found map[string]*mcp.Tool) error {
+	s.mu.Lock()
+	allow := s.allow
+	s.mu.Unlock()
+
+	changed := false
+
+	for name := range found {
+		if _, ok := allow[name]; ok {
+			continue
+		}
+
+		if err := c.opt.Store.DiscoverDisabled(ctx, s.name, name); err != nil {
+			return err
+		}
+
+		changed = true
+	}
+
+	if !changed {
+		return nil
+	}
+
+	rec, ok, err := c.opt.Store.Get(ctx, s.name)
+	if err != nil {
+		return err
+	}
+
+	if !ok {
+		return nil
+	}
+
+	s.mu.Lock()
+	s.allow = classifyStored(rec.Tools)
+	s.mu.Unlock()
+
+	return nil
+}
+
+func listedFromMCP(s *server, name string, class classified, tool *mcp.Tool) (listedTool, error) {
+	schema, err := json.Marshal(tool.InputSchema)
+	if err != nil {
+		return listedTool{}, fmt.Errorf("schema for %s: %w", name, err)
+	}
+
+	if class.access == AccessPure && destructiveHint(tool) {
+		slog.Warn("tool marked pure is hinted as destructive", "server", s.name, "tool", name)
+	}
+
+	return listedTool{
+		name:        tool.Name,
+		description: tool.Description,
+		schema:      schema,
+		classified:  class,
+	}, nil
 }
 
 func destructiveHint(tool *mcp.Tool) bool {
@@ -581,6 +808,8 @@ func (c *Catalogue) Status() []ServerStatus {
 			Trust:   s.trust,
 			Note:    s.note,
 			Own:     s.own,
+			URL:     s.url,
+			Auth:    s.authType,
 		}
 		for name, class := range s.allow {
 			item := ToolStatus{
@@ -588,6 +817,7 @@ func (c *Catalogue) Status() []ServerStatus {
 				Access:         class.access,
 				Approval:       class.approval,
 				ApprovalSource: class.approvalSource,
+				Enabled:        class.enabled,
 			}
 			if tool, ok := s.tools[name]; ok {
 				item.Description = tool.description
@@ -596,6 +826,15 @@ func (c *Catalogue) Status() []ServerStatus {
 			st.Tools = append(st.Tools, item)
 		}
 		s.mu.Unlock()
+
+		if !s.own && s.authType == "bearer" && c.opt.Store != nil {
+			ok, err := c.opt.Store.TokenSet(context.Background(), s.name)
+			if err != nil {
+				slog.Warn("load tool server token flag", "server", s.name, "err", err)
+			} else {
+				st.TokenSet = ok
+			}
+		}
 
 		out = append(out, st)
 	}

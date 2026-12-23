@@ -48,7 +48,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | --- | --- | --- | --- |
 | 023 | [Account auth](023-account-auth.md) | 022 | done |
 | 024 | [Web login](024-web-login.md) | 023 | done |
-| 025 | [External tool servers in the database](025-tool-server-store.md) | 023 | todo |
+| 025 | [External tool servers in the database](025-tool-server-store.md) | 023 | done |
 | 026 | [MCP OAuth](026-mcp-oauth.md) | 025 | todo |
 | 027 | [MCP setup wizard](027-mcp-setup-wizard.md) | 024, 026 | todo |
 | 028 | [Robot API](028-robot-api.md) | 027 | todo |

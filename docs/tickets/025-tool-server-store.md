@@ -1,7 +1,7 @@
 # 025: External tool servers in the database
 
 - **Phase:** 3, Account, tools and intake
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 023
 - **Spec:** §2.3, §5.1 (`tool_servers`, `tool_server_tools`, `tool_credentials`), §8.4, §7
 
@@ -24,9 +24,14 @@ MCP OAuth (026). The web wizard (027). Templates (037).
 
 ## Acceptance criteria
 
-- [ ] Tests: save a server with a bearer token against the test MCP server; its allow-listed tools appear in `Reader` without a restart; deleting it removes them.
-- [ ] `POST /tools/probe` lists the test server's tools and does not persist a row.
-- [ ] A bearer token is stored encrypted and is absent from `GET /tools` and from the server GET/PUT responses.
-- [ ] Startup no longer reads `tools.servers`. An unknown key of that name fails config load.
+- [x] Tests: save a server with a bearer token against the test MCP server; its allow-listed tools appear in `Reader` without a restart; deleting it removes them.
+- [x] `POST /tools/probe` lists the test server's tools and does not persist a row.
+- [x] A bearer token is stored encrypted and is absent from `GET /tools` and from the server GET/PUT responses.
+- [x] Startup no longer reads `tools.servers`. An unknown key of that name fails config load.
 
 ## Notes
+
+- External servers are stored in `tool_servers` / `tool_server_tools`. The bearer token lives in `tool_credentials` as `token`. `GET /tools` and `GET /tools/servers/{name}` return `token_set`, never the token. `PUT` keeps the current token when `token` is omitted or empty.
+- The catalogue reloads from the database on create, update and delete. A tool the connected server publishes that is not stored yet is inserted with `enabled = false` and is listed on `GET /tools` so Settings can classify it.
+- `Catalogue.RegisterChild` starts a stdio server. Ticket 031 uses it for `js`.
+- Probe treats HTTP 401 or 403 as bearer auth. Ticket 026 adds OAuth detection from protected-resource metadata.

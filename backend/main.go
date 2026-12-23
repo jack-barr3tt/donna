@@ -98,12 +98,13 @@ func run() error {
 		return err
 	}
 
-	if _, err := tools.NewCredentials(pool, secrets.EncryptionKey); err != nil {
+	toolCreds, err := tools.NewCredentials(pool, secrets.EncryptionKey)
+	if err != nil {
 		return err
 	}
 
 	catalogue := tools.New(tools.Options{
-		Servers:         cfg.Tools.Servers,
+		Store:           tools.NewStore(pool, toolCreds),
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})
 	if err := catalogue.Start(ctx); err != nil {

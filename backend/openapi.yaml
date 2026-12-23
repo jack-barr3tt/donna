@@ -460,7 +460,7 @@ paths:
     get:
       operationId: listTools
       summary: List tool servers
-      description: Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+      description: Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
       responses:
         "200":
           description: Tool servers and their tools
@@ -472,6 +472,124 @@ paths:
                   $ref: "#/components/schemas/ToolServer"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /tools/probe:
+    post:
+      operationId: probeToolServer
+      summary: Probe a candidate MCP server
+      description: Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A bearer token in the request is used only for this probe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProbeToolServerRequest"
+      responses:
+        "200":
+          description: Detected auth and published tools
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProbeToolServerResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /tools/servers:
+    post:
+      operationId: createToolServer
+      summary: Add an external MCP server
+      description: Stores an external MCP server and its tool classification. A bearer token is encrypted and never returned. The catalogue reloads without a restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveToolServerRequest"
+      responses:
+        "201":
+          description: Stored server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedToolServer"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: A server with that name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /tools/servers/{name}:
+    get:
+      operationId: getToolServer
+      summary: Get an external MCP server
+      description: Returns one stored external MCP server. The bearer token is never returned.
+      parameters:
+        - $ref: "#/components/parameters/ToolServerName"
+      responses:
+        "200":
+          description: Stored server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedToolServer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateToolServer
+      summary: Change an external MCP server
+      description: Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. The catalogue reloads without a restart.
+      parameters:
+        - $ref: "#/components/parameters/ToolServerName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateToolServerRequest"
+      responses:
+        "200":
+          description: Stored server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedToolServer"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteToolServer
+      summary: Remove an external MCP server
+      description: Deletes a stored external MCP server, its tools and its credentials. The catalogue reloads without a restart.
+      parameters:
+        - $ref: "#/components/parameters/ToolServerName"
+      responses:
+        "204":
+          description: Server removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /devices:
     post:
       operationId: registerDevice
@@ -517,6 +635,12 @@ components:
       schema:
         type: string
         format: uuid
+    ToolServerName:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
   responses:
     Unauthorized:
       description: Missing or invalid access token
@@ -1673,6 +1797,13 @@ components:
           enum: [trusted, untrusted]
         note:
           type: string
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        token_set:
+          type: boolean
         tools:
           type: array
           items:
@@ -1682,6 +1813,7 @@ components:
       required:
         - name
         - access
+        - enabled
         - approved_count
         - rejected_count
       properties:
@@ -1692,18 +1824,161 @@ components:
         access:
           type: string
           enum: [pure, impure]
+        enabled:
+          type: boolean
         approval:
           type: string
           enum: [auto, manual]
           nullable: true
         approval_source:
           type: string
-          enum: [rule, config, code, default]
+          enum: [rule, stored, code, default]
           nullable: true
         approved_count:
           type: integer
         rejected_count:
           type: integer
+    ProbeToolServerRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+        token:
+          type: string
+          description: Optional bearer token used only for this probe. Never stored.
+    ProbeToolServerResponse:
+      type: object
+      required:
+        - auth
+        - tools
+      properties:
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProbeTool"
+    ProbeTool:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        input_schema:
+          type: object
+          additionalProperties: true
+    SaveToolServerRequest:
+      type: object
+      required:
+        - name
+        - url
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        token:
+          type: string
+          description: Bearer token. Required when auth is bearer. Never returned.
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        enabled:
+          type: boolean
+        template:
+          type: string
+          nullable: true
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaveToolClassification"
+    UpdateToolServerRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        token:
+          type: string
+          description: When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token.
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        enabled:
+          type: boolean
+        template:
+          type: string
+          nullable: true
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaveToolClassification"
+    SaveToolClassification:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        access:
+          type: string
+          enum: [pure, impure]
+        approval:
+          type: string
+          enum: [auto, manual]
+        enabled:
+          type: boolean
+    SavedToolServer:
+      type: object
+      required:
+        - name
+        - url
+        - auth
+        - trust
+        - enabled
+        - token_set
+        - tools
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        enabled:
+          type: boolean
+        template:
+          type: string
+          nullable: true
+        token_set:
+          type: boolean
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaveToolClassification"
     AuthStatus:
       type: object
       required:

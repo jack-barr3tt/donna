@@ -38,14 +38,13 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Followups.MaxDelay)
 	assert.Equal(t, 10, cfg.Agent.MaxRounds)
-	assert.Empty(t, cfg.Tools.Servers)
 	assert.Equal(t, "/vault", cfg.Tools.Notes.VaultPath)
 	require.NotEmpty(t, cfg.Tools.Notes.Access.Rules)
 	assert.Equal(t, "Diary/**", cfg.Tools.Notes.Access.Rules[0].Path)
 	assert.Equal(t, "http://searxng:8080", cfg.Tools.Web.SearxngURL)
 }
 
-func TestLoadExternalServer(t *testing.T) {
+func TestToolsServersKeyFails(t *testing.T) {
 	src, err := os.ReadFile(examplePath(t))
 	require.NoError(t, err)
 
@@ -53,17 +52,11 @@ func TestLoadExternalServer(t *testing.T) {
   servers:
     tasks:
       enabled: true
-      transport: http
       url: https://tasks.example.com/mcp
-      auth: { type: bearer, token_env: TASKS_MCP_TOKEN }
-      trust: trusted
-      tools:
-        tasks_list: { access: pure }
 `
-	cfg, err := config.Load(writeConfig(t, contents))
-	require.NoError(t, err)
-	require.Contains(t, cfg.Tools.Servers, "tasks")
-	assert.Equal(t, "pure", cfg.Tools.Servers["tasks"].Tools["tasks_list"].Access)
+	_, err = config.Load(writeConfig(t, contents))
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "servers")
 }
 
 func TestUnknownKeyFails(t *testing.T) {

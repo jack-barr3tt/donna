@@ -94,3 +94,15 @@ func (c *Credentials) Delete(ctx context.Context, server, name string) error {
 
 	return nil
 }
+
+// DeleteServer removes every credential stored for server. Missing rows are not an error.
+func (c *Credentials) DeleteServer(ctx context.Context, server string) error {
+	_, err := c.pool.Exec(ctx, `
+		DELETE FROM tool_credentials WHERE server = $1
+	`, server)
+	if err != nil {
+		return fmt.Errorf("delete credentials for %s: %w", server, err)
+	}
+
+	return nil
+}

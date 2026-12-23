@@ -29,3 +29,5 @@ Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates
 - [ ] The classification step explains that a read which sends private data elsewhere is impure.
 
 ## Notes
+
+- `GET /tools` includes disabled discovered tools (`enabled: false`). `GET /tools/servers/{name}` returns the stored URL, auth, classification and `token_set`. The bearer token is never returned.
