@@ -1,8 +1,8 @@
 # VPS stack. On the host this file sits next to config.yaml, .env and
 # backend/.env. Keep real host names and secrets off git.
-# Postgres and RustFS stay on the Compose network and publish no host ports.
-# Donna joins that network, publishes only its HTTP port on localhost, and
-# reaches the tailnet through the VPS Tailscale install.
+# Postgres, RustFS and the JavaScript MCP server stay on the Compose network and
+# publish no host ports. Donna joins that network, publishes only its HTTP port
+# on localhost, and reaches the tailnet through the VPS Tailscale install.
 # host.docker.internal reaches services published on the VPS.
 # Integration services (Vikunja, a notes MCP server, a web MCP server, and so on)
 # are hosted separately and added from Settings.
@@ -38,6 +38,7 @@ services:
       DONNA_MIGRATIONS_DIR: /app/database/migrations
       DONNA_WEB_DIST: /app/web/dist
       DONNA_STORAGE_ENDPOINT: http://rustfs:9000
+      DONNA_JS_URL: http://js-mcp:8091/mcp
       DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -51,6 +52,22 @@ services:
         condition: service_healthy
       rustfs:
         condition: service_healthy
+      js-mcp:
+        condition: service_healthy
+
+  js-mcp:
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-js-mcp:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.js-mcp
+    restart: unless-stopped
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   rustfs:
     image: rustfs/rustfs:1.0.5

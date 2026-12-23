@@ -94,6 +94,22 @@ func (c *Config) Validate() error {
 		return err
 	}
 
+	if err := requireHTTPURL("js.url", c.JS.URL); err != nil {
+		return err
+	}
+
+	if c.JS.Timeout <= 0 {
+		return fmt.Errorf("js.timeout must be greater than 0")
+	}
+
+	if c.JS.MemoryBytes == 0 {
+		return fmt.Errorf("js.memory_bytes must be greater than 0")
+	}
+
+	if err := requirePositive("js.max_output_bytes", c.JS.MaxOutputBytes); err != nil {
+		return err
+	}
+
 	if err := requirePositive("followups.max_chain_depth", c.Followups.MaxChainDepth); err != nil {
 		return err
 	}

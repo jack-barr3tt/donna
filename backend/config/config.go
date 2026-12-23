@@ -11,6 +11,7 @@ type Config struct {
 	Inference Inference `mapstructure:"inference"`
 	Agent     Agent     `mapstructure:"agent"`
 	Memory    Memory    `mapstructure:"memory"`
+	JS        JS        `mapstructure:"js"`
 	Followups Followups `mapstructure:"followups"`
 	Retention Retention `mapstructure:"retention"`
 }
@@ -68,6 +69,14 @@ type Memory struct {
 	Search            string `mapstructure:"search"`
 	RetrievalTopK     int    `mapstructure:"retrieval_top_k"`
 	PinnedTokenBudget int    `mapstructure:"pinned_token_budget"`
+}
+
+// JS holds the JavaScript MCP server URL and sandbox limits.
+type JS struct {
+	URL            string        `mapstructure:"url"`
+	Timeout        time.Duration `mapstructure:"timeout"`
+	MemoryBytes    uint64        `mapstructure:"memory_bytes"`
+	MaxOutputBytes int           `mapstructure:"max_output_bytes"`
 }
 
 // Followups holds follow-up limits.

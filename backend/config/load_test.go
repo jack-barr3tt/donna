@@ -39,6 +39,10 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Followups.MaxDelay)
 	assert.Equal(t, 10, cfg.Agent.MaxRounds)
+	assert.Equal(t, "http://127.0.0.1:8091/mcp", cfg.JS.URL)
+	assert.Equal(t, 2*time.Second, cfg.JS.Timeout)
+	assert.Equal(t, uint64(128<<20), cfg.JS.MemoryBytes)
+	assert.Equal(t, 64<<10, cfg.JS.MaxOutputBytes)
 }
 
 func TestToolsServersKeyFails(t *testing.T) {

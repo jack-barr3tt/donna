@@ -64,7 +64,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 031 | [JavaScript server](031-javascript-server.md) | 022 | todo |
+| 031 | [JavaScript MCP server](031-javascript-mcp-server.md) | 022 | done |
 | 032 | [Vision input](032-vision-input.md) | 006, 020 | todo |
 | 033 | [Approval rules, activity and undo](033-approval-rules-activity-and-undo.md) | 022, 028, 029, 032 | todo |
 | 034 | [Follow-ups](034-followups.md) | 033 | todo |

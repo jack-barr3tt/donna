@@ -1,8 +1,8 @@
 #!/bin/sh
 # Run on the VPS from the deploy directory (the directory that holds
-# docker-compose.yml). Pulls ${REGISTRY}/donna:${IMAGE_TAG}, applies
-# migrations with the new image while the old container keeps running,
-# then recreates the stack.
+# docker-compose.yml). Pulls ${REGISTRY}/donna:${IMAGE_TAG} and
+# ${REGISTRY}/donna-js-mcp:${IMAGE_TAG}, applies migrations with the new image
+# while the old container keeps running, then recreates the stack.
 set -eu
 
 root="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
@@ -59,7 +59,7 @@ compose() {
 	docker compose -f docker-compose.yml "$@"
 }
 
-compose pull donna rustfs postgres
+compose pull donna js-mcp rustfs postgres
 
 # Postgres and RustFS must be up before migrations. Donna itself stays on
 # the previous container until migrations succeed.

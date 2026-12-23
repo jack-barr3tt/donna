@@ -30,6 +30,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/plans"
 	"github.com/jack-barr3tt/donna/backend/robotapi"
 	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
+	"github.com/jack-barr3tt/donna/backend/servers/js"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 	"github.com/jack-barr3tt/donna/backend/tools"
 	"github.com/jack-barr3tt/donna/backend/webui"
@@ -129,6 +130,21 @@ func run() error {
 		Note:  memory.ServerNote,
 		Tools: allow,
 		MCP:   memSvc.MCP(),
+	}); err != nil {
+		return err
+	}
+
+	jsAllow := map[string]tools.Allow{}
+	for name, item := range js.Allow() {
+		jsAllow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
+	}
+
+	if err := catalogue.RegisterHTTP(tools.OwnHTTPServer{
+		Name:  js.ServerName,
+		URL:   cfg.JS.URL,
+		Trust: string(tools.TrustTrusted),
+		Note:  js.ServerNote,
+		Tools: jsAllow,
 	}); err != nil {
 		return err
 	}

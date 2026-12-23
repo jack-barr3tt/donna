@@ -52,6 +52,16 @@ type ChildServer struct {
 	Trust   string
 	Note    string
 	Tools   map[string]Allow
+	Env     []string
+}
+
+// OwnHTTPServer is one of Donna's MCP servers reached over streamable HTTP.
+type OwnHTTPServer struct {
+	Name  string
+	URL   string
+	Trust string
+	Note  string
+	Tools map[string]Allow
 }
 
 // Options configures a Catalogue.
@@ -90,6 +100,7 @@ type server struct {
 	transport string
 	url       string
 	command   string
+	env       []string
 	authType  string
 	mcpServer *mcp.Server
 
@@ -255,6 +266,51 @@ func (c *Catalogue) RegisterOwn(own OwnServer) error {
 	return nil
 }
 
+// RegisterHTTP adds one of Donna's streamable HTTP servers. Call before or after Start.
+func (c *Catalogue) RegisterHTTP(own OwnHTTPServer) error {
+	if strings.TrimSpace(own.Name) == "" {
+		return fmt.Errorf("own server name is required")
+	}
+
+	if strings.TrimSpace(own.URL) == "" {
+		return fmt.Errorf("own server %s has no URL", own.Name)
+	}
+
+	trust := TrustTrusted
+	if own.Trust == string(TrustUntrusted) {
+		trust = TrustUntrusted
+	}
+
+	c.mu.Lock()
+
+	if _, exists := c.servers[own.Name]; exists {
+		c.mu.Unlock()
+		return fmt.Errorf("tool server %s is already registered", own.Name)
+	}
+
+	s := &server{
+		name:      own.Name,
+		enabled:   true,
+		own:       true,
+		trust:     trust,
+		note:      own.Note,
+		allow:     classifyOwn(own.Tools),
+		transport: "http",
+		url:       own.URL,
+		tools:     make(map[string]listedTool),
+	}
+	c.servers[own.Name] = s
+
+	started := c.started && !c.closed
+	c.mu.Unlock()
+
+	if started {
+		c.connect(context.Background(), s)
+	}
+
+	return nil
+}
+
 // RegisterChild adds one of Donna's stdio servers. Call before or after Start.
 func (c *Catalogue) RegisterChild(child ChildServer) error {
 	if strings.TrimSpace(child.Name) == "" {
@@ -286,6 +342,7 @@ func (c *Catalogue) RegisterChild(child ChildServer) error {
 		allow:     classifyOwn(child.Tools),
 		transport: "stdio",
 		command:   child.Command,
+		env:       child.Env,
 		tools:     make(map[string]listedTool),
 	}
 	c.servers[child.Name] = s
@@ -628,7 +685,11 @@ func (c *Catalogue) transport(ctx context.Context, s *server, tokenOverride stri
 		}
 
 		cmd := exec.Command(argv[0], argv[1:]...)
-		cmd.Env = os.Environ()
+		if s.env != nil {
+			cmd.Env = s.env
+		} else {
+			cmd.Env = os.Environ()
+		}
 
 		return &mcp.CommandTransport{Command: cmd}, nil
 	default:

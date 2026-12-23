@@ -1,6 +1,6 @@
 # VPS deployment
 
-Donna, Postgres and RustFS run on the VPS. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
+Donna, the JavaScript MCP server, Postgres and RustFS run on the VPS. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
 
 Local development uses the repository root `compose.yaml` and [`DEV.md`](../DEV.md), not this stack.
 
@@ -21,7 +21,7 @@ On the VPS, install:
 - Tailscale, logged into the same tailnet as the home server
 - A reverse proxy that terminates TLS (Caddy, nginx, or equivalent)
 
-Open only 80 and 443 to the internet. Postgres and RustFS stay on the Compose network and do not bind host ports.
+Open only 80 and 443 to the internet. Postgres, RustFS and the JavaScript MCP server stay on the Compose network and do not bind host ports.
 
 `deploy_user` must be able to run Docker and write `deploy_path`. `DONNA_PORT` (default `8080`) must be free on localhost for the reverse proxy.
 
@@ -70,6 +70,7 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `server.listen`: `:8080`
 - `server.public_url`: the public HTTPS URL of this API, used as the OAuth redirect origin and Client ID Metadata Document
 - `storage.endpoint`: `http://127.0.0.1:9000` (Compose overrides this to `http://rustfs:9000`)
+- `js.url`: Compose sets `DONNA_JS_URL=http://js-mcp:8091/mcp`
 - `storage.bucket`: `donna`
 - Chat and embedding URLs, keys, models and vision are set in the web Settings screen. Until Settings is saved, Donna uses the built-in self-hosted URLs. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
 - External MCP servers are added from Settings after login. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`.
@@ -100,7 +101,7 @@ donna.example.com {
 
 If `DONNA_PORT` is not `8080`, proxy to that port instead.
 
-Do not proxy Postgres or RustFS.
+Do not proxy Postgres, RustFS or the JavaScript MCP server.
 
 ## First deploy
 

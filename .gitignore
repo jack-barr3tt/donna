@@ -17,6 +17,8 @@ backend/bin/
 # Node
 scripts/node_modules/
 web/node_modules/
+js-mcp/node_modules/
+js-mcp/dist/
 web/dist/
 
 # Local model weights

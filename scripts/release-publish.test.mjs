@@ -9,3 +9,7 @@ test("backend changes publish the image", () => {
 test("docs-only changes skip the image", () => {
   assert.deepEqual(artifactsForDiff(["docs/spec.md", "RELEASING.md"]), []);
 });
+
+test("js-mcp server changes publish the image", () => {
+  assert.deepEqual(artifactsForDiff(["js-mcp/src/server.ts"]), ["image"]);
+});

@@ -10,6 +10,7 @@ const watches = {
     path.startsWith("database/") ||
     path.startsWith("deploy/") ||
     path.startsWith("web/") ||
+    path.startsWith("js-mcp/") ||
     path === "config.example.yaml",
 };
 
