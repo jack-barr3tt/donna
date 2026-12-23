@@ -31,3 +31,4 @@ Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates
 ## Notes
 
 - `GET /tools` includes disabled discovered tools (`enabled: false`). `GET /tools/servers/{name}` returns the stored URL, auth, classification and `token_set`. The bearer token is never returned.
+- OAuth: save the server (and client ID and secret when the authorization server needs a pre-registered client), call `GET /tools/oauth/start?server=`, then send the browser to `authorization_url`. The callback stores tokens and redirects to `/settings`. `GET /oauth/client.json` is Donna's Client ID Metadata Document.

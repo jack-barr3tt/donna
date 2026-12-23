@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -21,6 +22,10 @@ var (
 	ErrExists = errors.New("tool server already exists")
 	// ErrInvalid means the server or tool classification is not valid.
 	ErrInvalid = errors.New("invalid tool server")
+	// ErrOAuthClient means the authorization server needs a pre-registered client ID.
+	ErrOAuthClient = errors.New("oauth client ID is required")
+	// ErrOAuth means MCP OAuth authorization failed.
+	ErrOAuth = errors.New("oauth authorization failed")
 )
 
 var serverNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
@@ -61,15 +66,17 @@ type ToolRecord struct {
 
 // SaveServer is the writable form of an external MCP server.
 type SaveServer struct {
-	Name     string
-	URL      string
-	Auth     string
-	Token    string
-	Trust    string
-	Note     string
-	Enabled  *bool
-	Template *string
-	Tools    []ToolRecord
+	Name         string
+	URL          string
+	Auth         string
+	Token        string
+	ClientID     string
+	ClientSecret string
+	Trust        string
+	Note         string
+	Enabled      *bool
+	Template     *string
+	Tools        []ToolRecord
 }
 
 // NewStore returns a store backed by pool. creds may be nil until a bearer token is stored.
@@ -159,7 +166,7 @@ func (s *Store) Create(ctx context.Context, in SaveServer) (ServerRecord, error)
 		return ServerRecord{}, fmt.Errorf("%w: %s", ErrExists, rec.Name)
 	}
 
-	if err := s.write(ctx, rec, in.Token, true); err != nil {
+	if err := s.write(ctx, rec, in.Token, in.ClientID, in.ClientSecret, true); err != nil {
 		return ServerRecord{}, err
 	}
 
@@ -186,7 +193,7 @@ func (s *Store) Update(ctx context.Context, name string, in SaveServer) (ServerR
 		return ServerRecord{}, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
 
-	if err := s.write(ctx, rec, in.Token, false); err != nil {
+	if err := s.write(ctx, rec, in.Token, in.ClientID, in.ClientSecret, false); err != nil {
 		return ServerRecord{}, err
 	}
 
@@ -254,7 +261,7 @@ func (s *Store) DiscoverDisabled(ctx context.Context, server, tool string) error
 	return nil
 }
 
-func (s *Store) write(ctx context.Context, rec ServerRecord, token string, creating bool) error {
+func (s *Store) write(ctx context.Context, rec ServerRecord, token, clientID, clientSecret string, creating bool) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tool server write: %w", err)
@@ -299,7 +306,11 @@ func (s *Store) write(ctx context.Context, rec ServerRecord, token string, creat
 		return fmt.Errorf("commit tool server %s: %w", rec.Name, err)
 	}
 
-	return s.writeToken(ctx, rec, token, creating)
+	if err := s.writeToken(ctx, rec, token, creating); err != nil {
+		return err
+	}
+
+	return s.writeOAuthClient(ctx, rec, clientID, clientSecret)
 }
 
 func (s *Store) writeToken(ctx context.Context, rec ServerRecord, token string, creating bool) error {
@@ -334,6 +345,123 @@ func (s *Store) writeToken(ctx context.Context, rec ServerRecord, token string, 
 	}
 
 	return s.creds.Put(ctx, rec.Name, bearerCredential, []byte(token))
+}
+
+func (s *Store) writeOAuthClient(ctx context.Context, rec ServerRecord, clientID, clientSecret string) error {
+	if rec.Auth != "oauth" {
+		if s.creds == nil {
+			return nil
+		}
+
+		if err := s.creds.Delete(ctx, rec.Name, oauthClientCredential); err != nil {
+			return err
+		}
+
+		return s.creds.Delete(ctx, rec.Name, oauthTokensCredential)
+	}
+
+	clientID = strings.TrimSpace(clientID)
+	clientSecret = strings.TrimSpace(clientSecret)
+
+	if clientID == "" && clientSecret == "" {
+		return nil
+	}
+
+	if clientID == "" {
+		existing, ok, err := s.OAuthClient(ctx, rec.Name)
+		if err != nil {
+			return err
+		}
+
+		if !ok || existing.ID == "" {
+			return fmt.Errorf("%w: oauth client ID is required", ErrInvalid)
+		}
+
+		clientID = existing.ID
+		if clientSecret == "" {
+			clientSecret = existing.Secret
+		}
+	}
+
+	if s.creds == nil {
+		return ErrNoKey
+	}
+
+	return s.putJSON(ctx, rec.Name, oauthClientCredential, oauthClient{ID: clientID, Secret: clientSecret})
+}
+
+// OAuthClient returns the stored pre-registered or dynamically registered client.
+func (s *Store) OAuthClient(ctx context.Context, name string) (oauthClient, bool, error) {
+	var client oauthClient
+
+	ok, err := s.getJSON(ctx, name, oauthClientCredential, &client)
+
+	return client, ok, err
+}
+
+// OAuthTokens returns stored OAuth tokens. ok is false when none are stored.
+func (s *Store) OAuthTokens(ctx context.Context, name string) (oauthTokens, bool, error) {
+	var tokens oauthTokens
+
+	ok, err := s.getJSON(ctx, name, oauthTokensCredential, &tokens)
+
+	return tokens, ok, err
+}
+
+// OAuthTokenSet reports whether an access token is stored for name.
+func (s *Store) OAuthTokenSet(ctx context.Context, name string) (bool, error) {
+	tokens, ok, err := s.OAuthTokens(ctx, name)
+	if err != nil || !ok {
+		return false, err
+	}
+
+	return strings.TrimSpace(tokens.AccessToken) != "", nil
+}
+
+func (s *Store) putOAuthClient(ctx context.Context, name string, client oauthClient) error {
+	return s.putJSON(ctx, name, oauthClientCredential, client)
+}
+
+func (s *Store) putOAuthTokens(ctx context.Context, name string, tokens oauthTokens) error {
+	return s.putJSON(ctx, name, oauthTokensCredential, tokens)
+}
+
+func (s *Store) deleteOAuthTokens(ctx context.Context, name string) error {
+	if s.creds == nil {
+		return nil
+	}
+
+	return s.creds.Delete(ctx, name, oauthTokensCredential)
+}
+
+func (s *Store) putJSON(ctx context.Context, server, credName string, value any) error {
+	if s.creds == nil {
+		return ErrNoKey
+	}
+
+	plain, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("encode credential %s/%s: %w", server, credName, err)
+	}
+
+	return s.creds.Put(ctx, server, credName, plain)
+}
+
+func (s *Store) getJSON(ctx context.Context, server, credName string, dest any) (bool, error) {
+	if s.creds == nil {
+		return false, nil
+	}
+
+	plain, ok, err := s.creds.Get(ctx, server, credName)
+	if err != nil || !ok {
+		return ok, err
+	}
+
+	if err := json.Unmarshal(plain, dest); err != nil {
+		return false, fmt.Errorf("decode credential %s/%s: %w", server, credName, err)
+	}
+
+	return true, nil
 }
 
 func (s *Store) listTools(ctx context.Context, server string) ([]ToolRecord, error) {
@@ -402,11 +530,9 @@ func normalizeSave(in SaveServer, creating bool) (ServerRecord, error) {
 	}
 
 	switch auth {
-	case "none", "bearer":
-	case "oauth":
-		return ServerRecord{}, fmt.Errorf("%w: oauth is not available yet", ErrInvalid)
+	case "none", "bearer", "oauth":
 	default:
-		return ServerRecord{}, fmt.Errorf("%w: auth must be none or bearer", ErrInvalid)
+		return ServerRecord{}, fmt.Errorf("%w: auth must be none, bearer or oauth", ErrInvalid)
 	}
 
 	trust := strings.TrimSpace(in.Trust)

@@ -34,6 +34,7 @@ func TestLoadExample(t *testing.T) {
 	cfg, err := config.Load(examplePath(t))
 	require.NoError(t, err)
 	assert.Equal(t, ":8080", cfg.Server.Listen)
+	assert.Equal(t, "http://127.0.0.1:8080", cfg.Server.PublicURL)
 	assert.Equal(t, 10*time.Minute, cfg.Inference.LLM.Timeout)
 	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Followups.MaxDelay)

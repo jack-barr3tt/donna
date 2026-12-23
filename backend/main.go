@@ -105,6 +105,7 @@ func run() error {
 
 	catalogue := tools.New(tools.Options{
 		Store:           tools.NewStore(pool, toolCreds),
+		PublicURL:       cfg.Server.PublicURL,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})
 	if err := catalogue.Start(ctx); err != nil {

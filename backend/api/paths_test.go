@@ -27,6 +27,9 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/tools/servers/pond"))
 	assert.True(t, api.RequiresAuth(http.MethodPut, "/tools/servers/pond"))
 	assert.True(t, api.RequiresAuth(http.MethodDelete, "/tools/servers/pond"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/tools/oauth/start"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/tools/oauth/callback"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/oauth/client.json"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/plans"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures"))
@@ -46,19 +49,22 @@ func TestAPIPathFromSpec(t *testing.T) {
 		"/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8/retry": true,
 		"/sync/pull": true,
 		"/attachments/6ba7b810-9dad-11d1-80b4-00c04fd430c8": true,
-		"/devices":          true,
-		"/inference":        true,
-		"/inference/models": true,
-		"/tools":                 true,
-		"/tools/probe":           true,
-		"/tools/servers":         true,
-		"/tools/servers/pond":    true,
-		"/plans":            true,
-		"/river":            true,
-		"/river/jobs":       true,
-		"/settings":         false,
-		"/inbox":            false,
-		"/assets/app.js":    false,
+		"/devices":              true,
+		"/inference":            true,
+		"/inference/models":     true,
+		"/tools":                true,
+		"/tools/probe":          true,
+		"/tools/servers":        true,
+		"/tools/servers/pond":   true,
+		"/tools/oauth/start":    true,
+		"/tools/oauth/callback": true,
+		"/oauth/client.json":    true,
+		"/plans":                true,
+		"/river":                true,
+		"/river/jobs":           true,
+		"/settings":             false,
+		"/inbox":                false,
+		"/assets/app.js":        false,
 	}
 	for path, want := range cases {
 		assert.Equal(t, want, api.APIPath(path), "APIPath(%q)", path)

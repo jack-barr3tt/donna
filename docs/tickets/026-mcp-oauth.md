@@ -1,7 +1,7 @@
 # 026: MCP OAuth
 
 - **Phase:** 3, Account, tools and intake
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 025
 - **Spec:** §8.4 (Auth), §7, §11
 
@@ -24,11 +24,15 @@ The web wizard screens (027). Known MCP templates (037).
 
 ## Acceptance criteria
 
-- [ ] A fake MCP server that requires OAuth can be probed, authorized, and listed in the catalogue.
-- [ ] Refresh on expiry works; a revoked refresh token marks the server unhealthy.
-- [ ] A server whose authorization server rejects CIMD and dynamic registration accepts a stored client ID and secret.
-- [ ] Tokens and the client secret are never returned by the API.
+- [x] A fake MCP server that requires OAuth can be probed, authorized, and listed in the catalogue.
+- [x] Refresh on expiry works; a revoked refresh token marks the server unhealthy.
+- [x] A server whose authorization server rejects CIMD and dynamic registration accepts a stored client ID and secret.
+- [x] Tokens and the client secret are never returned by the API.
 
 ## Notes
 
 - Google Calendar MCP needs a pre-registered OAuth client with Google's AI-agent setting. That is still MCP OAuth, not a separate Google auth type.
+- `server.public_url` is the origin of `/oauth/client.json` and `/tools/oauth/callback`. Local default is `http://127.0.0.1:8080`. Production must set the public HTTPS URL.
+- `GET /tools/oauth/start?server=` requires a JWT and returns `{authorization_url}`. The callback is public, stores tokens and redirects to `/settings?oauth=ok` or `/settings?oauth=error`.
+- A stored client ID is used when present. Otherwise CIMD if the authorization server advertises it, then dynamic registration. If none of those work, start returns that a client ID is required.
+- OAuth client ID, secret, access token and refresh token live in `tool_credentials`. `token_set` is true when an access token is stored.

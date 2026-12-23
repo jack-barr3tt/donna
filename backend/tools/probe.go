@@ -71,6 +71,10 @@ func (c *Catalogue) Probe(ctx context.Context, rawURL, token string) (ProbeResul
 	if err != nil {
 		if isAuthError(err) {
 			if token == "" {
+				if auth == "oauth" {
+					return ProbeResult{Auth: "oauth", Tools: []ProbeTool{}}, nil
+				}
+
 				return ProbeResult{Auth: "bearer", Tools: []ProbeTool{}}, nil
 			}
 
@@ -126,6 +130,10 @@ func detectAuth(ctx context.Context, rawURL string, timeout time.Duration) (stri
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		if looksLikeOAuth(ctx, client, rawURL, resp.Header) {
+			return "oauth", true, nil
+		}
+
 		return "bearer", true, nil
 	}
 

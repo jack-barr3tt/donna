@@ -153,6 +153,14 @@ func saveFromCreate(req SaveToolServerRequest) tools.SaveServer {
 		in.Token = *req.Token
 	}
 
+	if req.ClientId != nil {
+		in.ClientID = *req.ClientId
+	}
+
+	if req.ClientSecret != nil {
+		in.ClientSecret = *req.ClientSecret
+	}
+
 	if req.Trust != nil {
 		in.Trust = string(*req.Trust)
 	}
@@ -180,6 +188,14 @@ func saveFromUpdate(req UpdateToolServerRequest) tools.SaveServer {
 
 	if req.Token != nil {
 		in.Token = *req.Token
+	}
+
+	if req.ClientId != nil {
+		in.ClientID = *req.ClientId
+	}
+
+	if req.ClientSecret != nil {
+		in.ClientSecret = *req.ClientSecret
 	}
 
 	if req.Trust != nil {
@@ -319,7 +335,7 @@ func toAPIToolServer(srv tools.ServerStatus) ToolServer {
 
 func toolServerError(err error) error {
 	switch {
-	case errors.Is(err, tools.ErrInvalid), errors.Is(err, tools.ErrNoKey):
+	case errors.Is(err, tools.ErrInvalid), errors.Is(err, tools.ErrNoKey), errors.Is(err, tools.ErrOAuth), errors.Is(err, tools.ErrOAuthClient):
 		return fiber.NewError(http.StatusBadRequest, err.Error())
 	case errors.Is(err, tools.ErrExists):
 		return fiber.NewError(http.StatusConflict, err.Error())
