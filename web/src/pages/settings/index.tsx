@@ -4,6 +4,7 @@ import { testConnection } from "../../api/connection";
 import { Page } from "../../components/Page";
 import { loadSettings, saveSettings } from "../../lib/settings";
 import { InferenceSettings } from "./InferenceSettings";
+import { ToolSettings } from "./ToolSettings";
 
 export function Settings() {
   const initial = loadSettings();
@@ -80,6 +81,7 @@ export function Settings() {
           </Alert>
         ) : null}
         <InferenceSettings enabled={Boolean(apiKey.trim())} />
+        <ToolSettings enabled={Boolean(apiKey.trim())} />
       </main>
     </Page>
   );
