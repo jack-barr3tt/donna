@@ -19,7 +19,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/donna .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/goose github.com/pressly/goose/v3/cmd/goose
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates wget \
+RUN apk add --no-cache ca-certificates tzdata wget \
 	&& adduser -D -H -u 1000 donna
 COPY --from=build /out/donna /usr/local/bin/donna
 COPY --from=build /out/goose /usr/local/bin/goose

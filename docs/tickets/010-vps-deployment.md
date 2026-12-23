@@ -40,3 +40,4 @@ Home server inference (040). Integration services, including Vikunja, a notes MC
 - Ticket 006 stores attachment bytes in RustFS. Local Compose already runs `rustfs/rustfs:1.0.5`. Production keys must not reuse the local `donna` / `donna-local-secret` values.
 - Ticket 007 added `.woodpecker/release.yaml`. Image publish uses the existing `registry_user` and `registry_token` secrets. Tag-only Woodpecker secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path` still need to be added in Woodpecker.
 - Ticket 008 serves the built web app from the Go process when `web/dist` or `DONNA_WEB_DIST` is present. The production image builds `web/` and sets `DONNA_WEB_DIST=/app/web/dist`.
+- Capture create validates `captured_tz` with `time.LoadLocation`. The Go binary imports `time/tzdata`, and the Alpine image installs `tzdata`, so IANA zones such as `Europe/London` load in the container.
