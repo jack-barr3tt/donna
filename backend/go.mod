@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.2
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.2
 	github.com/aws/smithy-go v1.31.2
+	github.com/gen2brain/h265 v0.3.3
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/gofiber/fiber/v3 v3.8.0
@@ -25,6 +26,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	golang.org/x/crypto v0.61.0
+	golang.org/x/image v0.49.0
 	golang.org/x/oauth2 v0.36.0
 	riverqueue.com/riverui v0.23.1
 )

@@ -33,7 +33,17 @@ type Thread struct {
 	Rounds     []Round
 	Notes      []Question
 	Pinned     []PinnedMemory
+	Images     []Image
 	Skip       bool
+}
+
+// Image is one capture image on the thread. JPEG is set when vision prepared it.
+type Image struct {
+	ID        uuid.UUID
+	TakenAt   string
+	PlaceName string
+	Locality  string
+	JPEG      []byte
 }
 
 // PinnedMemory is one pinned memory Core added to the thread.

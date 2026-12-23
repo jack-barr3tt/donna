@@ -55,6 +55,39 @@ type Attachment struct {
 	PurgedAt    *time.Time
 }
 
+// ListImages returns a capture's image attachments in insertion order.
+func (s *Service) ListImages(ctx context.Context, captureID uuid.UUID) ([]Attachment, error) {
+	rows, err := s.pool.Query(ctx, attachmentSelect+`
+		WHERE deleted_at IS NULL AND capture_id = $1 AND kind = 'image'
+		ORDER BY seq
+	`, captureID)
+	if err != nil {
+		return nil, fmt.Errorf("list images: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Attachment
+
+	for rows.Next() {
+		att, err := scanAttachment(rows)
+		if err != nil {
+			return nil, err
+		}
+
+		out = append(out, att)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list images: %w", err)
+	}
+
+	if out == nil {
+		out = []Attachment{}
+	}
+
+	return out, nil
+}
+
 // ListByCaptureIDs returns attachment metadata for the given captures.
 func (s *Service) ListByCaptureIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
 	if len(ids) == 0 {

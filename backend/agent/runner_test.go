@@ -1,9 +1,14 @@
 package agent_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,15 +18,61 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/agent"
+	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/media"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	"github.com/jack-barr3tt/donna/backend/tools"
 	"github.com/jack-barr3tt/donna/backend/tools/testserver"
 )
+
+func TestVisionOffImageCaptureStillHandled(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.vision = false
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Noted the photo from its text.")},
+	}
+
+	id := env.createImageCapture(t, "good christmas gift idea for priya", map[string]any{
+		"images": []any{map[string]any{
+			"taken_at":   "2026-12-20T09:14:00Z",
+			"place_name": "John Lewis, Manchester",
+			"locality":   "Manchester",
+		}},
+	})
+	env.waitStatus(t, id, captures.StatusNoAction)
+
+	require.NotEmpty(t, env.chat.Requests)
+	msg := env.chat.Requests[0].Messages[1]
+	assert.Empty(t, imageParts(msg))
+	text := messageText(msg)
+	assert.Contains(t, text, "The image could not be seen.")
+	assert.Contains(t, text, "John Lewis, Manchester")
+	assert.Contains(t, text, "Manchester")
+	assert.Contains(t, text, "good christmas gift idea for priya")
+}
+
+func TestVisionOnSendsImageParts(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.vision = true
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Saw the photo.")},
+	}
+
+	id := env.createImageCapture(t, "what is this", nil)
+	env.waitStatus(t, id, captures.StatusNoAction)
+
+	require.NotEmpty(t, env.chat.Requests)
+	msg := env.chat.Requests[0].Messages[1]
+	parts := imageParts(msg)
+	require.Len(t, parts, 1)
+	assert.True(t, strings.HasPrefix(parts[0], "data:image/jpeg;base64,"))
+	assert.Contains(t, messageText(msg), "Shown below.")
+}
 
 func TestCallsThenPlan(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
@@ -407,8 +458,10 @@ type agentEnv struct {
 	captures       *captures.Service
 	plans          *plans.Service
 	clarifications *clarifications.Service
+	attachments    *attachments.Service
 	chat           *inference.FakeChat
 	pond           *testserver.Server
+	vision         bool
 }
 
 func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
@@ -431,6 +484,12 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
 
+	attSvc, err := attachments.New(pool, svc, attachments.Options{
+		Store:    attachments.NewMemoryStore(),
+		MaxBytes: 1 << 20,
+	})
+	require.NoError(t, err)
+
 	chat := &inference.FakeChat{}
 	pond := testserver.New()
 	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
@@ -443,6 +502,12 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	}))
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	env := &agentEnv{
+		pool: pool, captures: svc, plans: planSvc, clarifications: clarifySvc,
+		attachments: attSvc, chat: chat, pond: pond,
+	}
+	planSvc.SetImages(attSvc, media.NewCache(1024), func() bool { return env.vision })
 
 	runner := agent.New(agent.Options{
 		Core:   planSvc,
@@ -467,7 +532,9 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
-	return &agentEnv{pool: pool, captures: svc, plans: planSvc, clarifications: clarifySvc, chat: chat, pond: pond}
+	env.pond = pond
+
+	return env
 }
 
 func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
@@ -539,6 +606,76 @@ func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
 	require.NoError(t, err)
 
 	return id
+}
+
+func (e *agentEnv) createImageCapture(t *testing.T, body string, metadata map[string]any) uuid.UUID {
+	t.Helper()
+
+	id := uuid.New()
+	attID := uuid.New()
+	_, _, err := e.captures.Create(context.Background(), captures.CreateInput{
+		ID:         id,
+		Source:     "photo",
+		Body:       body,
+		CapturedAt: time.Now(),
+		CapturedTZ: "Europe/London",
+		Metadata:   metadata,
+		Attachments: []captures.Attachment{{
+			ID: attID, Kind: "image", ContentType: "image/png",
+		}},
+	})
+	require.NoError(t, err)
+
+	pngBytes := testPNG(t)
+	_, err = e.attachments.Upload(context.Background(), attID, id, "image/png", bytes.NewReader(pngBytes), int64(len(pngBytes)))
+	require.NoError(t, err)
+
+	return id
+}
+
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+
+	for y := 0; y < 8; y++ {
+		for x := 0; x < 8; x++ {
+			img.Set(x, y, color.RGBA{R: 200, G: 40, B: 40, A: 255})
+		}
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, img))
+
+	return buf.Bytes()
+}
+
+func messageText(msg inference.Message) string {
+	if len(msg.Parts) == 0 {
+		return msg.Text
+	}
+
+	var b strings.Builder
+
+	for _, part := range msg.Parts {
+		if part.Type != "image_url" {
+			b.WriteString(part.Text)
+		}
+	}
+
+	return b.String()
+}
+
+func imageParts(msg inference.Message) []string {
+	var out []string
+
+	for _, part := range msg.Parts {
+		if part.Type == "image_url" {
+			out = append(out, part.ImageURL)
+		}
+	}
+
+	return out
 }
 
 func (e *agentEnv) answerAll(t *testing.T, questions []clarifications.Question, text string) {

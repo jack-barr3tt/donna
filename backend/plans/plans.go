@@ -12,9 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/backend/agentcontract"
+	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/media"
 	"github.com/jack-barr3tt/donna/backend/memory"
 	"github.com/jack-barr3tt/donna/backend/tools"
 )
@@ -115,6 +117,9 @@ type Service struct {
 	jobs           *jobs.Client
 	executor       tools.Executor
 	memory         *memory.Service
+	attachments    *attachments.Service
+	images         *media.Cache
+	vision         func() bool
 	maxRounds      int
 }
 
@@ -144,6 +149,14 @@ func (s *Service) SetMemory(store *memory.Service) {
 // SetClarifications attaches the questions store used for rounds and dismiss.
 func (s *Service) SetClarifications(store *clarifications.Service) {
 	s.clarifications = store
+}
+
+// SetImages attaches capture images so LoadThread can add metadata and, when
+// vision is on, resized JPEGs.
+func (s *Service) SetImages(atts *attachments.Service, cache *media.Cache, vision func() bool) {
+	s.attachments = atts
+	s.images = cache
+	s.vision = vision
 }
 
 // LoadThread marks a queued capture as triaging and returns its thread.
@@ -256,6 +269,13 @@ func (s *Service) assembleThread(ctx context.Context, cap captures.Capture, trig
 		}
 	}
 
+	images, err := s.threadImages(ctx, cap)
+	if err != nil {
+		return agentcontract.Thread{}, err
+	}
+
+	thread.Images = images
+
 	if cap.ParentCaptureID != nil {
 		parent, err := s.captures.Get(ctx, *cap.ParentCaptureID)
 		if err != nil {
@@ -276,6 +296,105 @@ func (s *Service) assembleThread(ctx context.Context, cap captures.Capture, trig
 	thread.Tainted = tainted
 
 	return thread, nil
+}
+
+func (s *Service) threadImages(ctx context.Context, cap captures.Capture) ([]agentcontract.Image, error) {
+	if s.attachments == nil {
+		return nil, nil
+	}
+
+	atts, err := s.attachments.ListImages(ctx, cap.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(atts) == 0 {
+		return nil, nil
+	}
+
+	meta := imageMetadata(cap.Metadata)
+	vision := s.vision != nil && s.vision()
+	out := make([]agentcontract.Image, 0, len(atts))
+
+	for i, att := range atts {
+		item := agentcontract.Image{ID: att.ID}
+		if i < len(meta) {
+			item.TakenAt = meta[i].TakenAt
+			item.PlaceName = meta[i].PlaceName
+			item.Locality = meta[i].Locality
+		}
+
+		if vision && s.images != nil && att.UploadedAt != nil && att.PurgedAt == nil {
+			jpegBytes, err := s.prepareImage(ctx, att.ID)
+			if err == nil {
+				item.JPEG = jpegBytes
+			}
+		}
+
+		out = append(out, item)
+	}
+
+	return out, nil
+}
+
+func (s *Service) prepareImage(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	_, body, err := s.attachments.Open(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = body.Close() }()
+
+	return s.images.Prepare(body)
+}
+
+type imageMeta struct {
+	TakenAt   string
+	PlaceName string
+	Locality  string
+}
+
+func imageMetadata(meta map[string]any) []imageMeta {
+	if meta == nil {
+		return nil
+	}
+
+	raw, ok := meta["images"]
+	if !ok {
+		return nil
+	}
+
+	items, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+
+	out := make([]imageMeta, 0, len(items))
+	for _, item := range items {
+		m, ok := item.(map[string]any)
+		if !ok {
+			out = append(out, imageMeta{})
+			continue
+		}
+
+		out = append(out, imageMeta{
+			TakenAt:   stringField(m, "taken_at"),
+			PlaceName: stringField(m, "place_name"),
+			Locality:  stringField(m, "locality"),
+		})
+	}
+
+	return out
+}
+
+func stringField(m map[string]any, key string) string {
+	v, ok := m[key]
+	if !ok {
+		return ""
+	}
+
+	s, _ := v.(string)
+
+	return s
 }
 
 // EffectiveTaint reports whether the capture is tainted (spec §11).
@@ -617,12 +736,12 @@ func insertRun(ctx context.Context, tx pgx.Tx, run Run) error {
 
 func threadRound(round Round) agentcontract.Round {
 	item := agentcontract.Round{
-		ID:      round.Run.ID,
-		Round:   round.Run.Round,
-		Trigger: round.Run.Trigger,
-		Outcome: round.Run.Outcome,
-		Summary: round.Run.Summary,
-		Tainted: round.Run.Tainted,
+		ID:        round.Run.ID,
+		Round:     round.Run.Round,
+		Trigger:   round.Run.Trigger,
+		Outcome:   round.Run.Outcome,
+		Summary:   round.Run.Summary,
+		Tainted:   round.Run.Tainted,
 		Steps:     decodeSteps(round.Run.Steps),
 		Questions: threadQuestions(round.Questions),
 	}

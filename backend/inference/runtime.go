@@ -154,6 +154,14 @@ func (r *Runtime) Embedding() *EmbeddingClient {
 	return r.embed
 }
 
+// ChatVision reports whether Settings currently send images to the chat model.
+func (r *Runtime) ChatVision() bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	return r.settings.Vision
+}
+
 // ChatModel returns the current chat model name.
 func (r *Runtime) ChatModel() string {
 	r.mu.RLock()

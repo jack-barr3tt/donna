@@ -26,6 +26,12 @@ Notes:
 {{if .Metadata -}}
 Metadata: {{.Metadata}}
 {{end -}}
+{{if .Images -}}
+Images:
+{{range .Images -}}
+- Image {{.Index}}{{if .TakenAt}}, taken {{.TakenAt}}{{end}}{{if .PlaceName}}, {{.PlaceName}}{{end}}{{if .Locality}}, {{.Locality}}{{end}}. {{if .Seen}}Shown below.{{else}}The image could not be seen.{{end}}
+{{end -}}
+{{end -}}
 {{if and .Parent .Rounds -}}
 Parent rounds:
 {{range .Rounds -}}
