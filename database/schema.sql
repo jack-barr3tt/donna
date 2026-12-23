@@ -116,6 +116,14 @@ CREATE TABLE devices (
   last_seen_at timestamptz
 );
 
+CREATE TABLE robots (
+  id uuid PRIMARY KEY,
+  name text NOT NULL,
+  credential_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz
+);
+
 CREATE TABLE inference_settings (
   id boolean PRIMARY KEY DEFAULT true CHECK (id),
   chat_base_url text NOT NULL,

@@ -11,6 +11,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/plans"
+	"github.com/jack-barr3tt/donna/backend/robotapi"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 	"github.com/jack-barr3tt/donna/backend/tools"
 )
@@ -25,7 +26,10 @@ type Availability interface {
 	Probe(ctx context.Context) error
 }
 
-var _ ServerInterface = (*Server)(nil)
+var (
+	_ ServerInterface          = (*Server)(nil)
+	_ robotapi.ServerInterface = (*Server)(nil)
+)
 
 type deviceStore interface {
 	RegisterDevice(ctx context.Context, id uuid.UUID, name, token string) error
@@ -39,11 +43,19 @@ type accountAuth interface {
 	Logout(ctx context.Context, refreshToken string) error
 }
 
+type robotAuth interface {
+	ListRobots(ctx context.Context) ([]auth.Robot, error)
+	CreateRobot(ctx context.Context, name string) (auth.CreatedRobot, error)
+	RevokeRobot(ctx context.Context, id uuid.UUID) error
+	ExchangeRobotCredential(ctx context.Context, credential string) (auth.RobotToken, error)
+}
+
 // Server implements the generated OpenAPI handlers.
 type Server struct {
 	captures       *captures.Service
 	devices        deviceStore
 	account        accountAuth
+	robots         robotAuth
 	sync           *syncsvc.Service
 	attachments    *attachments.Service
 	db             Pinger
@@ -94,4 +106,9 @@ func (s *Server) SetTools(catalogue *tools.Catalogue) {
 // SetAuth sets the account login service used by the /auth routes.
 func (s *Server) SetAuth(account accountAuth) {
 	s.account = account
+}
+
+// SetRobots sets the robot store used by Settings and the robot API.
+func (s *Server) SetRobots(robots robotAuth) {
+	s.robots = robots
 }

@@ -34,6 +34,12 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/robots"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/robots"))
+	assert.True(t, api.RequiresAuth(http.MethodDelete, "/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.False(t, api.RequiresAuth(http.MethodPost, "/robot/v1/token"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/robot/v1/captures"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/robot/v1/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/river"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/unknown"))
 }
@@ -60,13 +66,26 @@ func TestAPIPathFromSpec(t *testing.T) {
 		"/tools/oauth/callback": true,
 		"/oauth/client.json":    true,
 		"/plans":                true,
-		"/river":                true,
-		"/river/jobs":           true,
-		"/settings":             false,
-		"/inbox":                false,
-		"/assets/app.js":        false,
+		"/robots":               true,
+		"/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8": true,
+		"/robot/v1/token":    true,
+		"/robot/v1/captures": true,
+		"/robot/v1/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8": true,
+		"/river":         true,
+		"/river/jobs":    true,
+		"/settings":      false,
+		"/inbox":         false,
+		"/assets/app.js": false,
 	}
 	for path, want := range cases {
 		assert.Equal(t, want, api.APIPath(path), "APIPath(%q)", path)
 	}
+}
+
+func TestRobotAPIPathFromSpec(t *testing.T) {
+	assert.True(t, api.RobotAPIPath("/robot/v1/token"))
+	assert.True(t, api.RobotAPIPath("/robot/v1/captures"))
+	assert.True(t, api.RobotAPIPath("/robot/v1/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.False(t, api.RobotAPIPath("/robots"))
+	assert.False(t, api.RobotAPIPath("/captures"))
 }

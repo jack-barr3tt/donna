@@ -26,7 +26,7 @@ Air is run with `go run`, so a separate install is not required.
 
 In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `0` (`server`) or `1` (`web`). `Ctrl-b` then `d` detaches and leaves the processes running. `make stop-tmux` kills the session. `make down` stops Compose. `make stop` does both.
 
-`make deps` starts Compose and waits until Postgres and RustFS are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux. `make web` runs the Vite dev server without tmux. `make generate` regenerates `backend/api/gen.go` from `backend/openapi.yaml` and `web/src/api/generated.ts` from the same file (`npm run generate` in `web/`).
+`make deps` starts Compose and waits until Postgres and RustFS are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux. `make web` runs the Vite dev server without tmux. `make generate` regenerates `backend/api/gen.go` from `backend/openapi.yaml`, `backend/robotapi/gen.go` from `backend/openapi-robot.yaml`, and `web/src/api/generated.ts` from the app spec (`npm run generate` in `web/`).
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 

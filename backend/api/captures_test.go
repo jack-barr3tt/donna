@@ -51,7 +51,7 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	srv := api.NewServer(svc, store, nil, nil)
 	srv.SetAuth(store)
 	srv.SetDatabase(pool)
@@ -118,7 +118,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
 
 	oldID := uuid.New()

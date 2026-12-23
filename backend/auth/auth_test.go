@@ -103,7 +103,7 @@ func TestMiddleware(t *testing.T) {
 	require.NoError(t, err)
 
 	app := fiber.New()
-	app.Use(auth.Middleware(svc, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(svc, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.SendString("ok")
 	})

@@ -12,6 +12,7 @@ linters:
   exclusions:
     paths:
       - api/gen.go
+      - robotapi/gen.go
       - api/mocks/
       - tools/mocks/
   settings:

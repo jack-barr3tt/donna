@@ -1,0 +1,178 @@
+openapi: 3.0.3
+info:
+  title: Donna Robot API
+  version: 0.1.0
+paths:
+  /robot/v1/token:
+    post:
+      operationId: exchangeRobotToken
+      summary: Exchange a robot credential
+      description: Checks a long-lived robot credential and returns a short-lived JWT that works only on the robot API.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RobotCredentialRequest"
+      responses:
+        "200":
+          description: Robot JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RobotTokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /robot/v1/captures:
+    post:
+      operationId: createRobotCapture
+      summary: Create a capture
+      description: Creates an untrusted capture with source api through the same capture service as the app API. The server generates the ID. captured_at defaults to now and captured_tz defaults to UTC.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRobotCaptureRequest"
+      responses:
+        "201":
+          description: Capture created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RobotCapture"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /robot/v1/captures/{id}:
+    get:
+      operationId: getRobotCapture
+      summary: Get a capture's status
+      description: Returns the status of a capture created through the robot API.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The capture
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RobotCapture"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Missing or invalid robot token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Record not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+    RobotCredentialRequest:
+      type: object
+      required:
+        - credential
+      properties:
+        credential:
+          type: string
+    RobotTokenResponse:
+      type: object
+      required:
+        - access_token
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+    CreateRobotCaptureRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+          description: IANA zone. Defaults to UTC.
+    RobotCapture:
+      type: object
+      required:
+        - id
+        - source
+        - body
+        - status
+        - trust
+        - captured_at
+        - captured_tz
+        - metadata
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        status:
+          type: string
+        status_reason:
+          type: string
+          nullable: true
+        trust:
+          type: string
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true

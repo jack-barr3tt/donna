@@ -22,6 +22,8 @@ export default defineConfig({
       "/devices": apiProxy,
       "/inference": apiProxy,
       "/tools": apiProxy,
+      "/robots": apiProxy,
+      "/robot": apiProxy,
       "/river": apiProxy,
     },
   },

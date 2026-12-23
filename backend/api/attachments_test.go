@@ -51,7 +51,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	syncService := syncsvc.New(pool, reg, 100, 500)
 
 	app := api.NewAppWithBodyLimit(1 << 20)
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, attSvc))
 
 	captureID := uuid.New()
