@@ -8,3 +8,7 @@ packages:
   github.com/jack-barr3tt/donna/backend/api:
     interfaces:
       Pinger:
+  github.com/jack-barr3tt/donna/backend/tools:
+    interfaces:
+      Reader:
+      Executor:

@@ -319,6 +319,22 @@ paths:
                 $ref: "#/components/schemas/InferenceModels"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /tools:
+    get:
+      operationId: listTools
+      summary: List tool servers
+      description: Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+      responses:
+        "200":
+          description: Tool servers and their tools
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /devices:
     post:
       operationId: registerDevice
@@ -1234,6 +1250,60 @@ components:
           type: array
           items:
             type: string
+    ToolServer:
+      type: object
+      required:
+        - name
+        - enabled
+        - healthy
+        - trust
+        - tools
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+        healthy:
+          type: boolean
+        error:
+          type: string
+          nullable: true
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolInfo"
+    ToolInfo:
+      type: object
+      required:
+        - name
+        - access
+        - approved_count
+        - rejected_count
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        access:
+          type: string
+          enum: [pure, impure]
+        approval:
+          type: string
+          enum: [auto, manual]
+          nullable: true
+        approval_source:
+          type: string
+          enum: [rule, config, code, default]
+          nullable: true
+        approved_count:
+          type: integer
+        rejected_count:
+          type: integer
     RegisterDeviceRequest:
       type: object
       required:

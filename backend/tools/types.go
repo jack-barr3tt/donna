@@ -1,0 +1,76 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Tool is one allow-listed tool on a healthy server.
+type Tool struct {
+	Server      string
+	Name        string
+	Description string
+	InputSchema json.RawMessage
+	Access      Access
+	Approval    string
+	Trust       Trust
+	Note        string
+}
+
+// Call is one tool invocation.
+type Call struct {
+	Server    string
+	Tool      string
+	Arguments json.RawMessage
+	Context   CallContext
+}
+
+// CallContext is sent as MCP _meta to Donna's own servers.
+type CallContext struct {
+	CaptureID string
+	CallID    string
+	Approved  bool
+	Trust     Trust
+	URLs      []string
+}
+
+// Result is a tool result as text, cut to the configured token limit.
+type Result struct {
+	Text    string
+	Trust   Trust
+	IsError bool
+}
+
+// ServerStatus is one server as GET /tools reports it.
+type ServerStatus struct {
+	Name    string
+	Enabled bool
+	Healthy bool
+	Error   string
+	Trust   Trust
+	Note    string
+	Own     bool
+	Tools   []ToolStatus
+}
+
+// ToolStatus is one allow-listed tool on a server, including when the server is down.
+type ToolStatus struct {
+	Name           string
+	Description    string
+	Access         Access
+	Approval       string
+	ApprovalSource string
+	ApprovedCount  int
+	RejectedCount  int
+}
+
+// Reader lists tools and runs pure ones. It refuses an impure tool.
+type Reader interface {
+	List() []Tool
+	Call(ctx context.Context, call Call) (Result, error)
+}
+
+// Executor runs impure tools. It refuses a pure tool.
+type Executor interface {
+	Call(ctx context.Context, call Call) (Result, error)
+}

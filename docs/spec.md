@@ -48,7 +48,7 @@ Non-goals:
 | LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). Each URL's API key is entered in Settings. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
 | Agent shape | A loop of turns. Each turn is exactly one of: pure calls, a plan of impure calls, questions, or done | Reads never interrupt the user; everything needing approval arrives together. See 8.1 |
 | Plans | All calls in a plan are independent and run together. Sequential work takes several rounds | No dependency tracking between calls, and the agent sees real results before its next step |
-| Tools | Every tool is an MCP tool, seen by the agent under the server's own name and schema. Config allow-lists each tool and marks it pure or impure | No mapping layer to maintain. See 8.4 |
+| Tools | Every tool is an MCP tool, seen by the agent under the server's own name and schema. Config allow-lists each tool and marks it pure or impure. The catalogue uses the official Go MCP SDK (`github.com/modelcontextprotocol/go-sdk`), which supports streamable HTTP, stdio and in-process transports | No mapping layer to maintain. See 8.4 |
 | Approval | Each impure tool is `manual` or `auto` | See 8.6 |
 | Undo | The user asks for a reversal and the agent plans it, with approval | MCP has no undo; the agent already has the tools and the call's result. See 8.6 |
 | Tasks | Whatever tasks service the user configures; the default example is Vikunja through its own MCP server. Viewed on iOS with mDone | Native offline iOS client, local reminders, no subscription |
@@ -634,7 +634,7 @@ A plan whose calls are all rejected goes straight to step 5. In the next round t
 
 ### 8.4 Tools
 
-Every tool is an MCP tool. The catalogue in `backend/tools/` connects to each server at startup, lists its tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note` from config.
+Every tool is an MCP tool. The catalogue in `backend/tools/` uses the official Go MCP SDK and connects to each server at startup, lists its tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note` from config.
 
 - **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from config for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive.
 - **Allow-list.** A tool that is not listed is never offered. A listed tool the server does not have fails startup for that server with a clear message.

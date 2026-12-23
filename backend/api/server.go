@@ -10,6 +10,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
+	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
 // Pinger is the database ping used by GET /health.
@@ -39,6 +40,7 @@ type Server struct {
 	embedding   Availability
 	runtime     *inference.Runtime
 	plans       *plans.Service
+	tools       *tools.Catalogue
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -65,4 +67,9 @@ func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 // SetPlans sets the store used by GET /captures/{id} to include rounds, plans and tool calls.
 func (s *Server) SetPlans(store *plans.Service) {
 	s.plans = store
+}
+
+// SetTools sets the catalogue used by GET /tools.
+func (s *Server) SetTools(catalogue *tools.Catalogue) {
+	s.tools = catalogue
 }

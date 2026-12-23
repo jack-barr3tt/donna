@@ -506,6 +506,69 @@ export interface InferenceModels {
   embedding: string[];
 }
 
+export type ToolServerTrust = typeof ToolServerTrust[keyof typeof ToolServerTrust];
+
+
+export const ToolServerTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
+export type ToolInfoAccess = typeof ToolInfoAccess[keyof typeof ToolInfoAccess];
+
+
+export const ToolInfoAccess = {
+  pure: 'pure',
+  impure: 'impure',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ToolInfoApproval = typeof ToolInfoApproval[keyof typeof ToolInfoApproval] | null;
+
+
+export const ToolInfoApproval = {
+  auto: 'auto',
+  manual: 'manual',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ToolInfoApprovalSource = typeof ToolInfoApprovalSource[keyof typeof ToolInfoApprovalSource] | null;
+
+
+export const ToolInfoApprovalSource = {
+  rule: 'rule',
+  config: 'config',
+  code: 'code',
+  default: 'default',
+} as const;
+
+export interface ToolInfo {
+  name: string;
+  description?: string;
+  access: ToolInfoAccess;
+  /** @nullable */
+  approval?: ToolInfoApproval;
+  /** @nullable */
+  approval_source?: ToolInfoApprovalSource;
+  approved_count: number;
+  rejected_count: number;
+}
+
+export interface ToolServer {
+  name: string;
+  enabled: boolean;
+  healthy: boolean;
+  /** @nullable */
+  error?: string | null;
+  trust: ToolServerTrust;
+  note?: string;
+  tools: ToolInfo[];
+}
+
 export interface RegisterDeviceRequest {
   apns_token: string;
 }
@@ -1638,6 +1701,113 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
   const queryOptions = getListInferenceModelsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * @summary List tool servers
+ */
+export const listTools = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<ToolServer[]>(
+      {url: `/tools`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListToolsQueryKey = () => {
+    const queryKey = [
+    `/tools`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTools>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListToolsQueryOptions = <TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTools>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListToolsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTools>>> = ({ signal }) => listTools(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTools>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
+}
+
+export type ListToolsQueryResult = NonNullable<Awaited<ReturnType<typeof listTools>>>
+export type ListToolsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * @summary List tool servers
+ */
+export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTools>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTools>>,
+          TError,
+          Awaited<ReturnType<typeof listTools>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
+/**
+ * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * @summary List tool servers
+ */
+export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTools>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTools>>,
+          TError,
+          Awaited<ReturnType<typeof listTools>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
+/**
+ * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * @summary List tool servers
+ */
+export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTools>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
+/**
+ * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * @summary List tool servers
+ */
+export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTools>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> } {
+
+  const queryOptions = getListToolsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

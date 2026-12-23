@@ -99,6 +99,18 @@ func run() error {
 	if _, err := tools.NewCredentials(pool, secrets.EncryptionKey); err != nil {
 		return err
 	}
+	catalogue := tools.New(tools.Options{
+		Servers:         cfg.Tools.Servers,
+		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
+	})
+	if err := catalogue.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		if err := catalogue.Close(); err != nil {
+			slog.Error("close tool catalogue", "err", err)
+		}
+	}()
 	settingsStore := inference.NewStore(pool, secretStore)
 	runtime, err := inference.NewRuntime(ctx, settingsStore, inference.RuntimeConfig{
 		Timeout:    cfg.Inference.LLM.Timeout,
@@ -153,6 +165,7 @@ func run() error {
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
 	apiServer.SetPlans(planSvc)
+	apiServer.SetTools(catalogue)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))

@@ -12,6 +12,7 @@ linters:
     paths:
       - api/gen.go
       - api/mocks/
+      - tools/mocks/
   settings:
     depguard:
       rules:
