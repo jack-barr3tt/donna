@@ -35,15 +35,15 @@ type CaptureRecord struct {
 }
 
 type createPayload struct {
-	ID               uuid.UUID            `json:"id"`
-	Source           string               `json:"source"`
-	Body             string               `json:"body"`
-	TranscriptSource *string              `json:"transcript_source"`
-	CapturedAt       time.Time            `json:"captured_at"`
-	CapturedTZ       string               `json:"captured_tz"`
-	Metadata         map[string]any       `json:"metadata"`
-	Attachments      []attachmentPayload  `json:"attachments"`
-	AttachmentIDs    []attachmentPayload  `json:"attachment_ids"`
+	ID               uuid.UUID           `json:"id"`
+	Source           string              `json:"source"`
+	Body             string              `json:"body"`
+	TranscriptSource *string             `json:"transcript_source"`
+	CapturedAt       time.Time           `json:"captured_at"`
+	CapturedTZ       string              `json:"captured_tz"`
+	Metadata         map[string]any      `json:"metadata"`
+	Attachments      []attachmentPayload `json:"attachments"`
+	AttachmentIDs    []attachmentPayload `json:"attachment_ids"`
 }
 
 type attachmentPayload struct {

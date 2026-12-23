@@ -21,8 +21,8 @@ const (
 	defaultWorkers = 10
 )
 
-// QueueTriage is the single-worker queue used for triage jobs.
-const QueueTriage = "triage"
+// QueueAgent is the single-worker queue used for agent jobs.
+const QueueAgent = "agent"
 
 // River types re-exported so other packages do not import River directly.
 type (
@@ -88,7 +88,7 @@ func New(pool *pgxpool.Pool, workers *Workers, periodicJobs ...*PeriodicJob) (*C
 		Schema:  schemaName,
 		Workers: workers,
 		Queues: map[string]river.QueueConfig{
-			QueueTriage:        {MaxWorkers: 1},
+			QueueAgent:         {MaxWorkers: 1},
 			river.QueueDefault: {MaxWorkers: defaultWorkers},
 		},
 		PeriodicJobs: periodicJobs,
@@ -124,14 +124,11 @@ func (c *Client) Stop(ctx context.Context) error {
 	return nil
 }
 
-// TriageInsertOpts returns insert options for a triage job, unique by args
-// while the job is still pending or running.
-func TriageInsertOpts() *InsertOpts {
+// AgentInsertOpts puts the job on the agent queue. A capture may have more
+// than one job; the worker skips a capture that is no longer queued.
+func AgentInsertOpts() *InsertOpts {
 	return &InsertOpts{
-		Queue: QueueTriage,
-		UniqueOpts: river.UniqueOpts{
-			ByArgs: true,
-		},
+		Queue: QueueAgent,
 	}
 }
 

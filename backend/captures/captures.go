@@ -74,12 +74,12 @@ func New(pool *pgxpool.Pool, jobsClient *jobs.Client) *Service {
 	return &Service{pool: pool, jobs: jobsClient}
 }
 
-// SetJobs attaches the River client used to enqueue triage.
+// SetJobs attaches the River client used to enqueue the agent.
 func (s *Service) SetJobs(jobsClient *jobs.Client) {
 	s.jobs = jobsClient
 }
 
-// Create inserts a capture, then waits or enqueues triage. Creation is idempotent on ID.
+// Create inserts a capture, then waits or enqueues the agent. Creation is idempotent on ID.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -293,7 +293,7 @@ func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note s
 	return nil
 }
 
-// SetTranscript stores a device transcript and queues the capture for triage.
+// SetTranscript stores a device transcript and queues the capture for the agent.
 func (s *Service) SetTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -309,7 +309,7 @@ func (s *Service) SetTranscript(ctx context.Context, id uuid.UUID, body, transcr
 	return nil
 }
 
-// SetTranscriptTx stores a device transcript on tx and queues the capture for triage.
+// SetTranscriptTx stores a device transcript on tx and queues the capture for the agent.
 func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, body, transcriptSource string) error {
 	body = strings.TrimSpace(body)
 	if body == "" {
@@ -343,7 +343,7 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 }
 
 // ReleaseAttachmentsTx moves a capture from awaiting_attachments to queued and
-// enqueues triage when every image has been uploaded. It is a no-op otherwise.
+// enqueues the agent when every image has been uploaded. It is a no-op otherwise.
 func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	cap, err := getForUpdate(ctx, tx, id)
 	if err != nil {
@@ -426,7 +426,7 @@ func (s *Service) enqueueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error 
 	if s.jobs == nil {
 		return fmt.Errorf("jobs client is not configured")
 	}
-	if err := s.jobs.InsertTx(ctx, tx, TriageArgs{CaptureID: id}, jobs.TriageInsertOpts()); err != nil {
+	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id}, jobs.AgentInsertOpts()); err != nil {
 		return err
 	}
 	return nil

@@ -15,6 +15,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jack-barr3tt/donna/backend/agent"
 	"github.com/jack-barr3tt/donna/backend/api"
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/auth"
@@ -22,11 +23,11 @@ import (
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/inference"
-	"github.com/jack-barr3tt/donna/backend/integrations"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/plans"
 	secretstore "github.com/jack-barr3tt/donna/backend/secrets"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
-	"github.com/jack-barr3tt/donna/backend/triage"
+	"github.com/jack-barr3tt/donna/backend/tools"
 	"github.com/jack-barr3tt/donna/backend/webui"
 )
 
@@ -95,11 +96,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if _, err := integrations.NewCredentials(pool, secrets.EncryptionKey); err != nil {
-		return err
-	}
-	integrationsReg := integrations.NewRegistry()
-	if err := integrations.RegisterCore(integrationsReg); err != nil {
+	if _, err := tools.NewCredentials(pool, secrets.EncryptionKey); err != nil {
 		return err
 	}
 	settingsStore := inference.NewStore(pool, secretStore)
@@ -111,16 +108,13 @@ func run() error {
 		return err
 	}
 
+	planSvc := plans.New(pool, svc)
 	workers := jobs.NewWorkers()
-	pipeline := triage.New(triage.Options{
-		Pool:     pool,
-		Captures: svc,
-		Registry: integrationsReg,
-		Limits:   cfg.Triage,
-		Chat:     func() inference.Chat { return runtime.Chat() },
-		Model:    runtime.ChatModel,
+	runner := agent.New(agent.Options{
+		Core:  planSvc,
+		Model: runtime.ChatModel,
 	})
-	triage.AddWorker(workers, pipeline, svc, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
+	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
 	attachments.AddWorker(workers, attSvc)
 	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
 	if err != nil {
@@ -147,7 +141,7 @@ func run() error {
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, svc)
 	syncsvc.RegisterAttachments(reg)
-	syncsvc.RegisterTriage(reg)
+	syncsvc.RegisterAgent(reg)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{
@@ -158,8 +152,7 @@ func run() error {
 	apiServer.SetDatabase(pool)
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
-	apiServer.SetIntegrations(integrationsReg)
-	apiServer.SetTriage(pipeline.Store())
+	apiServer.SetPlans(planSvc)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))

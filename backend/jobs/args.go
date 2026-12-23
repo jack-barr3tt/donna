@@ -1,0 +1,11 @@
+package jobs
+
+import "github.com/google/uuid"
+
+// AgentArgs is the River job that runs one agent round on a capture.
+type AgentArgs struct {
+	CaptureID uuid.UUID `json:"capture_id"`
+}
+
+// Kind implements JobArgs.
+func (AgentArgs) Kind() string { return "agent" }

@@ -23,10 +23,12 @@ func TestTransitions(t *testing.T) {
 		captures.StatusReceived:            {captures.StatusAwaitingTranscript, captures.StatusAwaitingAttachments, captures.StatusQueued},
 		captures.StatusAwaitingTranscript:  {captures.StatusQueued},
 		captures.StatusAwaitingAttachments: {captures.StatusQueued},
-		captures.StatusQueued:              {captures.StatusTriaging},
-		captures.StatusTriaging:            {captures.StatusClarifying, captures.StatusAwaitingApproval, captures.StatusActioned, captures.StatusNoAction, captures.StatusFailed},
+		captures.StatusQueued:              {captures.StatusTriaging, captures.StatusPaused},
+		captures.StatusTriaging:            {captures.StatusClarifying, captures.StatusAwaitingApproval, captures.StatusExecuting, captures.StatusActioned, captures.StatusNoAction, captures.StatusFailed},
 		captures.StatusClarifying:          {captures.StatusQueued},
-		captures.StatusAwaitingApproval:    {captures.StatusActioned, captures.StatusDismissed, captures.StatusQueued},
+		captures.StatusAwaitingApproval:    {captures.StatusExecuting, captures.StatusQueued},
+		captures.StatusExecuting:           {captures.StatusQueued},
+		captures.StatusPaused:              {captures.StatusQueued},
 		captures.StatusFailed:              {captures.StatusQueued},
 	}
 
@@ -68,7 +70,7 @@ func TestDismissAndRequeue(t *testing.T) {
 		t.Run("dismiss_"+string(from), func(t *testing.T) {
 			id := insertCapture(t, pool, from)
 			err := svc.Dismiss(ctx, id)
-			if from.Final() {
+			if from.Final() || from == captures.StatusExecuting {
 				require.ErrorIs(t, err, captures.ErrIllegalTransition)
 				return
 			}

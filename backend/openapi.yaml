@@ -90,7 +90,7 @@ paths:
     get:
       operationId: getCapture
       summary: Get a capture
-      description: Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
+      description: Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
       parameters:
         - $ref: "#/components/parameters/CaptureId"
       responses:
@@ -283,7 +283,7 @@ paths:
     put:
       operationId: putInference
       summary: Update inference settings
-      description: Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next triage or embedding job without a restart.
+      description: Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
       requestBody:
         required: true
         content:
@@ -317,22 +317,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InferenceModels"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-  /integrations:
-    get:
-      operationId: listIntegrations
-      summary: List integrations
-      description: Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
-      responses:
-        "200":
-          description: Registered integrations
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/IntegrationStatus"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /devices:
@@ -533,8 +517,8 @@ components:
             rounds:
               type: array
               items:
-                $ref: "#/components/schemas/TriageRound"
-    TriageRound:
+                $ref: "#/components/schemas/AgentRound"
+    AgentRound:
       type: object
       required:
         - id
@@ -542,7 +526,8 @@ components:
         - round
         - trigger
         - created_at
-        - actions
+        - steps
+        - tainted
       properties:
         id:
           type: string
@@ -566,13 +551,21 @@ components:
         outcome:
           type: string
           nullable: true
+        summary:
+          type: string
+          nullable: true
         latency_ms:
           type: integer
           nullable: true
+        tainted:
+          type: boolean
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
         plan:
-          type: object
-          additionalProperties: true
-          nullable: true
+          $ref: "#/components/schemas/Plan"
         validation_errors:
           type: array
           items:
@@ -581,23 +574,52 @@ components:
         created_at:
           type: string
           format: date-time
-        actions:
-          type: array
-          items:
-            $ref: "#/components/schemas/Action"
-    Action:
+    Plan:
       type: object
       required:
         - id
-        - triage_run_id
+        - run_id
         - capture_id
-        - type
-        - params
-        - depends_on
-        - display
-        - rationale
-        - confidence
-        - approval_mode
+        - summary
+        - status
+        - created_at
+        - updated_at
+        - calls
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolCall"
+    ToolCall:
+      type: object
+      required:
+        - id
+        - plan_id
+        - capture_id
+        - position
+        - server
+        - tool
+        - arguments
+        - summary
         - status
         - created_at
         - updated_at
@@ -605,49 +627,42 @@ components:
         id:
           type: string
           format: uuid
-        triage_run_id:
+        plan_id:
           type: string
           format: uuid
         capture_id:
           type: string
           format: uuid
-        type:
+        position:
+          type: integer
+        server:
           type: string
-        params:
+        tool:
+          type: string
+        arguments:
           type: object
           additionalProperties: true
-        depends_on:
-          type: array
-          items:
-            type: string
-            format: uuid
-        display:
-          $ref: "#/components/schemas/ActionDisplay"
-        rationale:
+        summary:
           type: string
-        confidence:
-          type: number
-        approval_mode:
-          type: string
-          enum: [auto, manual, blocking]
         status:
           type: string
-        external_ref:
-          type: object
-          additionalProperties: true
+        decided_by:
+          type: string
           nullable: true
-        undo:
-          type: object
-          additionalProperties: true
+        reject_reason:
+          type: string
+          nullable: true
+        result:
+          type: string
           nullable: true
         error:
           type: string
           nullable: true
-        executed_at:
+        decided_at:
           type: string
           format: date-time
           nullable: true
-        undone_at:
+        executed_at:
           type: string
           format: date-time
           nullable: true
@@ -657,19 +672,6 @@ components:
         updated_at:
           type: string
           format: date-time
-    ActionDisplay:
-      type: object
-      required:
-        - title
-      properties:
-        title:
-          type: string
-        subtitle:
-          type: string
-        link:
-          type: string
-        icon:
-          type: string
     AttachmentMeta:
       type: object
       required:
@@ -862,15 +864,17 @@ components:
       oneOf:
         - $ref: "#/components/schemas/CaptureSyncRecord"
         - $ref: "#/components/schemas/AttachmentSyncRecord"
-        - $ref: "#/components/schemas/TriageRunSyncRecord"
-        - $ref: "#/components/schemas/ActionSyncRecord"
+        - $ref: "#/components/schemas/AgentRunSyncRecord"
+        - $ref: "#/components/schemas/PlanSyncRecord"
+        - $ref: "#/components/schemas/ToolCallSyncRecord"
       discriminator:
         propertyName: type
         mapping:
           capture: "#/components/schemas/CaptureSyncRecord"
           attachment: "#/components/schemas/AttachmentSyncRecord"
-          triage_run: "#/components/schemas/TriageRunSyncRecord"
-          action: "#/components/schemas/ActionSyncRecord"
+          agent_run: "#/components/schemas/AgentRunSyncRecord"
+          plan: "#/components/schemas/PlanSyncRecord"
+          tool_call: "#/components/schemas/ToolCallSyncRecord"
     CaptureSyncRecord:
       type: object
       required:
@@ -988,7 +992,7 @@ components:
           type: string
           format: date-time
           nullable: true
-    TriageRunSyncRecord:
+    AgentRunSyncRecord:
       type: object
       required:
         - type
@@ -996,12 +1000,13 @@ components:
         - capture_id
         - round
         - trigger
+        - tainted
         - created_at
         - seq
       properties:
         type:
           type: string
-          enum: [triage_run]
+          enum: [agent_run]
         id:
           type: string
           format: uuid
@@ -1012,6 +1017,10 @@ components:
           type: integer
         trigger:
           type: string
+        undo_call_id:
+          type: string
+          format: uuid
+          nullable: true
         model:
           type: string
           nullable: true
@@ -1024,6 +1033,11 @@ components:
         outcome:
           type: string
           nullable: true
+        summary:
+          type: string
+          nullable: true
+        tainted:
+          type: boolean
         latency_ms:
           type: integer
           nullable: true
@@ -1037,20 +1051,14 @@ components:
           type: string
           format: date-time
           nullable: true
-    ActionSyncRecord:
+    PlanSyncRecord:
       type: object
       required:
         - type
         - id
-        - triage_run_id
+        - run_id
         - capture_id
-        - action_type
-        - params
-        - depends_on
-        - display
-        - rationale
-        - confidence
-        - approval_mode
+        - summary
         - status
         - created_at
         - updated_at
@@ -1058,52 +1066,92 @@ components:
       properties:
         type:
           type: string
-          enum: [action]
+          enum: [plan]
         id:
           type: string
           format: uuid
-        triage_run_id:
+        run_id:
           type: string
           format: uuid
         capture_id:
           type: string
           format: uuid
-        action_type:
-          type: string
-        params:
-          type: object
-          additionalProperties: true
-        depends_on:
-          type: array
-          items:
-            type: string
-            format: uuid
-        display:
-          $ref: "#/components/schemas/ActionDisplay"
-        rationale:
-          type: string
-        confidence:
-          type: number
-        approval_mode:
+        summary:
           type: string
         status:
           type: string
-        external_ref:
-          type: object
-          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
           nullable: true
-        undo:
+    ToolCallSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - plan_id
+        - capture_id
+        - position
+        - server
+        - tool
+        - arguments
+        - summary
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [tool_call]
+        id:
+          type: string
+          format: uuid
+        plan_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        server:
+          type: string
+        tool:
+          type: string
+        arguments:
           type: object
           additionalProperties: true
+        summary:
+          type: string
+        status:
+          type: string
+        decided_by:
+          type: string
+          nullable: true
+        reject_reason:
+          type: string
+          nullable: true
+        result:
+          type: string
           nullable: true
         error:
           type: string
           nullable: true
-        executed_at:
+        decided_at:
           type: string
           format: date-time
           nullable: true
-        undone_at:
+        executed_at:
           type: string
           format: date-time
           nullable: true
@@ -1186,22 +1234,6 @@ components:
           type: array
           items:
             type: string
-    IntegrationStatus:
-      type: object
-      required:
-        - name
-        - enabled
-        - healthy
-      properties:
-        name:
-          type: string
-        enabled:
-          type: boolean
-        healthy:
-          type: boolean
-        error:
-          type: string
-          description: Health error when healthy is false
     RegisterDeviceRequest:
       type: object
       required:

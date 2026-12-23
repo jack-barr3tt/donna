@@ -91,7 +91,7 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Each entry under `tools.servers` configures one external MCP server (8.4). Donna's own servers are configured in their own sections (`memory`, `notes`, `web`, `email`). Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Each entry under `tools.servers` configures one external MCP server (8.4). Shipped servers that need settings of their own are configured under `tools` (`tools.notes`, `tools.web`, and later `tools.email`). `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults.
 
@@ -139,43 +139,20 @@ retention:
   images_after_resolved: 0    # 0 keeps them
 
 tools:
-  servers:
-    vikunja:
-      enabled: true
-      transport: http         # http or stdio
-      url: https://tasks.example.com/api/v2/mcp
-      auth: { type: bearer, token_env: VIKUNJA_MCP_TOKEN }
-      trust: trusted          # default untrusted
-      note: Put tasks in the Inbox project unless another clearly fits.
-      tools:                  # tools not listed are never offered to the agent
-        tasks_list: { access: pure }
-        tasks_create: { access: impure, approval: manual }
-    gcal:
-      enabled: true
-      transport: http
-      url: https://calendarmcp.googleapis.com/mcp/v1
-      auth: { type: google }
-      trust: trusted
-      note: Use the calendar with ID "primary".
-      tools:
-        list_events: { access: pure }
-        create_event: { access: impure, approval: manual }
-
-notes:
-  enabled: true
-  vault_path: /vault
-  attachments_folder: Attachments
-  access:                     # first matching rule wins; globs relative to the vault
-    default: read             # none, read or write
-    rules:
-      - { path: "Diary/**", access: none }
-      - { path: "Web clips/**", access: read, trust: untrusted }
-      - { path: "Donna/**", access: write }
-
-web:
-  enabled: true
-  searxng_url: http://searxng:8080
-  fetch_max_bytes: 200000
+  notes:
+    enabled: true
+    vault_path: /vault
+    attachments_folder: Attachments
+    access:                     # first matching rule wins; globs relative to the vault
+      default: read             # none, read or write
+      rules:
+        - { path: "Diary/**", access: none }
+        - { path: "Web clips/**", access: read, trust: untrusted }
+        - { path: "Donna/**", access: write }
+  web:
+    enabled: true
+    searxng_url: http://searxng:8080
+    fetch_max_bytes: 200000
 ```
 
 ### 2.4 Open source and private data
@@ -248,7 +225,7 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 | Component | Owns | May use | Must not |
 | --- | --- | --- | --- |
 | Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution | Tools (`Executor`), Memory (service) | Call the chat model, or contain knowledge of a particular tool |
-| Agent | The loop, prompts, turn format, turn validation | The chat model, Tools (`Reader`), Core through an interface it defines | Execute an impure tool, write to the database directly, or import Core, Memory or a server |
+| Agent | The loop, prompts, turn format, turn validation | The chat model, Tools (`Reader`), Core through the contract in `agentcontract` | Execute an impure tool, write to the database directly, or import Core, Memory or a server |
 | Tools | The catalogue, MCP client connections, server credentials | MCP servers | Decide whether a call is approved |
 | Memory | Memories, links, their search and embeddings | The embedding model | Know about captures beyond an opaque source ID |
 | Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
@@ -292,6 +269,7 @@ donna/
     memory/                 # store, search, and its MCP server
 
     # Shared
+    agentcontract/              # Agent/Core contract: thread load and round store
     sources/                # capture sources, e.g. email intake
     inference/              # LLM and embedding clients, availability probe
     search/                 # hybrid full-text + vector search library
@@ -689,18 +667,18 @@ Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Don
 
 #### 8.5.5 Notes
 
-The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync. Donna reads and writes that directory, configured as `notes.vault_path`. Donna does not deploy the mirror.
+The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync. Donna reads and writes that directory, configured as `tools.notes.vault_path`. Donna does not deploy the mirror.
 
 Donna ships the notes MCP server. It is self-contained: vault access, path rules, index and search all live in `backend/servers/notes/`, with tables in the `notes` schema. Memory holds facts about the user; notes stay in the vault.
 
-- **Access**: `notes.access` (2.3) is an ordered list of glob rules, each giving `none`, `read` or `write` and optionally a trust level, with a default for paths no rule matches. `none` paths are never indexed, read or listed; writes need `write`. Rules are checked on every operation. Changing them takes effect on restart, when the index drops anything no longer readable.
+- **Access**: `tools.notes.access` (2.3) is an ordered list of glob rules, each giving `none`, `read` or `write` and optionally a trust level, with a default for paths no rule matches. `none` paths are never indexed, read or listed; writes need `write`. Rules are checked on every operation. Changing them takes effect on restart, when the index drops anything no longer readable.
 - **Index**: a watcher on the vault (fsnotify plus a periodic rescan) chunks changed notes by heading and re-embeds only changed chunks. Search uses the shared hybrid search library (8.7).
 - **Pure tools**: `note_search` (`query`, `folder?`), `note_read` (`path`, `heading?`).
 - **Impure tools**, default `manual`: `note_create` (`path`, `body`, `frontmatter?`), `note_append` (`path`, `text`, `heading?`, `image_ids?`), `note_replace_section` (`path`, `heading`, `body`), `note_delete` (`path`). `image_ids` copies capture images into `attachments_folder` and embeds them. `note_append` creates a missing heading. `note_replace_section` and `note_delete` take the hash returned by `note_read` and refuse if the note has changed since. `note_delete` moves the note to the vault's `.trash` folder.
 
 #### 8.5.6 Web
 
-Pure tools, untrusted: `web_search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web_fetch` (`url`), returning the page's main text, capped at `web.fetch_max_bytes`.
+Pure tools, untrusted: `web_search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web_fetch` (`url`), returning the page's main text, capped at `tools.web.fetch_max_bytes`.
 
 `web_fetch` accepts only a URL that appears in the capture, in an answer, or in a `web_search` result for the same capture. A fetch only reads, but its URL can carry data out, so the agent cannot build one from private information.
 

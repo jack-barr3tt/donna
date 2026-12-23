@@ -9,7 +9,7 @@ import (
 )
 
 // Runtime holds the live chat and embedding clients. Settings changes rebuild
-// those clients so the next probe, triage or embedding job uses them.
+// those clients so the next probe, agent or embedding job uses them.
 type Runtime struct {
 	mu sync.RWMutex
 

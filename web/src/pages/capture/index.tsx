@@ -8,7 +8,7 @@ import { AttachmentThumb } from "../../components/AttachmentThumb";
 import { Page } from "../../components/Page";
 import { isFinalStatus, statusLabel } from "../../lib/inbox";
 import { loadSettings } from "../../lib/settings";
-import { TriageRoundView } from "./TriageRoundView";
+import { AgentRoundView } from "./AgentRoundView";
 
 export function CaptureDetail() {
   const { captureId } = useParams({ from: "/inbox/$captureId" });
@@ -116,7 +116,7 @@ export function CaptureDetail() {
             </section>
           ) : null}
           {capture.rounds.map((round) => (
-            <TriageRoundView
+            <AgentRoundView
               key={round.id}
               round={round}
               showRound={capture.rounds.length > 1}

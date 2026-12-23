@@ -1,6 +1,6 @@
--- Core schema (spec §5). Integration tables live in backend/integrations/<name>/schema.sql
--- and are applied through matching files in database/migrations/. River's tables live in the
--- river schema and are not managed here.
+-- Core schema (spec §5). A server Donna ships that needs tables keeps them in a
+-- Postgres schema named after it. River's tables live in the river schema and
+-- are not managed here.
 
 CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -44,6 +44,8 @@ CREATE TABLE captures (
     'triaging',
     'clarifying',
     'awaiting_approval',
+    'executing',
+    'paused',
     'actioned',
     'no_action',
     'failed',
@@ -115,80 +117,94 @@ CREATE TABLE app_secrets (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE integration_credentials (
-  integration text NOT NULL,
+CREATE TABLE tool_credentials (
+  server text NOT NULL,
   name text NOT NULL,
   ciphertext bytea NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (integration, name)
+  PRIMARY KEY (server, name)
 );
 
-CREATE TABLE triage_runs (
+CREATE TABLE agent_runs (
   id uuid PRIMARY KEY,
   capture_id uuid NOT NULL REFERENCES captures (id),
   round integer NOT NULL,
   trigger text NOT NULL,
+  undo_call_id uuid,
   model text,
   prompt_name text,
   prompt_version text,
-  context jsonb,
-  passes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  steps jsonb NOT NULL DEFAULT '[]'::jsonb,
+  tainted boolean NOT NULL DEFAULT false,
   raw_output text,
-  plan jsonb,
-  validation_errors jsonb,
   outcome text,
+  summary text,
+  validation_errors jsonb,
   latency_ms integer,
   trace_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
   seq bigint NOT NULL,
   deleted_at timestamptz,
-  CONSTRAINT triage_runs_trigger_check CHECK (
-    trigger IN ('capture', 'answer', 'rejection', 'retry', 'manual', 'scheduled')
+  CONSTRAINT agent_runs_trigger_check CHECK (
+    trigger IN ('capture', 'answer', 'plan_finished', 'requeue', 'undo', 'retry', 'followup')
   ),
-  CONSTRAINT triage_runs_outcome_check CHECK (
-    outcome IS NULL OR outcome IN (
-      'executed',
-      'awaiting_approval',
-      'clarifying',
-      'invalid',
-      'no_action'
-    )
+  CONSTRAINT agent_runs_outcome_check CHECK (
+    outcome IS NULL OR outcome IN ('plan', 'questions', 'done', 'invalid')
   )
 );
 
-CREATE TRIGGER triage_runs_set_sync_seq
-  BEFORE INSERT OR UPDATE ON triage_runs
+CREATE TRIGGER agent_runs_set_sync_seq
+  BEFORE INSERT OR UPDATE ON agent_runs
   FOR EACH ROW
   EXECUTE FUNCTION set_sync_seq();
 
-CREATE INDEX triage_runs_seq_idx ON triage_runs (seq);
-CREATE INDEX triage_runs_capture_id_idx ON triage_runs (capture_id, round);
+CREATE INDEX agent_runs_seq_idx ON agent_runs (seq);
+CREATE INDEX agent_runs_capture_id_idx ON agent_runs (capture_id, round);
 
-CREATE TABLE actions (
+CREATE TABLE plans (
   id uuid PRIMARY KEY,
-  triage_run_id uuid NOT NULL REFERENCES triage_runs (id),
+  run_id uuid NOT NULL UNIQUE REFERENCES agent_runs (id),
   capture_id uuid NOT NULL REFERENCES captures (id),
-  type text NOT NULL,
-  params jsonb NOT NULL,
-  depends_on uuid[] NOT NULL DEFAULT '{}',
-  display jsonb NOT NULL,
-  rationale text NOT NULL,
-  confidence numeric NOT NULL,
-  approval_mode text NOT NULL,
+  summary text NOT NULL,
   status text NOT NULL,
-  external_ref jsonb,
-  undo jsonb,
-  error text,
-  executed_at timestamptz,
-  undone_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   seq bigint NOT NULL,
   deleted_at timestamptz,
-  CONSTRAINT actions_approval_mode_check CHECK (
-    approval_mode IN ('auto', 'manual', 'blocking')
-  ),
-  CONSTRAINT actions_status_check CHECK (
+  CONSTRAINT plans_status_check CHECK (
+    status IN ('awaiting_approval', 'executing', 'finished', 'cancelled')
+  )
+);
+
+CREATE TRIGGER plans_set_sync_seq
+  BEFORE INSERT OR UPDATE ON plans
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE INDEX plans_seq_idx ON plans (seq);
+CREATE INDEX plans_capture_id_idx ON plans (capture_id);
+
+CREATE TABLE tool_calls (
+  id uuid PRIMARY KEY,
+  plan_id uuid NOT NULL REFERENCES plans (id),
+  capture_id uuid NOT NULL REFERENCES captures (id),
+  position integer NOT NULL,
+  server text NOT NULL,
+  tool text NOT NULL,
+  arguments jsonb NOT NULL,
+  summary text NOT NULL,
+  status text NOT NULL,
+  decided_by text,
+  reject_reason text,
+  result text,
+  error text,
+  decided_at timestamptz,
+  executed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
+  CONSTRAINT tool_calls_status_check CHECK (
     status IN (
       'proposed',
       'approved',
@@ -197,16 +213,19 @@ CREATE TABLE actions (
       'executing',
       'done',
       'failed',
-      'undone'
+      'unknown'
     )
+  ),
+  CONSTRAINT tool_calls_decided_by_check CHECK (
+    decided_by IS NULL OR decided_by IN ('user', 'rule')
   )
 );
 
-CREATE TRIGGER actions_set_sync_seq
-  BEFORE INSERT OR UPDATE ON actions
+CREATE TRIGGER tool_calls_set_sync_seq
+  BEFORE INSERT OR UPDATE ON tool_calls
   FOR EACH ROW
   EXECUTE FUNCTION set_sync_seq();
 
-CREATE INDEX actions_seq_idx ON actions (seq);
-CREATE INDEX actions_capture_id_idx ON actions (capture_id);
-CREATE INDEX actions_triage_run_id_idx ON actions (triage_run_id);
+CREATE INDEX tool_calls_seq_idx ON tool_calls (seq);
+CREATE INDEX tool_calls_capture_id_idx ON tool_calls (capture_id);
+CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);

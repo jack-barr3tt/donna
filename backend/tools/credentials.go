@@ -1,4 +1,5 @@
-package integrations
+// Package tools is the catalogue, MCP client and server credentials (spec §3.2).
+package tools
 
 import (
 	"context"
@@ -14,7 +15,7 @@ import (
 // ErrNoKey means ENCRYPTION_KEY is missing, so a credential cannot be stored or read.
 var ErrNoKey = crypto.ErrNoKey
 
-// Credentials stores encrypted tokens in integration_credentials.
+// Credentials stores encrypted tokens in tool_credentials.
 type Credentials struct {
 	pool *pgxpool.Pool
 	key  crypto.Key
@@ -30,56 +31,56 @@ func NewCredentials(pool *pgxpool.Pool, encryptionKey string) (*Credentials, err
 }
 
 // Get decrypts the named credential. ok is false when no row exists.
-func (c *Credentials) Get(ctx context.Context, integration, name string) ([]byte, bool, error) {
+func (c *Credentials) Get(ctx context.Context, server, name string) ([]byte, bool, error) {
 	var ciphertext []byte
 	err := c.pool.QueryRow(ctx, `
-		SELECT ciphertext FROM integration_credentials
-		WHERE integration = $1 AND name = $2
-	`, integration, name).Scan(&ciphertext)
+		SELECT ciphertext FROM tool_credentials
+		WHERE server = $1 AND name = $2
+	`, server, name).Scan(&ciphertext)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
-		return nil, false, fmt.Errorf("load credential %s/%s: %w", integration, name, err)
+		return nil, false, fmt.Errorf("load credential %s/%s: %w", server, name, err)
 	}
 	plain, err := c.key.Decrypt(ciphertext)
 	if err != nil {
 		if errors.Is(err, ErrNoKey) {
 			return nil, false, err
 		}
-		return nil, false, fmt.Errorf("decrypt credential %s/%s: %w", integration, name, err)
+		return nil, false, fmt.Errorf("decrypt credential %s/%s: %w", server, name, err)
 	}
 	return plain, true, nil
 }
 
-// Put encrypts and stores plaintext for integration and name.
-func (c *Credentials) Put(ctx context.Context, integration, name string, plaintext []byte) error {
+// Put encrypts and stores plaintext for server and name.
+func (c *Credentials) Put(ctx context.Context, server, name string, plaintext []byte) error {
 	ciphertext, err := c.key.Encrypt(plaintext)
 	if err != nil {
 		if errors.Is(err, ErrNoKey) {
 			return err
 		}
-		return fmt.Errorf("encrypt credential %s/%s: %w", integration, name, err)
+		return fmt.Errorf("encrypt credential %s/%s: %w", server, name, err)
 	}
 	_, err = c.pool.Exec(ctx, `
-		INSERT INTO integration_credentials (integration, name, ciphertext, updated_at)
+		INSERT INTO tool_credentials (server, name, ciphertext, updated_at)
 		VALUES ($1, $2, $3, now())
-		ON CONFLICT (integration, name) DO UPDATE
+		ON CONFLICT (server, name) DO UPDATE
 		SET ciphertext = EXCLUDED.ciphertext, updated_at = now()
-	`, integration, name, ciphertext)
+	`, server, name, ciphertext)
 	if err != nil {
-		return fmt.Errorf("store credential %s/%s: %w", integration, name, err)
+		return fmt.Errorf("store credential %s/%s: %w", server, name, err)
 	}
 	return nil
 }
 
 // Delete removes the named credential. Missing rows are not an error.
-func (c *Credentials) Delete(ctx context.Context, integration, name string) error {
+func (c *Credentials) Delete(ctx context.Context, server, name string) error {
 	_, err := c.pool.Exec(ctx, `
-		DELETE FROM integration_credentials WHERE integration = $1 AND name = $2
-	`, integration, name)
+		DELETE FROM tool_credentials WHERE server = $1 AND name = $2
+	`, server, name)
 	if err != nil {
-		return fmt.Errorf("delete credential %s/%s: %w", integration, name, err)
+		return fmt.Errorf("delete credential %s/%s: %w", server, name, err)
 	}
 	return nil
 }

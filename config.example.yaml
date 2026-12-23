@@ -17,44 +17,36 @@ inference:
   embedding:
     dimensions: 768              # stored vector size; OpenAI v3 models are asked for this many dimensions
 
-triage:
-  max_actions_per_plan: 10
+agent:
+  max_rounds: 10              # rounds before a capture pauses and asks the user to continue
+  max_calls_per_plan: 10
   max_questions_per_round: 4
-  max_rounds: 5
-  max_lookup_passes: 2
-  max_lookups_per_pass: 5
+  max_pure_turns: 20          # pure turns in one round
+  max_pure_calls_per_turn: 10
+  tool_result_max_tokens: 2000
+  context_max_tokens: 24000   # once reached, the agent must plan, ask or finish
   image_max_edge_px: 1024
 
 memory:
-  search: hybrid            # hybrid or fulltext
+  search: hybrid              # hybrid or fulltext
   retrieval_top_k: 15
   pinned_token_budget: 1500
 
-scheduling:
-  max_chain_depth: 3        # scheduled captures created by scheduled captures
-  max_delay: 2160h          # 90 days
+followups:
+  max_chain_depth: 3          # follow-ups created by follow-ups
+  max_delay: 2160h            # 90 days
 
 retention:
   audio_after_resolved: 168h
-  images_after_resolved: 0  # 0 keeps them
+  images_after_resolved: 0    # 0 keeps them
 
-approval_defaults:          # override integration defaults; edits in the app take precedence
-  task.create: manual
-  memory.create: auto
-
-integrations:
-  vikunja:
-    enabled: true
-    base_url: https://tasks.example.com
-  gcal:
-    enabled: true
-    calendar_id: primary
-  obsidian:
+tools:
+  notes:
     enabled: true
     vault_path: /vault
     attachments_folder: Attachments
-    access:                 # first matching rule wins; globs relative to the vault
-      default: read         # none, read or write
+    access:                     # first matching rule wins; globs relative to the vault
+      default: read             # none, read or write
       rules:
         - { path: "Diary/**", access: none }
         - { path: "Web clips/**", access: read, trust: untrusted }
