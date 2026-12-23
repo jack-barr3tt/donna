@@ -1,0 +1,57 @@
+package api_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/jack-barr3tt/donna/backend/api"
+	"github.com/jack-barr3tt/donna/backend/auth"
+	"github.com/jack-barr3tt/donna/backend/internal/testdb"
+)
+
+func TestAccountAuthAPI(t *testing.T) {
+	pool := testdb.Open(t)
+	svc, err := auth.New(pool, testJWTSecret)
+	require.NoError(t, err)
+
+	app := api.NewApp()
+	app.Use(auth.Middleware(svc, api.RequiresAuth, api.APIPath))
+	srv := api.NewServer(nil, svc, nil, nil)
+	srv.SetAuth(svc)
+	api.RegisterHandlers(app, srv)
+
+	setup := request(t, app, http.MethodPost, "/auth/setup", "", map[string]any{"password": testPassword})
+	require.Equal(t, http.StatusCreated, setup.StatusCode, setup.Body)
+
+	var tokens api.TokenResponse
+	require.NoError(t, json.Unmarshal([]byte(setup.Body), &tokens))
+	assert.NotEmpty(t, tokens.AccessToken)
+	assert.NotEmpty(t, tokens.RefreshToken)
+
+	again := request(t, app, http.MethodPost, "/auth/setup", "", map[string]any{"password": testPassword})
+	assert.Equal(t, http.StatusConflict, again.StatusCode, again.Body)
+
+	assert.Equal(t, http.StatusOK, request(t, app, http.MethodGet, "/tools", "Bearer "+tokens.AccessToken, nil).StatusCode)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/tools", "Bearer dn_device_api_key", nil).StatusCode)
+
+	login := request(t, app, http.MethodPost, "/auth/login", "", map[string]any{"password": testPassword})
+	require.Equal(t, http.StatusOK, login.StatusCode, login.Body)
+	require.NoError(t, json.Unmarshal([]byte(login.Body), &tokens))
+
+	refresh := request(t, app, http.MethodPost, "/auth/refresh", "", map[string]any{"refresh_token": tokens.RefreshToken})
+	require.Equal(t, http.StatusOK, refresh.StatusCode, refresh.Body)
+
+	var next api.TokenResponse
+	require.NoError(t, json.Unmarshal([]byte(refresh.Body), &next))
+	assert.NotEqual(t, tokens.RefreshToken, next.RefreshToken)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodPost, "/auth/refresh", "", map[string]any{"refresh_token": tokens.RefreshToken}).StatusCode)
+	assert.Equal(t, http.StatusOK, request(t, app, http.MethodGet, "/tools", "Bearer "+next.AccessToken, nil).StatusCode)
+
+	logout := request(t, app, http.MethodPost, "/auth/logout", "", map[string]any{"refresh_token": next.RefreshToken})
+	assert.Equal(t, http.StatusNoContent, logout.StatusCode, logout.Body)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodPost, "/auth/refresh", "", map[string]any{"refresh_token": next.RefreshToken}).StatusCode)
+}

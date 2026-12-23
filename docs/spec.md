@@ -533,9 +533,9 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, setup and login are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, setup, login, refresh and logout are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
-The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token. Refresh rotates the refresh token. Logout revokes it. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT.
+The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT.
 
 | Path | Purpose |
 | --- | --- |
@@ -555,7 +555,7 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | `GET /tools/oauth/start`, `GET /tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server |
 | `PUT /tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
-| `POST /devices` | Register an APNs token |
+| `POST /devices` | Register a device ID, name and APNs token |
 | `GET /dashboard/{device}.png` | E-ink image (phase 7) |
 | `GET /health` | Process status, database reachability, and chat and embedding endpoint status. Later tickets add vault mirror status |
 
@@ -973,7 +973,7 @@ Screens:
 - **Activity**: what Donna did and why, with Undo.
 - **Follow-ups**: scheduled follow-ups with their instruction and time, cancellable.
 - **Memory**: search, view, edit, pin, confirm and delete memories.
-- **Settings**: server, API key (Keychain), tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status. Adding an external MCP server is a web Settings flow; the phone lists the servers Core already has.
+- **Settings**: server URL, tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status. The refresh token is kept in the Keychain. Adding an external MCP server is a web Settings flow; the phone lists the servers Core already has.
 
 Tool calls render generically and tools are listed from `GET /tools`, so servers can be added or removed without an app release.
 

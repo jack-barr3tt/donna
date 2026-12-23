@@ -71,7 +71,7 @@ func APIPath(path string) bool {
 	return false
 }
 
-// RequiresAuth reports whether method and path need a device API key.
+// RequiresAuth reports whether method and path need an access JWT.
 // CORS preflight is handled by the auth middleware. HEAD uses the GET rule
 // when the spec does not define HEAD. Unknown paths require auth.
 func RequiresAuth(method, path string) bool {

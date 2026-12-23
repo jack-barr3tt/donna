@@ -22,9 +22,7 @@ import (
 func TestListToolsHealth(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
-	devices := auth.NewStore(pool)
-	_, key, err := devices.Create(ctx, "web")
-	require.NoError(t, err)
+	devices, key := testAccount(t, pool)
 
 	srv := testserver.New()
 	httpSrv := httptest.NewServer(srv.Handler())
@@ -52,7 +50,7 @@ func TestListToolsHealth(t *testing.T) {
 	t.Cleanup(func() { _ = cat.Close() })
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath))
 	apiServer := api.NewServer(nil, devices, nil, nil)
 	apiServer.SetTools(cat)
 	api.RegisterHandlers(app, apiServer)

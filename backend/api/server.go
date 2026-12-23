@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/backend/attachments"
+	"github.com/jack-barr3tt/donna/backend/auth"
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/inference"
@@ -27,13 +28,21 @@ type Availability interface {
 var _ ServerInterface = (*Server)(nil)
 
 type deviceStore interface {
-	SetAPNsToken(ctx context.Context, id uuid.UUID, token string) error
+	RegisterDevice(ctx context.Context, id uuid.UUID, name, token string) error
+}
+
+type accountAuth interface {
+	Setup(ctx context.Context, password string) (auth.Tokens, error)
+	Login(ctx context.Context, password string) (auth.Tokens, error)
+	Refresh(ctx context.Context, refreshToken string) (auth.Tokens, error)
+	Logout(ctx context.Context, refreshToken string) error
 }
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
 	captures       *captures.Service
 	devices        deviceStore
+	account        accountAuth
 	sync           *syncsvc.Service
 	attachments    *attachments.Service
 	db             Pinger
@@ -79,4 +88,9 @@ func (s *Server) SetClarifications(store *clarifications.Service) {
 // SetTools sets the catalogue used by GET /tools.
 func (s *Server) SetTools(catalogue *tools.Catalogue) {
 	s.tools = catalogue
+}
+
+// SetAuth sets the account login service used by the /auth routes.
+func (s *Server) SetAuth(account accountAuth) {
+	s.account = account
 }

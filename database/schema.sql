@@ -91,14 +91,29 @@ CREATE TABLE applied_ops (
   result jsonb NOT NULL
 );
 
+CREATE TABLE account (
+  id uuid PRIMARY KEY,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX account_one_row ON account ((true));
+
+CREATE TABLE sessions (
+  id uuid PRIMARY KEY,
+  refresh_token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz
+);
+
 CREATE TABLE devices (
   id uuid PRIMARY KEY,
   name text NOT NULL,
-  api_key_hash text NOT NULL UNIQUE,
   apns_token text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  last_seen_at timestamptz,
-  revoked_at timestamptz
+  last_seen_at timestamptz
 );
 
 CREATE TABLE inference_settings (

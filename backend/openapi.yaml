@@ -22,6 +22,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /auth/setup:
+    post:
+      operationId: setupAccount
+      summary: Create the account
+      description: Creates the one account when none exists and returns the first token pair. Later calls fail.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Account already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/login:
+    post:
+      operationId: login
+      summary: Log in
+      description: Checks the account password and returns an access JWT and a refresh token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordRequest"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/refresh:
+    post:
+      operationId: refreshTokens
+      summary: Refresh tokens
+      description: Rotates the refresh token and returns a new access JWT and refresh token. The previous refresh token stops working.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Log out
+      description: Revokes the refresh token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Refresh token revoked
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /captures:
     get:
       operationId: listCaptures
@@ -355,7 +463,7 @@ paths:
     post:
       operationId: registerDevice
       summary: Register an APNs token
-      description: Stores the APNs token for the calling device.
+      description: Stores the APNs token for a device. The client generates the device ID.
       requestBody:
         required: true
         content:
@@ -380,6 +488,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: JWT
   parameters:
     CaptureId:
       name: id
@@ -397,7 +506,7 @@ components:
         format: uuid
   responses:
     Unauthorized:
-      description: Missing or invalid API key
+      description: Missing or invalid access token
       content:
         application/json:
           schema:
@@ -1582,10 +1691,45 @@ components:
           type: integer
         rejected_count:
           type: integer
+    PasswordRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+    RefreshRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - refresh_token
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
     RegisterDeviceRequest:
       type: object
       required:
+        - id
+        - name
         - apns_token
       properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
         apns_token:
           type: string

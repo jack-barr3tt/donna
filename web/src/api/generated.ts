@@ -680,12 +680,29 @@ export interface ToolServer {
   tools: ToolInfo[];
 }
 
+export interface PasswordRequest {
+  password: string;
+}
+
+export interface RefreshRequest {
+  refresh_token: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  /** Access token lifetime in seconds. */
+  expires_in: number;
+}
+
 export interface RegisterDeviceRequest {
+  id: string;
+  name: string;
   apns_token: string;
 }
 
 /**
- * Missing or invalid API key
+ * Missing or invalid access token
  */
 export type UnauthorizedResponse = Error;
 
@@ -831,6 +848,286 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
+
+/**
+ * Creates the one account when none exists and returns the first token pair. Later calls fail.
+ * @summary Create the account
+ */
+export const setupAccount = (
+    passwordRequest: BodyType<PasswordRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<TokenResponse>(
+      {url: `/auth/setup`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSetupAccountMutationKey = () => ['setupAccount'] as const;
+
+export const getSetupAccountMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setupAccount>>, TError,SetupAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setupAccount>>, TError,SetupAccountMutationVariables, TContext> => {
+
+const mutationKey = getSetupAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setupAccount>>, SetupAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setupAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetupAccountMutationResult = NonNullable<Awaited<ReturnType<typeof setupAccount>>>
+    export type SetupAccountMutationBody = BodyType<PasswordRequest>
+    export type SetupAccountMutationError = ErrorType<Error>
+    export type SetupAccountMutationVariables = {data: BodyType<PasswordRequest>}
+
+    /**
+ * Creates the one account when none exists and returns the first token pair. Later calls fail.
+ * @summary Create the account
+ */
+export const useSetupAccount = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setupAccount>>, TError,SetupAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setupAccount>>,
+        TError,
+        SetupAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetupAccountMutationOptions(options), queryClient);
+    }
+
+/**
+ * Checks the account password and returns an access JWT and a refresh token.
+ * @summary Log in
+ */
+export const login = (
+    passwordRequest: BodyType<PasswordRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<TokenResponse>(
+      {url: `/auth/login`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getLoginMutationKey = () => ['login'] as const;
+
+export const getLoginMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,LoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,LoginMutationVariables, TContext> => {
+
+const mutationKey = getLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof login>>, LoginMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  login(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginMutationResult = NonNullable<Awaited<ReturnType<typeof login>>>
+    export type LoginMutationBody = BodyType<PasswordRequest>
+    export type LoginMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type LoginMutationVariables = {data: BodyType<PasswordRequest>}
+
+    /**
+ * Checks the account password and returns an access JWT and a refresh token.
+ * @summary Log in
+ */
+export const useLogin = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,LoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof login>>,
+        TError,
+        LoginMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLoginMutationOptions(options), queryClient);
+    }
+
+/**
+ * Rotates the refresh token and returns a new access JWT and refresh token. The previous refresh token stops working.
+ * @summary Refresh tokens
+ */
+export const refreshTokens = (
+    refreshRequest: BodyType<RefreshRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<TokenResponse>(
+      {url: `/auth/refresh`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: refreshRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getRefreshTokensMutationKey = () => ['refreshTokens'] as const;
+
+export const getRefreshTokensMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshTokens>>, TError,RefreshTokensMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshTokens>>, TError,RefreshTokensMutationVariables, TContext> => {
+
+const mutationKey = getRefreshTokensMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshTokens>>, RefreshTokensMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  refreshTokens(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshTokensMutationResult = NonNullable<Awaited<ReturnType<typeof refreshTokens>>>
+    export type RefreshTokensMutationBody = BodyType<RefreshRequest>
+    export type RefreshTokensMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type RefreshTokensMutationVariables = {data: BodyType<RefreshRequest>}
+
+    /**
+ * Rotates the refresh token and returns a new access JWT and refresh token. The previous refresh token stops working.
+ * @summary Refresh tokens
+ */
+export const useRefreshTokens = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshTokens>>, TError,RefreshTokensMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshTokens>>,
+        TError,
+        RefreshTokensMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshTokensMutationOptions(options), queryClient);
+    }
+
+/**
+ * Revokes the refresh token.
+ * @summary Log out
+ */
+export const logout = (
+    refreshRequest: BodyType<RefreshRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/logout`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: refreshRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getLogoutMutationKey = () => ['logout'] as const;
+
+export const getLogoutMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,LogoutMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,LogoutMutationVariables, TContext> => {
+
+const mutationKey = getLogoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logout>>, LogoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  logout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogoutMutationResult = NonNullable<Awaited<ReturnType<typeof logout>>>
+    export type LogoutMutationBody = BodyType<RefreshRequest>
+    export type LogoutMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type LogoutMutationVariables = {data: BodyType<RefreshRequest>}
+
+    /**
+ * Revokes the refresh token.
+ * @summary Log out
+ */
+export const useLogout = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,LogoutMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof logout>>,
+        TError,
+        LogoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLogoutMutationOptions(options), queryClient);
+    }
 
 /**
  * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
@@ -2037,7 +2334,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
 
 
 /**
- * Stores the APNs token for the calling device.
+ * Stores the APNs token for a device. The client generates the device ID.
  * @summary Register an APNs token
  */
 export const registerDevice = (
@@ -2092,7 +2389,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RegisterDeviceMutationVariables = {data: BodyType<RegisterDeviceRequest>}
 
     /**
- * Stores the APNs token for the calling device.
+ * Stores the APNs token for a device. The client generates the device ID.
  * @summary Register an APNs token
  */
 export const useRegisterDevice = <TError = ErrorType<Error | UnauthorizedResponse>,

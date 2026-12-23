@@ -25,16 +25,14 @@ import (
 func TestInferenceSettingsAPI(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
-	devices := auth.NewStore(pool)
-	_, key, err := devices.Create(ctx, "web")
-	require.NoError(t, err)
+	devices, key := testAccount(t, pool)
 
 	chatSrv := inferenceModelsServer(t, "chat-a")
 	embedSrv := inferenceModelsServer(t, "embed-a")
 	runtime := startAPIRuntime(t, pool, chatSrv.URL+"/v1", embedSrv.URL+"/v1")
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath))
 	srv := api.NewServer(nil, devices, nil, nil)
 	srv.SetDatabase(pool)
 	srv.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())

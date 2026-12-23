@@ -6,19 +6,16 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-
-	"github.com/jack-barr3tt/donna/backend/api"
 )
 
-const deviceIDKey = "device_id"
+const sessionIDKey = "session_id"
 
 // Middleware authenticates every request except CORS preflight, public OpenAPI
 // operations, and the web app's static files and client routes. last_seen_at is
-// recorded for authenticated API calls.
-func Middleware(store *Store) fiber.Handler {
+// recorded on the session for authenticated API calls.
+func Middleware(svc *Service, requiresAuth func(method, path string) bool, apiPath func(path string) bool) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if skipAuth(c) {
+		if skipAuth(c, requiresAuth, apiPath) {
 			return c.Next()
 		}
 
@@ -27,39 +24,35 @@ func Middleware(store *Store) fiber.Handler {
 			return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 		}
 
-		dev, err := store.Lookup(c.Context(), token)
+		id, err := svc.Authenticate(c.Context(), token)
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
+			if errors.Is(err, ErrInvalidToken) {
 				return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 			}
 
 			return err
 		}
 
-		if err := store.Touch(c.Context(), dev.ID); err != nil {
-			return err
-		}
-
-		c.Locals(deviceIDKey, dev.ID)
+		c.Locals(sessionIDKey, id)
 
 		return c.Next()
 	}
 }
 
-// DeviceID returns the authenticated device, or uuid.Nil.
-func DeviceID(c fiber.Ctx) uuid.UUID {
-	id, _ := c.Locals(deviceIDKey).(uuid.UUID)
+// SessionID returns the authenticated session, or uuid.Nil.
+func SessionID(c fiber.Ctx) uuid.UUID {
+	id, _ := c.Locals(sessionIDKey).(uuid.UUID)
 	return id
 }
 
-func skipAuth(c fiber.Ctx) bool {
+func skipAuth(c fiber.Ctx, requiresAuth func(method, path string) bool, apiPath func(path string) bool) bool {
 	if c.Method() == http.MethodOptions {
 		return true
 	}
 
-	if (c.Method() == http.MethodGet || c.Method() == http.MethodHead) && !api.APIPath(c.Path()) {
+	if (c.Method() == http.MethodGet || c.Method() == http.MethodHead) && !apiPath(c.Path()) {
 		return true
 	}
 
-	return !api.RequiresAuth(c.Method(), c.Path())
+	return !requiresAuth(c.Method(), c.Path())
 }

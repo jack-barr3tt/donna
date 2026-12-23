@@ -90,6 +90,7 @@ func LoadSecrets() (Secrets, error) {
 	return Secrets{
 		DatabaseURL:      os.Getenv("DATABASE_URL"),
 		EncryptionKey:    os.Getenv("ENCRYPTION_KEY"),
+		JWTSecret:        os.Getenv("DONNA_JWT_SECRET"),
 		StorageAccessKey: os.Getenv("STORAGE_ACCESS_KEY"),
 		StorageSecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 	}, nil
