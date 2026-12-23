@@ -6,6 +6,8 @@ The web app is the first client and is finished before any iOS ticket starts. Ch
 
 Tickets 011 to 017 were built before the components in spec §3.2 were defined. Ticket 018 reshapes that code, and later tickets build on 018 rather than on their descriptions.
 
+Ticket 023 writes `docs/tools.md` from the intended process. Each later ticket that adds a tool server follows that guide and updates it when it is wrong or unclear.
+
 Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
 ## Phase 1: Foundations
@@ -39,27 +41,27 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 020 | [Agent loop](020-agent-loop.md) | 019 | done |
 | 021 | [Plan approval and execution](021-plan-approval-and-execution.md) | 020 | done |
 | 022 | [Clarifications](022-clarifications.md) | 021 | done |
-| 023 | [JavaScript server](023-javascript-server.md) | 020 | todo |
-| 024 | [Vikunja](024-vikunja.md) | 021 | todo |
-| 025 | [Google Calendar](025-google-calendar.md) | 021, 022 | todo |
+| 023 | [Guide to adding a tool server](023-tool-server-guide.md) | 021 | todo |
+| 024 | [JavaScript server](024-javascript-server.md) | 023 | todo |
+| 025 | [Vikunja](025-vikunja.md) | 023 | todo |
+| 026 | [Google Calendar](026-google-calendar.md) | 023, 022 | todo |
 
 ## Phase 3: Memory and approval rules
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 026 | [Donna Memory](026-memory.md) | 021 | todo |
-| 027 | [Embeddings and hybrid search](027-embeddings-and-hybrid-search.md) | 011, 026 | todo |
-| 028 | [Approval rules, activity and undo](028-approval-rules-activity-and-undo.md) | 022, 026 | todo |
+| 027 | [Donna Memory](027-memory.md) | 023 | todo |
+| 028 | [Embeddings and hybrid search](028-embeddings-and-hybrid-search.md) | 011, 027 | todo |
+| 029 | [Approval rules, activity and undo](029-approval-rules-activity-and-undo.md) | 022, 027 | todo |
 
 ## Phase 4: Notes, web, images and follow-ups
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 029 | [Notes server](029-notes-server.md) | 021, 027 | todo |
-| 030 | [Web server](030-web-server.md) | 020 | todo |
-| 031 | [Vision input](031-vision-input.md) | 006, 020 | todo |
-| 032 | [Follow-ups](032-followups.md) | 022, 028 | todo |
-| 033 | [Guide to adding a tool server](033-tool-server-guide.md) | 024, 025, 029, 030 | todo |
+| 030 | [Notes server](030-notes-server.md) | 023, 028 | todo |
+| 031 | [Web server](031-web-server.md) | 023 | todo |
+| 032 | [Vision input](032-vision-input.md) | 006, 020 | todo |
+| 033 | [Follow-ups](033-followups.md) | 023, 029 | todo |
 
 ## Email, evals and tracing
 
@@ -67,11 +69,11 @@ Starts after the web client is complete, and before self-hosted inference and iO
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 034 | [Email forwarding intake](034-email-forwarding-intake.md) | 028 | todo |
-| 035 | [Gmail label intake](035-gmail-label-intake.md) | 025, 034 | todo |
-| 036 | [Email sending and reply tracking](036-email-send-and-reply-tracking.md) | 032, 035 | todo |
-| 037 | [Eval runner](037-eval-runner.md) | 028, 029, 030, 031, 032, 036 | todo |
-| 038 | [Eval cases](038-eval-cases.md) | 013, 023, 024, 025, 027, 034, 037 | todo |
+| 034 | [Email forwarding intake](034-email-forwarding-intake.md) | 029 | todo |
+| 035 | [Gmail label intake](035-gmail-label-intake.md) | 026, 034 | todo |
+| 036 | [Email sending and reply tracking](036-email-send-and-reply-tracking.md) | 023, 033, 035 | todo |
+| 037 | [Eval runner](037-eval-runner.md) | 029, 030, 031, 032, 033, 036 | todo |
+| 038 | [Eval cases](038-eval-cases.md) | 013, 024, 025, 026, 028, 034, 037 | todo |
 | 039 | [OpenTelemetry tracing and MLflow](039-tracing-and-mlflow.md) | 037, 038 | todo |
 
 ## Self-hosted inference
@@ -80,7 +82,7 @@ Starts after the web client, email and evals are complete, and before any iOS ti
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 040 | [Inference server deployment](040-inference-server-deployment.md) | 033, 036, 038 | todo |
+| 040 | [Inference server deployment](040-inference-server-deployment.md) | 036, 038 | todo |
 
 ## iOS app
 
@@ -95,16 +97,16 @@ Starts only after the web client is complete, email and evals are done, and 040 
 | 045 | [iOS photo capture and share extension](045-ios-photo-capture-and-share-extension.md) | 043 | todo |
 | 046 | [iOS capture detail and approvals](046-ios-capture-detail-and-approvals.md) | 043, 021 | todo |
 | 047 | [iOS clarifications](047-ios-clarifications.md) | 046, 022 | todo |
-| 048 | [iOS activity, undo and approval settings](048-ios-action-log-and-approval-settings.md) | 046, 028, 013 | todo |
-| 049 | [iOS memory](049-ios-memory.md) | 043, 026 | todo |
-| 050 | [Badge pushes and widgets](050-badge-push-and-widgets.md) | 022, 028, 043 | todo |
-| 051 | [iOS follow-ups](051-ios-follow-ups.md) | 043, 032 | todo |
+| 048 | [iOS activity, undo and approval settings](048-ios-action-log-and-approval-settings.md) | 046, 029, 013 | todo |
+| 049 | [iOS memory](049-ios-memory.md) | 043, 027 | todo |
+| 050 | [Badge pushes and widgets](050-badge-push-and-widgets.md) | 022, 029, 043 | todo |
+| 051 | [iOS follow-ups](051-ios-follow-ups.md) | 043, 033 | todo |
 
 ## Phase 6: Dashboard
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 052 | [E-ink dashboard](052-e-ink-dashboard.md) | 024, 025 | todo |
+| 052 | [E-ink dashboard](052-e-ink-dashboard.md) | 025, 026 | todo |
 
 ## Optional and stretch
 

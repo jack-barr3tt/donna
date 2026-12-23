@@ -1,8 +1,8 @@
-# 027: Embeddings and hybrid search
+# 028: Embeddings and hybrid search
 
 - **Phase:** 3, Memory and approval rules
 - **Status:** todo
-- **Depends on:** 011, 026
+- **Depends on:** 011, 027
 - **Spec:** §8.7, §9.2, §9.4
 
 ## Goal
@@ -18,7 +18,7 @@ Memory search finds things by meaning as well as by words, through a library the
 
 ## Out of scope
 
-Notes (029).
+Notes (030).
 
 ## Acceptance criteria
 

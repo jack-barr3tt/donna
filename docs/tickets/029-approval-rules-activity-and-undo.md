@@ -1,8 +1,8 @@
-# 028: Approval rules, activity and undo
+# 029: Approval rules, activity and undo
 
 - **Phase:** 3, Memory and approval rules
 - **Status:** todo
-- **Depends on:** 022, 026
+- **Depends on:** 022, 027
 - **Spec:** §8.6, §5.1 (`tool_rules`), §7, §11, §12.1
 
 ## Goal

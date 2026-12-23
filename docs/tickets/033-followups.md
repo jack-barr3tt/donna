@@ -1,8 +1,8 @@
-# 032: Follow-ups
+# 033: Follow-ups
 
 - **Phase:** 4, Notes, web, images and follow-ups
 - **Status:** todo
-- **Depends on:** 022, 028
+- **Depends on:** 023, 029
 - **Spec:** §8.9, §8.5.7, §5.1 (`followups`), §12.1
 
 ## Goal
@@ -17,6 +17,7 @@ Donna can schedule itself to check back later, and the user can see and cancel w
 - Firing: create a capture with source `followup` and the parent's effective trust, in one transaction with marking it fired. The thread includes the parent's thread.
 - Op `followup.cancel`.
 - Follow-ups page: pending by time with the instruction and a link to the original capture; fired ones link to the capture they created; cancel. Capture detail lists its follow-ups.
+- Follow `docs/tools.md`. If the guide is wrong, incomplete or unclear for this server, update it in the same change.
 
 ## Out of scope
 
@@ -29,5 +30,6 @@ Creating follow-ups by hand.
 - [ ] A follow-up from a tainted capture is tainted.
 - [ ] The fired capture's prompt includes the parent's calls and their results.
 - [ ] Cancelling one that already fired shows the server's reason.
+- [ ] The work follows `docs/tools.md`, and the guide is updated if it was wrong or unclear.
 
 ## Notes

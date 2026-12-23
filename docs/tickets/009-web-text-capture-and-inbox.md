@@ -18,7 +18,7 @@ Typed and photo capture from the browser, and an inbox showing every capture and
 
 ## Out of scope
 
-    20|Voice capture. Approvals (018). Clarifications (024).
+    20|Voice capture. Approvals (018). Clarifications (022).
 
 ## Acceptance criteria
 

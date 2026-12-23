@@ -36,6 +36,6 @@ Prompt construction (015, 016). Server deployment (040). Settings UI and listing
 - Clients live in `backend/inference/`. Ticket 013 rebuilds these clients from Settings. Each URL's API key is stored from Settings.
 - Point `base_url` at the server you want. If that server needs a key, set it in Settings. The client stays on `openai-go` v4. The SDK refuses to attach a key to remote HTTP, so the HTTP client adds `Authorization` after the SDK builds the request.
 - Embedding prefixes live in `prefixes` in `embed.go` and are chosen by model name. A model missing from that table is sent unprefixed. `text-embedding-*` models request `dimensions`.
-- `jobs.SnoozeIfUnavailable` maps `ErrUnavailable` to River `JobSnooze` with backoff from 30s doubling up to 15 minutes, using the job's `snoozes` metadata. Ticket 016 and 027 should call it from workers.
+- `jobs.SnoozeIfUnavailable` maps `ErrUnavailable` to River `JobSnooze` with backoff from 30s doubling up to 15 minutes, using the job's `snoozes` metadata. Ticket 016 and 028 should call it from workers.
 - `GET /health` now includes `inference` and `embedding` (`ok` or `unavailable`). Database failure is still 503; inference being down returns 200 with `status: degraded`.
 - Optional live check: `DONNA_TEST_LLM_URL` (and optionally `DONNA_TEST_LLM_MODEL`) against a local OpenAI-compatible server.
