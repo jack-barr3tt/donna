@@ -1,6 +1,6 @@
-# 034: Vision input
+# 032: Vision input
 
-- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
+- **Phase:** 5, JavaScript, images, file arguments, approval rules and follow-ups
 - **Status:** todo
 - **Depends on:** 006, 020
 - **Spec:** §8.8, §9.1
@@ -18,7 +18,7 @@ The agent can see a capture's images, with their time and place.
 
 ## Out of scope
 
-Capturing photos on iOS (046).
+Capturing photos on iOS (045).
 
 ## Acceptance criteria
 
@@ -28,4 +28,4 @@ Capturing photos on iOS (046).
 
 ## Notes
 
-- HEIC decoding may need cgo (libheif). If that complicates the build, convert on the device before upload and update §8.8 and 046.
+- HEIC decoding may need cgo (libheif). If that complicates the build, convert on the device before upload and update §8.8 and 045.

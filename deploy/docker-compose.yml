@@ -4,8 +4,8 @@
 # Donna joins that network, publishes only its HTTP port on localhost, and
 # reaches the tailnet through the VPS Tailscale install.
 # host.docker.internal reaches services published on the VPS.
-# Integration services (Vikunja, LiveSync, SearXNG, and so on) are hosted
-# separately and reached through config.yaml.
+# Integration services (Vikunja, a notes MCP server, a web MCP server, and so on)
+# are hosted separately and added from Settings.
 
 name: donna
 

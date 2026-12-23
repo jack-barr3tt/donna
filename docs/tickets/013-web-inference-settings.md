@@ -7,7 +7,7 @@
 
 ## Goal
 
-From the browser, set the chat and embedding base URLs, models and API keys independently. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client (041).
+From the browser, set the chat and embedding base URLs, models and API keys independently. Chat and embeddings use OpenAI BYOK until the home GPU server is deployed after the web client (040).
 
 ## Scope
 
@@ -20,7 +20,7 @@ From the browser, set the chat and embedding base URLs, models and API keys inde
 
 ## Out of scope
 
-Self-hosted server deployment (041). Hybrid search (030). iOS inference settings (049).
+Self-hosted server deployment (040). Hybrid search (030). iOS inference settings (048).
 
 ## Acceptance criteria
 

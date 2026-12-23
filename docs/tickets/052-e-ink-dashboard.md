@@ -1,4 +1,4 @@
-# 053: E-ink dashboard
+# 052: E-ink dashboard
 
 - **Phase:** 7, Dashboard
 - **Status:** todo

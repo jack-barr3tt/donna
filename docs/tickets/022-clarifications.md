@@ -20,7 +20,7 @@ The agent can ask questions, and the answers start a new round. Free text is alw
 
 ## Out of scope
 
-iOS UI (048).
+iOS UI (047).
 
 ## Acceptance criteria
 
@@ -32,5 +32,5 @@ iOS UI (048).
 
 ## Notes
 
-- Manual check on 23 Dec 2026: with chat model `gpt-6.1-terra` and no tool servers, live captures of "going to visit priya and tom next sat and sun" finished as `done` without asking. A clarifying weekend-visit capture was then answered in the browser with free text; round 2 used that answer and finished as `done` because no calendar tools were available. Ticket 037 checks that the same example leads to a plan once Calendar is connected.
+- Manual check on 23 Dec 2026: with chat model `gpt-6.1-terra` and no tool servers, live captures of "going to visit priya and tom next sat and sun" finished as `done` without asking. A clarifying weekend-visit capture was then answered in the browser with free text; round 2 used that answer and finished as `done` because no calendar tools were available. Ticket 036 checks that the same example leads to a plan once Calendar is connected.
 - `GET /clarifications` is the web thread list. Open questions are listed from `GET /captures` filtered by `clarifying`.

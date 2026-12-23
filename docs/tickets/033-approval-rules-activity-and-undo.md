@@ -1,8 +1,8 @@
-# 035: Approval rules, activity and undo
+# 033: Approval rules, activity and undo
 
-- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
+- **Phase:** 5, JavaScript, images, file arguments, approval rules and follow-ups
 - **Status:** todo
-- **Depends on:** 022, 028, 029, 034
+- **Depends on:** 022, 028, 029, 032
 - **Spec:** §8.6, §5.1 (`tool_rules`), §7, §11, §12.1
 
 ## Goal
@@ -19,7 +19,7 @@ Trusted routine tools run without asking, everything Donna did is visible, and a
 
 ## Out of scope
 
-iOS screens (049).
+iOS screens (048).
 
 ## Acceptance criteria
 

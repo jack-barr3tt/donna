@@ -22,7 +22,7 @@ The user decides each call in a plan. Approved calls run together, and the agent
 
 ## Out of scope
 
-`auto` rules, activity log and undo (035).
+`auto` rules, activity log and undo (033).
 
 ## Acceptance criteria
 

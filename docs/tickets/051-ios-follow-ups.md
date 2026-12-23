@@ -1,8 +1,8 @@
-# 052: iOS follow-ups
+# 051: iOS follow-ups
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 044, 036
+- **Depends on:** 043, 034
 - **Spec:** §12.2 (Follow-ups)
 
 ## Goal

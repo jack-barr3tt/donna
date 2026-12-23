@@ -20,7 +20,7 @@ The catalogue connects to external MCP servers stored in the database. Adding or
 
 ## Out of scope
 
-MCP OAuth (026). The web wizard (027). Templates (037).
+MCP OAuth (026). The web wizard (027). Templates (036).
 
 ## Acceptance criteria
 

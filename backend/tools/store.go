@@ -32,8 +32,6 @@ var serverNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 
 var reservedServerNames = map[string]struct{}{
 	"js":        {},
-	"notes":     {},
-	"web":       {},
 	"memory":    {},
 	"followups": {},
 }

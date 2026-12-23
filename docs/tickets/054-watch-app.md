@@ -1,8 +1,8 @@
-# 055: Watch app
+# 054: Watch app
 
 - **Phase:** Stretch
 - **Status:** todo
-- **Depends on:** 045, 048
+- **Depends on:** 044, 047
 - **Spec:** §13.3
 
 ## Goal

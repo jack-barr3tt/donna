@@ -24,7 +24,7 @@ The agent works through a capture in turns: pure calls as needed, then a plan, q
 
 ## Out of scope
 
-Executing plans (021). Questions (022). Images (034).
+Executing plans (021). Questions (022). Images (032).
 
 ## Acceptance criteria
 

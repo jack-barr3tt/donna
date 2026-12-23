@@ -20,7 +20,7 @@ Donna can connect to an HTTP MCP server that uses MCP OAuth 2.1, including one t
 
 ## Out of scope
 
-The web wizard screens (027). Known MCP templates (037).
+The web wizard screens (027). Known MCP templates (036).
 
 ## Acceptance criteria
 
