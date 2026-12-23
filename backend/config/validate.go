@@ -12,6 +12,10 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("server.listen is required")
 	}
 
+	if err := requireHTTPURL("server.public_url", c.Server.PublicURL); err != nil {
+		return err
+	}
+
 	if err := requireHTTPURL("storage.endpoint", c.Storage.Endpoint); err != nil {
 		return err
 	}

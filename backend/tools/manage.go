@@ -99,13 +99,23 @@ func (c *Catalogue) Saved(ctx context.Context, name string) (SavedServer, error)
 func (c *Catalogue) savedFromRecord(ctx context.Context, rec ServerRecord) (SavedServer, error) {
 	tokenSet := false
 
-	if rec.Auth == "bearer" && c.opt.Store != nil {
-		ok, err := c.opt.Store.TokenSet(ctx, rec.Name)
-		if err != nil {
-			return SavedServer{}, err
-		}
+	if c.opt.Store != nil {
+		switch rec.Auth {
+		case "bearer":
+			ok, err := c.opt.Store.TokenSet(ctx, rec.Name)
+			if err != nil {
+				return SavedServer{}, err
+			}
 
-		tokenSet = ok
+			tokenSet = ok
+		case "oauth":
+			ok, err := c.opt.Store.OAuthTokenSet(ctx, rec.Name)
+			if err != nil {
+				return SavedServer{}, err
+			}
+
+			tokenSet = ok
+		}
 	}
 
 	trust := TrustUntrusted

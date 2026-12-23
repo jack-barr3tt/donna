@@ -68,6 +68,7 @@ Donna creates the `donna` bucket on startup if it is missing. The RustFS console
 Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`.
 
 - `server.listen`: `:8080`
+- `server.public_url`: the public HTTPS URL of this API, used as the OAuth redirect origin and Client ID Metadata Document
 - `storage.endpoint`: `http://127.0.0.1:9000` (Compose overrides this to `http://rustfs:9000`)
 - `storage.bucket`: `donna`
 - Chat and embedding URLs, keys, models and vision are set in the web Settings screen. Until Settings is saved, Donna uses the built-in self-hosted URLs. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.

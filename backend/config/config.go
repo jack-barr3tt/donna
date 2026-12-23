@@ -18,7 +18,8 @@ type Config struct {
 
 // Server holds HTTP listen settings.
 type Server struct {
-	Listen string `mapstructure:"listen"`
+	Listen    string `mapstructure:"listen"`
+	PublicURL string `mapstructure:"public_url"`
 }
 
 // Storage holds RustFS / S3-compatible attachment storage settings.

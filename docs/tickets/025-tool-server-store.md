@@ -34,4 +34,4 @@ MCP OAuth (026). The web wizard (027). Templates (037).
 - External servers are stored in `tool_servers` / `tool_server_tools`. The bearer token lives in `tool_credentials` as `token`. `GET /tools` and `GET /tools/servers/{name}` return `token_set`, never the token. `PUT` keeps the current token when `token` is omitted or empty.
 - The catalogue reloads from the database on create, update and delete. A tool the connected server publishes that is not stored yet is inserted with `enabled = false` and is listed on `GET /tools` so Settings can classify it.
 - `Catalogue.RegisterChild` starts a stdio server. Ticket 031 uses it for `js`.
-- Probe treats HTTP 401 or 403 as bearer auth. Ticket 026 adds OAuth detection from protected-resource metadata.
+- Probe treats HTTP 401 or 403 as bearer auth unless protected-resource metadata names an authorization server, in which case ticket 026 reports OAuth.

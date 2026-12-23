@@ -57,6 +57,7 @@ type ChildServer struct {
 // Options configures a Catalogue.
 type Options struct {
 	Store           *Store
+	PublicURL       string
 	ResultMaxTokens int
 	CallTimeout     time.Duration
 	ReconnectEvery  time.Duration
@@ -74,6 +75,9 @@ type Catalogue struct {
 	started bool
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup
+
+	oauthMu      sync.Mutex
+	oauthPending map[string]oauthPending
 }
 
 type server struct {
@@ -130,8 +134,9 @@ func New(opt Options) *Catalogue {
 	}
 
 	return &Catalogue{
-		opt:     opt,
-		servers: make(map[string]*server),
+		opt:          opt,
+		servers:      make(map[string]*server),
+		oauthPending: make(map[string]oauthPending),
 	}
 }
 
@@ -572,11 +577,23 @@ func (c *Catalogue) transport(ctx context.Context, s *server, tokenOverride stri
 	case "http":
 		httpClient := &http.Client{Timeout: c.opt.CallTimeout}
 
+		token := strings.TrimSpace(tokenOverride)
+
 		if s.authType == "oauth" {
-			return nil, fmt.Errorf("oauth is not available yet")
+			if _, err := c.oauthAccessToken(ctx, s.name); err != nil {
+				return nil, err
+			}
+
+			httpClient.Transport = &oauthRoundTripper{cat: c, server: s.name, base: http.DefaultTransport}
+
+			return &mcp.StreamableClientTransport{
+				Endpoint:             s.url,
+				HTTPClient:           httpClient,
+				MaxRetries:           -1,
+				DisableStandaloneSSE: true,
+			}, nil
 		}
 
-		token := strings.TrimSpace(tokenOverride)
 		if s.authType == "bearer" && token == "" {
 			if c.opt.Store == nil {
 				return nil, fmt.Errorf("bearer token is not stored")
@@ -827,12 +844,22 @@ func (c *Catalogue) Status() []ServerStatus {
 		}
 		s.mu.Unlock()
 
-		if !s.own && s.authType == "bearer" && c.opt.Store != nil {
-			ok, err := c.opt.Store.TokenSet(context.Background(), s.name)
-			if err != nil {
-				slog.Warn("load tool server token flag", "server", s.name, "err", err)
-			} else {
-				st.TokenSet = ok
+		if !s.own && c.opt.Store != nil {
+			switch s.authType {
+			case "bearer":
+				ok, err := c.opt.Store.TokenSet(context.Background(), s.name)
+				if err != nil {
+					slog.Warn("load tool server token flag", "server", s.name, "err", err)
+				} else {
+					st.TokenSet = ok
+				}
+			case "oauth":
+				ok, err := c.opt.Store.OAuthTokenSet(context.Background(), s.name)
+				if err != nil {
+					slog.Warn("load tool server oauth flag", "server", s.name, "err", err)
+				} else {
+					st.TokenSet = ok
+				}
 			}
 		}
 

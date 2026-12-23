@@ -767,6 +767,10 @@ export interface SaveToolServerRequest {
   auth?: SaveToolServerRequestAuth;
   /** Bearer token. Required when auth is bearer. Never returned. */
   token?: string;
+  /** Pre-registered OAuth client ID. Used when the authorization server supports neither a Client ID Metadata Document nor dynamic registration. */
+  client_id?: string;
+  /** Pre-registered OAuth client secret. Never returned. */
+  client_secret?: string;
   trust?: SaveToolServerRequestTrust;
   note?: string;
   enabled?: boolean;
@@ -797,6 +801,10 @@ export interface UpdateToolServerRequest {
   auth?: UpdateToolServerRequestAuth;
   /** When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token. */
   token?: string;
+  /** When non-empty, replaces the stored OAuth client ID. */
+  client_id?: string;
+  /** When non-empty, replaces the stored OAuth client secret. Omit or leave empty to keep the current secret. */
+  client_secret?: string;
   trust?: UpdateToolServerRequestTrust;
   note?: string;
   enabled?: boolean;
@@ -833,6 +841,19 @@ export interface SavedToolServer {
   template?: string | null;
   token_set: boolean;
   tools: SaveToolClassification[];
+}
+
+export interface ToolOAuthStartResponse {
+  authorization_url: string;
+}
+
+export interface OAuthClientMetadata {
+  client_id: string;
+  client_name: string;
+  redirect_uris: string[];
+  grant_types: string[];
+  response_types: string[];
+  token_endpoint_auth_method: string;
 }
 
 export interface AuthStatus {
@@ -881,6 +902,17 @@ export type SyncPullParams = {
   since?: number;
   /** @minimum 1 */
   limit?: number;
+};
+
+export type StartToolOAuthParams = {
+  server: string;
+};
+
+export type FinishToolOAuthParams = {
+  code?: string;
+  state?: string;
+  iss?: string;
+  error?: string;
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -2601,7 +2633,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
 
 
 /**
- * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A bearer token in the request is used only for this probe.
+ * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A 401 whose protected-resource metadata names an authorization server is reported as oauth. A bearer token in the request is used only for this probe.
  * @summary Probe a candidate MCP server
  */
 export const probeToolServer = (
@@ -2656,7 +2688,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ProbeToolServerMutationVariables = {data: BodyType<ProbeToolServerRequest>}
 
     /**
- * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A bearer token in the request is used only for this probe.
+ * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A 401 whose protected-resource metadata names an authorization server is reported as oauth. A bearer token in the request is used only for this probe.
  * @summary Probe a candidate MCP server
  */
 export const useProbeToolServer = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -2671,7 +2703,7 @@ export const useProbeToolServer = <TError = ErrorType<Error | UnauthorizedRespon
     }
 
 /**
- * Stores an external MCP server and its tool classification. A bearer token is encrypted and never returned. The catalogue reloads without a restart.
+ * Stores an external MCP server and its tool classification. A bearer token or OAuth client secret is encrypted and never returned. The catalogue reloads without a restart.
  * @summary Add an external MCP server
  */
 export const createToolServer = (
@@ -2726,7 +2758,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateToolServerMutationVariables = {data: BodyType<SaveToolServerRequest>}
 
     /**
- * Stores an external MCP server and its tool classification. A bearer token is encrypted and never returned. The catalogue reloads without a restart.
+ * Stores an external MCP server and its tool classification. A bearer token or OAuth client secret is encrypted and never returned. The catalogue reloads without a restart.
  * @summary Add an external MCP server
  */
 export const useCreateToolServer = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -2741,7 +2773,7 @@ export const useCreateToolServer = <TError = ErrorType<Error | UnauthorizedRespo
     }
 
 /**
- * Returns one stored external MCP server. The bearer token is never returned.
+ * Returns one stored external MCP server. Bearer tokens, OAuth tokens and the OAuth client secret are never returned.
  * @summary Get an external MCP server
  */
 export const getToolServer = (
@@ -2790,7 +2822,7 @@ export type GetToolServerQueryError = ErrorType<UnauthorizedResponse | NotFoundR
 
 
 /**
- * Returns one stored external MCP server. The bearer token is never returned.
+ * Returns one stored external MCP server. Bearer tokens, OAuth tokens and the OAuth client secret are never returned.
  * @summary Get an external MCP server
  */
 export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2804,7 +2836,7 @@ export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
 /**
- * Returns one stored external MCP server. The bearer token is never returned.
+ * Returns one stored external MCP server. Bearer tokens, OAuth tokens and the OAuth client secret are never returned.
  * @summary Get an external MCP server
  */
 export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2818,7 +2850,7 @@ export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
 /**
- * Returns one stored external MCP server. The bearer token is never returned.
+ * Returns one stored external MCP server. Bearer tokens, OAuth tokens and the OAuth client secret are never returned.
  * @summary Get an external MCP server
  */
 export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2826,7 +2858,7 @@ export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
 /**
- * Returns one stored external MCP server. The bearer token is never returned.
+ * Returns one stored external MCP server. Bearer tokens, OAuth tokens and the OAuth client secret are never returned.
  * @summary Get an external MCP server
  */
 export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2848,7 +2880,7 @@ export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer
 
 
 /**
- * Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. The catalogue reloads without a restart.
+ * Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. Omit client_secret or leave it empty to keep the current OAuth client secret. The catalogue reloads without a restart.
  * @summary Change an external MCP server
  */
 export const updateToolServer = (
@@ -2904,7 +2936,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateToolServerMutationVariables = {name: string;data: BodyType<UpdateToolServerRequest>}
 
     /**
- * Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. The catalogue reloads without a restart.
+ * Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. Omit client_secret or leave it empty to keep the current OAuth client secret. The catalogue reloads without a restart.
  * @summary Change an external MCP server
  */
 export const useUpdateToolServer = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
@@ -2985,6 +3017,329 @@ export const useDeleteToolServer = <TError = ErrorType<UnauthorizedResponse | No
       > => {
       return useMutation(getDeleteToolServerMutationOptions(options), queryClient);
     }
+
+/**
+ * Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.
+ * @summary Start MCP OAuth
+ */
+export const startToolOAuth = (
+    params: StartToolOAuthParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<ToolOAuthStartResponse>(
+      {url: `/tools/oauth/start`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getStartToolOAuthQueryKey = (params?: StartToolOAuthParams,) => {
+    const queryKey = [
+    `/tools/oauth/start`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof startToolOAuth>>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+
+export const getStartToolOAuthQueryOptions = <TData = Awaited<ReturnType<typeof startToolOAuth>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(params: StartToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startToolOAuth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartToolOAuthQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startToolOAuth>>> = ({ signal }) => startToolOAuth(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startToolOAuth>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startToolOAuth>>, TError> }
+}
+
+export type StartToolOAuthQueryResult = NonNullable<Awaited<ReturnType<typeof startToolOAuth>>>
+export type StartToolOAuthQueryError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.
+ * @summary Start MCP OAuth
+ */
+export function useStartToolOAuth<TData = Awaited<ReturnType<typeof startToolOAuth>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ params: StartToolOAuthParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startToolOAuth>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startToolOAuth>>,
+          TError,
+          Awaited<ReturnType<typeof startToolOAuth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startToolOAuth>>, TError> }
+/**
+ * Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.
+ * @summary Start MCP OAuth
+ */
+export function useStartToolOAuth<TData = Awaited<ReturnType<typeof startToolOAuth>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ params: StartToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startToolOAuth>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startToolOAuth>>,
+          TError,
+          Awaited<ReturnType<typeof startToolOAuth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startToolOAuth>>, TError> }
+/**
+ * Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.
+ * @summary Start MCP OAuth
+ */
+export function useStartToolOAuth<TData = Awaited<ReturnType<typeof startToolOAuth>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ params: StartToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startToolOAuth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startToolOAuth>>, TError> }
+/**
+ * Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.
+ * @summary Start MCP OAuth
+ */
+export function useStartToolOAuth<TData = Awaited<ReturnType<typeof startToolOAuth>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ params: StartToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startToolOAuth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startToolOAuth>>, TError> } {
+
+  const queryOptions = getStartToolOAuthQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startToolOAuth>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Exchanges the authorization code, stores tokens and redirects the browser to Settings.
+ * @summary Finish MCP OAuth
+ */
+export const finishToolOAuth = (
+    params?: FinishToolOAuthParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<unknown>(
+      {url: `/tools/oauth/callback`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getFinishToolOAuthQueryKey = (params?: FinishToolOAuthParams,) => {
+    const queryKey = [
+    `/tools/oauth/callback`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof finishToolOAuth>>, ErrorType<void | Error>>;
+    }
+
+
+export const getFinishToolOAuthQueryOptions = <TData = Awaited<ReturnType<typeof finishToolOAuth>>, TError = ErrorType<void | Error>>(params?: FinishToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishToolOAuth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFinishToolOAuthQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof finishToolOAuth>>> = ({ signal }) => finishToolOAuth(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof finishToolOAuth>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishToolOAuth>>, TError> }
+}
+
+export type FinishToolOAuthQueryResult = NonNullable<Awaited<ReturnType<typeof finishToolOAuth>>>
+export type FinishToolOAuthQueryError = ErrorType<void | Error>
+
+
+/**
+ * Exchanges the authorization code, stores tokens and redirects the browser to Settings.
+ * @summary Finish MCP OAuth
+ */
+export function useFinishToolOAuth<TData = Awaited<ReturnType<typeof finishToolOAuth>>, TError = ErrorType<void | Error>>(
+ params: undefined |  FinishToolOAuthParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishToolOAuth>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishToolOAuth>>,
+          TError,
+          Awaited<ReturnType<typeof finishToolOAuth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishToolOAuth>>, TError> }
+/**
+ * Exchanges the authorization code, stores tokens and redirects the browser to Settings.
+ * @summary Finish MCP OAuth
+ */
+export function useFinishToolOAuth<TData = Awaited<ReturnType<typeof finishToolOAuth>>, TError = ErrorType<void | Error>>(
+ params?: FinishToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishToolOAuth>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishToolOAuth>>,
+          TError,
+          Awaited<ReturnType<typeof finishToolOAuth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishToolOAuth>>, TError> }
+/**
+ * Exchanges the authorization code, stores tokens and redirects the browser to Settings.
+ * @summary Finish MCP OAuth
+ */
+export function useFinishToolOAuth<TData = Awaited<ReturnType<typeof finishToolOAuth>>, TError = ErrorType<void | Error>>(
+ params?: FinishToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishToolOAuth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishToolOAuth>>, TError> }
+/**
+ * Exchanges the authorization code, stores tokens and redirects the browser to Settings.
+ * @summary Finish MCP OAuth
+ */
+export function useFinishToolOAuth<TData = Awaited<ReturnType<typeof finishToolOAuth>>, TError = ErrorType<void | Error>>(
+ params?: FinishToolOAuthParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishToolOAuth>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishToolOAuth>>, TError> } {
+
+  const queryOptions = getFinishToolOAuthQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishToolOAuth>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Donna's Client ID Metadata Document. The document URL is the OAuth client ID when an authorization server supports CIMD.
+ * @summary OAuth client metadata document
+ */
+export const getOAuthClientMetadata = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<OAuthClientMetadata>(
+      {url: `/oauth/client.json`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetOAuthClientMetadataQueryKey = () => {
+    const queryKey = [
+    `/oauth/client.json`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, ErrorType<unknown>>;
+    }
+
+
+export const getGetOAuthClientMetadataQueryOptions = <TData = Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOAuthClientMetadataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOAuthClientMetadata>>> = ({ signal }) => getOAuthClientMetadata(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError> }
+}
+
+export type GetOAuthClientMetadataQueryResult = NonNullable<Awaited<ReturnType<typeof getOAuthClientMetadata>>>
+export type GetOAuthClientMetadataQueryError = ErrorType<unknown>
+
+
+/**
+ * Donna's Client ID Metadata Document. The document URL is the OAuth client ID when an authorization server supports CIMD.
+ * @summary OAuth client metadata document
+ */
+export function useGetOAuthClientMetadata<TData = Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOAuthClientMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getOAuthClientMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError> }
+/**
+ * Donna's Client ID Metadata Document. The document URL is the OAuth client ID when an authorization server supports CIMD.
+ * @summary OAuth client metadata document
+ */
+export function useGetOAuthClientMetadata<TData = Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOAuthClientMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getOAuthClientMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError> }
+/**
+ * Donna's Client ID Metadata Document. The document URL is the OAuth client ID when an authorization server supports CIMD.
+ * @summary OAuth client metadata document
+ */
+export function useGetOAuthClientMetadata<TData = Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError> }
+/**
+ * Donna's Client ID Metadata Document. The document URL is the OAuth client ID when an authorization server supports CIMD.
+ * @summary OAuth client metadata document
+ */
+export function useGetOAuthClientMetadata<TData = Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError> } {
+
+  const queryOptions = getGetOAuthClientMetadataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Stores the APNs token for a device. The client generates the device ID.
