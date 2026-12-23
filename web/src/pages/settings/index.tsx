@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { Alert, Button } from "flowbite-react";
 import { useState } from "react";
 import { testConnection } from "../../api/connection";
@@ -8,6 +9,7 @@ import { ToolSettings } from "./ToolSettings";
 
 export function Settings() {
   const auth = useAuth();
+  const search = useSearch({ from: "/settings" });
   const [status, setStatus] = useState("");
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export function Settings() {
 
   return (
     <Page>
-      <main className="max-w-xl">
+      <main className="max-w-2xl">
         <h1 className="mb-2 text-[1.6rem]">Settings</h1>
         <p className="mb-4">
           The browser talks to this origin. In development, Vite proxies API
@@ -44,7 +46,7 @@ export function Settings() {
           </Alert>
         ) : null}
         <InferenceSettings enabled={auth.loggedIn} />
-        <ToolSettings enabled={auth.loggedIn} />
+        <ToolSettings enabled={auth.loggedIn} oauth={search.oauth} />
       </main>
     </Page>
   );
