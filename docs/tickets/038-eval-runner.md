@@ -1,8 +1,8 @@
-# 037: Eval runner
+# 038: Eval runner
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 029, 030, 031, 032, 033, 036
+- **Depends on:** 029, 030, 031, 032, 033, 037
 - **Spec:** §10
 
 ## Goal
@@ -21,7 +21,7 @@
 
 ## Out of scope
 
-The case set (038). MLflow (039).
+The case set (039). MLflow (040).
 
 ## Acceptance criteria
 

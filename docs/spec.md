@@ -25,7 +25,7 @@ Goals:
 - Questions are queued, answerable at any time, and resume the agent when answered. They can take several rounds. On iOS they are also answerable offline.
 - Donna acts through the user's existing tools rather than replacing them. It does not require a tasks service, a calendar or a notes store.
 - Donna can schedule its own follow-ups ("check in two days whether this email got a reply").
-- A new tool server is added with configuration alone, without changing Core, Agent or the clients.
+- A new external tool server is added from Settings, without changing Core, Agent or the clients.
 - Everything Donna does is logged and explained, and runs only when the user or a rule the user set has approved it.
 - Inference runs on hardware the user owns by default. The user can instead point chat and embeddings at any OpenAI-compatible URL, including OpenAI with their own API key, and pick the models separately.
 
@@ -91,9 +91,9 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Each entry under `tools.servers` configures one external MCP server (8.4). Shipped servers that need settings of their own are configured under `tools` (`tools.notes`, `tools.web`, and later `tools.email`). `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). Shipped servers that need settings of their own are configured under `tools` (`tools.notes`, `tools.web`, and later `tools.email`). `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
 
-Settings the user changes from the app live in the database. That includes tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults.
+Settings the user changes from the app live in the database. That includes external MCP servers and their tool classification, tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key, a bearer token or an OAuth secret entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults. Adding or changing an external MCP server takes effect without a restart.
 
 ```yaml
 server:
@@ -205,7 +205,7 @@ VPS:
 - Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
 
-Donna's deploy stack runs Donna, Postgres and RustFS. External services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately and reached through `config.yaml`. Donna does not ship Compose files or runbooks for those services.
+Donna's deploy stack runs Donna, Postgres and RustFS. External services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately. MCP servers the user adds are reached through Settings. Vault, SearXNG and mail settings stay in `config.yaml`. Donna does not ship Compose files or runbooks for those services.
 
 Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self-hosted chat model and for self-hosted embeddings:
 
@@ -289,7 +289,6 @@ donna/
   scripts/
   docs/
     spec.md
-    tools.md                # how to add a tool server (ticket 023)
     tickets/                # implementation tickets
   AGENTS.md
   DEV.md                    # local Makefile, Compose and tmux
@@ -413,9 +412,13 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `memory_links`: typed relations between memories, e.g. a person and their home. Columns: `from_id`, `to_id`, `relation` (text), `created_at`. Retrieval follows links one hop.
 
-`tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses its configured default, then `manual`.
+`tool_servers`: one external MCP server added from Settings (8.4). Columns: `name` (pk), `url`, `auth` (`none`, `bearer`, `oauth`), `trust`, `note`, `enabled`, `template` (nullable), `created_at`, `updated_at`. Donna's own servers are not rows here.
 
-`tool_credentials`: OAuth tokens per tool server, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`server`, `name`); columns `ciphertext` and `updated_at`.
+`tool_server_tools`: the allow-list and classification for one tool on an external server. Columns: `server`, `tool` (together the primary key), `access` (`pure`, `impure`), `approval` (`auto`, `manual`), `enabled`. A discovered tool the user has not enabled is stored with `enabled = false` and is never offered.
+
+`tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses its stored default, then `manual`.
+
+`tool_credentials`: bearer tokens, OAuth tokens and OAuth client secrets per tool server, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`server`, `name`); columns `ciphertext` and `updated_at`.
 
 A server Donna ships that needs its own tables keeps them in a Postgres schema named after it (`notes.*`), with goose migrations in `database/migrations/`. Core tables never reference them. `database/schema.sql` is the desired core schema; each change to it also adds a migration.
 
@@ -537,9 +540,11 @@ Defined in `backend/openapi.yaml`. Auth is a bearer API key per device, stored h
 | `POST /captures/{id}/retry` | Requeue a failed capture |
 | `GET /plans` | Plans awaiting a decision, with each call and the capture body |
 | `GET /tools` | Tool servers with health, and each server's tools with `access`, approval mode, where the mode comes from, and approved and rejected counts |
+| `POST /tools/probe` | Connect to a candidate MCP URL, detect auth, and list its tools. Does not save the server |
+| `POST /tools/servers`, `PUT /tools/servers/{name}`, `DELETE /tools/servers/{name}` | Add, change or remove an external MCP server from Settings |
+| `GET /tools/oauth/start`, `GET /tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server |
 | `PUT /tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
-| `GET /tools/google/start`, `GET /tools/google/callback` | Google OAuth |
 | Capture source routes | A capture source may have its own route, e.g. `POST /captures/email` |
 | `POST /devices` | Register an APNs token |
 | `GET /dashboard/{device}.png` | E-ink image (phase 6) |
@@ -636,16 +641,19 @@ A plan whose calls are all rejected goes straight to step 5. In the next round t
 
 ### 8.4 Tools
 
-Every tool is an MCP tool. The catalogue in `backend/tools/` uses the official Go MCP SDK and connects to each server at startup, lists its tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note` from config.
+Every tool is an MCP tool. The catalogue in `backend/tools/` uses the official Go MCP SDK, connects to each enabled external server stored in the database and to Donna's own servers, lists tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note`.
 
-- **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from config for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive.
-- **Allow-list.** A tool that is not listed is never offered. A listed tool the server does not have fails startup for that server with a clear message.
+- **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from the stored classification for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive. A template may suggest a classification; the user can change it.
+- **Allow-list.** A tool that is not enabled is never offered. A listed tool the server does not have marks that server unhealthy with a clear message. When a connected server later publishes a new tool, that tool stays disabled until the user classifies it in Settings.
 - **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server, as notes do for some folders. An untrusted result taints the capture (11).
-- **Transport.** `http` (streamable HTTP) and `stdio` for external servers. Donna's own servers run in-process, except `js`.
+- **Transport.** External servers use streamable HTTP. Donna's own servers run in-process, except `js`, which is a stdio child. The Settings wizard does not add stdio servers.
+- **Auth.** An external HTTP server uses no auth, a bearer token, or MCP OAuth 2.1 (authorization code with PKCE, protected-resource metadata, and client registration by Client ID Metadata Document or dynamic registration). When the authorization server needs a pre-registered client, the user enters the client ID and secret in the wizard. Tokens and secrets are stored encrypted and never returned by the API.
 - **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
 - **Call context.** Calls to Donna's own servers carry MCP `_meta` with the capture ID, call ID, whether the user approved the call, the capture's effective trust, and URLs from the capture and answers. External servers never receive it.
 
-Adding an external server is a config change. A change to Core, Agent or the clients is needed only when a server needs a new form of authentication. `docs/tools.md` (ticket 023) is the guide. It is written before any real server is added; each later ticket that adds a server follows it and updates it when it is wrong or unclear.
+The user adds an external server from Settings with a setup wizard: enter the URL, complete auth, review the discovered tools, set allow-list, pure or impure, trust and `note`, then save. A template for a known server fills URL, auth, trust, `note` and suggested classification; the user can change every field. Known templates are listed in 8.5.3 and 8.5.4. The wizard explains that a read which sends private data elsewhere is impure. Donna's own servers skip the wizard.
+
+Write one of Donna's own servers in `backend/servers/<name>/` when the service has no MCP server that does what Donna needs, the tool must see call context, or the tool needs Donna's tables or a sandbox the host must not expose. Classification and default approval live in code. Register from `main.go` with `Catalogue.RegisterOwn`. A server that needs tables keeps them in a Postgres schema named after it. Publish a normal MCP input schema. Return tool errors as results the agent can act on. Do not add the server's tools to Core, Agent or the clients.
 
 ### 8.5 Tool servers
 
@@ -661,11 +669,11 @@ Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, 
 
 #### 8.5.3 Vikunja (external)
 
-Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with an MCP token. The example config lists its read tools for tasks and projects as pure, and its write tools for tasks, comments, projects and labels as impure.
+Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with a bearer MCP token entered in the setup wizard. The Vikunja template lists its read tools for tasks and projects as pure, and its write tools for tasks, comments, projects and labels as impure.
 
 #### 8.5.4 Google Calendar (external)
 
-Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. Donna runs the Google OAuth flow and stores the tokens. Reading events is pure; creating, updating and deleting are impure. The server's `note` names the calendar to use.
+Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. It uses MCP OAuth with a pre-registered Google OAuth client (client ID and secret entered in the wizard). Reading events is pure; creating, updating and deleting are impure. The server's `note` names the calendar to use.
 
 #### 8.5.5 Notes
 
@@ -690,7 +698,7 @@ One impure tool, `followup_schedule`, default `auto`, backed by Core. See 8.9.
 
 ### 8.6 Approval
 
-Each impure tool is `manual` (the default) or `auto`, from `tool_rules`, else config, else the default in code. Every default can be changed: the user may set any impure tool to `auto`.
+Each impure tool is `manual` (the default) or `auto`, from `tool_rules`, else the stored default for an external tool, else the default in code. Every default can be changed: the user may set any impure tool to `auto`.
 
 When a plan arrives:
 
@@ -901,7 +909,7 @@ Start with about 30 cases drawn from real brain dumps, kept in the private direc
 ## 11. Security
 
 - The API is public behind TLS with per-device API keys; self-hosted inference and embeddings are reachable only over Tailscale. Services the user hosts should likewise stay off the public internet unless they are meant to be public.
-- Credentials are encrypted at rest or come from the environment; each external server gets only the permissions Donna needs. Chat and embedding API keys are never returned by the API.
+- Credentials are encrypted at rest or come from the environment; each external server gets only the permissions Donna needs. Chat and embedding API keys, MCP bearer tokens and OAuth secrets are never returned by the API.
 - When the chat URL is OpenAI, capture content, images, memories and tool results leave the user's hardware and are sent to OpenAI for that run.
 - When the embedding URL is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
 - **The agent cannot act on its own.** It holds only a `Reader` (3.2). Every impure call is a stored row that Core executes after the user or a rule approves it.
@@ -920,7 +928,7 @@ The first client: capture and review from a browser. It is online-first: every r
 
 Auth is a device API key created with `donna apikey create --name web`, stored in the browser. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
 
-Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, device API key, tool servers and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
+Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, device API key, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
 
@@ -956,7 +964,7 @@ Screens:
 - **Activity**: what Donna did and why, with Undo.
 - **Follow-ups**: scheduled follow-ups with their instruction and time, cancellable.
 - **Memory**: search, view, edit, pin, confirm and delete memories.
-- **Settings**: server, API key (Keychain), tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status.
+- **Settings**: server, API key (Keychain), tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status. Adding an external MCP server is a web Settings flow; the phone lists the servers Core already has.
 
 Tool calls render generically and tools are listed from `GET /tools`, so servers can be added or removed without an app release.
 
@@ -986,10 +994,10 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Agent loop and first tools | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications; guide to adding a tool server; JavaScript server; Vikunja and Google Calendar | A real capture is looked up, planned, approved in the web app, executed and finished with `done`. The weekend-visit example resolves via one answer |
+| 2. Agent loop and first tools | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications; Settings wizard for external MCP servers; JavaScript server | A real capture is looked up, planned, approved in the web app, executed and finished with `done` |
 | 3. Memory and approval rules | Memory service, MCP server and screen; embeddings and hybrid search; `auto` rules, activity log and undo | Donna recalls a memory by paraphrase; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan |
 | 4. Notes, web, images and follow-ups | Notes server with its own index; web server; vision input; follow-ups | The gift-idea photo ends up appended to the right note after at most one question; a follow-up fires and checks current state |
-| Email, evals and tracing | After the web client is complete and before iOS: email forwarding, Gmail labels, sending and reply tracking; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Forwarded mail produces approvable plans that never run unprompted; eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
+| Email, evals and tracing | After the web client is complete and before iOS: known MCP templates; email forwarding, Gmail labels, sending and reply tracking; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Forwarded mail produces approvable plans that never run unprompted; eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
 | Self-hosted inference | After the web client, email and evals are complete, and before iOS: home GPU serving for chat and embeddings | Smoke script succeeds over the tailnet |
 | iOS app | After the web client, email, evals and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, activity, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |
 | 6. Dashboard | Renderer and device | Wall display refreshes with tasks, events and pending items |

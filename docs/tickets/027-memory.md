@@ -2,7 +2,7 @@
 
 - **Phase:** 3, Memory and approval rules
 - **Status:** todo
-- **Depends on:** 023
+- **Depends on:** 022
 - **Spec:** §8.7, §8.5.2, §5.1 (`memories`, `memory_links`), §12.1
 
 ## Goal
@@ -18,7 +18,6 @@ One memory service that the agent uses over MCP and the user manages from the br
 - Ops `memory.update`, `memory.delete` and `memory.pin`, including confirming a memory; last write by `client_time` wins.
 - Memory page: search, filter by kind, unconfirmed section with Confirm and Delete, edit, pin with a budget warning, linked memories.
 - Prompt guidance: search before asking who someone is; update rather than duplicate.
-- Follow `docs/tools.md`. If the guide is wrong, incomplete or unclear for this server, update it in the same change.
 
 ## Out of scope
 
@@ -31,7 +30,6 @@ Embeddings (028). Creating memories by hand.
 - [ ] Search returns linked memories and labels unconfirmed ones.
 - [ ] Pinned memories appear in every prompt and respect the budget.
 - [ ] Edits and pins in the browser persist, and an older `client_time` loses.
-- [ ] The work follows `docs/tools.md`, and the guide is updated if it was wrong or unclear.
 
 ## Notes
 

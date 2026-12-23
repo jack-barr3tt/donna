@@ -1,8 +1,8 @@
-# 047: iOS clarifications
+# 048: iOS clarifications
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 046, 022
+- **Depends on:** 047, 022
 - **Spec:** §8.10, §12.2 (Clarifications)
 
 ## Goal
@@ -18,7 +18,7 @@ Answer Donna's questions offline in a thread per capture, with free text always 
 
 ## Out of scope
 
-Badges and notifications (050).
+Badges and notifications (051).
 
 ## Acceptance criteria
 

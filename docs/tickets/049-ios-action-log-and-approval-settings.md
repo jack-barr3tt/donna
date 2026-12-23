@@ -1,8 +1,8 @@
-# 048: iOS activity, undo and approval settings
+# 049: iOS activity, undo and approval settings
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 046, 029, 013
+- **Depends on:** 047, 029, 013
 - **Spec:** §12.2 (Activity, Approvals, Settings), §8.6
 
 ## Goal
@@ -18,7 +18,7 @@ See everything Donna did and ask for it to be undone; manage approval rules and 
 
 ## Out of scope
 
-Memory screen (049).
+Memory screen (050).
 
 ## Acceptance criteria
 

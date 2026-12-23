@@ -1,8 +1,8 @@
-# 052: E-ink dashboard
+# 053: E-ink dashboard
 
 - **Phase:** 6, Dashboard
 - **Status:** todo
-- **Depends on:** 025, 026
+- **Depends on:** 025
 - **Spec:** §13.1, §8.4
 
 ## Goal

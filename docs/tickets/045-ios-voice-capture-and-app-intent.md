@@ -1,8 +1,8 @@
-# 044: iOS voice capture and App Intent
+# 045: iOS voice capture and App Intent
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 043
+- **Depends on:** 044
 - **Spec:** §9.3, §12.2
 
 ## Goal
@@ -17,7 +17,7 @@ Hold-to-record voice capture transcribed on device, and a "Capture to Donna" App
 
 ## Out of scope
 
-Watch app (054).
+Watch app (055).
 
 ## Acceptance criteria
 

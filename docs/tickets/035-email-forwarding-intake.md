@@ -1,4 +1,4 @@
-# 034: Email forwarding intake
+# 035: Email forwarding intake
 
 - **Phase:** Before iOS
 - **Status:** todo
@@ -18,7 +18,7 @@ Mail forwarded to a dedicated address becomes an untrusted capture.
 
 ## Out of scope
 
-Gmail labels (035). Email tools (036).
+Gmail labels (036). Email tools (037).
 
 ## Acceptance criteria
 
