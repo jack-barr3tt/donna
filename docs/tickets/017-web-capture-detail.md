@@ -30,4 +30,4 @@ Approving and rejecting actions (018). Blocking-mode styling and approval-rule s
 
 - This ticket records what was built at the time. The current design is in spec §3.2 and §8; ticket 018 moves this page to rounds, plans and tool calls. Ticket numbers above 017 mentioned here refer to an earlier plan.
 - Capture detail stays at `/inbox/$captureId` and loads `GET /captures/{id}`, including `rounds`. Each round shows its summary, outcome, and any plan calls.
-- Capture detail now shows rounds, plans and tool calls from `GET /captures/{id}`. Approvals stay on the placeholder until 021. `web/src/components/Placeholder.tsx` is still used by Approvals and Memory.
+- Capture detail now shows rounds, plans and tool calls from `GET /captures/{id}`.

@@ -10,6 +10,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/inference"
+	"github.com/jack-barr3tt/donna/backend/memory"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	"github.com/jack-barr3tt/donna/backend/robotapi"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
@@ -65,6 +66,7 @@ type Server struct {
 	plans          *plans.Service
 	clarifications *clarifications.Service
 	tools          *tools.Catalogue
+	memory         *memory.Service
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -101,6 +103,11 @@ func (s *Server) SetClarifications(store *clarifications.Service) {
 // SetTools sets the catalogue used by the /tools routes.
 func (s *Server) SetTools(catalogue *tools.Catalogue) {
 	s.tools = catalogue
+}
+
+// SetMemory sets the store used by the /memories routes.
+func (s *Server) SetMemory(store *memory.Service) {
+	s.memory = store
 }
 
 // SetAuth sets the account login service used by the /auth routes.

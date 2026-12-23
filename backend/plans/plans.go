@@ -15,6 +15,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/memory"
 	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
@@ -113,6 +114,7 @@ type Service struct {
 	clarifications *clarifications.Service
 	jobs           *jobs.Client
 	executor       tools.Executor
+	memory         *memory.Service
 	maxRounds      int
 }
 
@@ -132,6 +134,11 @@ func (s *Service) SetJobs(jobsClient *jobs.Client) {
 // SetExecutor attaches the impure-tool runner used after approval.
 func (s *Service) SetExecutor(executor tools.Executor) {
 	s.executor = executor
+}
+
+// SetMemory attaches Donna Memory so LoadThread can add pinned memories.
+func (s *Service) SetMemory(store *memory.Service) {
+	s.memory = store
 }
 
 // SetClarifications attaches the questions store used for rounds and dismiss.
@@ -229,6 +236,24 @@ func (s *Service) assembleThread(ctx context.Context, cap captures.Capture, trig
 		}
 
 		thread.Notes = threadQuestions(notes)
+	}
+
+	if s.memory != nil {
+		pinned, err := s.memory.Pinned(ctx)
+		if err != nil {
+			return agentcontract.Thread{}, err
+		}
+
+		thread.Pinned = make([]agentcontract.PinnedMemory, 0, len(pinned))
+		for _, item := range pinned {
+			thread.Pinned = append(thread.Pinned, agentcontract.PinnedMemory{
+				ID:        item.ID,
+				Subject:   item.Subject,
+				Content:   item.Content,
+				Tags:      item.Tags,
+				Confirmed: item.Confirmed,
+			})
+		}
 	}
 
 	if cap.ParentCaptureID != nil {

@@ -31,6 +31,8 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.False(t, api.RequiresAuth(http.MethodGet, "/tools/oauth/callback"))
 	assert.False(t, api.RequiresAuth(http.MethodGet, "/oauth/client.json"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/plans"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/memories"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/memories/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
@@ -66,6 +68,8 @@ func TestAPIPathFromSpec(t *testing.T) {
 		"/tools/oauth/callback": true,
 		"/oauth/client.json":    true,
 		"/plans":                true,
+		"/memories":             true,
+		"/memories/6ba7b810-9dad-11d1-80b4-00c04fd430c8": true,
 		"/robots":               true,
 		"/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8": true,
 		"/robot/v1/token":    true,

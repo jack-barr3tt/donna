@@ -146,6 +146,41 @@ func TestMiddleware(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", "Bearer "+expiredAccess(t, tokens.AccessToken)))
 }
 
+func TestApplyDevAccountCreatesAndResets(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+
+	require.NoError(t, svc.ApplyDevAccount(ctx, "http://127.0.0.1:8080", ""))
+	required, err := svc.SetupRequired(ctx)
+	require.NoError(t, err)
+	assert.True(t, required)
+
+	require.NoError(t, svc.ApplyDevAccount(ctx, "http://127.0.0.1:8080", "1"))
+	_, err = svc.Login(ctx, auth.DevPassword)
+	require.NoError(t, err)
+
+	_, err = svc.Setup(ctx, testPassword)
+	require.ErrorIs(t, err, auth.ErrAccountExists)
+
+	require.NoError(t, svc.ApplyDevAccount(ctx, "http://localhost:8080", "true"))
+	_, err = svc.Login(ctx, auth.DevPassword)
+	require.NoError(t, err)
+	_, err = svc.Login(ctx, testPassword)
+	require.ErrorIs(t, err, auth.ErrInvalidPassword)
+}
+
+func TestApplyDevAccountRefusesPublicURL(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+
+	err := svc.ApplyDevAccount(ctx, "https://donna.example.com", "1")
+	require.Error(t, err)
+
+	required, err := svc.SetupRequired(ctx)
+	require.NoError(t, err)
+	assert.True(t, required)
+}
+
 func TestRegisterDevice(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()

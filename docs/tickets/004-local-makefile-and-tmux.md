@@ -41,3 +41,4 @@ Web UI (008 onwards). VPS Compose and the production image (010). Inference, Vik
 - Air is run with `go run github.com/air-verse/air@v1.68.0`. `backend/.air.toml` starts `scripts/run-local-server.sh`, which loads `DONNA_CONFIG`, else `config.yaml`, else `config.example.yaml`.
 - `backend/.env.example` now uses host port 5433 to match Compose.
 - tmux targets use `=donna` so a session whose name only starts with `donna` is not treated as the dev session.
+- `make server` sets `DONNA_DEV_ACCOUNT=1` so local browser checks can log in. `backend/.env.example` does not include that flag.

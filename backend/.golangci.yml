@@ -74,3 +74,14 @@ linters:
           deny:
             - pkg: github.com/jack-barr3tt/donna/backend/servers/
               desc: only main.go and tools wiring may import servers
+        memory-boundary:
+          list-mode: lax
+          files:
+            - "**/memory/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/backend/
+              desc: memory may import only memory
+          allow:
+            - github.com/jack-barr3tt/donna/backend/memory$
+            - github.com/jack-barr3tt/donna/backend/memory/

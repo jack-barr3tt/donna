@@ -36,3 +36,4 @@ Web login screens (024). Robot users and the robot API (028). iOS login (042).
 - `POST /devices` now takes a client-generated `id`, `name` and `apns_token`, because requests are no longer tied to a device API key.
 - Ticket 024 adds the web setup and login screens.
 - Existing local `backend/.env` files need `DONNA_JWT_SECRET` before the server will start.
+- Local development: when `DONNA_DEV_ACCOUNT` is set and `server.public_url` is loopback, startup creates the account if needed and sets its password to `donna-local-dev`. If the flag is set and `public_url` is not loopback, startup fails. Production leaves the flag unset. The password is in `AGENTS.md`.
