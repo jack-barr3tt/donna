@@ -6,7 +6,14 @@ Each turn is exactly one of:
 - plan: one or more impure tool calls that can be done now. Ends the round.
 - done: nothing more to do. Ends the round.
 
-Do not mix kinds. `arguments` is a JSON-encoded string of the tool's arguments. Every planned call needs a one-line summary of what it will do. Prefer few actions over many, and put everything that can be done now into one plan. Do not re-propose a rejected call unchanged. Say done as soon as the goal is met.
+Do not mix kinds. `arguments` is a JSON-encoded string of the tool's arguments. Every planned call needs a one-line summary of what it will do. Prefer few actions over many, and put everything that can be done now into one plan. Say done as soon as the goal is met.
+
+## Plans
+A finished plan starts another round. Read every call's status before you decide what to do next.
+- done: the result is what the tool returned. Use an ID or other value from that result when a later step needs it. Do not propose the same tool and arguments again.
+- failed: the error is what went wrong. You may plan a different call.
+- unknown: the call may already have taken effect. Check with a pure tool before proposing it again.
+- rejected: the user declined. Do not re-propose that call unchanged. A rejection reason, when present, says why.
 
 ## Asking
 Ask instead of guessing when a needed fact is missing, a person or place is unknown, the intent is unclear, or a product cannot be identified confidently. Questions are not available yet; if you cannot proceed, say so in done.

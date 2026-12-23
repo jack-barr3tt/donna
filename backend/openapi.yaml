@@ -319,6 +319,22 @@ paths:
                 $ref: "#/components/schemas/InferenceModels"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /plans:
+    get:
+      operationId: listPlans
+      summary: List plans awaiting a decision
+      description: Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+      responses:
+        "200":
+          description: Plans awaiting a decision
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AwaitingPlan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /tools:
     get:
       operationId: listTools
@@ -628,6 +644,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ToolCall"
+    AwaitingPlan:
+      allOf:
+        - $ref: "#/components/schemas/Plan"
+        - type: object
+          required:
+            - capture_body
+            - capture_status
+          properties:
+            capture_body:
+              type: string
+            capture_status:
+              type: string
     ToolCall:
       type: object
       required:
@@ -753,7 +781,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type. Phase 1 accepts capture.create, capture.transcript, capture.dismiss and capture.requeue.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, call.approve and call.reject.
         client_time:
           type: string
           format: date-time
@@ -764,6 +792,8 @@ components:
             - $ref: "#/components/schemas/CaptureTranscriptPayload"
             - $ref: "#/components/schemas/CaptureDismissPayload"
             - $ref: "#/components/schemas/CaptureRequeuePayload"
+            - $ref: "#/components/schemas/CallApprovePayload"
+            - $ref: "#/components/schemas/CallRejectPayload"
     CaptureCreatePayload:
       type: object
       required:
@@ -825,6 +855,24 @@ components:
           type: string
           format: uuid
         note:
+          type: string
+    CallApprovePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    CallRejectPayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
           type: string
     SyncPushResponse:
       type: object

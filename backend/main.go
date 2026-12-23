@@ -143,6 +143,7 @@ func run() error {
 		},
 	})
 	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
+	plans.AddWorker(workers, planSvc)
 	attachments.AddWorker(workers, attSvc)
 
 	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
@@ -151,6 +152,8 @@ func run() error {
 	}
 
 	svc.SetJobs(jobClient)
+	planSvc.SetJobs(jobClient)
+	planSvc.SetExecutor(catalogue.Executor())
 
 	if err := jobClient.Start(ctx); err != nil {
 		return err
@@ -175,6 +178,7 @@ func run() error {
 	syncsvc.RegisterCaptures(reg, svc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
+	syncsvc.RegisterPlans(reg, planSvc)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{

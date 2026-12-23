@@ -1,3 +1,4 @@
+import { Button } from "flowbite-react";
 import type { AgentRound } from "../../api/generated";
 import { ToolCallCard } from "../../components/ToolCallCard";
 import { outcomeLabel } from "../../lib/round";
@@ -17,9 +18,17 @@ type PureTurn = {
 export function AgentRoundView({
   round,
   showRound,
+  busy,
+  onApprove,
+  onReject,
+  onApproveAll,
 }: {
   round: AgentRound;
   showRound: boolean;
+  busy?: boolean;
+  onApprove?: (callId: string) => void;
+  onReject?: (callId: string, reason: string) => void;
+  onApproveAll?: () => void;
 }) {
   const errors = (round.validation_errors ?? []).filter((item): item is string => Boolean(item));
   const calls = round.plan?.calls ?? [];
@@ -80,10 +89,22 @@ export function AgentRoundView({
       {calls.length > 0 ? (
         <>
           <h2 className="mb-2 text-[1.2rem]">Calls</h2>
+          {onApproveAll && calls.filter((call) => call.status === "proposed").length > 1 ? (
+            <p className="mt-0 mb-3">
+              <Button type="button" disabled={busy} onClick={onApproveAll}>
+                Approve all
+              </Button>
+            </p>
+          ) : null}
           <ul className="m-0 grid list-none gap-3 p-0">
             {calls.map((call) => (
               <li key={call.id}>
-                <ToolCallCard call={call} />
+                <ToolCallCard
+                  call={call}
+                  busy={busy}
+                  onApprove={onApprove ? () => onApprove(call.id) : undefined}
+                  onReject={onReject ? (reason) => onReject(call.id, reason) : undefined}
+                />
               </li>
             ))}
           </ul>

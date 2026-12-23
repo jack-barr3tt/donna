@@ -373,6 +373,43 @@ func TestBearerAuthAndResultTrust(t *testing.T) {
 	assert.Equal(t, tools.TrustUntrusted, res.Trust)
 }
 
+func TestConcurrentImpureCallsStayHealthy(t *testing.T) {
+	ctx := context.Background()
+	pond := testserver.New()
+	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 20 * time.Millisecond})
+	require.NoError(t, cat.RegisterOwn(tools.OwnServer{
+		Name:  testserver.ServerName,
+		Trust: "trusted",
+		Tools: ownAllow(testserver.AllowList()),
+		MCP:   pond.MCP(),
+	}))
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	deadline := time.Now().Add(400 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		errCh := make(chan error, 3)
+
+		for _, name := range []string{"Ada", "Bea", "Cyd"} {
+			go func(name string) {
+				_, err := cat.Executor().Call(ctx, tools.Call{
+					Server:    testserver.ServerName,
+					Tool:      testserver.ToolAdd,
+					Arguments: json.RawMessage(`{"name":"` + name + `"}`),
+				})
+				errCh <- err
+			}(name)
+		}
+
+		for i := 0; i < 3; i++ {
+			require.NoError(t, <-errCh)
+		}
+	}
+
+	assert.True(t, serverNamed(t, cat, testserver.ServerName).Healthy)
+	assert.GreaterOrEqual(t, len(pond.Ducks()), 3)
+}
+
 func TestPureCallFailureBecomesResult(t *testing.T) {
 	ctx := context.Background()
 	srv := testserver.New()

@@ -37,7 +37,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 018 | [Component boundaries](018-component-boundaries.md) | 016, 017 | done |
 | 019 | [Tool catalogue and MCP client](019-tool-catalogue-and-mcp-client.md) | 018 | done |
 | 020 | [Agent loop](020-agent-loop.md) | 019 | done |
-| 021 | [Plan approval and execution](021-plan-approval-and-execution.md) | 020 | todo |
+| 021 | [Plan approval and execution](021-plan-approval-and-execution.md) | 020 | done |
 | 022 | [Clarifications](022-clarifications.md) | 021 | todo |
 | 023 | [JavaScript server](023-javascript-server.md) | 020 | todo |
 | 024 | [Vikunja](024-vikunja.md) | 021 | todo |

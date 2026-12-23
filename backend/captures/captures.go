@@ -173,7 +173,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 			trigger = "followup"
 		}
 
-		if err := s.enqueueTx(ctx, tx, in.ID, trigger); err != nil {
+		if err := s.EnqueueAgentTx(ctx, tx, in.ID, trigger); err != nil {
 			return Capture{}, false, err
 		}
 	}
@@ -322,7 +322,7 @@ func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note s
 		}
 	}
 
-	if err := s.enqueueTx(ctx, tx, id, "requeue"); err != nil {
+	if err := s.EnqueueAgentTx(ctx, tx, id, "requeue"); err != nil {
 		return err
 	}
 
@@ -384,7 +384,7 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		return err
 	}
 
-	return s.enqueueTx(ctx, tx, id, "capture")
+	return s.EnqueueAgentTx(ctx, tx, id, "capture")
 }
 
 // ReleaseAttachmentsTx moves a capture from awaiting_attachments to queued and
@@ -415,7 +415,7 @@ func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.U
 		return err
 	}
 
-	return s.enqueueTx(ctx, tx, id, "capture")
+	return s.EnqueueAgentTx(ctx, tx, id, "capture")
 }
 
 // Retry requeues a failed capture.
@@ -439,7 +439,7 @@ func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
 		return Capture{}, err
 	}
 
-	if err := s.enqueueTx(ctx, tx, id, "retry"); err != nil {
+	if err := s.EnqueueAgentTx(ctx, tx, id, "retry"); err != nil {
 		return Capture{}, err
 	}
 
@@ -481,7 +481,8 @@ func (s *Service) transitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to 
 	return nil
 }
 
-func (s *Service) enqueueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, trigger string) error {
+// EnqueueAgentTx inserts an agent job on tx.
+func (s *Service) EnqueueAgentTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, trigger string) error {
 	if s.jobs == nil {
 		return fmt.Errorf("jobs client is not configured")
 	}

@@ -1,7 +1,7 @@
 # 021: Plan approval and execution
 
 - **Phase:** 2, Agent loop and first tools
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 020
 - **Spec:** §8.3, §8.6, §5.2, §6.1, §12.1
 
@@ -26,13 +26,18 @@ The user decides each call in a plan. Approved calls run together, and the agent
 
 ## Acceptance criteria
 
-- [ ] A plan of three calls runs nothing until all are decided, then runs the approved ones concurrently.
-- [ ] Every settled plan starts exactly one new round, including when calls finish at the same moment, when some fail, and when all are rejected.
-- [ ] A worker killed mid-call leaves that call `unknown`, not run twice, and the next round is told.
-- [ ] Two-step work completes across two rounds: the second plan uses an ID returned by the first.
-- [ ] Approve, reject and approve all work in the browser; a server rejection shows why.
-- [ ] A tool the web app has never seen renders correctly.
+- [x] A plan of three calls runs nothing until all are decided, then runs the approved ones concurrently.
+- [x] Every settled plan starts exactly one new round, including when calls finish at the same moment, when some fail, and when all are rejected.
+- [x] A worker killed mid-call leaves that call `unknown`, not run twice, and the next round is told.
+- [x] Two-step work completes across two rounds: the second plan uses an ID returned by the first.
+- [x] Approve, reject and approve all work in the browser; a server rejection shows why.
+- [x] A tool the web app has never seen renders correctly.
 
 ## Notes
 
 - Replace the Approvals placeholder from 008. Browser routes must not reuse an API path.
+- `GET /plans` lists plans awaiting a decision, with each call and the capture body. The Approvals page and the inbox count use it. Spec §12.1 records the route.
+- Execute jobs use River unique args. `MaxAttempts` stays above 1 so a crash after a call is marked `executing` can recover it as `unknown`.
+- Concurrent `CallTool` on one MCP session is serialised with a mutex. A ping that reports the method is unsupported does not mark the server down.
+- Manual check on 23 Dec 2026: Approvals showed `calendar.create_event` and `library.hold_book` with summaries, tools and arguments. Reject with a reason, approve, and approve all worked. A second decision on an already approved call showed "This call can no longer be decided." Capture detail reused the same call card. The inbox and Approvals nav showed the awaiting count.
+- Approve on a call is disabled while that call's rejection reason field is non-empty.

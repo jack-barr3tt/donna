@@ -15,6 +15,7 @@ export default defineConfig({
     proxy: {
       "/health": apiProxy,
       "/captures": apiProxy,
+      "/plans": apiProxy,
       "/sync": apiProxy,
       "/attachments": apiProxy,
       "/devices": apiProxy,

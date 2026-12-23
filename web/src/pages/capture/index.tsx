@@ -6,6 +6,7 @@ import { useGetCapture, useSyncPush } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { AttachmentThumb } from "../../components/AttachmentThumb";
 import { Page } from "../../components/Page";
+import { proposedCalls, rejectionMessage } from "../../lib/approvals";
 import { isFinalStatus, statusLabel } from "../../lib/inbox";
 import { loadSettings } from "../../lib/settings";
 import { AgentRoundView } from "./AgentRoundView";
@@ -32,31 +33,35 @@ export function CaptureDetail() {
     ? capture.metadata.notes.filter((item): item is string => typeof item === "string")
     : [];
 
-  async function runOp(type: "capture.dismiss" | "capture.requeue", payload: { id: string; note?: string }) {
+  async function runOps(
+    ops: {
+      type: "capture.dismiss" | "capture.requeue" | "call.approve" | "call.reject";
+      payload: { id: string; note?: string; reason?: string };
+    }[],
+  ) {
     setBusy(true);
     setError("");
     try {
       const response = await push.mutateAsync({
         data: {
-          ops: [
-            {
-              op_id: crypto.randomUUID(),
-              type,
-              client_time: new Date().toISOString(),
-              payload,
-            },
-          ],
+          ops: ops.map((op) => ({
+            op_id: crypto.randomUUID(),
+            type: op.type,
+            client_time: new Date().toISOString(),
+            payload: op.payload,
+          })),
         },
       });
-      const result = response.results[0];
-      if (!result || result.status === "rejected") {
-        throw new Error(result?.reason ?? "The server rejected the change.");
+      const rejected = response.results.find((result) => result.status === "rejected");
+      if (rejected) {
+        throw new Error(rejectionMessage(rejected.reason));
       }
-      if (type === "capture.requeue") {
+      if (ops.some((op) => op.type === "capture.requeue")) {
         setNote("");
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["/captures"] }),
+        queryClient.invalidateQueries({ queryKey: ["/plans"] }),
         captureQuery.refetch(),
       ]);
     } catch (err) {
@@ -68,7 +73,7 @@ export function CaptureDetail() {
 
   async function onRequeue(event: SubmitEvent) {
     event.preventDefault();
-    await runOp("capture.requeue", { id: captureId, note: note.trim() || undefined });
+    await runOps([{ type: "capture.requeue", payload: { id: captureId, note: note.trim() || undefined } }]);
   }
 
   return (
@@ -121,15 +126,38 @@ export function CaptureDetail() {
               key={round.id}
               round={round}
               showRound={capture.rounds.length > 1}
+              busy={busy}
+              onApprove={
+                capture.status === "awaiting_approval"
+                  ? (callId) => void runOps([{ type: "call.approve", payload: { id: callId } }])
+                  : undefined
+              }
+              onReject={
+                capture.status === "awaiting_approval"
+                  ? (callId, reason) =>
+                      void runOps([{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }])
+                  : undefined
+              }
+              onApproveAll={
+                capture.status === "awaiting_approval" && round.plan
+                  ? () =>
+                      void runOps(
+                        proposedCalls(round.plan?.calls ?? []).map((call) => ({
+                          type: "call.approve" as const,
+                          payload: { id: call.id },
+                        })),
+                      )
+                  : undefined
+              }
             />
           ))}
-          {!isFinalStatus(capture.status) ? (
+          {!isFinalStatus(capture.status) && capture.status !== "executing" ? (
             <p>
               <Button
                 color="light"
                 type="button"
                 disabled={busy}
-                onClick={() => void runOp("capture.dismiss", { id: captureId })}
+                onClick={() => void runOps([{ type: "capture.dismiss", payload: { id: captureId } }])}
               >
                 Dismiss
               </Button>

@@ -82,11 +82,12 @@ type server struct {
 	tokenEnv  string
 	mcpServer *mcp.Server
 
-	mu      sync.Mutex
-	session *mcp.ClientSession
-	healthy bool
-	err     string
-	tools   map[string]listedTool
+	mu        sync.Mutex
+	sessionMu sync.RWMutex
+	session   *mcp.ClientSession
+	healthy   bool
+	err       string
+	tools     map[string]listedTool
 }
 
 type classified struct {
@@ -340,10 +341,24 @@ func (c *Catalogue) check(ctx context.Context, s *server) {
 	pingCtx, cancel := context.WithTimeout(ctx, c.opt.PingTimeout)
 	defer cancel()
 
-	if err := session.Ping(pingCtx, nil); err != nil {
+	s.sessionMu.Lock()
+	err := session.Ping(pingCtx, nil)
+	s.sessionMu.Unlock()
+
+	if err != nil && !pingUnsupported(err) {
 		s.markDown(fmt.Sprintf("ping failed: %v", err))
 		_ = s.closeSession()
 	}
+}
+
+func pingUnsupported(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	msg := strings.ToLower(err.Error())
+
+	return strings.Contains(msg, "ping") && strings.Contains(msg, "not supported")
 }
 
 func (c *Catalogue) connect(ctx context.Context, s *server) {
@@ -512,6 +527,9 @@ func (s *server) closeSession() error {
 		return nil
 	}
 
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+
 	return session.Close()
 }
 
@@ -628,7 +646,12 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	callCtx, cancel := context.WithTimeout(ctx, c.opt.CallTimeout)
 	defer cancel()
 
+	s.sessionMu.RLock()
+
 	res, err := session.CallTool(callCtx, params)
+
+	s.sessionMu.RUnlock()
+
 	if err != nil {
 		kind := classifyCallError(err)
 		if kind == FailureUnknown || kind == FailureNeverSent {

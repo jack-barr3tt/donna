@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Alert, Button, Select } from "flowbite-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useListCaptures } from "../../api/generated";
+import { useListCaptures, useListPlans } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { isUnauthorized } from "../../api/mutator";
 import { AttachmentThumb } from "../../components/AttachmentThumb";
@@ -33,6 +33,13 @@ export function Inbox() {
       placeholderData: (previous) => previous,
     },
   });
+  const plans = useListPlans({
+    query: {
+      enabled: hasKey,
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+    },
+  });
   const older = useListCaptures(since ? { until: since.toISOString() } : undefined, {
     query: {
       enabled: hasKey && since !== null,
@@ -44,6 +51,7 @@ export function Inbox() {
   const captures = inbox.data ?? [];
   const captureCount = captures.length;
   const newestId = captures[captureCount - 1]?.id ?? "";
+  const approvalCount = plans.data?.length ?? 0;
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -84,6 +92,13 @@ export function Inbox() {
     <main className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-4 pb-3">
         <h1 className="m-0 text-[1.6rem]">Inbox</h1>
+        {approvalCount > 0 ? (
+          <p className="m-0 text-sm">
+            <Link to="/approvals" className="text-[#1c1915]">
+              {approvalCount} need approval
+            </Link>
+          </p>
+        ) : null}
         <label className="grid gap-1 text-sm">
           Show
           <Select
