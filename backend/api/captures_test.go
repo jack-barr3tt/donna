@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/jack-barr3tt/donna/backend/api"
 	"github.com/jack-barr3tt/donna/backend/auth"
 	"github.com/jack-barr3tt/donna/backend/captures"
@@ -22,12 +24,24 @@ import (
 	"github.com/jack-barr3tt/donna/backend/jobs"
 )
 
+const testJWTSecret = "test-jwt-secret-value-32-bytes!!"
+const testPassword = "correct-horse"
+
+func testAccount(t *testing.T, pool *pgxpool.Pool) (*auth.Service, string) {
+	t.Helper()
+
+	svc, err := auth.New(pool, testJWTSecret)
+	require.NoError(t, err)
+	tokens, err := svc.Setup(context.Background(), testPassword)
+	require.NoError(t, err)
+
+	return svc, tokens.AccessToken
+}
+
 func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
-	store := auth.NewStore(pool)
-	_, key, err := store.Create(ctx, "phone")
-	require.NoError(t, err)
+	store, key := testAccount(t, pool)
 
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
@@ -37,8 +51,9 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
 	srv := api.NewServer(svc, store, nil, nil)
+	srv.SetAuth(store)
 	srv.SetDatabase(pool)
 	api.RegisterHandlers(app, srv)
 
@@ -46,6 +61,7 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	unauth := request(t, app, http.MethodPost, "/captures", "", map[string]any{})
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 	assertErrorJSON(t, unauth.Body, "unauthorized")
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/captures", "Bearer dn_device_api_key", nil).StatusCode)
 
 	id := uuid.New()
 	body := map[string]any{
@@ -80,17 +96,19 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(badID.Body), &badBody), badID.Body)
 	assert.NotEmpty(t, badBody.Error)
 
-	_, err = store.Revoke(ctx, uuid.Nil, "phone")
-	require.NoError(t, err)
-	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+key, nil).StatusCode)
+	login := request(t, app, http.MethodPost, "/auth/login", "", map[string]any{"password": testPassword})
+	require.Equal(t, http.StatusOK, login.StatusCode, login.Body)
+
+	var tokens api.TokenResponse
+	require.NoError(t, json.Unmarshal([]byte(login.Body), &tokens))
+	logout := request(t, app, http.MethodPost, "/auth/logout", "", map[string]any{"refresh_token": tokens.RefreshToken})
+	assert.Equal(t, http.StatusNoContent, logout.StatusCode, logout.Body)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+tokens.AccessToken, nil).StatusCode)
 }
 
 func TestListCapturesDateFilter(t *testing.T) {
 	pool := testdb.Open(t)
-	ctx := context.Background()
-	store := auth.NewStore(pool)
-	_, key, err := store.Create(ctx, "web")
-	require.NoError(t, err)
+	store, key := testAccount(t, pool)
 
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
@@ -100,7 +118,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
 	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
 
 	oldID := uuid.New()

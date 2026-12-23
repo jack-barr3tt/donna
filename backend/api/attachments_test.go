@@ -29,9 +29,7 @@ import (
 func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
-	store := auth.NewStore(pool)
-	_, key, err := store.Create(ctx, "phone")
-	require.NoError(t, err)
+	store, key := testAccount(t, pool)
 
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
@@ -53,7 +51,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	syncService := syncsvc.New(pool, reg, 100, 500)
 
 	app := api.NewAppWithBodyLimit(1 << 20)
-	app.Use(auth.Middleware(store))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, attSvc))
 
 	captureID := uuid.New()

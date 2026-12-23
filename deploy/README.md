@@ -78,6 +78,7 @@ Copy [`backend/.env.example`](../backend/.env.example) to `/opt/donna/backend/.e
 ```bash
 DATABASE_URL=postgres://donna:replace-with-the-postgres-password@postgres:5432/donna?sslmode=disable
 ENCRYPTION_KEY=replace-with-32-byte-hex-from-openssl-rand
+DONNA_JWT_SECRET=replace-with-32-byte-hex-from-openssl-rand
 STORAGE_ACCESS_KEY=the-production-access-key
 STORAGE_SECRET_KEY=the-production-secret-key
 ```
@@ -132,19 +133,13 @@ A tag on `main` also deploys: Woodpecker SSHs to `deploy_host` as `deploy_user`,
 
 Until the first tag exists, build on a machine with the repository and copy the image, or run `docker compose build` from a checkout whose `deploy/` directory has `config.yaml` and `backend/.env`.
 
-## Device API key
+## Account login
 
-The production image includes the `donna` binary. Create a web device key:
-
-```bash
-docker compose -f /opt/donna/docker-compose.yml exec donna donna apikey create --name web
-```
-
-The command prints the key once. Paste it into the web app Settings. Revoke with `donna apikey revoke --name web`.
+The first visit creates the one account. Ticket 024 adds the setup and login screens. Until then, `POST /auth/setup` with a password creates the account and returns tokens.
 
 ## Web app
 
-Open `https://donna.example.com`. Leave the Settings server URL blank so the browser uses the page origin. Paste the device API key, save, and use Test connection.
+Open `https://donna.example.com`. Leave the Settings server URL blank so the browser uses the page origin. Ticket 024 adds login; after that, capture and inbox work without pasting a key.
 
 Create a text capture and confirm it appears in the inbox.
 

@@ -95,6 +95,7 @@ func TestOutOfRangeFails(t *testing.T) {
 func TestSecretInYAMLIsNotRead(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://from-env")
 	t.Setenv("ENCRYPTION_KEY", "env-key")
+	t.Setenv("DONNA_JWT_SECRET", "jwt-from-env")
 	t.Setenv("STORAGE_ACCESS_KEY", "access-from-env")
 	t.Setenv("STORAGE_SECRET_KEY", "secret-from-env")
 
@@ -108,6 +109,7 @@ func TestSecretInYAMLIsNotRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "postgres://from-env", secrets.DatabaseURL)
 	assert.Equal(t, "env-key", secrets.EncryptionKey)
+	assert.Equal(t, "jwt-from-env", secrets.JWTSecret)
 	assert.Equal(t, "access-from-env", secrets.StorageAccessKey)
 	assert.Equal(t, "secret-from-env", secrets.StorageSecretKey)
 }
@@ -117,20 +119,23 @@ func TestLoadSecretsFromDotEnv(t *testing.T) {
 	t.Chdir(dir)
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("ENCRYPTION_KEY", "")
+	t.Setenv("DONNA_JWT_SECRET", "")
 	t.Setenv("STORAGE_ACCESS_KEY", "")
 	t.Setenv("STORAGE_SECRET_KEY", "")
 	require.NoError(t, os.Unsetenv("DATABASE_URL"))
 	require.NoError(t, os.Unsetenv("ENCRYPTION_KEY"))
+	require.NoError(t, os.Unsetenv("DONNA_JWT_SECRET"))
 	require.NoError(t, os.Unsetenv("STORAGE_ACCESS_KEY"))
 	require.NoError(t, os.Unsetenv("STORAGE_SECRET_KEY"))
 
-	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\n"
+	contents := "DATABASE_URL=postgres://from-dotenv\nENCRYPTION_KEY=dotenv-key\nDONNA_JWT_SECRET=dotenv-jwt\nSTORAGE_ACCESS_KEY=dotenv-access\nSTORAGE_SECRET_KEY=dotenv-secret\n"
 	require.NoError(t, os.WriteFile(".env", []byte(contents), 0o600))
 
 	secrets, err := config.LoadSecrets()
 	require.NoError(t, err)
 	assert.Equal(t, "postgres://from-dotenv", secrets.DatabaseURL)
 	assert.Equal(t, "dotenv-key", secrets.EncryptionKey)
+	assert.Equal(t, "dotenv-jwt", secrets.JWTSecret)
 	assert.Equal(t, "dotenv-access", secrets.StorageAccessKey)
 	assert.Equal(t, "dotenv-secret", secrets.StorageSecretKey)
 }

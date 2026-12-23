@@ -48,10 +48,6 @@ func run() error {
 		return err
 	}
 
-	if len(os.Args) > 1 && os.Args[1] == "apikey" {
-		return runAPIKey(secrets, os.Args[2:])
-	}
-
 	configFlag := flag.String("config", "", "path to config.yaml")
 
 	flag.Parse()
@@ -178,7 +174,11 @@ func run() error {
 		return err
 	}
 
-	devices := auth.NewStore(pool)
+	accounts, err := auth.New(pool, secrets.JWTSecret)
+	if err != nil {
+		return err
+	}
+
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, svc)
 	syncsvc.RegisterAttachments(reg)
@@ -190,8 +190,9 @@ func run() error {
 	app.Use(cors.New(cors.Config{
 		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
 	}))
-	app.Use(auth.Middleware(devices))
-	apiServer := api.NewServer(svc, devices, syncService, attSvc)
+	app.Use(auth.Middleware(accounts, api.RequiresAuth, api.APIPath))
+	apiServer := api.NewServer(svc, accounts, syncService, attSvc)
+	apiServer.SetAuth(accounts)
 	apiServer.SetDatabase(pool)
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
@@ -215,22 +216,6 @@ func run() error {
 	slog.Info("shutdown complete")
 
 	return nil
-}
-
-func runAPIKey(secrets config.Secrets, args []string) error {
-	ctx := context.Background()
-
-	pool, err := db.Connect(ctx, secrets.DatabaseURL)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-
-	if err := prepareDB(ctx, secrets.DatabaseURL, pool); err != nil {
-		return err
-	}
-
-	return auth.RunCLI(ctx, pool, args, os.Stdout)
 }
 
 func prepareDB(ctx context.Context, databaseURL string, pool *pgxpool.Pool) error {

@@ -145,6 +145,7 @@ type Web struct {
 type Secrets struct {
 	DatabaseURL      string
 	EncryptionKey    string
+	JWTSecret        string
 	StorageAccessKey string
 	StorageSecretKey string
 }

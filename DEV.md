@@ -14,7 +14,7 @@ Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://12
 - Node.js 22.19 or later, and npm
 - Docker with Compose
 - tmux (`brew install tmux` on macOS)
-- A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS, and `ENCRYPTION_KEY` set to 32 bytes as hex (`openssl rand -hex 32`) so Settings can store chat and embedding API keys
+- A copy of `backend/.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS, `ENCRYPTION_KEY` set to 32 bytes as hex (`openssl rand -hex 32`) so Settings can store chat and embedding API keys, and `DONNA_JWT_SECRET` set to at least 32 bytes (`openssl rand -hex 32`)
 
 Air is run with `go run`, so a separate install is not required.
 
@@ -30,7 +30,7 @@ In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
-`GET /health` needs no API key. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while the agent job waits:
+`GET /health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while the agent job waits:
 
 
 
@@ -40,19 +40,21 @@ curl -sS http://127.0.0.1:8080/health
 
 ## Web app
 
-Open `http://127.0.0.1:5173`. On Settings, leave the server URL blank so the browser talks to Vite, which proxies to the local backend. Paste a device API key, save, and use Test connection. Set chat and embedding URLs, keys, models and vision on that screen.
+Open `http://127.0.0.1:5173`. On Settings, leave the server URL blank so the browser talks to Vite, which proxies to the local backend. Ticket 024 adds the setup and login screens. Until then, create the account and get tokens with the auth routes below. Set chat and embedding URLs, keys, models and vision on Settings.
 
 After `npm run build` in `web/`, the Go process serves `web/dist` (or `DONNA_WEB_DIST` if set). Open `http://127.0.0.1:8080` in that case.
 
-## API key
+## Account login
 
-Create a device key after Postgres is up and migrations are applied:
+Create the account once after Postgres is up and migrations are applied:
 
 ```bash
-cd backend && go run . apikey create --name web
+curl -sS -X POST http://127.0.0.1:8080/auth/setup \
+  -H 'Content-Type: application/json' \
+  -d '{"password":"correct-horse"}'
 ```
 
-The command prints the key once. Send it as `Authorization: Bearer <key>` on every route except `/health`. Revoke with `go run . apikey revoke --name web` or `--id <uuid>`.
+Later logins use `POST /auth/login` with the same body. The response has `access_token`, `refresh_token` and `expires_in`. Send the access token as `Authorization: Bearer <access_token>` on every route except `/health` and the `/auth` routes. `POST /auth/refresh` with `{"refresh_token":"..."}` returns a new pair and invalidates the previous refresh token. `POST /auth/logout` with the current refresh token revokes it.
 
 ## Tests
 

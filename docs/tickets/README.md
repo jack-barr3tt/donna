@@ -46,7 +46,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 023 | [Account auth](023-account-auth.md) | 022 | todo |
+| 023 | [Account auth](023-account-auth.md) | 022 | done |
 | 024 | [Web login](024-web-login.md) | 023 | todo |
 | 025 | [External tool servers in the database](025-tool-server-store.md) | 023 | todo |
 | 026 | [MCP OAuth](026-mcp-oauth.md) | 025 | todo |

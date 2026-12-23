@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -21,10 +20,7 @@ import (
 
 func TestSyncAPIPushAndPull(t *testing.T) {
 	pool := testdb.Open(t)
-	ctx := context.Background()
-	store := auth.NewStore(pool)
-	_, key, err := store.Create(ctx, "phone")
-	require.NoError(t, err)
+	store, key := testAccount(t, pool)
 
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
@@ -39,7 +35,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	syncService := syncsvc.New(pool, reg, 2, 500)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, nil))
 
 	unauth := request(t, app, http.MethodPost, "/sync/push", "", map[string]any{"ops": []any{}})
