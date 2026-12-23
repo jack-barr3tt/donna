@@ -34,7 +34,7 @@ Dockerfile and deploy target details (010).
 
 ## Notes
 
-- Woodpecker 3.21 has `pull_request_metadata`. `CI_COMMIT_PULL_REQUEST_LABELS` is a comma-separated list. Enable that repository hook so label changes rerun `.woodpecker/labels.yaml`. The label check reads that variable. Pull request pipelines have no `github_token`.
+- Woodpecker 3.21 has `pull_request_metadata`. `CI_COMMIT_PULL_REQUEST_LABELS` is a comma-separated list. Enable that repository hook so label changes rerun `.woodpecker/labels.yaml`. The label check loads the pull request's current labels from GitHub. Pull request pipelines have no `github_token`; the public repository API is enough. Woodpecker keeps the labels from the webhook that started a pipeline, and a rerun keeps that snapshot.
 - Check pipelines use a `pgvector/pgvector:pg17` service and `TEST_DATABASE_URL`. They run on pull requests, so they use a Woodpecker service container for Postgres. Local `go test ./...` still uses testcontainers.
 - Lint, generate, test and migrations run in one `backend` step so they share a Go cache. The step mounts `/var/cache/woodpecker/donna/go-mod` and `/var/cache/woodpecker/donna/go-build` on the agent.
 - `release-changes` runs `npm ci --prefix scripts` before `scripts/release-publish.mjs`, matching `github-release`. The tag step writes `.release/publish` directly so a script failure fails the pipeline. `v0.0.2` skipped the image because that script crashed on a missing `octokit` install and the pipe to `tee` hid the exit code.
