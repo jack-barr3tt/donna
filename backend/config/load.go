@@ -25,9 +25,11 @@ func ResolvePath(flagPath string) string {
 	if flagPath != "" {
 		return flagPath
 	}
+
 	if envPath := os.Getenv("DONNA_CONFIG"); envPath != "" {
 		return envPath
 	}
+
 	return defaultConfigPath
 }
 
@@ -46,15 +48,18 @@ func Load(path string) (*Config, error) {
 	}
 
 	var cfg Config
+
 	hook := mapstructure.ComposeDecodeHookFunc(
 		mapstructure.StringToTimeDurationHookFunc(),
 	)
 	if err := v.UnmarshalExact(&cfg, viper.DecodeHook(hook)); err != nil {
 		return nil, fmt.Errorf("decode config %s: %w", path, err)
 	}
+
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("validate config %s: %w", path, err)
 	}
+
 	return &cfg, nil
 }
 
@@ -66,10 +71,12 @@ func LoadEnv() error {
 		if err == nil {
 			return nil
 		}
+
 		if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("load %s: %w", path, err)
 		}
 	}
+
 	return nil
 }
 
@@ -79,6 +86,7 @@ func LoadSecrets() (Secrets, error) {
 	if err := LoadEnv(); err != nil {
 		return Secrets{}, err
 	}
+
 	return Secrets{
 		DatabaseURL:      os.Getenv("DATABASE_URL"),
 		EncryptionKey:    os.Getenv("ENCRYPTION_KEY"),

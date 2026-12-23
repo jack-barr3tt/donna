@@ -52,35 +52,44 @@ func parseTurn(raw string) (turn, []string) {
 	if raw == "" {
 		return turn{}, []string{"output is empty"}
 	}
+
 	var decoded rawTurn
 	if err := json.Unmarshal([]byte(raw), &decoded); err != nil {
 		return turn{}, []string{"output is not valid JSON"}
 	}
+
 	out := turn{Kind: strings.TrimSpace(decoded.Kind)}
 	if out.Kind == "" {
 		return turn{}, []string{"kind is required"}
 	}
+
 	if len(decoded.Questions) > 0 && string(decoded.Questions) != "null" {
 		return turn{}, []string{"questions are not accepted yet"}
 	}
+
 	summary, err := decodeNullableString(decoded.Summary)
 	if err != nil {
 		return turn{}, []string{"summary must be a string or null"}
 	}
+
 	out.Summary = summary
+
 	if len(decoded.Calls) > 0 && string(decoded.Calls) != "null" {
 		var calls []rawCall
 		if err := json.Unmarshal(decoded.Calls, &calls); err != nil {
 			return turn{}, []string{"calls must be an array"}
 		}
+
 		for i, call := range calls {
 			parsed, errs := parseCall(i, call)
 			if len(errs) > 0 {
 				return turn{}, errs
 			}
+
 			out.Calls = append(out.Calls, parsed)
 		}
 	}
+
 	return out, nil
 }
 
@@ -89,10 +98,12 @@ func parseCall(i int, call rawCall) (turnCall, []string) {
 	if err != nil {
 		return turnCall{}, []string{fmt.Sprintf("calls[%d].arguments: %s", i, err.Error())}
 	}
+
 	summary, err := decodeNullableString(call.Summary)
 	if err != nil {
 		return turnCall{}, []string{fmt.Sprintf("calls[%d].summary must be a string or null", i)}
 	}
+
 	return turnCall{
 		Server:    strings.TrimSpace(call.Server),
 		Tool:      strings.TrimSpace(call.Tool),
@@ -105,23 +116,29 @@ func decodeArguments(raw json.RawMessage) (json.RawMessage, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil, fmt.Errorf("arguments is required")
 	}
+
 	if raw[0] == '"' {
 		var encoded string
 		if err := json.Unmarshal(raw, &encoded); err != nil {
 			return nil, fmt.Errorf("arguments must be a JSON-encoded string")
 		}
+
 		encoded = strings.TrimSpace(encoded)
 		if encoded == "" {
 			return nil, fmt.Errorf("arguments is empty")
 		}
+
 		if !json.Valid([]byte(encoded)) {
 			return nil, fmt.Errorf("arguments is not valid JSON")
 		}
+
 		return json.RawMessage(encoded), nil
 	}
+
 	if raw[0] == '{' {
 		return raw, nil
 	}
+
 	return nil, fmt.Errorf("arguments must be a JSON-encoded object")
 }
 
@@ -129,46 +146,57 @@ func decodeNullableString(raw json.RawMessage) (string, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return "", nil
 	}
+
 	var s string
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return "", err
 	}
+
 	return strings.TrimSpace(s), nil
 }
 
 func validateTurn(parsed turn, opt validateOpts) []string {
 	var errs []string
+
 	switch parsed.Kind {
 	case kindCalls:
 		if !opt.allowCalls {
 			errs = append(errs, "calls is not allowed now")
 		}
+
 		if parsed.Summary != "" {
 			errs = append(errs, "calls cannot include a summary")
 		}
+
 		if len(parsed.Calls) == 0 {
 			errs = append(errs, "calls must contain at least one call")
 		}
+
 		if opt.maxPureCalls > 0 && len(parsed.Calls) > opt.maxPureCalls {
 			errs = append(errs, fmt.Sprintf("calls exceeds max_pure_calls_per_turn (%d)", opt.maxPureCalls))
 		}
+
 		errs = append(errs, validateCalls(parsed.Calls, tools.AccessPure, opt.tools, false)...)
 	case kindPlan:
 		if parsed.Summary == "" {
 			errs = append(errs, "plan summary is required")
 		}
+
 		if len(parsed.Calls) == 0 {
 			errs = append(errs, "plan must contain at least one call")
 		}
+
 		if opt.maxPlanCalls > 0 && len(parsed.Calls) > opt.maxPlanCalls {
 			errs = append(errs, fmt.Sprintf("plan exceeds max_calls_per_plan (%d)", opt.maxPlanCalls))
 		}
+
 		errs = append(errs, validateCalls(parsed.Calls, tools.AccessImpure, opt.tools, true)...)
 		errs = append(errs, validateRepeats(parsed.Calls, opt.doneCalls)...)
 	case kindDone:
 		if parsed.Summary == "" {
 			errs = append(errs, "done summary is required")
 		}
+
 		if len(parsed.Calls) > 0 {
 			errs = append(errs, "done cannot include calls")
 		}
@@ -177,18 +205,22 @@ func validateTurn(parsed turn, opt validateOpts) []string {
 	default:
 		errs = append(errs, fmt.Sprintf("unknown kind %q", parsed.Kind))
 	}
+
 	return errs
 }
 
 func validateCalls(calls []turnCall, want tools.Access, listed []tools.Tool, needSummary bool) []string {
 	index := toolIndex(listed)
+
 	var errs []string
+
 	for i, call := range calls {
 		tool, ok := index[call.Server+"/"+call.Tool]
 		if !ok {
 			errs = append(errs, fmt.Sprintf("calls[%d]: unknown tool %s/%s", i, call.Server, call.Tool))
 			continue
 		}
+
 		if tool.Access != want {
 			if want == tools.AccessPure {
 				errs = append(errs, fmt.Sprintf("calls[%d]: %s/%s is impure", i, call.Server, call.Tool))
@@ -196,31 +228,38 @@ func validateCalls(calls []turnCall, want tools.Access, listed []tools.Tool, nee
 				errs = append(errs, fmt.Sprintf("calls[%d]: %s/%s is pure", i, call.Server, call.Tool))
 			}
 		}
+
 		if needSummary && call.Summary == "" {
 			errs = append(errs, fmt.Sprintf("calls[%d]: summary is required", i))
 		}
+
 		if !needSummary && call.Summary != "" {
 			errs = append(errs, fmt.Sprintf("calls[%d]: pure calls cannot include a summary", i))
 		}
+
 		if err := matchSchema(tool.InputSchema, call.Arguments); err != nil {
 			errs = append(errs, fmt.Sprintf("calls[%d].arguments: %s", i, err.Error()))
 		}
 	}
+
 	return errs
 }
 
 func validateRepeats(calls []turnCall, done []agentcontract.Call) []string {
 	var errs []string
+
 	for i, call := range calls {
 		for _, prev := range done {
 			if prev.Status != "done" {
 				continue
 			}
+
 			if prev.Server == call.Server && prev.Tool == call.Tool && sameJSON(prev.Arguments, call.Arguments) {
 				errs = append(errs, fmt.Sprintf("calls[%d]: repeats a done call with the same tool and arguments", i))
 			}
 		}
 	}
+
 	return errs
 }
 
@@ -229,6 +268,7 @@ func toolIndex(listed []tools.Tool) map[string]tools.Tool {
 	for _, tool := range listed {
 		out[tool.Server+"/"+tool.Name] = tool
 	}
+
 	return out
 }
 
@@ -236,31 +276,40 @@ func matchSchema(schema, args json.RawMessage) error {
 	if len(bytes.TrimSpace(args)) == 0 {
 		return fmt.Errorf("arguments is empty")
 	}
+
 	var value any
 	if err := json.Unmarshal(args, &value); err != nil {
 		return fmt.Errorf("arguments is not valid JSON")
 	}
+
 	if _, ok := value.(map[string]any); !ok {
 		return fmt.Errorf("arguments must be a JSON object")
 	}
+
 	if len(bytes.TrimSpace(schema)) == 0 || string(schema) == "null" || string(schema) == "{}" {
 		return nil
 	}
+
 	compiler := jsonschema.NewCompiler()
+
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
 	if err != nil {
 		return nil
 	}
+
 	if err := compiler.AddResource("schema.json", doc); err != nil {
 		return nil
 	}
+
 	compiled, err := compiler.Compile("schema.json")
 	if err != nil {
 		return nil
 	}
+
 	if err := compiled.Validate(value); err != nil {
 		return fmt.Errorf("%s", err.Error())
 	}
+
 	return nil
 }
 
@@ -269,10 +318,13 @@ func sameJSON(a, b json.RawMessage) bool {
 	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
 		return bytes.Equal(bytes.TrimSpace(a), bytes.TrimSpace(b))
 	}
+
 	leftJSON, err1 := json.Marshal(left)
+
 	rightJSON, err2 := json.Marshal(right)
 	if err1 != nil || err2 != nil {
 		return false
 	}
+
 	return bytes.Equal(leftJSON, rightJSON)
 }

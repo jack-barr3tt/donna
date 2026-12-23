@@ -57,12 +57,14 @@ func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
 
 	second, err := svc.Push(ctx, ops)
 	require.NoError(t, err)
+
 	for i, res := range second {
 		assert.Equal(t, syncsvc.StatusDuplicate, res.Status)
 		require.NotNil(t, res.Original)
 		assert.Equal(t, first[i].Status, res.Original.Status)
 		assert.Equal(t, first[i].Reason, res.Original.Reason)
 	}
+
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n))
 	assert.Equal(t, 1, n)
 }
@@ -83,27 +85,33 @@ func TestPullPaginationIncludesTombstones(t *testing.T) {
 		})
 		require.NoError(t, err)
 	}
+
 	_, err := pool.Exec(ctx, `UPDATE captures SET deleted_at = now() WHERE id = $1`, ids[1])
 	require.NoError(t, err)
 
 	seen := map[uuid.UUID]syncsvc.CaptureRecord{}
+
 	var since int64
 	for {
 		page, err := svc.Pull(ctx, since, 1)
 		require.NoError(t, err)
+
 		for _, raw := range page.Records {
 			rec := raw.(syncsvc.CaptureRecord)
 			_, dup := seen[rec.ID]
 			assert.Falsef(t, dup, "%s", rec.ID)
 			seen[rec.ID] = rec
 		}
+
 		if !page.HasMore {
 			assert.GreaterOrEqual(t, page.Next, since)
 			break
 		}
+
 		require.Greater(t, page.Next, since)
 		since = page.Next
 	}
+
 	assert.Len(t, seen, 3)
 	tomb := seen[ids[1]]
 	assert.NotNil(t, tomb.DeletedAt)
@@ -115,9 +123,11 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 
 	txA, err := pool.Begin(ctx)
 	require.NoError(t, err)
+
 	defer func() { _ = txA.Rollback(ctx) }()
 
 	idA := uuid.New()
+
 	var seqA int64
 	require.NoError(t, txA.QueryRow(ctx, `
 		INSERT INTO captures (
@@ -128,7 +138,9 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 
 	txB, err := pool.Begin(ctx)
 	require.NoError(t, err)
+
 	idB := uuid.New()
+
 	var seqB int64
 	require.NoError(t, txB.QueryRow(ctx, `
 		INSERT INTO captures (
@@ -141,6 +153,7 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 
 	mid, err := svc.Pull(ctx, 0, 500)
 	require.NoError(t, err)
+
 	for _, raw := range mid.Records {
 		rec := raw.(syncsvc.CaptureRecord)
 		assert.NotEqual(t, idB, rec.ID)
@@ -149,19 +162,24 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	require.NoError(t, txA.Commit(ctx))
 
 	seen := map[uuid.UUID]bool{}
+
 	var since int64
 	for {
 		page, err := svc.Pull(ctx, since, 500)
 		require.NoError(t, err)
+
 		for _, raw := range page.Records {
 			rec := raw.(syncsvc.CaptureRecord)
 			seen[rec.ID] = true
 		}
+
 		if !page.HasMore {
 			break
 		}
+
 		since = page.Next
 	}
+
 	assert.True(t, seen[idA])
 	assert.True(t, seen[idB])
 }
@@ -187,6 +205,7 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 	}})
 	require.NoError(t, err)
 	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
+
 	cap, err := capSvc.Get(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, captures.StatusQueued, cap.Status)
@@ -220,16 +239,20 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
+
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
+
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }
 
 func mustJSON(t *testing.T, v any) json.RawMessage {
 	t.Helper()
+
 	b, err := json.Marshal(v)
 	require.NoError(t, err)
+
 	return b
 }

@@ -22,6 +22,7 @@ func NewAppWithBodyLimit(limit int) *fiber.App {
 	if limit <= 0 {
 		limit = defaultBodyLimit
 	}
+
 	return fiber.New(fiber.Config{
 		ErrorHandler:      ErrorHandler,
 		StreamRequestBody: true,
@@ -33,9 +34,11 @@ func NewAppWithBodyLimit(limit int) *fiber.App {
 func ErrorHandler(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	msg := "internal server error"
+
 	var fe *fiber.Error
 	if errors.As(err, &fe) && fe != nil {
 		code = fe.Code
+
 		msg = strings.TrimSpace(fe.Message)
 		if msg == "" {
 			msg = http.StatusText(code)
@@ -43,5 +46,6 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	} else if err != nil {
 		slog.Error("request failed", "err", err, "method", c.Method(), "path", c.Path())
 	}
+
 	return c.Status(code).JSON(Error{Error: msg})
 }

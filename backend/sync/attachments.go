@@ -46,6 +46,7 @@ func pullAttachments(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]
 	defer rows.Close()
 
 	var out []Record
+
 	for rows.Next() {
 		var rec AttachmentRecord
 		if err := rows.Scan(
@@ -54,11 +55,14 @@ func pullAttachments(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]
 		); err != nil {
 			return nil, fmt.Errorf("scan attachment: %w", err)
 		}
+
 		rec.Type = "attachment"
 		out = append(out, Record{Seq: rec.Seq, Body: rec})
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("pull attachments: %w", err)
 	}
+
 	return out, nil
 }

@@ -77,9 +77,11 @@ func TestDecryptOpensNoncePrefixedCiphertext(t *testing.T) {
 	require.NoError(t, err)
 	gcm, err := cipher.NewGCM(block)
 	require.NoError(t, err)
+
 	nonce := make([]byte, gcm.NonceSize())
 	_, err = io.ReadFull(rand.Reader, nonce)
 	require.NoError(t, err)
+
 	sealed := gcm.Seal(nonce, nonce, plain, nil)
 
 	got, err := crypto.Decrypt(key, sealed)

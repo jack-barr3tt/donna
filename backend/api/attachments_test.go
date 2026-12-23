@@ -87,19 +87,25 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 
 	pull := request(t, app, http.MethodGet, "/sync/pull?since=0&limit=50", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
+
 	var page api.SyncPullResponse
 	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
+
 	var sawAttachment bool
+
 	for _, rec := range page.Records {
 		att, err := rec.AsAttachmentSyncRecord()
 		if err != nil || att.Type != api.Attachment {
 			continue
 		}
+
 		if uuid.UUID(att.Id) == attID {
 			sawAttachment = true
+
 			assert.NotNil(t, att.UploadedAt)
 		}
 	}
+
 	assert.True(t, sawAttachment)
 
 	missing := getAttachment(t, app, uuid.New(), key)
@@ -108,36 +114,46 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 
 func putAttachment(t *testing.T, app *fiber.App, id, captureID uuid.UUID, key, contentType string, body []byte) result {
 	t.Helper()
+
 	req := httptest.NewRequest(http.MethodPut, "/attachments/"+id.String(), bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("X-Capture-Id", captureID.String())
+
 	return doReq(t, app, req)
 }
 
 func getAttachment(t *testing.T, app *fiber.App, id uuid.UUID, key string) result {
 	t.Helper()
+
 	req := httptest.NewRequest(http.MethodGet, "/attachments/"+id.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+key)
+
 	return doReq(t, app, req)
 }
 
 func doReq(t *testing.T, app *fiber.App, req *http.Request) result {
 	t.Helper()
+
 	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, resp.Body.Close())
 	})
+
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
+
 	return result{StatusCode: resp.StatusCode, Body: string(body)}
 }
 
 func testPNG(t *testing.T) []byte {
 	t.Helper()
+
 	img := image.NewRGBA(image.Rect(0, 0, 3, 2))
+
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, img))
+
 	return buf.Bytes()
 }

@@ -58,9 +58,11 @@ func legalTransition(from, to Status, kind transitionKind) bool {
 	if kind == kindRequeue {
 		return to == StatusQueued
 	}
+
 	if kind == kindDismiss {
 		return to == StatusDismissed && !from.Final() && from != StatusExecuting
 	}
+
 	switch from {
 	case StatusReceived:
 		return to == StatusAwaitingTranscript || to == StatusAwaitingAttachments || to == StatusQueued

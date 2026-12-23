@@ -26,10 +26,12 @@ type modelCall struct {
 
 func callModel(ctx context.Context, chat inference.Chat, messages []inference.Message, schema map[string]any) (modelCall, error) {
 	start := time.Now()
+
 	raw, reasoning, _, err := chat.Plan(ctx, messages, schema)
 	if err != nil {
 		return modelCall{}, err
 	}
+
 	return modelCall{raw: raw, reasoning: reasoning, latency: time.Since(start)}, nil
 }
 
@@ -46,6 +48,7 @@ func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, versio
 			Schema:      string(tool.InputSchema),
 		})
 	}
+
 	text, _, err = prompts.Render("agent", prompts.AgentData{
 		Schema: schemaJSONValue(schema),
 		Tools:  toolsData,
@@ -53,21 +56,26 @@ func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, versio
 	if err != nil {
 		return "", "", err
 	}
+
 	version, err = prompts.Version("agent", "thread", "results")
 	if err != nil {
 		return "", "", err
 	}
+
 	return text, version, nil
 }
 
 func renderRepairPrompt(errors []string, previous string) (text, version string, err error) {
 	joined := ""
+
 	for i, item := range errors {
 		if i > 0 {
 			joined += "\n"
 		}
+
 		joined += item
 	}
+
 	text, _, err = prompts.Render("repair", prompts.RepairData{
 		Errors: joined,
 		Turn:   previous,
@@ -75,10 +83,12 @@ func renderRepairPrompt(errors []string, previous string) (text, version string,
 	if err != nil {
 		return "", "", err
 	}
+
 	version, err = prompts.Version("repair", "thread", "results")
 	if err != nil {
 		return "", "", err
 	}
+
 	return text, version, nil
 }
 
@@ -87,10 +97,12 @@ func encodeRaw(raw, reasoning string) string {
 	if reasoning != "" {
 		payload["reasoning"] = reasoning
 	}
+
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return raw
 	}
+
 	return string(b)
 }
 
@@ -99,17 +111,21 @@ func repairOnce(ctx context.Context, chat inference.Chat, messages []inference.M
 	if err != nil {
 		return modelCall{}, "", "", err
 	}
+
 	repairMessages := append(append([]inference.Message{}, messages...),
 		inference.Message{Role: "assistant", Text: first.raw},
 		inference.Message{Role: "user", Text: repairText},
 	)
+
 	second, err := callModel(ctx, chat, repairMessages, schema)
 	if err != nil {
 		return modelCall{}, "", "", err
 	}
+
 	_, version, err := renderRepairPrompt(valErrs, second.raw)
 	if err != nil {
 		return modelCall{}, "", "", err
 	}
+
 	return second, promptNameRepair, version, nil
 }

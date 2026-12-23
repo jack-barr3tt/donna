@@ -22,8 +22,10 @@ func TestMain(m *testing.M) {
 		if err := testserver.RunStdio(); err != nil {
 			os.Exit(1)
 		}
+
 		os.Exit(0)
 	}
+
 	os.Exit(m.Run())
 }
 
@@ -92,6 +94,7 @@ func TestReaderRefusesImpureAndMissingAccess(t *testing.T) {
 	for _, tool := range cat.Reader().List() {
 		listed[tool.Name] = tool
 	}
+
 	require.Contains(t, listed, testserver.ToolSearch)
 	assert.Equal(t, tools.AccessImpure, listed[testserver.ToolSearch].Access)
 
@@ -138,8 +141,8 @@ func TestTimeoutUnknownAndRefusedNeverSent(t *testing.T) {
 				Tools:     allow,
 			},
 		},
-		CallTimeout:    200 * time.Millisecond,
-		ReconnectEvery: time.Hour,
+		CallTimeout:     200 * time.Millisecond,
+		ReconnectEvery:  time.Hour,
 		ResultMaxTokens: 2000,
 	})
 	require.NoError(t, cat.Start(ctx))
@@ -151,6 +154,7 @@ func TestTimeoutUnknownAndRefusedNeverSent(t *testing.T) {
 		Arguments: json.RawMessage(`{}`),
 	})
 	require.Error(t, err)
+
 	var callErr *tools.CallError
 	require.ErrorAs(t, err, &callErr)
 	assert.Equal(t, tools.FailureUnknown, callErr.Kind)
@@ -228,6 +232,7 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 		Context:   callCtx,
 	})
 	require.NoError(t, err)
+
 	got := own.LastMeta()
 	require.NotNil(t, got)
 	assert.Equal(t, "cap-1", got["donna/capture_id"])
@@ -241,6 +246,7 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 		Context:   callCtx,
 	})
 	require.NoError(t, err)
+
 	extMeta := ext.LastMeta()
 	assert.NotContains(t, extMeta, "donna/capture_id")
 	assert.NotContains(t, extMeta, "donna/call_id")
@@ -323,6 +329,7 @@ func TestBearerAuthAndResultTrust(t *testing.T) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+
 		inner.ServeHTTP(w, r)
 	}))
 	t.Cleanup(httpSrv.Close)
@@ -393,6 +400,7 @@ func TestExecutorToolError(t *testing.T) {
 	srv := testserver.New()
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
+
 	allow := allowConfig(testserver.AllowList())
 	allow[testserver.ToolCount] = config.ToolAllow{Access: "impure"}
 	cat := startExternal(t, ctx, config.ToolServer{
@@ -408,6 +416,7 @@ func TestExecutorToolError(t *testing.T) {
 		Arguments: json.RawMessage(`{}`),
 	})
 	require.Error(t, err)
+
 	var callErr *tools.CallError
 	require.ErrorAs(t, err, &callErr)
 	assert.Equal(t, tools.FailureTool, callErr.Kind)
@@ -415,9 +424,11 @@ func TestExecutorToolError(t *testing.T) {
 
 func startExternal(t *testing.T, ctx context.Context, server config.ToolServer) *tools.Catalogue {
 	t.Helper()
+
 	if server.Transport == "stdio" {
 		t.Setenv("DONNA_MCP_TEST_STDIO", "1")
 	}
+
 	cat := tools.New(tools.Options{
 		Servers:         map[string]config.ToolServer{testserver.ServerName: server},
 		ResultMaxTokens: 2000,
@@ -426,17 +437,21 @@ func startExternal(t *testing.T, ctx context.Context, server config.ToolServer) 
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 	require.NotEmpty(t, cat.Reader().List(), serverNamed(t, cat, testserver.ServerName).Error)
+
 	return cat
 }
 
 func assertListed(t *testing.T, cat *tools.Catalogue, server string) {
 	t.Helper()
+
 	got := map[string]tools.Tool{}
+
 	for _, tool := range cat.Reader().List() {
 		if tool.Server == server {
 			got[tool.Name] = tool
 		}
 	}
+
 	require.Contains(t, got, testserver.ToolSearch)
 	assert.Equal(t, testserver.ToolSearch, got[testserver.ToolSearch].Name)
 	assert.NotEmpty(t, got[testserver.ToolSearch].InputSchema)
@@ -459,6 +474,7 @@ func allowConfig(in map[string]testserver.Allow) map[string]config.ToolAllow {
 	for name, allow := range in {
 		out[name] = config.ToolAllow{Access: allow.Access, Approval: allow.Approval}
 	}
+
 	return out
 }
 
@@ -467,16 +483,20 @@ func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
 	for name, allow := range in {
 		out[name] = tools.Allow{Access: allow.Access, Approval: allow.Approval}
 	}
+
 	return out
 }
 
 func serverNamed(t *testing.T, cat *tools.Catalogue, name string) tools.ServerStatus {
 	t.Helper()
+
 	for _, st := range cat.Status() {
 		if st.Name == name {
 			return st
 		}
 	}
+
 	t.Fatalf("server %s not in status", name)
+
 	return tools.ServerStatus{}
 }

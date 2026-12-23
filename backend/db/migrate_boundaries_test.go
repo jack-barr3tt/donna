@@ -73,25 +73,32 @@ func TestComponentBoundariesMigrationFromTriageData(t *testing.T) {
 
 func gooseTo(t *testing.T, databaseURL, migrationsDir string, version int64, up bool) error {
 	t.Helper()
+
 	sqlDB, err := sql.Open("pgx", databaseURL)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = sqlDB.Close() }()
+
 	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS(migrationsDir))
 	if err != nil {
 		return err
 	}
+
 	if up {
 		_, err = provider.UpTo(context.Background(), version)
 		return err
 	}
+
 	_, err = provider.DownTo(context.Background(), version)
+
 	return err
 }
 
 func assertTables(t *testing.T, pool *pgxpool.Pool, names []string, want bool) {
 	t.Helper()
+
 	for _, name := range names {
 		var exists bool
 		require.NoError(t, pool.QueryRow(context.Background(), `

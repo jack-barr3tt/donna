@@ -67,15 +67,18 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err := pool.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+schemaName); err != nil {
 		return fmt.Errorf("create river schema: %w", err)
 	}
+
 	migrator, err := rivermigrate.New(riverpgxv5.New(pool), &rivermigrate.Config{
 		Schema: schemaName,
 	})
 	if err != nil {
 		return fmt.Errorf("river migrator: %w", err)
 	}
+
 	if _, err := migrator.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		return fmt.Errorf("river migrate: %w", err)
 	}
+
 	return nil
 }
 
@@ -84,6 +87,7 @@ func New(pool *pgxpool.Pool, workers *Workers, periodicJobs ...*PeriodicJob) (*C
 	if workers == nil {
 		workers = NewWorkers()
 	}
+
 	inner, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:  schemaName,
 		Workers: workers,
@@ -97,6 +101,7 @@ func New(pool *pgxpool.Pool, workers *Workers, periodicJobs ...*PeriodicJob) (*C
 	if err != nil {
 		return nil, fmt.Errorf("river client: %w", err)
 	}
+
 	return &Client{inner: inner}, nil
 }
 
@@ -105,6 +110,7 @@ func (c *Client) InsertTx(ctx context.Context, tx pgx.Tx, args JobArgs, opts *In
 	if _, err := c.inner.InsertTx(ctx, tx, args, opts); err != nil {
 		return fmt.Errorf("insert job: %w", err)
 	}
+
 	return nil
 }
 
@@ -113,6 +119,7 @@ func (c *Client) Start(ctx context.Context) error {
 	if err := c.inner.Start(ctx); err != nil {
 		return fmt.Errorf("start river: %w", err)
 	}
+
 	return nil
 }
 
@@ -121,6 +128,7 @@ func (c *Client) Stop(ctx context.Context) error {
 	if err := c.inner.Stop(ctx); err != nil {
 		return fmt.Errorf("stop river: %w", err)
 	}
+
 	return nil
 }
 
@@ -145,6 +153,7 @@ func (c *Client) UIHandler(ctx context.Context, logger *slog.Logger, prefix stri
 	if logger == nil {
 		logger = slog.Default()
 	}
+
 	handler, err := riverui.NewHandler(&riverui.HandlerOpts{
 		Endpoints: riverui.NewEndpoints(c.inner, nil),
 		Logger:    logger,
@@ -153,8 +162,10 @@ func (c *Client) UIHandler(ctx context.Context, logger *slog.Logger, prefix stri
 	if err != nil {
 		return nil, fmt.Errorf("river ui: %w", err)
 	}
+
 	if err := handler.Start(ctx); err != nil {
 		return nil, fmt.Errorf("start river ui: %w", err)
 	}
+
 	return handler, nil
 }

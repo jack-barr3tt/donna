@@ -38,6 +38,7 @@ func NewRuntime(ctx context.Context, store *Store, cfg RuntimeConfig) (*Runtime,
 	if err := r.reload(ctx); err != nil {
 		return nil, err
 	}
+
 	return r, nil
 }
 
@@ -52,13 +53,16 @@ func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, er
 	if err := ValidateSettings(update.Settings); err != nil {
 		return PublicSettings{}, err
 	}
+
 	chatKey, err := r.store.ChatKey(ctx)
 	if err != nil {
 		return PublicSettings{}, err
 	}
+
 	if update.ChatAPIKey != "" {
 		chatKey = update.ChatAPIKey
 	}
+
 	if update.Vision {
 		chat, err := NewChat(ChatConfig{
 			BaseURL: update.ChatBaseURL,
@@ -69,6 +73,7 @@ func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, er
 		if err != nil {
 			return PublicSettings{}, err
 		}
+
 		accepts, known, err := chat.AcceptsImages(ctx)
 		if err != nil {
 			slog.Info("vision check skipped", "err", err)
@@ -76,12 +81,15 @@ func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, er
 			update.Vision = false
 		}
 	}
+
 	if err := r.store.Save(ctx, update); err != nil {
 		return PublicSettings{}, err
 	}
+
 	if err := r.reload(ctx); err != nil {
 		return PublicSettings{}, err
 	}
+
 	return r.store.Public(ctx)
 }
 
@@ -97,13 +105,17 @@ func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
 	chatModels, err := ListModels(ctx, settings.ChatBaseURL, chatKey)
 	if err != nil {
 		slog.Info("list chat models failed", "err", err)
+
 		chatModels = nil
 	}
+
 	embedModels, err := ListModels(ctx, settings.EmbeddingBaseURL, embedKey)
 	if err != nil {
 		slog.Info("list embedding models failed", "err", err)
+
 		embedModels = nil
 	}
+
 	return modelIDs(chatModels), modelIDs(embedModels)
 }
 
@@ -111,6 +123,7 @@ func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
 func (r *Runtime) Chat() *Client {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
 	return r.chat
 }
 
@@ -118,6 +131,7 @@ func (r *Runtime) Chat() *Client {
 func (r *Runtime) Embedding() *EmbeddingClient {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
 	return r.embed
 }
 
@@ -125,6 +139,7 @@ func (r *Runtime) Embedding() *EmbeddingClient {
 func (r *Runtime) ChatModel() string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
 	return r.settings.ChatModel
 }
 
@@ -134,6 +149,7 @@ func (r *Runtime) ProbeChat(ctx context.Context) error {
 	if chat == nil {
 		return fmt.Errorf("%w: chat client is not configured", ErrUnavailable)
 	}
+
 	return chat.Probe(ctx)
 }
 
@@ -143,6 +159,7 @@ func (r *Runtime) ProbeEmbedding(ctx context.Context) error {
 	if embed == nil {
 		return fmt.Errorf("%w: embedding client is not configured", ErrUnavailable)
 	}
+
 	return embed.Probe(ctx)
 }
 
@@ -169,14 +186,17 @@ func (r *Runtime) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
 	chatKey, err := r.store.ChatKey(ctx)
 	if err != nil {
 		return err
 	}
+
 	embedKey, err := r.store.EmbeddingKey(ctx)
 	if err != nil {
 		return err
 	}
+
 	chat, err := NewChat(ChatConfig{
 		BaseURL: settings.ChatBaseURL,
 		Model:   settings.ChatModel,
@@ -186,6 +206,7 @@ func (r *Runtime) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
 	embed, err := NewEmbedding(EmbedConfig{
 		BaseURL:    settings.EmbeddingBaseURL,
 		Model:      settings.EmbeddingModel,
@@ -194,11 +215,13 @@ func (r *Runtime) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
 	r.mu.Lock()
 	r.settings = settings
 	r.chat = chat
 	r.embed = embed
 	r.mu.Unlock()
+
 	return nil
 }
 
@@ -208,5 +231,6 @@ func (r *Runtime) currentKey(ctx context.Context, load func(context.Context) (st
 		slog.Error("load inference key", "err", err)
 		return ""
 	}
+
 	return key
 }

@@ -132,6 +132,7 @@ func TestOpenAIMissingKeyIsUnavailable(t *testing.T) {
 			http.Error(w, `{"error":{"message":"missing key","type":"invalid_request_error"}}`, http.StatusUnauthorized)
 			return
 		}
+
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
 	}))
@@ -158,12 +159,14 @@ func startRuntime(t *testing.T, encryptionKey string) (*inference.Runtime, *infe
 	pool := testdb.Open(t)
 	secretStore, err := secrets.New(pool, encryptionKey)
 	require.NoError(t, err)
+
 	store := inference.NewStore(pool, secretStore)
 	runtime, err := inference.NewRuntime(context.Background(), store, inference.RuntimeConfig{
 		Timeout:    time.Second,
 		Dimensions: 768,
 	})
 	require.NoError(t, err)
+
 	return runtime, store, pool
 }
 
@@ -179,15 +182,18 @@ func runtimeDefaults() inference.Settings {
 
 func modelsServer(t *testing.T, id, key string) *httptest.Server {
 	t.Helper()
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/models" {
 			http.NotFound(w, r)
 			return
 		}
+
 		if key != "" && r.Header.Get("Authorization") != "Bearer "+key {
 			http.Error(w, `{"error":{"message":"bad key"}}`, http.StatusUnauthorized)
 			return
 		}
+
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"object": "list",
@@ -195,6 +201,7 @@ func modelsServer(t *testing.T, id, key string) *httptest.Server {
 		})
 	}))
 	t.Cleanup(srv.Close)
+
 	return srv
 }
 

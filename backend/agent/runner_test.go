@@ -73,6 +73,7 @@ func TestSeveralPureTurnsThenDone(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
+
 	var steps []map[string]any
 	require.NoError(t, json.Unmarshal(rounds[0].Run.Steps, &steps))
 	assert.Len(t, steps, 2)
@@ -80,10 +81,10 @@ func TestSeveralPureTurnsThenDone(t *testing.T) {
 
 func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
 	cases := []struct {
-		name  string
-		bad   string
-		good  string
-		want  captures.Status
+		name string
+		bad  string
+		good string
+		want captures.Status
 	}{
 		{
 			name: "plan with pure tool",
@@ -199,6 +200,7 @@ func TestUntrustedResultTaintsCapture(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	assert.True(t, rounds[0].Run.Tainted)
+
 	tainted, err := env.plans.EffectiveTaint(context.Background(), id)
 	require.NoError(t, err)
 	assert.True(t, tainted)
@@ -215,19 +217,24 @@ func TestRequeueRunsAnotherRound(t *testing.T) {
 	env.waitJobState(t, id, "completed")
 
 	require.NoError(t, env.captures.Requeue(context.Background(), id, "look again"))
+
 	deadline := time.Now().Add(10 * time.Second)
+
 	for {
 		rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 		require.NoError(t, err)
 		cap, err := env.captures.Get(context.Background(), id)
 		require.NoError(t, err)
+
 		if len(rounds) == 2 && cap.Status == captures.StatusNoAction {
 			assert.Equal(t, "requeue", rounds[1].Run.Trigger)
 			return
 		}
+
 		if time.Now().After(deadline) {
 			t.Fatalf("rounds = %d, status = %s, want 2 rounds and no_action", len(rounds), cap.Status)
 		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }
@@ -238,24 +245,34 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 
 	id := env.createCapture(t, "call the dentist")
 	deadline := time.Now().Add(10 * time.Second)
+
 	for {
-		var state string
-		var attempt int
+		var (
+			state   string
+			attempt int
+		)
+
 		err := env.pool.QueryRow(context.Background(), `SELECT state, attempt FROM river.river_job WHERE args->>'capture_id' = $1`, id.String()).Scan(&state, &attempt)
 		require.NoError(t, err)
+
 		if state == "scheduled" {
 			assert.Equal(t, 0, attempt)
+
 			cap, err := env.captures.Get(context.Background(), id)
 			require.NoError(t, err)
 			assert.Equal(t, captures.StatusQueued, cap.Status)
+
 			return
 		}
+
 		require.NotEqual(t, "retryable", state)
 		require.NotEqual(t, "discarded", state)
 		require.NotEqual(t, "completed", state)
+
 		if time.Now().After(deadline) {
 			t.Fatalf("job state = %s, want scheduled", state)
 		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }
@@ -303,8 +320,10 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
 		assert.NoError(t, client.Stop(stopCtx))
 	})
+
 	return &agentEnv{pool: pool, captures: svc, plans: planSvc, chat: chat, pond: pond}
 }
 
@@ -313,6 +332,7 @@ func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
 	for name, allow := range in {
 		out[name] = tools.Allow{Access: allow.Access, Approval: allow.Approval}
 	}
+
 	return out
 }
 
@@ -330,20 +350,24 @@ func doneTurn(summary string) string {
 
 func schemaKinds(t *testing.T, schema map[string]any) []string {
 	t.Helper()
+
 	props, _ := schema["properties"].(map[string]any)
 	kind, _ := props["kind"].(map[string]any)
 	raw, _ := kind["enum"].([]any)
+
 	out := make([]string, 0, len(raw))
 	for _, item := range raw {
 		if s, ok := item.(string); ok {
 			out = append(out, s)
 		}
 	}
+
 	return out
 }
 
 func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
 	t.Helper()
+
 	id := uuid.New()
 	_, _, err := e.captures.Create(context.Background(), captures.CreateInput{
 		ID:         id,
@@ -353,33 +377,43 @@ func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
 		CapturedTZ: "Europe/London",
 	})
 	require.NoError(t, err)
+
 	return id
 }
 
 func (e *agentEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) {
 	t.Helper()
+
 	deadline := time.Now().Add(10 * time.Second)
+
 	for {
 		cap, err := e.captures.Get(context.Background(), id)
 		require.NoError(t, err)
+
 		if cap.Status == want {
 			return
 		}
+
 		if cap.Status == captures.StatusFailed && want != captures.StatusFailed {
 			t.Fatalf("capture failed: %v", cap.StatusReason)
 		}
+
 		if time.Now().After(deadline) {
 			t.Fatalf("status = %s, want %s", cap.Status, want)
 		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }
 
 func (e *agentEnv) waitJobState(t *testing.T, id uuid.UUID, want string) {
 	t.Helper()
+
 	deadline := time.Now().Add(10 * time.Second)
+
 	for {
 		var state string
+
 		err := e.pool.QueryRow(context.Background(), `
 			SELECT state FROM river.river_job
 			WHERE args->>'capture_id' = $1
@@ -387,12 +421,15 @@ func (e *agentEnv) waitJobState(t *testing.T, id uuid.UUID, want string) {
 			LIMIT 1
 		`, id.String()).Scan(&state)
 		require.NoError(t, err)
+
 		if state == want {
 			return
 		}
+
 		if time.Now().After(deadline) {
 			t.Fatalf("job state = %s, want %s", state, want)
 		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }

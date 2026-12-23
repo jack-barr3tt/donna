@@ -22,29 +22,37 @@ func (c *Client) AcceptsImages(ctx context.Context) (accepts bool, known bool, e
 			}
 		}
 	}
+
 	ok, probeKnown, probeErr := c.probeVision(ctx)
 	if probeErr != nil {
 		if listErr != nil {
 			return false, false, listErr
 		}
+
 		return false, false, probeErr
 	}
+
 	return ok, probeKnown, nil
 }
 
 func listModelsSDK(ctx context.Context, sdk openai.Client) ([]ListedModel, error) {
 	pager := sdk.Models.ListAutoPaging(ctx)
+
 	var out []ListedModel
+
 	for pager.Next() {
 		model := pager.Current()
 		if strings.TrimSpace(model.ID) == "" {
 			continue
 		}
+
 		out = append(out, ListedModel{ID: model.ID, Vision: visionHint(model)})
 	}
+
 	if err := pager.Err(); err != nil {
 		return nil, wrapUnavailable(err)
 	}
+
 	return out, nil
 }
 
@@ -62,22 +70,27 @@ func (c *Client) probeVision(ctx context.Context) (bool, bool, error) {
 	if err == nil {
 		return true, true, nil
 	}
+
 	wrapped := wrapUnavailable(err)
 	if errors.Is(wrapped, ErrUnavailable) {
 		return false, false, wrapped
 	}
+
 	if imageRejected(err) {
 		return false, true, nil
 	}
+
 	return false, false, nil
 }
 
 func imageRejected(err error) bool {
 	msg := strings.ToLower(err.Error())
+
 	var apiErr *openai.Error
 	if errors.As(err, &apiErr) && apiErr != nil {
 		msg += " " + strings.ToLower(apiErr.Message) + " " + strings.ToLower(apiErr.RawJSON())
 	}
+
 	for _, needle := range []string{
 		"image",
 		"vision",
@@ -90,5 +103,6 @@ func imageRejected(err error) bool {
 			return true
 		}
 	}
+
 	return false
 }

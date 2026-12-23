@@ -55,9 +55,11 @@ func (e *CallError) Error() string {
 	if e == nil {
 		return ""
 	}
+
 	if e.Err == nil {
 		return string(e.Kind)
 	}
+
 	return fmt.Sprintf("%s: %v", e.Kind, e.Err)
 }
 
@@ -65,6 +67,7 @@ func (e *CallError) Unwrap() error {
 	if e == nil {
 		return nil
 	}
+
 	return e.Err
 }
 
@@ -73,9 +76,11 @@ func (e *CallError) Is(target error) bool {
 	if e == nil {
 		return false
 	}
+
 	var other *CallError
 	if errors.As(target, &other) {
 		return e.Kind == other.Kind
 	}
+
 	return errors.Is(e.Err, target)
 }

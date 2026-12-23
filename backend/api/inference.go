@@ -16,10 +16,12 @@ func (s *Server) GetInference(c fiber.Ctx) error {
 	if s.runtime == nil {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
 	}
+
 	got, err := s.runtime.Settings(c.Context())
 	if err != nil {
 		return err
 	}
+
 	return c.Status(http.StatusOK).JSON(toAPIInference(got))
 }
 
@@ -28,10 +30,12 @@ func (s *Server) PutInference(c fiber.Ctx) error {
 	if s.runtime == nil {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
 	}
+
 	var req UpdateInferenceRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
+
 	update := inference.Update{
 		Settings: inference.Settings{
 			ChatBaseURL:      strings.TrimSpace(req.ChatBaseUrl),
@@ -44,19 +48,24 @@ func (s *Server) PutInference(c fiber.Ctx) error {
 	if req.ChatApiKey != nil {
 		update.ChatAPIKey = strings.TrimSpace(*req.ChatApiKey)
 	}
+
 	if req.EmbeddingApiKey != nil {
 		update.EmbeddingAPIKey = strings.TrimSpace(*req.EmbeddingApiKey)
 	}
+
 	got, err := s.runtime.Update(c.Context(), update)
 	if err != nil {
 		if errors.Is(err, secrets.ErrNoKey) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
+
 		if isSettingsValidation(err) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
+
 		return err
 	}
+
 	return c.Status(http.StatusOK).JSON(toAPIInference(got))
 }
 
@@ -65,13 +74,16 @@ func (s *Server) ListInferenceModels(c fiber.Ctx) error {
 	if s.runtime == nil {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
 	}
+
 	chat, embedding := s.runtime.Models(c.Context())
 	if chat == nil {
 		chat = []string{}
 	}
+
 	if embedding == nil {
 		embedding = []string{}
 	}
+
 	return c.Status(http.StatusOK).JSON(InferenceModels{Chat: chat, Embedding: embedding})
 }
 
@@ -91,7 +103,9 @@ func isSettingsValidation(err error) bool {
 	if err == nil {
 		return false
 	}
+
 	msg := err.Error()
+
 	return strings.Contains(msg, "is required") ||
 		strings.Contains(msg, "must be an http") ||
 		strings.Contains(msg, "is not a valid URL") ||

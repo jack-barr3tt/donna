@@ -34,6 +34,7 @@ func TestCreateLookupAndRevoke(t *testing.T) {
 	n, err := store.Revoke(ctx, uuid.Nil, "phone")
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
+
 	_, err = store.Lookup(ctx, key)
 	require.Error(t, err)
 }
@@ -76,6 +77,7 @@ func TestMiddleware(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
+
 	var payload map[string]string
 	require.NoError(t, json.Unmarshal(body, &payload))
 	assert.Equal(t, dev.ID.String(), payload["id"])
@@ -91,14 +93,17 @@ func TestMiddleware(t *testing.T) {
 
 func do(t *testing.T, app *fiber.App, method, path, authz string) int {
 	t.Helper()
+
 	req := httptest.NewRequest(method, path, nil)
 	if authz != "" {
 		req.Header.Set("Authorization", authz)
 	}
+
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, resp.Body.Close())
 	})
+
 	return resp.StatusCode
 }

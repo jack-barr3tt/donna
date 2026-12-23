@@ -75,6 +75,7 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 
 	badID := request(t, app, http.MethodGet, "/captures/not-a-uuid", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, badID.StatusCode, badID.Body)
+
 	var badBody api.Error
 	require.NoError(t, json.Unmarshal([]byte(badID.Body), &badBody), badID.Body)
 	assert.NotEmpty(t, badBody.Error)
@@ -105,6 +106,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	oldID := uuid.New()
 	newID := uuid.New()
 	oldAt := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+
 	newAt := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	for _, item := range []struct {
 		id   uuid.UUID
@@ -128,6 +130,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	until := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	listed := request(t, app, http.MethodGet, "/captures?since="+since+"&until="+until, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
+
 	var got []api.Capture
 	require.NoError(t, json.Unmarshal([]byte(listed.Body), &got))
 	require.Len(t, got, 1)
@@ -151,31 +154,40 @@ type result struct {
 
 func request(t *testing.T, app *fiber.App, method, path, authz string, payload any) result {
 	t.Helper()
+
 	var rdr io.Reader
+
 	if payload != nil {
 		b, err := json.Marshal(payload)
 		require.NoError(t, err)
+
 		rdr = bytes.NewReader(b)
 	}
+
 	req := httptest.NewRequest(method, path, rdr)
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	if authz != "" {
 		req.Header.Set("Authorization", authz)
 	}
+
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, resp.Body.Close())
 	})
+
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
+
 	return result{StatusCode: resp.StatusCode, Body: string(body)}
 }
 
 func assertErrorJSON(t *testing.T, body, want string) {
 	t.Helper()
+
 	var payload api.Error
 	require.NoError(t, json.Unmarshal([]byte(body), &payload), body)
 	assert.Equal(t, want, payload.Error)

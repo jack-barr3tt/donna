@@ -19,17 +19,21 @@ func FindDist() string {
 	if dir := os.Getenv("DONNA_WEB_DIST"); dir != "" {
 		return dir
 	}
+
 	for _, candidate := range []string{"web/dist", filepath.Join("..", "web", "dist")} {
 		index := filepath.Join(candidate, "index.html")
+
 		info, err := os.Stat(index)
 		if err == nil && !info.IsDir() {
 			abs, err := filepath.Abs(candidate)
 			if err != nil {
 				return candidate
 			}
+
 			return abs
 		}
 	}
+
 	return ""
 }
 
@@ -41,6 +45,7 @@ func Mount(app *fiber.App, dir string) {
 		slog.Info("web app not mounted; build web/ or set DONNA_WEB_DIST")
 		return
 	}
+
 	index := filepath.Join(dir, "index.html")
 	if _, err := os.Stat(index); err != nil {
 		slog.Info("web app not mounted", "dir", dir, "err", err)
@@ -55,9 +60,11 @@ func Mount(app *fiber.App, dir string) {
 			if api.APIPath(c.Path()) {
 				return fiber.ErrNotFound
 			}
+
 			if filepath.Ext(c.Path()) != "" {
 				return fiber.ErrNotFound
 			}
+
 			return c.Status(fiber.StatusOK).SendFile(index)
 		},
 	}))

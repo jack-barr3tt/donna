@@ -14,18 +14,20 @@ const (
 )
 
 type schemaOpts struct {
-	allowCalls      bool
-	maxPureCalls    int
-	maxPlanCalls    int
-	tools           []tools.Tool
+	allowCalls   bool
+	maxPureCalls int
+	maxPlanCalls int
+	tools        []tools.Tool
 }
 
 func turnSchema(opt schemaOpts) map[string]any {
 	pure, impure := splitTools(opt.tools)
+
 	kinds := []any{kindDone}
 	if opt.allowCalls && len(pure) > 0 {
 		kinds = append([]any{kindCalls}, kinds...)
 	}
+
 	if len(impure) > 0 {
 		if opt.allowCalls && len(pure) > 0 {
 			kinds = []any{kindCalls, kindPlan, kindDone}
@@ -35,10 +37,12 @@ func turnSchema(opt schemaOpts) map[string]any {
 	}
 
 	callItems := callItemSchema(pure, impure, opt.allowCalls)
+
 	maxCalls := opt.maxPlanCalls
 	if opt.allowCalls && opt.maxPureCalls > maxCalls {
 		maxCalls = opt.maxPureCalls
 	}
+
 	if maxCalls <= 0 {
 		maxCalls = 10
 	}
@@ -71,33 +75,41 @@ func splitTools(listed []tools.Tool) (pure, impure []tools.Tool) {
 			pure = append(pure, tool)
 			continue
 		}
+
 		impure = append(impure, tool)
 	}
+
 	sort.Slice(pure, func(i, j int) bool {
 		if pure[i].Server == pure[j].Server {
 			return pure[i].Name < pure[j].Name
 		}
+
 		return pure[i].Server < pure[j].Server
 	})
 	sort.Slice(impure, func(i, j int) bool {
 		if impure[i].Server == impure[j].Server {
 			return impure[i].Name < impure[j].Name
 		}
+
 		return impure[i].Server < impure[j].Server
 	})
+
 	return pure, impure
 }
 
 func callItemSchema(pure, impure []tools.Tool, allowPure bool) map[string]any {
 	var variants []any
+
 	if allowPure {
 		for _, tool := range pure {
 			variants = append(variants, toolCallSchema(tool, false))
 		}
 	}
+
 	for _, tool := range impure {
 		variants = append(variants, toolCallSchema(tool, true))
 	}
+
 	if len(variants) == 0 {
 		return map[string]any{
 			"type": "object",
@@ -111,9 +123,11 @@ func callItemSchema(pure, impure []tools.Tool, allowPure bool) map[string]any {
 			"additionalProperties": false,
 		}
 	}
+
 	if len(variants) == 1 {
 		return variants[0].(map[string]any)
 	}
+
 	return map[string]any{"anyOf": variants}
 }
 
@@ -122,6 +136,7 @@ func toolCallSchema(tool tools.Tool, plan bool) map[string]any {
 	if plan {
 		summary = map[string]any{"type": "string"}
 	}
+
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -139,12 +154,14 @@ func schemaKinds(schema map[string]any) []string {
 	props, _ := schema["properties"].(map[string]any)
 	kind, _ := props["kind"].(map[string]any)
 	raw, _ := kind["enum"].([]any)
+
 	out := make([]string, 0, len(raw))
 	for _, item := range raw {
 		if s, ok := item.(string); ok {
 			out = append(out, s)
 		}
 	}
+
 	return out
 }
 
@@ -153,5 +170,6 @@ func schemaJSONValue(schema map[string]any) string {
 	if err != nil {
 		return "{}"
 	}
+
 	return string(b)
 }

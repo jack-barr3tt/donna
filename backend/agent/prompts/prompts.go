@@ -121,25 +121,32 @@ var (
 func load() (*template.Template, map[string]string, error) {
 	loadOnce.Do(func() {
 		sources = make(map[string]string)
+
 		err := fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
+
 			if d.IsDir() || !strings.HasSuffix(path, ".tmpl") {
 				return nil
 			}
+
 			b, err := files.ReadFile(path)
 			if err != nil {
 				return err
 			}
+
 			sources[path] = string(b)
+
 			return nil
 		})
 		if err != nil {
 			loadErr = fmt.Errorf("read templates: %w", err)
 			return
 		}
+
 		tmpl := template.New("").Option("missingkey=error")
+
 		for file, body := range sources {
 			name := strings.TrimSuffix(file, ".tmpl")
 			if _, err := tmpl.New(name).Parse(body); err != nil {
@@ -147,8 +154,10 @@ func load() (*template.Template, map[string]string, error) {
 				return
 			}
 		}
+
 		loaded = tmpl
 	})
+
 	return loaded, sources, loadErr
 }
 
@@ -160,14 +169,17 @@ func Render(name string, data any) (text, version string, err error) {
 	if err != nil {
 		return "", "", err
 	}
+
 	key := templateName(name)
 	if tmpl.Lookup(key) == nil {
 		return "", "", fmt.Errorf("unknown template %q", name)
 	}
+
 	var b strings.Builder
 	if err := tmpl.ExecuteTemplate(&b, key, data); err != nil {
 		return "", "", fmt.Errorf("render %s: %w", key, err)
 	}
+
 	return b.String(), versionOf(tmpl, src, key), nil
 }
 
@@ -177,22 +189,29 @@ func Version(names ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	seen := map[string]bool{}
+
 	var all []string
+
 	for _, name := range names {
 		key := templateName(name)
 		if tmpl.Lookup(key) == nil {
 			return "", fmt.Errorf("unknown template %q", name)
 		}
+
 		for _, dep := range dependencies(tmpl, key) {
 			if seen[dep] {
 				continue
 			}
+
 			seen[dep] = true
 			all = append(all, dep)
 		}
 	}
+
 	sort.Strings(all)
+
 	h := sha256.New()
 	for _, name := range all {
 		h.Write([]byte(name))
@@ -200,18 +219,21 @@ func Version(names ...string) (string, error) {
 		h.Write([]byte(src[name+".tmpl"]))
 		h.Write([]byte{0})
 	}
+
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func templateName(name string) string {
 	name = strings.TrimSpace(name)
 	name = strings.TrimSuffix(name, ".tmpl")
+
 	return name
 }
 
 func versionOf(tmpl *template.Template, src map[string]string, root string) string {
 	names := dependencies(tmpl, root)
 	sort.Strings(names)
+
 	h := sha256.New()
 	for _, name := range names {
 		h.Write([]byte(name))
@@ -219,28 +241,36 @@ func versionOf(tmpl *template.Template, src map[string]string, root string) stri
 		h.Write([]byte(src[name+".tmpl"]))
 		h.Write([]byte{0})
 	}
+
 	return hex.EncodeToString(h.Sum(nil))
 }
 
 func dependencies(tmpl *template.Template, root string) []string {
 	seen := map[string]bool{}
+
 	var walkName func(string)
+
 	walkName = func(name string) {
 		if seen[name] {
 			return
 		}
+
 		seen[name] = true
+
 		t := tmpl.Lookup(name)
 		if t == nil || t.Root == nil {
 			return
 		}
+
 		walkNode(t.Root, walkName)
 	}
 	walkName(root)
+
 	out := make([]string, 0, len(seen))
 	for name := range seen {
 		out = append(out, name)
 	}
+
 	return out
 }
 
@@ -248,11 +278,13 @@ func walkNode(node parse.Node, visit func(string)) {
 	if node == nil {
 		return
 	}
+
 	switch n := node.(type) {
 	case *parse.ListNode:
 		if n == nil {
 			return
 		}
+
 		for _, c := range n.Nodes {
 			walkNode(c, visit)
 		}
@@ -277,6 +309,7 @@ func walkNode(node parse.Node, visit func(string)) {
 		if n == nil {
 			return
 		}
+
 		for _, c := range n.Cmds {
 			walkNode(c, visit)
 		}

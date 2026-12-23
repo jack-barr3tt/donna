@@ -106,37 +106,45 @@ func (s *Service) LoadThread(ctx context.Context, captureID uuid.UUID, trigger s
 	if err != nil {
 		return agentcontract.Thread{}, err
 	}
+
 	if trigger == "" {
 		trigger = triggerCapture
 	}
+
 	if cap.Status == captures.StatusQueued {
 		rounds, err := s.RoundsByCapture(ctx, captureID)
 		if err != nil {
 			return agentcontract.Thread{}, err
 		}
+
 		if s.maxRounds > 0 && !resetsRoundCount(trigger) && roundsSinceReset(rounds) >= s.maxRounds {
 			reason := fmt.Sprintf("Paused after %d rounds. Continue to keep going.", s.maxRounds)
 			if err := s.captures.Transition(ctx, captureID, captures.StatusPaused, &reason); err != nil {
 				return agentcontract.Thread{}, err
 			}
+
 			cap, err = s.captures.Get(ctx, captureID)
 			if err != nil {
 				return agentcontract.Thread{}, err
 			}
+
 			return agentcontract.Thread{
 				CaptureID: cap.ID,
 				Status:    string(cap.Status),
 				Skip:      true,
 			}, nil
 		}
+
 		if err := s.captures.Transition(ctx, captureID, captures.StatusTriaging, nil); err != nil {
 			return agentcontract.Thread{}, err
 		}
+
 		cap, err = s.captures.Get(ctx, captureID)
 		if err != nil {
 			return agentcontract.Thread{}, err
 		}
 	}
+
 	return s.assembleThread(ctx, cap, trigger, cap.Status != captures.StatusTriaging)
 }
 
@@ -156,34 +164,43 @@ func (s *Service) assembleThread(ctx context.Context, cap captures.Capture, trig
 	if skip {
 		return thread, nil
 	}
+
 	rounds, err := s.RoundsByCapture(ctx, cap.ID)
 	if err != nil {
 		return agentcontract.Thread{}, err
 	}
+
 	thread.Rounds = make([]agentcontract.Round, 0, len(rounds))
 	tainted := cap.Trust == "untrusted"
+
 	for _, round := range rounds {
 		item := threadRound(round)
 		thread.Rounds = append(thread.Rounds, item)
+
 		if round.Run.Tainted {
 			tainted = true
 		}
 	}
+
 	if cap.ParentCaptureID != nil {
 		parent, err := s.captures.Get(ctx, *cap.ParentCaptureID)
 		if err != nil {
 			return agentcontract.Thread{}, err
 		}
+
 		parentThread, err := s.assembleThread(ctx, parent, "", false)
 		if err != nil {
 			return agentcontract.Thread{}, err
 		}
+
 		thread.Parent = &parentThread
 		if parentThread.Tainted {
 			tainted = true
 		}
 	}
+
 	thread.Tainted = tainted
+
 	return thread, nil
 }
 
@@ -193,10 +210,12 @@ func (s *Service) EffectiveTaint(ctx context.Context, captureID uuid.UUID) (bool
 	if err != nil {
 		return false, err
 	}
+
 	thread, err := s.assembleThread(ctx, cap, "", false)
 	if err != nil {
 		return false, err
 	}
+
 	return thread.Tainted, nil
 }
 
@@ -212,17 +231,22 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 	if err != nil {
 		return err
 	}
+
 	round, err := nextRound(ctx, tx, captureID)
 	if err != nil {
 		return err
 	}
+
 	if out.Trigger == "" {
 		out.Trigger = triggerFor(round, cap)
 	}
+
 	if len(out.Steps) == 0 {
 		out.Steps = json.RawMessage(`[]`)
 	}
+
 	runID := uuid.New()
+
 	var errJSON []byte
 	if len(out.ValidationErrors) > 0 {
 		errJSON, err = json.Marshal(out.ValidationErrors)
@@ -230,6 +254,7 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 			return fmt.Errorf("encode validation errors: %w", err)
 		}
 	}
+
 	if err := insertRun(ctx, tx, Run{
 		ID:               runID,
 		CaptureID:        captureID,
@@ -250,8 +275,11 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 		return err
 	}
 
-	var next captures.Status
-	var reason *string
+	var (
+		next   captures.Status
+		reason *string
+	)
+
 	switch out.Outcome {
 	case outcomeInvalid:
 		next = captures.StatusFailed
@@ -261,19 +289,23 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 		if out.Plan == nil {
 			return fmt.Errorf("plan outcome requires a plan")
 		}
+
 		if err := insertPlan(ctx, tx, runID, captureID, *out.Plan); err != nil {
 			return err
 		}
+
 		next = captures.StatusAwaitingApproval
 	case outcomeDone:
 		changed, err := s.captureChanged(ctx, tx, captureID)
 		if err != nil {
 			return err
 		}
+
 		next = captures.StatusNoAction
 		if changed {
 			next = captures.StatusActioned
 		}
+
 		if out.Summary != "" {
 			msg := out.Summary
 			reason = &msg
@@ -281,12 +313,15 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 	default:
 		return fmt.Errorf("unknown round outcome %q", out.Outcome)
 	}
+
 	if err := s.captures.TransitionTx(ctx, tx, captureID, next, reason); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit store round: %w", err)
 	}
+
 	return nil
 }
 
@@ -296,10 +331,12 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 	if err != nil {
 		return nil, err
 	}
+
 	plansByRun, err := s.plansByCapture(ctx, captureID)
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]Round, 0, len(runs))
 	for _, run := range runs {
 		round := Round{Run: run}
@@ -307,8 +344,10 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 			p := plan
 			round.Plan = &p
 		}
+
 		out = append(out, round)
 	}
+
 	return out, nil
 }
 
@@ -326,7 +365,9 @@ func (s *Service) runsByCapture(ctx context.Context, captureID uuid.UUID) ([]Run
 		return nil, fmt.Errorf("list agent runs: %w", err)
 	}
 	defer rows.Close()
+
 	var out []Run
+
 	for rows.Next() {
 		var run Run
 		if err := rows.Scan(
@@ -336,14 +377,18 @@ func (s *Service) runsByCapture(ctx context.Context, captureID uuid.UUID) ([]Run
 		); err != nil {
 			return nil, fmt.Errorf("scan agent run: %w", err)
 		}
+
 		out = append(out, run)
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list agent runs: %w", err)
 	}
+
 	if out == nil {
 		out = []Run{}
 	}
+
 	return out, nil
 }
 
@@ -357,34 +402,44 @@ func (s *Service) plansByCapture(ctx context.Context, captureID uuid.UUID) (map[
 		return nil, fmt.Errorf("list plans: %w", err)
 	}
 	defer rows.Close()
+
 	out := make(map[uuid.UUID]Plan)
+
 	var ids []uuid.UUID
+
 	for rows.Next() {
 		var plan Plan
 		if err := rows.Scan(&plan.ID, &plan.RunID, &plan.CaptureID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan plan: %w", err)
 		}
+
 		plan.Calls = []Call{}
 		out[plan.RunID] = plan
 		ids = append(ids, plan.ID)
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list plans: %w", err)
 	}
+
 	if len(ids) == 0 {
 		return out, nil
 	}
+
 	calls, err := s.callsByPlanIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
+
 	for runID, plan := range out {
 		plan.Calls = calls[plan.ID]
 		if plan.Calls == nil {
 			plan.Calls = []Call{}
 		}
+
 		out[runID] = plan
 	}
+
 	return out, nil
 }
 
@@ -400,7 +455,9 @@ func (s *Service) callsByPlanIDs(ctx context.Context, planIDs []uuid.UUID) (map[
 		return nil, fmt.Errorf("list tool calls: %w", err)
 	}
 	defer rows.Close()
+
 	out := make(map[uuid.UUID][]Call)
+
 	for rows.Next() {
 		var call Call
 		if err := rows.Scan(
@@ -410,11 +467,14 @@ func (s *Service) callsByPlanIDs(ctx context.Context, planIDs []uuid.UUID) (map[
 		); err != nil {
 			return nil, fmt.Errorf("scan tool call: %w", err)
 		}
+
 		out[call.PlanID] = append(out[call.PlanID], call)
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list tool calls: %w", err)
 	}
+
 	return out, nil
 }
 
@@ -425,6 +485,7 @@ func nextRound(ctx context.Context, tx pgx.Tx, captureID uuid.UUID) (int, error)
 	`, captureID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("next agent round: %w", err)
 	}
+
 	return n + 1, nil
 }
 
@@ -441,6 +502,7 @@ func insertRun(ctx context.Context, tx pgx.Tx, run Run) error {
 	if err != nil {
 		return fmt.Errorf("insert agent run: %w", err)
 	}
+
 	return nil
 }
 
@@ -457,6 +519,7 @@ func threadRound(round Round) agentcontract.Round {
 	if round.Plan == nil {
 		return item
 	}
+
 	plan := agentcontract.Plan{Summary: round.Plan.Summary, Status: round.Plan.Status}
 	for _, call := range round.Plan.Calls {
 		converted := agentcontract.Call{
@@ -469,20 +532,26 @@ func threadRound(round Round) agentcontract.Round {
 		if call.Result != nil {
 			converted.Result = *call.Result
 		}
+
 		if call.Error != nil {
 			converted.Error = *call.Error
 		}
+
 		if call.RejectReason != nil {
 			converted.RejectReason = *call.RejectReason
 		}
+
 		plan.Calls = append(plan.Calls, converted)
 	}
+
 	item.Plan = &plan
+
 	return item
 }
 
 func insertPlan(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, proposed agentcontract.ProposedPlan) error {
 	planID := uuid.New()
+
 	_, err := tx.Exec(ctx, `
 		INSERT INTO plans (id, run_id, capture_id, summary, status)
 		VALUES ($1, $2, $3, $4, 'awaiting_approval')
@@ -490,11 +559,13 @@ func insertPlan(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, prop
 	if err != nil {
 		return fmt.Errorf("insert plan: %w", err)
 	}
+
 	for i, call := range proposed.Calls {
 		args := call.Arguments
 		if len(args) == 0 {
 			args = json.RawMessage(`{}`)
 		}
+
 		_, err := tx.Exec(ctx, `
 			INSERT INTO tool_calls (
 				id, plan_id, capture_id, position, server, tool, arguments, summary, status
@@ -504,6 +575,7 @@ func insertPlan(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, prop
 			return fmt.Errorf("insert tool call: %w", err)
 		}
 	}
+
 	return nil
 }
 
@@ -511,9 +583,11 @@ func triggerFor(round int, cap captures.Capture) string {
 	if cap.StatusReason != nil && round > 1 {
 		return triggerRetry
 	}
+
 	if round > 1 {
 		return triggerRequeue
 	}
+
 	return triggerCapture
 }
 
@@ -528,15 +602,18 @@ func resetsRoundCount(trigger string) bool {
 
 func roundsSinceReset(rounds []Round) int {
 	start := 0
+
 	for i, round := range rounds {
 		switch round.Run.Trigger {
 		case triggerCapture, triggerRequeue, "undo", "followup":
 			start = i
 		}
 	}
+
 	if len(rounds) == 0 {
 		return 0
 	}
+
 	return len(rounds) - start
 }
 
@@ -548,6 +625,7 @@ func (s *Service) captureChanged(ctx context.Context, tx pgx.Tx, captureID uuid.
 	`, captureID).Scan(&n); err != nil {
 		return false, fmt.Errorf("count successful calls: %w", err)
 	}
+
 	return n > 0, nil
 }
 
@@ -555,26 +633,32 @@ func decodeSteps(raw json.RawMessage) []agentcontract.PureTurn {
 	if len(raw) == 0 {
 		return nil
 	}
+
 	var turns []agentcontract.PureTurn
 	if err := json.Unmarshal(raw, &turns); err == nil {
 		return turns
 	}
+
 	var generic []map[string]any
 	if err := json.Unmarshal(raw, &generic); err != nil {
 		return nil
 	}
+
 	out := make([]agentcontract.PureTurn, 0, len(generic))
 	for _, item := range generic {
 		b, err := json.Marshal(item)
 		if err != nil {
 			continue
 		}
+
 		var turn agentcontract.PureTurn
 		if err := json.Unmarshal(b, &turn); err != nil {
 			continue
 		}
+
 		out = append(out, turn)
 	}
+
 	return out
 }
 
@@ -582,10 +666,12 @@ func joinErrors(errs []string) string {
 	if len(errs) == 0 {
 		return "invalid output"
 	}
+
 	out := errs[0]
 	for _, err := range errs[1:] {
 		out += "; " + err
 	}
+
 	return out
 }
 
@@ -593,6 +679,7 @@ func nullIfEmpty(s string) any {
 	if s == "" {
 		return nil
 	}
+
 	return s
 }
 
@@ -600,5 +687,6 @@ func nullableJSON(raw json.RawMessage) any {
 	if len(raw) == 0 {
 		return nil
 	}
+
 	return raw
 }

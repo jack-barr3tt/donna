@@ -173,11 +173,14 @@ func TestUnknownTemplate(t *testing.T) {
 
 func assertGolden(t *testing.T, name, got string) {
 	t.Helper()
+
 	path := filepath.Join("testdata", name)
+
 	if *update {
 		require.NoError(t, os.MkdirAll("testdata", 0o755))
 		require.NoError(t, os.WriteFile(path, []byte(got), 0o644))
 	}
+
 	want, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, string(want), got)
@@ -188,7 +191,9 @@ func hashSources(src map[string]string) string {
 	for name := range src {
 		names = append(names, name)
 	}
+
 	sort.Strings(names)
+
 	h := sha256.New()
 	for _, name := range names {
 		h.Write([]byte(name))
@@ -196,5 +201,6 @@ func hashSources(src map[string]string) string {
 		h.Write([]byte(src[name]))
 		h.Write([]byte{0})
 	}
+
 	return hex.EncodeToString(h.Sum(nil))
 }

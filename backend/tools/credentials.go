@@ -27,12 +27,14 @@ func NewCredentials(pool *pgxpool.Pool, encryptionKey string) (*Credentials, err
 	if err != nil {
 		return nil, err
 	}
+
 	return &Credentials{pool: pool, key: key}, nil
 }
 
 // Get decrypts the named credential. ok is false when no row exists.
 func (c *Credentials) Get(ctx context.Context, server, name string) ([]byte, bool, error) {
 	var ciphertext []byte
+
 	err := c.pool.QueryRow(ctx, `
 		SELECT ciphertext FROM tool_credentials
 		WHERE server = $1 AND name = $2
@@ -40,16 +42,20 @@ func (c *Credentials) Get(ctx context.Context, server, name string) ([]byte, boo
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
+
 	if err != nil {
 		return nil, false, fmt.Errorf("load credential %s/%s: %w", server, name, err)
 	}
+
 	plain, err := c.key.Decrypt(ciphertext)
 	if err != nil {
 		if errors.Is(err, ErrNoKey) {
 			return nil, false, err
 		}
+
 		return nil, false, fmt.Errorf("decrypt credential %s/%s: %w", server, name, err)
 	}
+
 	return plain, true, nil
 }
 
@@ -60,8 +66,10 @@ func (c *Credentials) Put(ctx context.Context, server, name string, plaintext []
 		if errors.Is(err, ErrNoKey) {
 			return err
 		}
+
 		return fmt.Errorf("encrypt credential %s/%s: %w", server, name, err)
 	}
+
 	_, err = c.pool.Exec(ctx, `
 		INSERT INTO tool_credentials (server, name, ciphertext, updated_at)
 		VALUES ($1, $2, $3, now())
@@ -71,6 +79,7 @@ func (c *Credentials) Put(ctx context.Context, server, name string, plaintext []
 	if err != nil {
 		return fmt.Errorf("store credential %s/%s: %w", server, name, err)
 	}
+
 	return nil
 }
 
@@ -82,5 +91,6 @@ func (c *Credentials) Delete(ctx context.Context, server, name string) error {
 	if err != nil {
 		return fmt.Errorf("delete credential %s/%s: %w", server, name, err)
 	}
+
 	return nil
 }

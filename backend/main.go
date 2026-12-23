@@ -52,6 +52,7 @@ func run() error {
 	}
 
 	configFlag := flag.String("config", "", "path to config.yaml")
+
 	flag.Parse()
 
 	cfg, err := config.Load(config.ResolvePath(*configFlag))
@@ -73,6 +74,7 @@ func run() error {
 	}
 
 	svc := captures.New(pool, nil)
+
 	blobs, err := attachments.NewS3Store(ctx, attachments.S3Config{
 		Endpoint:  cfg.Storage.Endpoint,
 		Region:    cfg.Storage.Region,
@@ -83,6 +85,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
 		Store:               blobs,
 		MaxBytes:            cfg.Storage.MaxBytes,
@@ -92,13 +95,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+
 	secretStore, err := secretstore.New(pool, secrets.EncryptionKey)
 	if err != nil {
 		return err
 	}
+
 	if _, err := tools.NewCredentials(pool, secrets.EncryptionKey); err != nil {
 		return err
 	}
+
 	catalogue := tools.New(tools.Options{
 		Servers:         cfg.Tools.Servers,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
@@ -111,7 +117,9 @@ func run() error {
 			slog.Error("close tool catalogue", "err", err)
 		}
 	}()
+
 	settingsStore := inference.NewStore(pool, secretStore)
+
 	runtime, err := inference.NewRuntime(ctx, settingsStore, inference.RuntimeConfig{
 		Timeout:    cfg.Inference.LLM.Timeout,
 		Dimensions: cfg.Inference.Embedding.Dimensions,
@@ -136,17 +144,22 @@ func run() error {
 	})
 	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
 	attachments.AddWorker(workers, attSvc)
+
 	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
 	if err != nil {
 		return err
 	}
+
 	svc.SetJobs(jobClient)
+
 	if err := jobClient.Start(ctx); err != nil {
 		return err
 	}
+
 	defer func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+
 		if err := jobClient.Stop(stopCtx); err != nil {
 			slog.Error("stop river", "err", err)
 		}
@@ -180,26 +193,32 @@ func run() error {
 	webui.Mount(app, webui.FindDist())
 
 	slog.Info("listening", "addr", cfg.Server.Listen)
+
 	if err := app.Listen(cfg.Server.Listen, fiber.ListenConfig{
 		DisableStartupMessage: true,
 		GracefulContext:       ctx,
 	}); err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
+
 	slog.Info("shutdown complete")
+
 	return nil
 }
 
 func runAPIKey(secrets config.Secrets, args []string) error {
 	ctx := context.Background()
+
 	pool, err := db.Connect(ctx, secrets.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
+
 	if err := prepareDB(ctx, secrets.DatabaseURL, pool); err != nil {
 		return err
 	}
+
 	return auth.RunCLI(ctx, pool, args, os.Stdout)
 }
 
@@ -208,11 +227,14 @@ func prepareDB(ctx context.Context, databaseURL string, pool *pgxpool.Pool) erro
 	if err != nil {
 		return err
 	}
+
 	if err := db.CheckCurrent(ctx, databaseURL, migrationsDir); err != nil {
 		return err
 	}
+
 	if err := jobs.Migrate(ctx, pool); err != nil {
 		return err
 	}
+
 	return nil
 }

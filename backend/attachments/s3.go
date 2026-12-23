@@ -35,16 +35,20 @@ func NewS3Store(ctx context.Context, cfg S3Config) (*S3Store, error) {
 	if strings.TrimSpace(cfg.Endpoint) == "" {
 		return nil, fmt.Errorf("storage endpoint is required")
 	}
+
 	if strings.TrimSpace(cfg.Bucket) == "" {
 		return nil, fmt.Errorf("storage bucket is required")
 	}
+
 	if strings.TrimSpace(cfg.AccessKey) == "" || strings.TrimSpace(cfg.SecretKey) == "" {
 		return nil, fmt.Errorf("STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY are required")
 	}
+
 	region := cfg.Region
 	if region == "" {
 		region = "us-east-1"
 	}
+
 	client := s3.New(s3.Options{
 		Region:                     region,
 		Credentials:                credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, ""),
@@ -53,10 +57,12 @@ func NewS3Store(ctx context.Context, cfg S3Config) (*S3Store, error) {
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	})
+
 	store := &S3Store{client: client, bucket: cfg.Bucket}
 	if err := store.ensureBucket(ctx); err != nil {
 		return nil, err
 	}
+
 	return store, nil
 }
 
@@ -65,10 +71,12 @@ func (s *S3Store) ensureBucket(ctx context.Context) error {
 	if err == nil {
 		return nil
 	}
+
 	_, err = s.client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(s.bucket)})
 	if err != nil && !isBucketExists(err) {
 		return fmt.Errorf("create bucket %s: %w", s.bucket, err)
 	}
+
 	return nil
 }
 
@@ -88,12 +96,15 @@ func (s *S3Store) Put(ctx context.Context, key string, body io.Reader, size int6
 	if size >= 0 {
 		in.ContentLength = aws.Int64(size)
 	}
+
 	if contentType != "" {
 		in.ContentType = aws.String(contentType)
 	}
+
 	if _, err := s.client.PutObject(ctx, in); err != nil {
 		return fmt.Errorf("put object: %w", err)
 	}
+
 	return nil
 }
 
@@ -107,8 +118,10 @@ func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 		if isNotFound(err) {
 			return nil, ErrNotFound
 		}
+
 		return nil, fmt.Errorf("get object: %w", err)
 	}
+
 	return out.Body, nil
 }
 
@@ -122,6 +135,7 @@ func (s *S3Store) Copy(ctx context.Context, src, dst string) error {
 	if err != nil {
 		return fmt.Errorf("copy object: %w", err)
 	}
+
 	return nil
 }
 
@@ -134,6 +148,7 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 	if err != nil && !isNotFound(err) {
 		return fmt.Errorf("delete object: %w", err)
 	}
+
 	return nil
 }
 
@@ -143,13 +158,16 @@ func seekableBody(body io.Reader) (io.ReadSeeker, func(), error) {
 	if body == nil {
 		return strings.NewReader(""), func() {}, nil
 	}
+
 	if rs, ok := body.(io.ReadSeeker); ok {
 		return rs, func() {}, nil
 	}
+
 	f, err := os.CreateTemp("", "donna-s3-*")
 	if err != nil {
 		return nil, nil, err
 	}
+
 	cleanup := func() {
 		_ = f.Close()
 		_ = os.Remove(f.Name())
@@ -158,10 +176,12 @@ func seekableBody(body io.Reader) (io.ReadSeeker, func(), error) {
 		cleanup()
 		return nil, nil, err
 	}
+
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		cleanup()
 		return nil, nil, err
 	}
+
 	return f, cleanup, nil
 }
 
@@ -170,10 +190,12 @@ func isNotFound(err error) bool {
 	if errors.As(err, &nsk) {
 		return true
 	}
+
 	var nf *types.NotFound
 	if errors.As(err, &nf) {
 		return true
 	}
+
 	var api smithy.APIError
 	if errors.As(err, &api) {
 		switch api.ErrorCode() {
@@ -181,6 +203,7 @@ func isNotFound(err error) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -189,10 +212,12 @@ func isBucketExists(err error) bool {
 	if errors.As(err, &owned) {
 		return true
 	}
+
 	var exists *types.BucketAlreadyExists
 	if errors.As(err, &exists) {
 		return true
 	}
+
 	var api smithy.APIError
 	if errors.As(err, &api) {
 		switch api.ErrorCode() {
@@ -200,5 +225,6 @@ func isBucketExists(err error) bool {
 			return true
 		}
 	}
+
 	return false
 }

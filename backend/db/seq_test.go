@@ -18,8 +18,11 @@ func TestCaptureSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 
 	insert := func() (uuid.UUID, int64) {
 		t.Helper()
+
 		id := uuid.New()
+
 		var seq int64
+
 		err := pool.QueryRow(ctx, `
 			INSERT INTO captures (
 				id, source, body, captured_at, captured_tz, trust, status
@@ -27,6 +30,7 @@ func TestCaptureSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 			RETURNING seq
 		`, id, time.Now()).Scan(&seq)
 		require.NoError(t, err)
+
 		return id, seq
 	}
 

@@ -17,10 +17,12 @@ import (
 // PutAttachment streams the request body to object storage.
 func (s *Server) PutAttachment(c fiber.Ctx, id AttachmentId, params PutAttachmentParams) error {
 	captureID := uuid.UUID(params.XCaptureId)
+
 	contentType := strings.TrimSpace(params.ContentType)
 	if contentType == "" {
 		return fiber.NewError(http.StatusBadRequest, "content_type is required")
 	}
+
 	if media, _, err := mime.ParseMediaType(contentType); err == nil {
 		contentType = media
 	}
@@ -47,6 +49,7 @@ func (s *Server) PutAttachment(c fiber.Ctx, id AttachmentId, params PutAttachmen
 			return err
 		}
 	}
+
 	return c.SendStatus(http.StatusOK)
 }
 
@@ -57,11 +60,15 @@ func (s *Server) GetAttachment(c fiber.Ctx, id AttachmentId) error {
 		if errors.Is(err, attachments.ErrNotFound) {
 			return fiber.NewError(http.StatusNotFound, "attachment not found")
 		}
+
 		return err
 	}
+
 	c.Set(fiber.HeaderContentType, att.ContentType)
+
 	if att.Bytes != nil {
 		return c.SendStream(f, int(*att.Bytes))
 	}
+
 	return c.SendStream(f)
 }
