@@ -6,6 +6,8 @@ evals
 ios
 scripts/node_modules
 web/node_modules
+js-mcp/node_modules
+js-mcp/dist
 web/dist
 backend/tmp
 backend/bin

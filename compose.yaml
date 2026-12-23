@@ -37,6 +37,21 @@ services:
     volumes:
       - donna-rustfs:/data
 
+  js-mcp:
+    image: donna-js-mcp
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.js-mcp
+    ports:
+      - "8091:8091"
+    volumes:
+      - ${DONNA_JS_CONFIG:-./config.example.yaml}:/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   donna-db:
   donna-rustfs:

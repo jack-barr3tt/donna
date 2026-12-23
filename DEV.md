@@ -20,15 +20,15 @@ Air is run with `go run`, so a separate install is not required.
 
 ## Start the stack
 
-`make dev` starts Postgres and RustFS, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. The `web` window runs the Vite dev server on `http://127.0.0.1:5173` and proxies API paths to the backend. If the session already exists, `make dev` attaches to it.
+`make dev` starts Postgres, RustFS and the JavaScript MCP server, applies migrations, and creates a tmux session named `donna`. The `server` window runs Air, which rebuilds the backend on change and listens on `http://127.0.0.1:8080`. The `web` window runs the Vite dev server on `http://127.0.0.1:5173` and proxies API paths to the backend. If the session already exists, `make dev` attaches to it.
 
-`make dev` fails if tmux is missing, if npm is missing, or if `backend/.env` is missing.
+`make dev` fails if tmux is missing, if npm is missing, or if `backend/.env` is missing. The JavaScript MCP server runs in Docker and listens on `http://127.0.0.1:8091`. After changing files in `js-mcp/`, run `make js-mcp` to rebuild it.
 
 In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `0` (`server`) or `1` (`web`). `Ctrl-b` then `d` detaches and leaves the processes running. `make stop-tmux` kills the session. `make down` stops Compose. `make stop` does both.
 
-`make deps` starts Compose and waits until Postgres and RustFS are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux. `make web` runs the Vite dev server without tmux. `make generate` regenerates `backend/api/gen.go` from `backend/openapi.yaml`, `backend/robotapi/gen.go` from `backend/openapi-robot.yaml`, and `web/src/api/generated.ts` from the app spec (`npm run generate` in `web/`).
+`make deps` starts Compose and waits until Postgres, RustFS and the JavaScript MCP server are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make js-mcp` rebuilds and starts only the JavaScript MCP server. `make migrate` runs `./migrate-local up`. `make server` runs Air without tmux. `make web` runs the Vite dev server without tmux. `make generate` regenerates `backend/api/gen.go` from `backend/openapi.yaml`, `backend/robotapi/gen.go` from `backend/openapi-robot.yaml`, and `web/src/api/generated.ts` from the app spec (`npm run generate` in `web/`).
 
-Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
+Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). The JavaScript MCP server listens on `127.0.0.1:8091`. Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
 `GET /health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while the agent job waits:
 
@@ -60,6 +60,13 @@ go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golan
 go test ./...
 ```
 
+From `js-mcp/`:
+
+```bash
+npm ci
+npm test
+```
+
 From `web/`:
 
 ```bash
@@ -68,6 +75,6 @@ npm run lint
 npm run build
 ```
 
-Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. CI sets `TEST_DATABASE_URL` to a throwaway pgvector service instead, and runs `go test -p 1 ./...`. Attachment tests use an in-memory blob store and do not call RustFS.
+Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. CI sets `TEST_DATABASE_URL` to a throwaway pgvector service instead, and runs `go test -p 1 ./...`. Attachment tests use an in-memory blob store and do not call RustFS. `js-mcp` tests need Node 24 or later, and a C++ compiler if `isolated-vm` has no prebuild for the platform.
 
 Release tags and `scripts/tagbump` are described in [`RELEASING.md`](RELEASING.md).

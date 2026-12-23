@@ -32,6 +32,11 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("memory", "retrieval_top_k"), 15)
 	v.SetDefault(key("memory", "pinned_token_budget"), 1500)
 
+	v.SetDefault(key("js", "url"), "http://127.0.0.1:8091/mcp")
+	v.SetDefault(key("js", "timeout"), 2*time.Second)
+	v.SetDefault(key("js", "memory_bytes"), 128<<20)
+	v.SetDefault(key("js", "max_output_bytes"), 64<<10)
+
 	v.SetDefault(key("followups", "max_chain_depth"), 3)
 	v.SetDefault(key("followups", "max_delay"), 2160*time.Hour)
 

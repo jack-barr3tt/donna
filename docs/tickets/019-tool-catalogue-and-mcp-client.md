@@ -40,5 +40,5 @@ Real servers (029 onwards). Changing approval rules (033).
 - `_meta` keys for Donna's own servers are `donna/capture_id`, `donna/call_id`, `donna/approved`, `donna/trust` and `donna/urls`. An own server may lower a result's trust by setting `donna/trust` to `untrusted` on the result.
 - `backend/tools/testserver` is the reusable test MCP server. It pretends to manage a pond of rubber ducks (`ducks_search`, `duck_add`, and a few tools that exist only to exercise errors, timeouts, `_meta` and trust). Stdio tests re-exec the test binary with `DONNA_MCP_TEST_STDIO=1`.
 - `GET /tools` already returns approval mode, source and zero approved/rejected counts. Ticket 033 fills the counts from `tool_calls` and adds `PUT /tools/{server}/{tool}/rule`. Google OAuth stays unhealthy until 026.
-- Donna's own servers (js, memory, follow-ups) are registered by their tickets with `Catalogue.RegisterOwn`. Until then `GET /tools` lists only external servers.
+- Donna's own servers are registered by their tickets: memory with `Catalogue.RegisterOwn`, and `js` with `Catalogue.RegisterHTTP`. Follow-ups arrive later. `GET /tools` lists those own servers with the external ones.
 - `main.go` starts the catalogue, gives `GET /tools` the live status, and passes `catalogue.Reader()` to the agent.

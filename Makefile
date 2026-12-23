@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help deps postgres rustfs migrate server web generate dev stop-tmux down stop
+.PHONY: help deps postgres rustfs js-mcp migrate server web generate dev stop-tmux down stop
 
 ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 COMPOSE ?= docker compose
@@ -9,11 +9,12 @@ AIR_VERSION ?= v1.68.0
 
 help:
 	@printf '%s\n' \
-		'dev          Start Postgres and RustFS, apply migrations, and open a tmux session for the server and web app' \
+		'dev          Start Postgres, RustFS and the JavaScript MCP server, apply migrations, and open a tmux session for the server and web app' \
 		'stop         Stop that tmux session and Compose' \
-		'deps         Start Postgres and RustFS' \
+		'deps         Start Postgres, RustFS and the JavaScript MCP server' \
 		'postgres     Start Postgres on port 5433' \
 		'rustfs       Start RustFS on port 9000' \
+		'js-mcp       Start the JavaScript MCP server on port 8091' \
 		'migrate      Apply migrations using backend/.env' \
 		'server       Run this checkout with Air' \
 		'web          Run the Vite dev server' \
@@ -22,13 +23,16 @@ help:
 		'down         Stop the Compose services'
 
 deps:
-	cd $(ROOT) && $(COMPOSE) up -d --wait postgres rustfs
+	cd $(ROOT) && DONNA_JS_CONFIG="$$($(ROOT)/scripts/local-config.sh)" $(COMPOSE) up -d --wait --build postgres rustfs js-mcp
 
 postgres:
 	cd $(ROOT) && $(COMPOSE) up -d --wait postgres
 
 rustfs:
 	cd $(ROOT) && $(COMPOSE) up -d --wait rustfs
+
+js-mcp:
+	cd $(ROOT) && DONNA_JS_CONFIG="$$($(ROOT)/scripts/local-config.sh)" $(COMPOSE) up -d --wait --build js-mcp
 
 migrate:
 	cd $(ROOT) && ./migrate-local up

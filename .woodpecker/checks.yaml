@@ -47,6 +47,12 @@ steps:
       - cd ..
       - node scripts/check-migrations.mjs
 
+  - name: js-mcp
+    image: node:24-bookworm
+    commands:
+      - npm ci --prefix js-mcp
+      - npm test --prefix js-mcp
+
   - name: scripts
     image: node:22-bookworm
     commands:
