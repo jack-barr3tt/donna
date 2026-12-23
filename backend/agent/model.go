@@ -3,15 +3,15 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/jack-barr3tt/donna/backend/agent/prompts"
 	"github.com/jack-barr3tt/donna/backend/inference"
+	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
 const (
-	promptNameTriage = "triage"
+	promptNameAgent  = "agent"
 	promptNameRepair = "repair"
 )
 
@@ -33,14 +33,31 @@ func callModel(ctx context.Context, chat inference.Chat, messages []inference.Me
 	return modelCall{raw: raw, reasoning: reasoning, latency: time.Since(start)}, nil
 }
 
-func renderTriagePrompt(schema map[string]any) (text, version string, err error) {
-	schemaText, err := schemaJSON(schema)
+func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, version string, err error) {
+	toolsData := make([]prompts.Tool, 0, len(listed))
+	for _, tool := range listed {
+		toolsData = append(toolsData, prompts.Tool{
+			Server:      tool.Server,
+			Name:        tool.Name,
+			Access:      string(tool.Access),
+			Trust:       string(tool.Trust),
+			Description: tool.Description,
+			Note:        tool.Note,
+			Schema:      string(tool.InputSchema),
+		})
+	}
+	text, _, err = prompts.Render("agent", prompts.AgentData{
+		Schema: schemaJSONValue(schema),
+		Tools:  toolsData,
+	})
 	if err != nil {
 		return "", "", err
 	}
-	return prompts.Render("triage", prompts.TriageData{
-		Schema: schemaText,
-	})
+	version, err = prompts.Version("agent", "thread", "results")
+	if err != nil {
+		return "", "", err
+	}
+	return text, version, nil
 }
 
 func renderRepairPrompt(errors []string, previous string) (text, version string, err error) {
@@ -51,18 +68,18 @@ func renderRepairPrompt(errors []string, previous string) (text, version string,
 		}
 		joined += item
 	}
-	return prompts.Render("repair", prompts.RepairData{
+	text, _, err = prompts.Render("repair", prompts.RepairData{
 		Errors: joined,
-		Plan:   previous,
+		Turn:   previous,
 	})
-}
-
-func schemaJSON(schema map[string]any) (string, error) {
-	b, err := json.Marshal(schema)
 	if err != nil {
-		return "", fmt.Errorf("encode schema: %w", err)
+		return "", "", err
 	}
-	return string(b), nil
+	version, err = prompts.Version("repair", "thread", "results")
+	if err != nil {
+		return "", "", err
+	}
+	return text, version, nil
 }
 
 func encodeRaw(raw, reasoning string) string {
@@ -77,8 +94,6 @@ func encodeRaw(raw, reasoning string) string {
 	return string(b)
 }
 
-// repairOnce asks the model to correct invalid output. Ticket 020 uses this
-// after turn validation fails.
 func repairOnce(ctx context.Context, chat inference.Chat, messages []inference.Message, schema map[string]any, first modelCall, valErrs []string) (modelCall, string, string, error) {
 	repairText, _, err := renderRepairPrompt(valErrs, first.raw)
 	if err != nil {

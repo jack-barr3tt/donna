@@ -39,7 +39,7 @@ func (w *Worker) Work(ctx context.Context, job *jobs.Job[jobs.AgentArgs]) error 
 		return jobs.SnoozeIfUnavailable(job, err)
 	}
 
-	if err := w.runner.Run(ctx, id); err != nil {
+	if err := w.runner.Run(ctx, id, job.Args.Trigger); err != nil {
 		return jobs.SnoozeIfUnavailable(job, err)
 	}
 	return nil

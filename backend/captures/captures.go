@@ -157,7 +157,11 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 		return Capture{}, false, err
 	}
 	if next == StatusQueued {
-		if err := s.enqueueTx(ctx, tx, in.ID); err != nil {
+		trigger := "capture"
+		if in.Source == "followup" {
+			trigger = "followup"
+		}
+		if err := s.enqueueTx(ctx, tx, in.ID, trigger); err != nil {
 			return Capture{}, false, err
 		}
 	}
@@ -287,7 +291,7 @@ func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note s
 			return fmt.Errorf("clear resolved_at: %w", err)
 		}
 	}
-	if err := s.enqueueTx(ctx, tx, id); err != nil {
+	if err := s.enqueueTx(ctx, tx, id, "requeue"); err != nil {
 		return err
 	}
 	return nil
@@ -339,7 +343,7 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
 		return err
 	}
-	return s.enqueueTx(ctx, tx, id)
+	return s.enqueueTx(ctx, tx, id, "capture")
 }
 
 // ReleaseAttachmentsTx moves a capture from awaiting_attachments to queued and
@@ -365,7 +369,7 @@ func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.U
 	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
 		return err
 	}
-	return s.enqueueTx(ctx, tx, id)
+	return s.enqueueTx(ctx, tx, id, "capture")
 }
 
 // Retry requeues a failed capture.
@@ -386,7 +390,7 @@ func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
 	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
 		return Capture{}, err
 	}
-	if err := s.enqueueTx(ctx, tx, id); err != nil {
+	if err := s.enqueueTx(ctx, tx, id, "retry"); err != nil {
 		return Capture{}, err
 	}
 	cap, err = getTx(ctx, tx, id)
@@ -422,11 +426,11 @@ func (s *Service) transitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to 
 	return nil
 }
 
-func (s *Service) enqueueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+func (s *Service) enqueueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, trigger string) error {
 	if s.jobs == nil {
 		return fmt.Errorf("jobs client is not configured")
 	}
-	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id}, jobs.AgentInsertOpts()); err != nil {
+	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts()); err != nil {
 		return err
 	}
 	return nil

@@ -149,6 +149,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 		Source:           cap.Source,
 		Status:           cap.Status,
 		StatusReason:     cap.StatusReason,
+		Tainted:          cap.Trust == "untrusted",
 		TranscriptSource: cap.TranscriptSource,
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,
@@ -164,6 +165,11 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 	for _, round := range rounds {
 		detail.Rounds = append(detail.Rounds, toAPIRound(round))
 	}
+	tainted, err := s.plans.EffectiveTaint(c.Context(), id)
+	if err != nil {
+		return CaptureDetail{}, err
+	}
+	detail.Tainted = tainted
 	return detail, nil
 }
 

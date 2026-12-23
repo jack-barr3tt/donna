@@ -529,7 +529,10 @@ components:
         - type: object
           required:
             - rounds
+            - tainted
           properties:
+            tainted:
+              type: boolean
             rounds:
               type: array
               items:

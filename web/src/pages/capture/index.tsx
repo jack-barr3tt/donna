@@ -97,6 +97,7 @@ export function CaptureDetail() {
           <p className="text-[#5c5348]">
             {statusLabel(capture.status)}
             {capture.status_reason ? ` · ${capture.status_reason}` : ""}
+            {capture.tainted ? " · Tainted" : ""}
           </p>
           {attachments.length > 0 ? (
             <div className="mb-4 flex flex-wrap gap-2">
@@ -136,7 +137,9 @@ export function CaptureDetail() {
           ) : null}
           <form className="mt-4 grid gap-3.5" onSubmit={(event) => void onRequeue(event)}>
             <div className="grid gap-1.5">
-              <Label htmlFor="requeueNote">Requeue note</Label>
+              <Label htmlFor="requeueNote">
+                {capture.status === "paused" ? "Continue note" : "Requeue note"}
+              </Label>
               <Textarea
                 id="requeueNote"
                 rows={3}
@@ -146,7 +149,7 @@ export function CaptureDetail() {
             </div>
             <div>
               <Button type="submit" disabled={busy}>
-                Requeue
+                {capture.status === "paused" ? "Continue" : "Requeue"}
               </Button>
             </div>
           </form>

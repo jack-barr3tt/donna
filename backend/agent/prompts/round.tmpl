@@ -1,0 +1,20 @@
+Round {{.Round}} ({{.Trigger}}, {{.Outcome}})
+{{range .PureCalls -}}
+- pure {{.Server}}.{{.Tool}} {{.Arguments}}
+{{end -}}
+{{if .Plan -}}
+Plan: {{.Plan.Summary}} ({{.Plan.Status}})
+{{range .Plan.Calls -}}
+- {{.Server}}.{{.Tool}} [{{.Status}}] {{.Summary}}
+  arguments: {{.Arguments}}
+{{- if .Result}}
+  result: {{.Result}}{{end}}
+{{- if .Error}}
+  error: {{.Error}}{{end}}
+{{- if .RejectReason}}
+  rejected: {{.RejectReason}}{{end}}
+{{end -}}
+{{end -}}
+{{if .Summary -}}
+Summary: {{.Summary}}
+{{end -}}

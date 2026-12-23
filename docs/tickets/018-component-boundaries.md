@@ -36,8 +36,7 @@ The MCP client (019), the loop (020), execution (021).
 - 014 and 016 built the registry and pipeline this ticket replaces.
 - Hand check: adding `github.com/jack-barr3tt/donna/backend/captures` to `backend/agent/runner.go` made `depguard` fail; adding `github.com/jack-barr3tt/donna/backend/agent` to `backend/plans/plans.go` also failed. Both imports were then removed.
 - `depguard` names the packages `agent` may import, and denies `agent` and `servers` everywhere except the files that wire them. A new Core package is covered without editing the file list.
-- `plans.Service` implements `agentcontract.Core`. `main.go` passes it to the agent. The placeholder stores a `done` round with summary `The agent loop is not running yet.` and sets the capture `no_action`. The worker still probes chat and snoozes if it is unavailable. Ticket 020 replaces the placeholder.
+- `plans.Service` implements `agentcontract.Core`. `main.go` passes it to the agent. The worker probes chat and snoozes if it is unavailable.
 - Agent jobs are not unique by capture. A completed unique job would block requeue until River cleaned it up. The worker skips a capture that is no longer `queued`.
 - A capture that was already `queued` when this migration ran, and whose old `triage` job had finished, stays queued until it is requeued.
-- The kept prompt is still named `triage`; 020 replaces it.
 - Shipped server settings later moved under `tools` (`tools.notes`, `tools.web`). External servers stay under `tools.servers`; Vikunja and Google Calendar enter `config.example.yaml` in 024 and 025.

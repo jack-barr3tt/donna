@@ -1,0 +1,28 @@
+{{if not .Parent -}}
+## Capture
+{{end -}}
+Captured: {{.Clock}}
+Source: {{.Source}}
+Trust: {{.Trust}}
+{{if .Untrusted -}}
+<<<UNTRUSTED>>>
+{{.Body}}
+<<<END UNTRUSTED>>>
+{{else -}}
+{{.Body}}
+{{end -}}
+{{if .Notes -}}
+Notes:
+{{range .Notes -}}
+- {{.}}
+{{end -}}
+{{end -}}
+{{if .Metadata -}}
+Metadata: {{.Metadata}}
+{{end -}}
+{{if and .Parent .Rounds -}}
+Parent rounds:
+{{range .Rounds -}}
+{{template "round" .}}
+{{- end -}}
+{{end -}}

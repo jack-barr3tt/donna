@@ -17,16 +17,98 @@ import (
 //go:embed *.tmpl
 var files embed.FS
 
-// TriageData is the typed input for triage.tmpl. Ticket 020 replaces this
-// skeleton with agent.tmpl.
-type TriageData struct {
+// Tool is one tool listed in the agent prompt.
+type Tool struct {
+	Server      string
+	Name        string
+	Access      string
+	Trust       string
+	Description string
+	Note        string
+	Schema      string
+}
+
+// AgentData is the typed input for agent.tmpl.
+type AgentData struct {
 	Schema string
+	Tools  []Tool
 }
 
 // RepairData is the typed input for repair.tmpl.
 type RepairData struct {
 	Errors string
-	Plan   string
+	Turn   string
+}
+
+// ThreadData is the typed input for thread.tmpl.
+type ThreadData struct {
+	Capture CaptureData
+	Parent  *CaptureData
+	Trigger string
+	Tainted bool
+	Rounds  []RoundData
+}
+
+// CaptureData is one capture as capture.tmpl writes it.
+type CaptureData struct {
+	Parent    bool
+	Clock     string
+	Source    string
+	Trust     string
+	Body      string
+	Untrusted bool
+	Notes     []string
+	Metadata  string
+	Rounds    []RoundData
+}
+
+// RoundData is one earlier round as round.tmpl writes it.
+type RoundData struct {
+	Round     int
+	Trigger   string
+	Outcome   string
+	Summary   string
+	PureCalls []PureCallData
+	Plan      *PlanData
+}
+
+// PureCallData is one earlier pure call, without its result.
+type PureCallData struct {
+	Server    string
+	Tool      string
+	Arguments string
+}
+
+// PlanData is a stored plan on an earlier round.
+type PlanData struct {
+	Summary string
+	Status  string
+	Calls   []PlanCallData
+}
+
+// PlanCallData is one impure call on an earlier plan.
+type PlanCallData struct {
+	Server       string
+	Tool         string
+	Status       string
+	Summary      string
+	Arguments    string
+	Result       string
+	Error        string
+	RejectReason string
+}
+
+// ResultsData is the typed input for results.tmpl.
+type ResultsData struct {
+	Calls []ResultData
+}
+
+// ResultData is one pure call result.
+type ResultData struct {
+	Server    string
+	Tool      string
+	Text      string
+	Untrusted bool
 }
 
 var (
@@ -70,7 +152,7 @@ func load() (*template.Template, map[string]string, error) {
 	return loaded, sources, loadErr
 }
 
-// Render executes the named template (triage, repair, or a file name) with
+// Render executes the named template (agent, repair, thread, results, or a file name) with
 // data. version is the SHA-256 of the template sources the prompt uses,
 // including partials, not of the rendered output.
 func Render(name string, data any) (text, version string, err error) {
@@ -87,6 +169,38 @@ func Render(name string, data any) (text, version string, err error) {
 		return "", "", fmt.Errorf("render %s: %w", key, err)
 	}
 	return b.String(), versionOf(tmpl, src, key), nil
+}
+
+// Version is the SHA-256 of the named templates and any partials they include.
+func Version(names ...string) (string, error) {
+	tmpl, src, err := load()
+	if err != nil {
+		return "", err
+	}
+	seen := map[string]bool{}
+	var all []string
+	for _, name := range names {
+		key := templateName(name)
+		if tmpl.Lookup(key) == nil {
+			return "", fmt.Errorf("unknown template %q", name)
+		}
+		for _, dep := range dependencies(tmpl, key) {
+			if seen[dep] {
+				continue
+			}
+			seen[dep] = true
+			all = append(all, dep)
+		}
+	}
+	sort.Strings(all)
+	h := sha256.New()
+	for _, name := range all {
+		h.Write([]byte(name))
+		h.Write([]byte{0})
+		h.Write([]byte(src[name+".tmpl"]))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func templateName(name string) string {

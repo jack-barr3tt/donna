@@ -25,6 +25,13 @@ func TestRepairOnceAsksAgainWithErrors(t *testing.T) {
 	assert.Contains(t, chat.Requests[0].Messages[len(chat.Requests[0].Messages)-1].Text, "Validation errors")
 }
 
+func TestTurnSchemaIsStrictObject(t *testing.T) {
+	schema := turnSchema(schemaOpts{allowCalls: true, maxPureCalls: 10, maxPlanCalls: 10})
+	assert.Equal(t, "object", schema["type"])
+	assert.Equal(t, false, schema["additionalProperties"])
+	assert.Contains(t, schemaKinds(schema), "done")
+}
+
 func TestCallModelRecordsLatency(t *testing.T) {
 	chat := &inference.FakeChat{Responses: []inference.ChatResponse{{Raw: `{"ok":true}`, Reasoning: "because"}}}
 	got, err := callModel(context.Background(), chat, []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
