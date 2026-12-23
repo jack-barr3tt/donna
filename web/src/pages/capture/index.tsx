@@ -6,6 +6,7 @@ import { useGetCapture, useSyncPush } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { AttachmentThumb } from "../../components/AttachmentThumb";
 import { Page } from "../../components/Page";
+import { QuestionCard } from "../../components/QuestionCard";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
 import { isFinalStatus, statusLabel } from "../../lib/inbox";
 import { loadSettings } from "../../lib/settings";
@@ -120,6 +121,25 @@ export function CaptureDetail() {
                 ))}
               </ul>
             </section>
+          ) : null}
+          {(capture.notes ?? []).length > 0 ? (
+            <section className="mb-4">
+              <h2 className="mb-2 text-[1.2rem]">Notes</h2>
+              <ul className="m-0 grid list-none gap-3 p-0">
+                {capture.notes.map((question) => (
+                  <li key={question.id}>
+                    <QuestionCard question={question} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {capture.status === "clarifying" ? (
+            <p>
+              <Link to="/clarifications/$captureId" params={{ captureId }} className="text-[#1c1915]">
+                Answer questions
+              </Link>
+            </p>
           ) : null}
           {capture.rounds.map((round) => (
             <AgentRoundView

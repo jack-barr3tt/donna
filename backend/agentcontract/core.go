@@ -31,19 +31,46 @@ type Thread struct {
 	UndoCallID *uuid.UUID
 	Parent     *Thread
 	Rounds     []Round
+	Notes      []Question
 	Skip       bool
 }
 
 // Round is one earlier agent round on the thread.
 type Round struct {
+	ID        uuid.UUID
+	Round     int
+	Trigger   string
+	Outcome   string
+	Summary   string
+	Tainted   bool
+	Steps     []PureTurn
+	Plan      *Plan
+	Questions []Question
+}
+
+// Question is one stored clarification on a round or capture.
+type Question struct {
 	ID      uuid.UUID
-	Round   int
-	Trigger string
-	Outcome string
-	Summary string
-	Tainted bool
-	Steps   []PureTurn
-	Plan    *Plan
+	Prompt  string
+	Kind    string
+	Options []QuestionOption
+	Status  string
+	Answer  *QuestionAnswer
+}
+
+// QuestionOption is one choice on a question.
+type QuestionOption struct {
+	ID    string
+	Label string
+	URL   string
+}
+
+// QuestionAnswer is the winning answer to a question.
+type QuestionAnswer struct {
+	OptionIDs []string
+	Value     string
+	Text      string
+	Skipped   bool
 }
 
 // PureTurn is one calls turn stored on a round.
@@ -95,6 +122,15 @@ type RoundOutcome struct {
 	ValidationErrors []string
 	LatencyMS        int
 	Plan             *ProposedPlan
+	Questions        []ProposedQuestion
+}
+
+// ProposedQuestion is one question the agent wants Core to store.
+type ProposedQuestion struct {
+	ID      string
+	Prompt  string
+	Kind    string
+	Options []QuestionOption
 }
 
 // ProposedPlan is a plan the agent wants Core to store.

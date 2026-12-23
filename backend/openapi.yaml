@@ -90,7 +90,7 @@ paths:
     get:
       operationId: getCapture
       summary: Get a capture
-      description: Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
+      description: Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
       parameters:
         - $ref: "#/components/parameters/CaptureId"
       responses:
@@ -546,6 +546,7 @@ components:
           required:
             - rounds
             - tainted
+            - notes
           properties:
             tainted:
               type: boolean
@@ -553,6 +554,10 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/AgentRound"
+            notes:
+              type: array
+              items:
+                $ref: "#/components/schemas/Clarification"
     AgentRound:
       type: object
       required:
@@ -563,6 +568,7 @@ components:
         - created_at
         - steps
         - tainted
+        - questions
       properties:
         id:
           type: string
@@ -601,6 +607,10 @@ components:
             additionalProperties: true
         plan:
           $ref: "#/components/schemas/Plan"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Clarification"
         validation_errors:
           type: array
           items:
@@ -719,6 +729,95 @@ components:
         updated_at:
           type: string
           format: date-time
+    ClarificationOption:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        url:
+          type: string
+          nullable: true
+    ClarificationAnswer:
+      type: object
+      required:
+        - id
+        - clarification_id
+        - option_ids
+        - skipped
+        - answered_at
+        - received_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        clarification_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        skipped:
+          type: boolean
+        answered_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+    Clarification:
+      type: object
+      required:
+        - id
+        - capture_id
+        - position
+        - prompt
+        - kind
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        prompt:
+          type: string
+        kind:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClarificationOption"
+        status:
+          type: string
+        answer:
+          $ref: "#/components/schemas/ClarificationAnswer"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
     AttachmentMeta:
       type: object
       required:
@@ -781,7 +880,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, call.approve and call.reject.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve and call.reject.
         client_time:
           type: string
           format: date-time
@@ -794,6 +893,7 @@ components:
             - $ref: "#/components/schemas/CaptureRequeuePayload"
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
+            - $ref: "#/components/schemas/ClarificationAnswerPayload"
     CaptureCreatePayload:
       type: object
       required:
@@ -874,6 +974,31 @@ components:
           format: uuid
         reason:
           type: string
+    ClarificationAnswerPayload:
+      type: object
+      required:
+        - id
+        - clarification_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        clarification_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+        text:
+          type: string
+        skipped:
+          type: boolean
+        answered_at:
+          type: string
+          format: date-time
     SyncPushResponse:
       type: object
       required:
@@ -934,6 +1059,8 @@ components:
         - $ref: "#/components/schemas/AgentRunSyncRecord"
         - $ref: "#/components/schemas/PlanSyncRecord"
         - $ref: "#/components/schemas/ToolCallSyncRecord"
+        - $ref: "#/components/schemas/ClarificationSyncRecord"
+        - $ref: "#/components/schemas/ClarificationAnswerSyncRecord"
       discriminator:
         propertyName: type
         mapping:
@@ -942,6 +1069,8 @@ components:
           agent_run: "#/components/schemas/AgentRunSyncRecord"
           plan: "#/components/schemas/PlanSyncRecord"
           tool_call: "#/components/schemas/ToolCallSyncRecord"
+          clarification: "#/components/schemas/ClarificationSyncRecord"
+          clarification_answer: "#/components/schemas/ClarificationAnswerSyncRecord"
     CaptureSyncRecord:
       type: object
       required:
@@ -1226,6 +1355,104 @@ components:
           type: string
           format: date-time
         updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ClarificationSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - capture_id
+        - position
+        - prompt
+        - kind
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [clarification]
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        prompt:
+          type: string
+        kind:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClarificationOption"
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ClarificationAnswerSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - clarification_id
+        - option_ids
+        - skipped
+        - answered_at
+        - received_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [clarification_answer]
+        id:
+          type: string
+          format: uuid
+        clarification_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        skipped:
+          type: boolean
+        answered_at:
+          type: string
+          format: date-time
+        received_at:
           type: string
           format: date-time
         seq:

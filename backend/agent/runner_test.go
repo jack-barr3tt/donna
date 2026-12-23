@@ -14,6 +14,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/agent"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
@@ -275,6 +276,43 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	assert.Equal(t, "proposed", rounds[len(rounds)-1].Plan.Calls[0].Status)
 }
 
+func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: questionsTurn("Which weekend?", "single_choice")},
+		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
+	}
+	id := env.createCapture(t, "visit next weekend")
+	env.waitStatus(t, id, captures.StatusClarifying)
+
+	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.Len(t, rounds, 1)
+	require.GreaterOrEqual(t, len(rounds[0].Questions), 2)
+	assert.Equal(t, "Which weekend?", rounds[0].Questions[0].Prompt)
+	assert.Equal(t, "Anything else?", rounds[0].Questions[len(rounds[0].Questions)-1].Prompt)
+
+	env.answerAll(t, rounds[0].Questions, "the later one")
+	env.waitRounds(t, id, 2)
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
+	prompt := env.chat.Requests[1].Messages[1].Text
+	assert.Contains(t, prompt, "Which weekend?")
+	assert.Contains(t, prompt, "the later one")
+}
+
+func TestQuestionsAndCallsAreRejected(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: `{"kind":"questions","calls":[{"server":"pond","tool":"ducks_search","arguments":"{}","summary":null}],"summary":null,"questions":[{"id":"q1","prompt":"Which?","kind":"free_text","options":null}]}`},
+		{Raw: doneTurn("Stopped.")},
+	}
+	id := env.createCapture(t, "mixed turn")
+	env.waitStatus(t, id, captures.StatusNoAction)
+	require.Len(t, env.chat.Requests, 2)
+	assert.Contains(t, env.chat.Requests[1].Messages[len(env.chat.Requests[1].Messages)-1].Text, "questions cannot include calls")
+}
+
 func TestUntrustedResultTaintsCapture(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
@@ -365,11 +403,12 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 }
 
 type agentEnv struct {
-	pool     *pgxpool.Pool
-	captures *captures.Service
-	plans    *plans.Service
-	chat     *inference.FakeChat
-	pond     *testserver.Server
+	pool           *pgxpool.Pool
+	captures       *captures.Service
+	plans          *plans.Service
+	clarifications *clarifications.Service
+	chat           *inference.FakeChat
+	pond           *testserver.Server
 }
 
 func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
@@ -389,6 +428,9 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
 	planSvc := plans.New(pool, svc, maxRounds)
+	clarifySvc := clarifications.New(pool, svc)
+	planSvc.SetClarifications(clarifySvc)
+
 	chat := &inference.FakeChat{}
 	pond := testserver.New()
 	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
@@ -425,7 +467,7 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
-	return &agentEnv{pool: pool, captures: svc, plans: planSvc, chat: chat, pond: pond}
+	return &agentEnv{pool: pool, captures: svc, plans: planSvc, clarifications: clarifySvc, chat: chat, pond: pond}
 }
 
 func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
@@ -454,7 +496,16 @@ func planThree(summary string) string {
 }
 
 func doneTurn(summary string) string {
-	return fmt.Sprintf(`{"kind":"done","calls":null,"summary":%q}`, summary)
+	return fmt.Sprintf(`{"kind":"done","calls":null,"summary":%q,"questions":null}`, summary)
+}
+
+func questionsTurn(prompt, kind string) string {
+	options := "null"
+	if kind == "single_choice" || kind == "multi_choice" {
+		options = `[{"id":"this","label":"This weekend","url":null},{"id":"next","label":"Next weekend","url":null}]`
+	}
+
+	return fmt.Sprintf(`{"kind":"questions","calls":null,"summary":null,"questions":[{"id":"q1","prompt":%q,"kind":%q,"options":%s}]}`, prompt, kind, options)
 }
 
 func schemaKinds(t *testing.T, schema map[string]any) []string {
@@ -488,6 +539,22 @@ func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
 	require.NoError(t, err)
 
 	return id
+}
+
+func (e *agentEnv) answerAll(t *testing.T, questions []clarifications.Question, text string) {
+	t.Helper()
+
+	for _, question := range questions {
+		tx, err := e.pool.Begin(context.Background())
+		require.NoError(t, err)
+		require.NoError(t, e.clarifications.AnswerTx(context.Background(), tx, clarifications.AnswerInput{
+			ID:              uuid.New(),
+			ClarificationID: question.ID,
+			Text:            text,
+			AnsweredAt:      time.Now().UTC(),
+		}))
+		require.NoError(t, tx.Commit(context.Background()))
+	}
 }
 
 func (e *agentEnv) waitRounds(t *testing.T, id uuid.UUID, want int) []plans.Round {

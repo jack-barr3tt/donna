@@ -7,6 +7,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
@@ -31,16 +32,17 @@ type deviceStore interface {
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
-	captures    *captures.Service
-	devices     deviceStore
-	sync        *syncsvc.Service
-	attachments *attachments.Service
-	db          Pinger
-	inference   Availability
-	embedding   Availability
-	runtime     *inference.Runtime
-	plans       *plans.Service
-	tools       *tools.Catalogue
+	captures       *captures.Service
+	devices        deviceStore
+	sync           *syncsvc.Service
+	attachments    *attachments.Service
+	db             Pinger
+	inference      Availability
+	embedding      Availability
+	runtime        *inference.Runtime
+	plans          *plans.Service
+	clarifications *clarifications.Service
+	tools          *tools.Catalogue
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -67,6 +69,11 @@ func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 // SetPlans sets the store used by GET /captures/{id} to include rounds, plans and tool calls.
 func (s *Server) SetPlans(store *plans.Service) {
 	s.plans = store
+}
+
+// SetClarifications sets the store used by GET /captures/{id} to include questions.
+func (s *Server) SetClarifications(store *clarifications.Service) {
+	s.clarifications = store
 }
 
 // SetTools sets the catalogue used by GET /tools.

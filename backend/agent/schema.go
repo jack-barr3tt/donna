@@ -8,31 +8,33 @@ import (
 )
 
 const (
-	kindCalls = "calls"
-	kindPlan  = "plan"
-	kindDone  = "done"
+	kindCalls     = "calls"
+	kindPlan      = "plan"
+	kindDone      = "done"
+	kindQuestions = "questions"
 )
 
 type schemaOpts struct {
 	allowCalls   bool
 	maxPureCalls int
 	maxPlanCalls int
+	maxQuestions int
 	tools        []tools.Tool
 }
 
 func turnSchema(opt schemaOpts) map[string]any {
 	pure, impure := splitTools(opt.tools)
 
-	kinds := []any{kindDone}
+	kinds := []any{kindQuestions, kindDone}
 	if opt.allowCalls && len(pure) > 0 {
 		kinds = append([]any{kindCalls}, kinds...)
 	}
 
 	if len(impure) > 0 {
 		if opt.allowCalls && len(pure) > 0 {
-			kinds = []any{kindCalls, kindPlan, kindDone}
+			kinds = []any{kindCalls, kindPlan, kindQuestions, kindDone}
 		} else {
-			kinds = []any{kindPlan, kindDone}
+			kinds = []any{kindPlan, kindQuestions, kindDone}
 		}
 	}
 
@@ -45,6 +47,11 @@ func turnSchema(opt schemaOpts) map[string]any {
 
 	if maxCalls <= 0 {
 		maxCalls = 10
+	}
+
+	maxQuestions := opt.maxQuestions
+	if maxQuestions <= 0 {
+		maxQuestions = 4
 	}
 
 	return map[string]any{
@@ -63,8 +70,43 @@ func turnSchema(opt schemaOpts) map[string]any {
 			"summary": map[string]any{
 				"type": []any{"string", "null"},
 			},
+			"questions": map[string]any{
+				"type":     []any{"array", "null"},
+				"items":    questionItemSchema(),
+				"minItems": 1,
+				"maxItems": maxQuestions,
+			},
 		},
-		"required":             []any{"kind", "calls", "summary"},
+		"required":             []any{"kind", "calls", "summary", "questions"},
+		"additionalProperties": false,
+	}
+}
+
+func questionItemSchema() map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"id":     map[string]any{"type": "string"},
+			"prompt": map[string]any{"type": "string"},
+			"kind": map[string]any{
+				"type": "string",
+				"enum": []any{"single_choice", "multi_choice", "date", "datetime", "confirm", "free_text"},
+			},
+			"options": map[string]any{
+				"type": []any{"array", "null"},
+				"items": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"id":    map[string]any{"type": "string"},
+						"label": map[string]any{"type": "string"},
+						"url":   map[string]any{"type": []any{"string", "null"}},
+					},
+					"required":             []any{"id", "label", "url"},
+					"additionalProperties": false,
+				},
+			},
+		},
+		"required":             []any{"id", "prompt", "kind", "options"},
 		"additionalProperties": false,
 	}
 }

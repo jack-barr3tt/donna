@@ -66,6 +66,7 @@ func captureData(thread agentcontract.Thread, parent bool) prompts.CaptureData {
 		Body:      body,
 		Untrusted: thread.Trust == "untrusted",
 		Notes:     metadataNotes(thread.Metadata),
+		Questions: questionData(thread.Notes),
 		Rounds:    roundData(thread.Rounds),
 	}
 	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
@@ -114,10 +115,64 @@ func roundData(rounds []agentcontract.Round) []prompts.RoundData {
 			item.Plan = &plan
 		}
 
+		item.Questions = questionData(round.Questions)
 		out = append(out, item)
 	}
 
 	return out
+}
+
+func questionData(questions []agentcontract.Question) []prompts.QuestionData {
+	out := make([]prompts.QuestionData, 0, len(questions))
+	for _, question := range questions {
+		item := prompts.QuestionData{
+			Prompt: question.Prompt,
+			Kind:   question.Kind,
+			Status: question.Status,
+		}
+		if question.Answer != nil {
+			item.Answer = formatAnswer(*question.Answer, question.Options)
+		}
+
+		out = append(out, item)
+	}
+
+	return out
+}
+
+func formatAnswer(answer agentcontract.QuestionAnswer, options []agentcontract.QuestionOption) string {
+	if answer.Skipped {
+		return "skipped"
+	}
+
+	var parts []string
+
+	if len(answer.OptionIDs) > 0 {
+		labels := make([]string, 0, len(answer.OptionIDs))
+		for _, id := range answer.OptionIDs {
+			label := id
+			for _, option := range options {
+				if option.ID == id {
+					label = option.Label
+					break
+				}
+			}
+
+			labels = append(labels, label)
+		}
+
+		parts = append(parts, strings.Join(labels, ", "))
+	}
+
+	if answer.Value != "" {
+		parts = append(parts, answer.Value)
+	}
+
+	if answer.Text != "" {
+		parts = append(parts, answer.Text)
+	}
+
+	return strings.Join(parts, "; ")
 }
 
 func formatClock(at time.Time, zone string) string {

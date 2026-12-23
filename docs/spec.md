@@ -367,7 +367,8 @@ Capture text, runs, plans, tool calls and clarifications are retained indefinite
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | uuid | |
-| `run_id`, `capture_id` | uuid | The run identifies the round |
+| `run_id` | uuid null | The run identifies the round. Null for a requeue note stored before the capture has a round |
+| `capture_id` | uuid | |
 | `position` | int | Order within the round |
 | `prompt` | text | |
 | `kind` | text | `single_choice`, `multi_choice`, `date`, `datetime`, `confirm`, `free_text` |
@@ -377,7 +378,7 @@ Capture text, runs, plans, tool calls and clarifications are retained indefinite
 
 Every question accepts free text regardless of `kind`; the kind only decides which structured controls the app shows alongside the text field.
 
-`clarification_answers`: Columns: `id` (from the device), `clarification_id`, `option_ids` (text[]), `value` (date or datetime, for those kinds), `text`, `skipped` (bool), `answered_at` (device time), `received_at`. An answer needs at least one of `option_ids`, `value`, `text`, or `skipped = true`. The first answer received wins; later ones are kept but ignored.
+`clarification_answers`: Columns: `id` (from the device), `clarification_id`, `option_ids` (text[]), `value` (date or datetime, for those kinds), `text`, `skipped` (bool), `answered_at` (device time), `received_at`, `seq`, `deleted_at`. An answer needs at least one of `option_ids`, `value`, `text`, or `skipped = true`. The first answer received wins; later ones are kept but ignored.
 
 `followups`: follow-ups Donna has scheduled for itself (8.9).
 
@@ -922,6 +923,8 @@ Auth is a device API key created with `donna apikey create --name web`, stored i
 Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (server URL, device API key, tool servers and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
+
+Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$captureId`: earlier rounds with their answers, then the open questions with controls for each kind, a text field on every question, option links that open in a new tab, an "anything else?" field, Submit answers, and Continue, which skips the rest after confirmation. Inbox "Needs answer" and the Clarifications nav open that thread.
 
 The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 

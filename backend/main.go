@@ -20,6 +20,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/auth"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/config"
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/inference"
@@ -129,6 +130,9 @@ func run() error {
 	}
 
 	planSvc := plans.New(pool, svc, cfg.Agent.MaxRounds)
+	clarifySvc := clarifications.New(pool, svc)
+	planSvc.SetClarifications(clarifySvc)
+
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
 		Core:   planSvc,
@@ -136,10 +140,11 @@ func run() error {
 		Chat:   func() inference.Chat { return runtime.Chat() },
 		Model:  runtime.ChatModel,
 		Limits: agent.Limits{
-			MaxCallsPerPlan:     cfg.Agent.MaxCallsPerPlan,
-			MaxPureTurns:        cfg.Agent.MaxPureTurns,
-			MaxPureCallsPerTurn: cfg.Agent.MaxPureCallsPerTurn,
-			ContextMaxTokens:    cfg.Agent.ContextMaxTokens,
+			MaxCallsPerPlan:      cfg.Agent.MaxCallsPerPlan,
+			MaxQuestionsPerRound: cfg.Agent.MaxQuestionsPerRound,
+			MaxPureTurns:         cfg.Agent.MaxPureTurns,
+			MaxPureCallsPerTurn:  cfg.Agent.MaxPureCallsPerTurn,
+			ContextMaxTokens:     cfg.Agent.ContextMaxTokens,
 		},
 	})
 	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
@@ -179,6 +184,7 @@ func run() error {
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
+	syncsvc.RegisterClarifications(reg, clarifySvc)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{
@@ -190,6 +196,7 @@ func run() error {
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
 	apiServer.SetPlans(planSvc)
+	apiServer.SetClarifications(clarifySvc)
 	apiServer.SetTools(catalogue)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))

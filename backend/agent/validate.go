@@ -13,9 +13,23 @@ import (
 )
 
 type turn struct {
+	Kind      string
+	Summary   string
+	Calls     []turnCall
+	Questions []turnQuestion
+}
+
+type turnQuestion struct {
+	ID      string
+	Prompt  string
 	Kind    string
-	Summary string
-	Calls   []turnCall
+	Options []turnOption
+}
+
+type turnOption struct {
+	ID    string
+	Label string
+	URL   string
 }
 
 type turnCall struct {
@@ -43,6 +57,7 @@ type validateOpts struct {
 	allowCalls   bool
 	maxPureCalls int
 	maxPlanCalls int
+	maxQuestions int
 	tools        []tools.Tool
 	doneCalls    []agentcontract.Call
 }
@@ -61,10 +76,6 @@ func parseTurn(raw string) (turn, []string) {
 	out := turn{Kind: strings.TrimSpace(decoded.Kind)}
 	if out.Kind == "" {
 		return turn{}, []string{"kind is required"}
-	}
-
-	if len(decoded.Questions) > 0 && string(decoded.Questions) != "null" {
-		return turn{}, []string{"questions are not accepted yet"}
 	}
 
 	summary, err := decodeNullableString(decoded.Summary)
@@ -88,6 +99,67 @@ func parseTurn(raw string) (turn, []string) {
 
 			out.Calls = append(out.Calls, parsed)
 		}
+	}
+
+	if len(decoded.Questions) > 0 && string(decoded.Questions) != "null" {
+		questions, errs := parseQuestions(decoded.Questions)
+		if len(errs) > 0 {
+			return turn{}, errs
+		}
+
+		out.Questions = questions
+	}
+
+	return out, nil
+}
+
+type rawQuestion struct {
+	ID      string          `json:"id"`
+	Prompt  string          `json:"prompt"`
+	Kind    string          `json:"kind"`
+	Options json.RawMessage `json:"options"`
+}
+
+type rawOption struct {
+	ID    string          `json:"id"`
+	Label string          `json:"label"`
+	URL   json.RawMessage `json:"url"`
+}
+
+func parseQuestions(raw json.RawMessage) ([]turnQuestion, []string) {
+	var decoded []rawQuestion
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, []string{"questions must be an array"}
+	}
+
+	out := make([]turnQuestion, 0, len(decoded))
+	for i, item := range decoded {
+		question := turnQuestion{
+			ID:     strings.TrimSpace(item.ID),
+			Prompt: strings.TrimSpace(item.Prompt),
+			Kind:   strings.TrimSpace(item.Kind),
+		}
+		if len(item.Options) > 0 && string(item.Options) != "null" {
+			var options []rawOption
+			if err := json.Unmarshal(item.Options, &options); err != nil {
+				return nil, []string{fmt.Sprintf("questions[%d].options must be an array", i)}
+			}
+
+			for j, option := range options {
+				url, err := decodeNullableString(option.URL)
+				if err != nil {
+					return nil, []string{fmt.Sprintf("questions[%d].options[%d].url must be a string or null", i, j)}
+				}
+
+				question.Options = append(question.Options, turnOption{
+					ID:    strings.TrimSpace(option.ID),
+					Label: strings.TrimSpace(option.Label),
+					URL:   url,
+				})
+			}
+		}
+
+		out = append(out, question)
 	}
 
 	return out, nil
@@ -200,10 +272,83 @@ func validateTurn(parsed turn, opt validateOpts) []string {
 		if len(parsed.Calls) > 0 {
 			errs = append(errs, "done cannot include calls")
 		}
-	case "questions":
-		errs = append(errs, "questions are not accepted yet")
+
+		if len(parsed.Questions) > 0 {
+			errs = append(errs, "done cannot include questions")
+		}
+	case kindQuestions:
+		if parsed.Summary != "" {
+			errs = append(errs, "questions cannot include a summary")
+		}
+
+		if len(parsed.Calls) > 0 {
+			errs = append(errs, "questions cannot include calls")
+		}
+
+		if len(parsed.Questions) == 0 {
+			errs = append(errs, "questions must contain at least one question")
+		}
+
+		if opt.maxQuestions > 0 && len(parsed.Questions) > opt.maxQuestions {
+			errs = append(errs, fmt.Sprintf("questions exceeds max_questions_per_round (%d)", opt.maxQuestions))
+		}
+
+		errs = append(errs, validateQuestions(parsed.Questions)...)
 	default:
 		errs = append(errs, fmt.Sprintf("unknown kind %q", parsed.Kind))
+	}
+
+	if parsed.Kind != kindQuestions && len(parsed.Questions) > 0 {
+		errs = append(errs, parsed.Kind+" cannot include questions")
+	}
+
+	return errs
+}
+
+func validateQuestions(questions []turnQuestion) []string {
+	var errs []string
+
+	seen := map[string]bool{}
+
+	for i, question := range questions {
+		if question.ID == "" {
+			errs = append(errs, fmt.Sprintf("questions[%d]: id is required", i))
+		} else if seen[question.ID] {
+			errs = append(errs, fmt.Sprintf("questions[%d]: duplicate id %s", i, question.ID))
+		} else {
+			seen[question.ID] = true
+		}
+
+		if question.Prompt == "" {
+			errs = append(errs, fmt.Sprintf("questions[%d]: prompt is required", i))
+		}
+
+		switch question.Kind {
+		case "single_choice", "multi_choice":
+			if len(question.Options) == 0 {
+				errs = append(errs, fmt.Sprintf("questions[%d]: options are required", i))
+			}
+		case "date", "datetime", "confirm", "free_text":
+		case "":
+			errs = append(errs, fmt.Sprintf("questions[%d]: kind is required", i))
+		default:
+			errs = append(errs, fmt.Sprintf("questions[%d]: unknown kind %q", i, question.Kind))
+		}
+
+		optionIDs := map[string]bool{}
+		for j, option := range question.Options {
+			if option.ID == "" {
+				errs = append(errs, fmt.Sprintf("questions[%d].options[%d]: id is required", i, j))
+			} else if optionIDs[option.ID] {
+				errs = append(errs, fmt.Sprintf("questions[%d].options[%d]: duplicate id %s", i, j, option.ID))
+			} else {
+				optionIDs[option.ID] = true
+			}
+
+			if option.Label == "" {
+				errs = append(errs, fmt.Sprintf("questions[%d].options[%d]: label is required", i, j))
+			}
+		}
 	}
 
 	return errs

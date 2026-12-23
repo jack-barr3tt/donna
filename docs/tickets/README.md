@@ -38,10 +38,10 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 019 | [Tool catalogue and MCP client](019-tool-catalogue-and-mcp-client.md) | 018 | done |
 | 020 | [Agent loop](020-agent-loop.md) | 019 | done |
 | 021 | [Plan approval and execution](021-plan-approval-and-execution.md) | 020 | done |
-| 022 | [Clarifications](022-clarifications.md) | 021 | todo |
+| 022 | [Clarifications](022-clarifications.md) | 021 | done |
 | 023 | [JavaScript server](023-javascript-server.md) | 020 | todo |
 | 024 | [Vikunja](024-vikunja.md) | 021 | todo |
-| 025 | [Google Calendar](025-google-calendar.md) | 021 | todo |
+| 025 | [Google Calendar](025-google-calendar.md) | 021, 022 | todo |
 
 ## Phase 3: Memory and approval rules
 

@@ -23,6 +23,14 @@ Plan: {{.Plan.Summary}} ({{.Plan.Status}})
   this call succeeded. Do not repeat the same tool and arguments.{{end}}
 {{end -}}
 {{end -}}
+{{if .Questions -}}
+Questions:
+{{range .Questions -}}
+- {{.Prompt}} [{{.Status}}]
+{{- if .Answer}}
+  answer: {{.Answer}}{{end}}
+{{end -}}
+{{end -}}
 {{if .Summary -}}
 Summary: {{.Summary}}
 {{end -}}
