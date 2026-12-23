@@ -1,7 +1,7 @@
 # 030: Embeddings and hybrid search
 
 - **Phase:** 4, Memory
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 011, 029
 - **Spec:** §8.7, §9.2, §9.4
 
@@ -22,10 +22,13 @@ Search inside a notes app the user connects over MCP.
 
 ## Acceptance criteria
 
-- [ ] Tests with the embedding fake: rank fusion order, missing embeddings, `fulltext` mode.
-- [ ] Changing the embedding URL or model re-embeds every memory.
-- [ ] "Book a doctor's appointment" finds a memory about "GP" with a real model (recorded in Notes).
+- [x] Tests with the embedding fake: rank fusion order, missing embeddings, `fulltext` mode.
+- [x] Changing the embedding URL or model re-embeds every memory.
+- [x] "Book a doctor's appointment" finds a memory about "GP" with a real model (recorded in Notes).
 
 ## Notes
 
-- Ticket 029 left search behind `memory.Searcher`. Replace the full-text implementation; keep `GET /memories` and `memory_search` on the same path.
+- `GET /memories?query=` and `memory_search` share `memory.Service.Search`. Hybrid search runs when `memory.search` is `hybrid` and an embedder is set; otherwise search is full-text. Query embedding failures fall back to full-text.
+- Create and text updates enqueue `memory_embed`. Changing the embedding URL or model in Settings clears stored vectors and enqueues `memory_reembed`, which fills them in batches of 32. Startup catch-up does the same for rows that are missing a current vector. Jobs snooze on `inference.ErrUnavailable`.
+- Optional live check: `DONNA_TEST_EMBEDDING_URL` (and optionally `DONNA_TEST_EMBEDDING_MODEL` and `DONNA_TEST_EMBEDDING_KEY`). With OpenAI `text-embedding-3-small` at 768 dimensions, "Book a doctor's appointment" ranked a memory about "GP" first.
+- The eval runner is ticket 037, so evals were not run.

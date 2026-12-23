@@ -38,7 +38,7 @@ func (s *Service) MCP() *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolSearch,
-		Description: "Search memories by words. Results include IDs, unconfirmed labels and memories linked one hop. Search before asking who someone is.",
+		Description: "Search memories by words and meaning. Results include IDs, unconfirmed labels and memories linked one hop. Search before asking who someone is.",
 	}, s.mcpSearch)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolCreate,

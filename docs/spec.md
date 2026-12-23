@@ -212,7 +212,7 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 | Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution | Tools (`Executor`), Memory (service) | Call the chat model, or contain knowledge of a particular tool |
 | Agent | The loop, prompts, turn format, turn validation | The chat model, Tools (`Reader`), Core through the contract in `agentcontract` | Execute an impure tool, write to the database directly, or import Core, Memory or a server |
 | Tools | The catalogue, MCP client connections, server credentials | MCP servers | Decide whether a call is approved |
-| Memory | Memories, links, their search and embeddings | The embedding model | Know about captures beyond an opaque source ID |
+| Memory | Memories, links, their search and embeddings | The embedding model, `search`, jobs | Know about captures beyond an opaque source ID |
 | Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
 
 The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. `main.go` gives the Agent only a `Reader`, so the agent has no path to a side effect that bypasses Core.
@@ -716,7 +716,7 @@ Donna Memory is one service in `backend/memory/` with two entrances: its MCP ser
 
 Agent tools:
 
-- `memory_search` (`query?`) runs Postgres full-text search, top `memory.retrieval_top_k`. Ticket 030 adds embeddings and hybrid rank fusion. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`. `GET /memories` uses the same search when a query is given.
+- `memory_search` (`query?`) runs hybrid search: Postgres full-text and embedding cosine search, merged with reciprocal rank fusion, top `memory.retrieval_top_k`. `memory.search: fulltext` turns the vector half off. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`. `GET /memories` uses the same search when a query is given.
 - `memory_create` (`subject`, `content`, `tags?`), `memory_update` (`memory_id`, changed fields), `memory_link` (`from`, `to`, `relation`) and `memory_delete` (`memory_id`). The first three default to `auto`; `memory_delete` defaults to `manual`.
 
 A memory is `confirmed` when the user approved the call that wrote it or confirms it on the Memory screen. One written by an `auto` rule is unconfirmed.
@@ -835,7 +835,7 @@ The eval runner uses the chat URL and model currently configured, so a hosted mo
 
 Embeddings use their own base URL and model, set in Settings independently of chat. Until Settings is saved, the default is EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` on the home server's CPU, using 768 dimensions. The user can instead set the embedding URL to OpenAI, enter the OpenAI key as the embedding API key, and pick an OpenAI embedding model. OpenAI v3 models (`text-embedding-*`) accept a `dimensions` parameter, so Donna requests `inference.embedding.dimensions` (768) and the `vector(768)` columns stay unchanged. Prefixes come from the model name, not the URL: EmbeddingGemma uses query and document prefixes; other models, including OpenAI, are sent unprefixed unless the prefix table says otherwise.
 
-Stored vectors record `embedding_model`. Changing the URL, model or dimensions re-embeds everything in a background job, during which search falls back to full-text. Memories and search queries are sent to whatever host the embedding URL names.
+Stored vectors record `embedding_model`. Changing the URL or model re-embeds everything in a background job, during which search falls back to full-text. `inference.embedding.dimensions` is static and stays 768, matching the `vector(768)` columns. Memories and search queries are sent to whatever host the embedding URL names.
 
 | Model | Size (Q8) | MTEB English v2 | Notes |
 | --- | --- | --- | --- |

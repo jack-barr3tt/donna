@@ -58,7 +58,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
 | 029 | [Donna Memory](029-memory.md) | 022 | done |
-| 030 | [Embeddings and hybrid search](030-embeddings-and-hybrid-search.md) | 011, 029 | todo |
+| 030 | [Embeddings and hybrid search](030-embeddings-and-hybrid-search.md) | 011, 029 | done |
 
 ## Phase 5: JavaScript, images, file arguments, approval rules and follow-ups
 

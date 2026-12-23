@@ -114,6 +114,7 @@ func run() error {
 	memSvc := memory.New(pool, memory.Options{
 		TopK:              cfg.Memory.RetrievalTopK,
 		PinnedTokenBudget: cfg.Memory.PinnedTokenBudget,
+		Search:            cfg.Memory.Search,
 	})
 	allow := map[string]tools.Allow{}
 
@@ -172,6 +173,9 @@ func run() error {
 	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
 	plans.AddWorker(workers, planSvc)
 	attachments.AddWorker(workers, attSvc)
+	memory.AddWorker(workers, memSvc)
+	memSvc.SetEmbedder(func() inference.Embedder { return runtime.Embedding() }, runtime.EmbeddingModel)
+	runtime.SetOnEmbeddingChange(memSvc.OnEmbeddingSettingsChanged)
 
 	jobClient, err := jobs.New(pool, workers, attachments.PeriodicJob())
 	if err != nil {
@@ -181,9 +185,14 @@ func run() error {
 	svc.SetJobs(jobClient)
 	planSvc.SetJobs(jobClient)
 	planSvc.SetExecutor(catalogue.Executor())
+	memSvc.SetJobs(jobClient)
 
 	if err := jobClient.Start(ctx); err != nil {
 		return err
+	}
+
+	if err := memSvc.CatchUpEmbeddings(ctx); err != nil {
+		slog.Error("catch up memory embeddings", "err", err)
 	}
 
 	defer func() {
