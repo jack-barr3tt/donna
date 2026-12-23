@@ -1,8 +1,8 @@
-# 050: Badge pushes and widgets
+# 051: Badge pushes and widgets
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 022, 029, 043
+- **Depends on:** 022, 029, 044
 - **Spec:** §12.2 (Badge, Widgets), §3
 
 ## Goal

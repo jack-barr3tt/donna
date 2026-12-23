@@ -1,8 +1,8 @@
-# 035: Gmail label intake
+# 036: Gmail label intake
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 026, 034
+- **Depends on:** 025, 035
 - **Spec:** §13.2
 
 ## Goal
@@ -11,14 +11,14 @@ Mail the user labels in Gmail (for example `Donna`) becomes a capture, without f
 
 ## Scope
 
-- Gmail API with history ID polling (full resync when the history ID has expired), using the Google OAuth flow from 026 with the minimum added scope.
-- A second source in `backend/sources/email/` (`gmail`), untrusted, sharing 034's MIME parsing.
+- Gmail API with history ID polling (full resync when the history ID has expired), using a Google OAuth client with the minimum Gmail scope. Reuse the Google client ID and secret stored for Calendar when they are the same Cloud project; otherwise collect a Gmail client in Settings.
+- A second source in `backend/sources/email/` (`gmail`), untrusted, sharing 035's MIME parsing.
 - Config: label name, polling interval, whether to remove the label or add a "processed" label after intake.
-- Thread ID and message ID in metadata for 036.
+- Thread ID and message ID in metadata for 037.
 
 ## Out of scope
 
-Email tools (036).
+Email tools (037).
 
 ## Acceptance criteria
 

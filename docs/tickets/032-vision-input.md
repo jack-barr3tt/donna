@@ -18,7 +18,7 @@ The agent can see a capture's images, with their time and place.
 
 ## Out of scope
 
-Capturing photos on iOS (045).
+Capturing photos on iOS (046).
 
 ## Acceptance criteria
 
@@ -28,4 +28,4 @@ Capturing photos on iOS (045).
 
 ## Notes
 
-- HEIC decoding may need cgo (libheif). If that complicates the build, convert on the device before upload and update §8.8 and 045.
+- HEIC decoding may need cgo (libheif). If that complicates the build, convert on the device before upload and update §8.8 and 046.

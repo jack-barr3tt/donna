@@ -1,8 +1,8 @@
-# 046: iOS capture detail and approvals
+# 047: iOS capture detail and approvals
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 043, 021
+- **Depends on:** 044, 021
 - **Spec:** §12.2 (Inbox, Approvals), §8.3, §8.6
 
 ## Goal
@@ -18,7 +18,7 @@ The user can see what Donna planned for each capture and approve or reject its c
 
 ## Out of scope
 
-Approval rules (048). Clarifications (047).
+Approval rules (049). Clarifications (048).
 
 ## Acceptance criteria
 

@@ -11,7 +11,7 @@ Trusted routine tools run without asking, everything Donna did is visible, and a
 
 ## Scope
 
-- `tool_rules`, with the effective mode from the table, then config, then the default in code. Any impure tool can be set to `auto`.
+- `tool_rules`, with the effective mode from the table, then the stored default for an external tool, then the default in code. Any impure tool can be set to `auto`.
 - Plan resolution per §8.6, including tainted captures, undo rounds and repeated `unknown` calls.
 - `PUT /tools/{server}/{tool}/rule`; approval counts in `GET /tools`; rules in web Settings.
 - Activity page: settled calls, newest first, with summary, tool, arguments, result and capture link.
@@ -19,7 +19,7 @@ Trusted routine tools run without asking, everything Donna did is visible, and a
 
 ## Out of scope
 
-iOS screens (048).
+iOS screens (049).
 
 ## Acceptance criteria
 

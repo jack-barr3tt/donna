@@ -1,8 +1,8 @@
-# 039: OpenTelemetry tracing and MLflow
+# 040: OpenTelemetry tracing and MLflow
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 037, 038
+- **Depends on:** 038, 039
 - **Spec:** §8.12
 
 ## Goal

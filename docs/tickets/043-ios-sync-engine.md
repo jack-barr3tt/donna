@@ -1,8 +1,8 @@
-# 042: iOS sync engine
+# 043: iOS sync engine
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 005, 006, 041
+- **Depends on:** 005, 006, 042
 - **Spec:** §6, §12.2
 
 ## Goal
@@ -12,14 +12,14 @@ The device side of sync: an outbox flushed whenever possible, background attachm
 ## Scope
 
 - `SyncEngine` in `DonnaKit`: `enqueue(op)` writes to the outbox in the same database transaction as the local change; `flush()` pushes in batches in order, removes `applied` and `duplicate` ops, removes `rejected` ops and records them in a `sync_errors` table shown in Settings; `pull()` loops until `has_more` is false and applies records and tombstones generically by record type.
-- Triggers: launch, foreground, `NWPathMonitor` becoming satisfied, after each successful push, silent push (handler wired up in 050), `BGAppRefreshTask`. Single-flight so triggers don't overlap.
+- Triggers: launch, foreground, `NWPathMonitor` becoming satisfied, after each successful push, silent push (handler wired up in 051), `BGAppRefreshTask`. Single-flight so triggers don't overlap.
 - Attachments: background `URLSession` upload tasks from files in the App Group; mapping from task to attachment survives app termination; on success mark uploaded locally and delete the local file; retries on failure.
 - Exponential backoff for network errors; auth errors surface in Settings and stop retrying until the key changes.
 - Sync status in Settings: last pull, outbox count, pending uploads, errors.
 
 ## Out of scope
 
-Capture UI (043). Push notification registration (050).
+Capture UI (044). Push notification registration (051).
 
 ## Acceptance criteria
 

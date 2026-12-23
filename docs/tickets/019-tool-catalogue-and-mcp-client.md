@@ -13,7 +13,7 @@ Donna connects to MCP servers from config and knows, for every allowed tool, its
 
 - Use the official Go MCP SDK if it supports streamable HTTP, stdio and in-process transports; otherwise a maintained alternative. Record the choice.
 - `backend/tools/`: connect to each enabled entry in `tools.servers`, list tools, and keep the allow-listed ones with name, description, input schema, `access`, default approval, trust and the server's `note`. A listed tool without `access` is impure. A listed tool the server lacks marks that server unhealthy with a clear error. Warn when a tool marked pure has a destructive hint.
-- Bearer auth from an environment variable named in config. OAuth arrives in 026.
+- Bearer auth from an environment variable named in config. OAuth arrives in 024.
 - `Reader` (list tools, call a pure tool; refuses impure ones) and `Executor` (call an impure tool; refuses pure ones). Executor errors distinguish "the tool reported an error", "never sent" and "outcome unknown".
 - Results as text, cut to `agent.tool_result_max_tokens`, with effective trust.
 - Registration of Donna's own servers in-process, with classification and default approval in code, and `_meta` call context. External servers never receive `_meta`.
@@ -23,7 +23,7 @@ Donna connects to MCP servers from config and knows, for every allowed tool, its
 
 ## Out of scope
 
-Real servers (024 onwards). Changing approval rules (029).
+Real servers (026 onwards). Changing approval rules (029).
 
 ## Acceptance criteria
 
@@ -39,6 +39,6 @@ Real servers (024 onwards). Changing approval rules (029).
 - Token cuts use a 4-runes-per-token approximation. The result text is the concatenated MCP text content, or JSON of structured content when there is no text.
 - `_meta` keys for Donna's own servers are `donna/capture_id`, `donna/call_id`, `donna/approved`, `donna/trust` and `donna/urls`. An own server may lower a result's trust by setting `donna/trust` to `untrusted` on the result.
 - `backend/tools/testserver` is the reusable test MCP server. It pretends to manage a pond of rubber ducks (`ducks_search`, `duck_add`, and a few tools that exist only to exercise errors, timeouts, `_meta` and trust). Stdio tests re-exec the test binary with `DONNA_MCP_TEST_STDIO=1`.
-- `GET /tools` already returns approval mode, source and zero approved/rejected counts. Ticket 029 fills the counts from `tool_calls` and adds `PUT /tools/{server}/{tool}/rule`. Google OAuth stays unhealthy until 026.
+- `GET /tools` already returns approval mode, source and zero approved/rejected counts. Ticket 029 fills the counts from `tool_calls` and adds `PUT /tools/{server}/{tool}/rule`. Google OAuth stays unhealthy until 024.
 - Donna's own servers (js, notes, web, memory, follow-ups) are registered by their tickets with `Catalogue.RegisterOwn`. Until then `GET /tools` lists only `tools.servers`.
 - `main.go` starts the catalogue, gives `GET /tools` the live status, and passes `catalogue.Reader()` to the agent.
