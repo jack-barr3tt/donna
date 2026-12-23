@@ -188,6 +188,93 @@ func TestPauseAtRoundLimitAndContinue(t *testing.T) {
 	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
 }
 
+func TestThreeCallPlanRunsNothingUntilDecided(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: planThree("Add three ducks")},
+		{Raw: doneTurn("Added the ducks.")},
+	}
+	id := env.createCapture(t, "add three ducks")
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	assert.Empty(t, env.pond.Ducks())
+
+	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.Len(t, rounds[0].Plan.Calls, 3)
+	env.approveAll(t, rounds[0].Plan.Calls[:2])
+	time.Sleep(200 * time.Millisecond)
+	assert.Empty(t, env.pond.Ducks())
+
+	env.approveAll(t, rounds[0].Plan.Calls[2:])
+	env.waitRounds(t, id, 2)
+	env.waitStatus(t, id, captures.StatusActioned)
+	assert.ElementsMatch(t, []string{"Ada", "Bea", "Cyd"}, env.pond.Ducks())
+}
+
+func TestTwoStepPlanUsesReturnedID(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
+		{Raw: planTurn("Add Bea", testserver.ToolAdd, `{"name":"Bea-after-duck-1"}`, "Add Bea after duck-1")},
+		{Raw: doneTurn("Added both ducks.")},
+	}
+	id := env.createCapture(t, "add Ada then Bea")
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+
+	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.Len(t, rounds, 1)
+	env.approveAll(t, rounds[0].Plan.Calls)
+
+	env.waitRounds(t, id, 2)
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.Len(t, rounds, 2)
+	assert.Equal(t, "plan_finished", rounds[1].Run.Trigger)
+	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
+	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "duck-1")
+	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
+	assert.Contains(t, env.chat.Requests[1].Messages[1].Text, "duck-1")
+	assert.Contains(t, string(rounds[1].Plan.Calls[0].Arguments), "duck-1")
+
+	env.approveAll(t, rounds[1].Plan.Calls)
+	env.waitStatus(t, id, captures.StatusActioned)
+	assert.Equal(t, []string{"Ada", "Bea-after-duck-1"}, env.pond.Ducks())
+}
+
+func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
+		{Raw: planTurn("Add Ada again", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
+		{Raw: doneTurn("Checked the pond.")},
+	}
+	id := env.createCapture(t, "add Ada")
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+
+	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+
+	callID := rounds[0].Plan.Calls[0].ID
+	_, err = env.pool.Exec(context.Background(), `
+		UPDATE tool_calls SET status = 'unknown', error = 'outcome unknown after a crash' WHERE id = $1
+	`, callID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE capture_id = $1`, id)
+	require.NoError(t, err)
+	require.NoError(t, env.captures.Transition(context.Background(), id, captures.StatusQueued, nil))
+	require.NoError(t, env.captures.Requeue(context.Background(), id, ""))
+
+	env.waitRounds(t, id, 2)
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(rounds), 2)
+	assert.Contains(t, env.chat.Requests[len(env.chat.Requests)-1].Messages[1].Text, "outcome unknown")
+	assert.Equal(t, "proposed", rounds[len(rounds)-1].Plan.Calls[0].Status)
+}
+
 func TestUntrustedResultTaintsCapture(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
@@ -285,6 +372,17 @@ type agentEnv struct {
 	pond     *testserver.Server
 }
 
+func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
+	t.Helper()
+
+	for _, call := range calls {
+		tx, err := e.pool.Begin(context.Background())
+		require.NoError(t, err)
+		require.NoError(t, e.plans.ApproveTx(context.Background(), tx, call.ID))
+		require.NoError(t, tx.Commit(context.Background()))
+	}
+}
+
 func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	t.Helper()
 	pool := testdb.Open(t)
@@ -313,9 +411,12 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	})
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
+	plans.AddWorker(workers, planSvc)
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	svc.SetJobs(client)
+	planSvc.SetJobs(client)
+	planSvc.SetExecutor(cat.Executor())
 	require.NoError(t, client.Start(ctx))
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -342,6 +443,14 @@ func callsTurn(tool, args string) string {
 
 func planTurn(summary, tool, args, callSummary string) string {
 	return fmt.Sprintf(`{"kind":"plan","calls":[{"server":"pond","tool":%q,"arguments":%q,"summary":%q}],"summary":%q}`, tool, args, callSummary, summary)
+}
+
+func planThree(summary string) string {
+	return fmt.Sprintf(`{"kind":"plan","summary":%q,"calls":[
+		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Ada\"}","summary":"Add Ada"},
+		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Bea\"}","summary":"Add Bea"},
+		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Cyd\"}","summary":"Add Cyd"}
+	]}`, summary)
 }
 
 func doneTurn(summary string) string {
@@ -379,6 +488,27 @@ func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
 	require.NoError(t, err)
 
 	return id
+}
+
+func (e *agentEnv) waitRounds(t *testing.T, id uuid.UUID, want int) []plans.Round {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for {
+		rounds, err := e.plans.RoundsByCapture(context.Background(), id)
+		require.NoError(t, err)
+
+		if len(rounds) >= want {
+			return rounds
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("rounds = %d, want %d", len(rounds), want)
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (e *agentEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) {

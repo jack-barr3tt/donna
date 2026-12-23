@@ -13,6 +13,14 @@ Plan: {{.Plan.Summary}} ({{.Plan.Status}})
   error: {{.Error}}{{end}}
 {{- if .RejectReason}}
   rejected: {{.RejectReason}}{{end}}
+{{- if eq .Status "unknown"}}
+  outcome unknown: this call may already have taken effect. Check with a pure tool before proposing it again.{{end}}
+{{- if eq .Status "failed"}}
+  this call failed. You may plan a different call.{{end}}
+{{- if eq .Status "rejected"}}
+  the user rejected this call. Do not re-propose it unchanged.{{end}}
+{{- if eq .Status "done"}}
+  this call succeeded. Do not repeat the same tool and arguments.{{end}}
 {{end -}}
 {{end -}}
 {{if .Summary -}}

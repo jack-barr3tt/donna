@@ -14,6 +14,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/plans"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
 )
 
@@ -239,11 +240,14 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
+	planSvc := plans.New(pool, capSvc, 10)
+	planSvc.SetJobs(client)
 
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
+	syncsvc.RegisterPlans(reg, planSvc)
 
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }

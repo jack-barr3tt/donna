@@ -35,3 +35,4 @@ Plan: Add Ada (rejected)
   result: ok
   error: nope
   rejected: not now
+  the user rejected this call. Do not re-propose it unchanged.

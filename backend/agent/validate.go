@@ -245,16 +245,16 @@ func validateCalls(calls []turnCall, want tools.Access, listed []tools.Tool, nee
 	return errs
 }
 
-func validateRepeats(calls []turnCall, done []agentcontract.Call) []string {
+func validateRepeats(calls []turnCall, previous []agentcontract.Call) []string {
 	var errs []string
 
 	for i, call := range calls {
-		for _, prev := range done {
-			if prev.Status != "done" {
+		for _, prev := range previous {
+			if prev.Server != call.Server || prev.Tool != call.Tool || !sameJSON(prev.Arguments, call.Arguments) {
 				continue
 			}
 
-			if prev.Server == call.Server && prev.Tool == call.Tool && sameJSON(prev.Arguments, call.Arguments) {
+			if prev.Status == "done" {
 				errs = append(errs, fmt.Sprintf("calls[%d]: repeats a done call with the same tool and arguments", i))
 			}
 		}

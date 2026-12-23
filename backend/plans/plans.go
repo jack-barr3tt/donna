@@ -13,15 +13,34 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/agentcontract"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
 const (
 	outcomeDone    = "done"
 	outcomeInvalid = "invalid"
 	outcomePlan    = "plan"
-	triggerCapture = "capture"
-	triggerRetry   = "retry"
-	triggerRequeue = "requeue"
+	triggerCapture      = "capture"
+	triggerRetry        = "retry"
+	triggerRequeue      = "requeue"
+	triggerPlanFinished = "plan_finished"
+
+	callProposed  = "proposed"
+	callApproved  = "approved"
+	callRejected  = "rejected"
+	callCancelled = "cancelled"
+	callExecuting = "executing"
+	callDone      = "done"
+	callFailed    = "failed"
+	callUnknown   = "unknown"
+
+	planAwaiting  = "awaiting_approval"
+	planExecuting = "executing"
+	planFinished  = "finished"
+	planCancelled = "cancelled"
+
+	decidedByUser = "user"
 )
 
 // Run is one stored agent round.
@@ -88,6 +107,8 @@ type Round struct {
 type Service struct {
 	pool      *pgxpool.Pool
 	captures  *captures.Service
+	jobs      *jobs.Client
+	executor  tools.Executor
 	maxRounds int
 }
 
@@ -97,6 +118,16 @@ var _ agentcontract.Core = (*Service)(nil)
 // when that many rounds have finished since the last capture, requeue or undo.
 func New(pool *pgxpool.Pool, svc *captures.Service, maxRounds int) *Service {
 	return &Service{pool: pool, captures: svc, maxRounds: maxRounds}
+}
+
+// SetJobs attaches the River client used to enqueue execution and the next round.
+func (s *Service) SetJobs(jobsClient *jobs.Client) {
+	s.jobs = jobsClient
+}
+
+// SetExecutor attaches the impure-tool runner used after approval.
+func (s *Service) SetExecutor(executor tools.Executor) {
+	s.executor = executor
 }
 
 // LoadThread marks a queued capture as triaging and returns its thread.

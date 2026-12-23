@@ -197,6 +197,11 @@ export type CaptureDetail = Capture & {
   rounds: AgentRound[];
 };
 
+export type AwaitingPlan = Plan & {
+  capture_body: string;
+  capture_status: string;
+};
+
 export type CaptureCreatePayloadTranscriptSource = typeof CaptureCreatePayloadTranscriptSource[keyof typeof CaptureCreatePayloadTranscriptSource];
 
 
@@ -239,13 +244,22 @@ export interface CaptureRequeuePayload {
   note?: string;
 }
 
+export interface CallApprovePayload {
+  id: string;
+}
+
+export interface CallRejectPayload {
+  id: string;
+  reason?: string;
+}
+
 export interface SyncOp {
   op_id: string;
-  /** Registered op type. Phase 1 accepts capture.create, capture.transcript, capture.dismiss and capture.requeue. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, call.approve and call.reject. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload;
+  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload;
 }
 
 export interface SyncPushRequest {
@@ -1702,6 +1716,113 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
   const queryOptions = getListInferenceModelsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * @summary List plans awaiting a decision
+ */
+export const listPlans = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<AwaitingPlan[]>(
+      {url: `/plans`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListPlansQueryKey = () => {
+    const queryKey = [
+    `/plans`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listPlans>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListPlansQueryOptions = <TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlansQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlans>>> = ({ signal }) => listPlans(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
+}
+
+export type ListPlansQueryResult = NonNullable<Awaited<ReturnType<typeof listPlans>>>
+export type ListPlansQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * @summary List plans awaiting a decision
+ */
+export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlans>>,
+          TError,
+          Awaited<ReturnType<typeof listPlans>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
+/**
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * @summary List plans awaiting a decision
+ */
+export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlans>>,
+          TError,
+          Awaited<ReturnType<typeof listPlans>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
+/**
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * @summary List plans awaiting a decision
+ */
+export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
+/**
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * @summary List plans awaiting a decision
+ */
+export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> } {
+
+  const queryOptions = getListPlansQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

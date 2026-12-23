@@ -171,9 +171,10 @@ func (s *Server) add(_ context.Context, req *mcp.CallToolRequest, in duckIn) (*m
 
 	s.mu.Lock()
 	s.ducks = append(s.ducks, name)
+	id := len(s.ducks)
 	s.mu.Unlock()
 
-	return nil, duckOut{Text: "added " + name + " to the pond"}, nil
+	return nil, duckOut{Text: fmt.Sprintf("added %s to the pond as duck-%d", name, id)}, nil
 }
 
 func (s *Server) count(_ context.Context, req *mcp.CallToolRequest, _ duckIn) (*mcp.CallToolResult, duckOut, error) {

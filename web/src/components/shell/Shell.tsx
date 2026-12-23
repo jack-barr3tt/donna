@@ -1,10 +1,11 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { Navbar, NavbarBrand, NavbarLink } from "flowbite-react";
 import type { ReactNode } from "react";
+import { ApprovalsNavLabel } from "./ApprovalsNavLabel";
 
 const links = [
   { to: "/inbox", label: "Inbox" },
-  { to: "/approvals", label: "Approvals" },
+  { to: "/approvals", label: <ApprovalsNavLabel /> },
   { to: "/memory", label: "Memory" },
   { to: "/settings", label: "Settings" },
 ] as const;

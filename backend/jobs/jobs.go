@@ -140,6 +140,16 @@ func AgentInsertOpts() *InsertOpts {
 	}
 }
 
+// ExecuteInsertOpts puts an approved-call job on the default queue so calls
+// in one plan can run together. Unique args keep a second enqueue of the same
+// call from starting another run. MaxAttempts stays above 1 so a crash after
+// the call is marked executing can be recovered as unknown.
+func ExecuteInsertOpts() *InsertOpts {
+	return &InsertOpts{
+		UniqueOpts: river.UniqueOpts{ByArgs: true},
+	}
+}
+
 // UniqueByKind returns insert options that keep at most one pending or running
 // job of this kind.
 func UniqueByKind() *InsertOpts {
