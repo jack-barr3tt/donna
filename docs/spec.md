@@ -289,7 +289,7 @@ donna/
   scripts/
   docs/
     spec.md
-    tools.md                # how to add a tool server (ticket 033)
+    tools.md                # how to add a tool server (ticket 023)
     tickets/                # implementation tickets
   AGENTS.md
   DEV.md                    # local Makefile, Compose and tmux
@@ -645,7 +645,7 @@ Every tool is an MCP tool. The catalogue in `backend/tools/` uses the official G
 - **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
 - **Call context.** Calls to Donna's own servers carry MCP `_meta` with the capture ID, call ID, whether the user approved the call, the capture's effective trust, and URLs from the capture and answers. External servers never receive it.
 
-Adding an external server is a config change. A change to Core, Agent or the clients is needed only when a server needs a new form of authentication. `docs/tools.md` (ticket 033) is the guide.
+Adding an external server is a config change. A change to Core, Agent or the clients is needed only when a server needs a new form of authentication. `docs/tools.md` (ticket 023) is the guide. It is written before any real server is added; each later ticket that adds a server follows it and updates it when it is wrong or unclear.
 
 ### 8.5 Tool servers
 
@@ -986,9 +986,9 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | Phase | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
-| 2. Agent loop and first tools | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications; JavaScript server; Vikunja and Google Calendar | A real capture is looked up, planned, approved in the web app, executed and finished with `done`. The weekend-visit example resolves via one answer |
+| 2. Agent loop and first tools | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications; guide to adding a tool server; JavaScript server; Vikunja and Google Calendar | A real capture is looked up, planned, approved in the web app, executed and finished with `done`. The weekend-visit example resolves via one answer |
 | 3. Memory and approval rules | Memory service, MCP server and screen; embeddings and hybrid search; `auto` rules, activity log and undo | Donna recalls a memory by paraphrase; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan |
-| 4. Notes, web, images and follow-ups | Notes server with its own index; web server; vision input; follow-ups; guide to adding a tool server | The gift-idea photo ends up appended to the right note after at most one question; a follow-up fires and checks current state |
+| 4. Notes, web, images and follow-ups | Notes server with its own index; web server; vision input; follow-ups | The gift-idea photo ends up appended to the right note after at most one question; a follow-up fires and checks current state |
 | Email, evals and tracing | After the web client is complete and before iOS: email forwarding, Gmail labels, sending and reply tracking; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Forwarded mail produces approvable plans that never run unprompted; eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
 | Self-hosted inference | After the web client, email and evals are complete, and before iOS: home GPU serving for chat and embeddings | Smoke script succeeds over the tailnet |
 | iOS app | After the web client, email, evals and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, activity, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |

@@ -38,4 +38,4 @@ Capture and inbox (009). Approvals, clarifications, memory and follow-ups (later
 - Leave the settings server URL blank to use the page origin. Vite proxies `/health`, `/captures`, `/sync`, `/attachments`, `/devices`, `/inference` and `/river` to `http://127.0.0.1:8080`. Test connection calls `GET /health` and `GET /sync/pull`.
 - The Go process serves `web/dist`, or `DONNA_WEB_DIST` when set. `GET`/`HEAD` paths that are not API routes skip bearer auth and fall back to `index.html`. API auth and API paths come from `backend/openapi.yaml`. Ticket 010 must build `web/` into the image and point the binary at that directory.
 - CORS allows browser calls when the settings server URL is a different origin.
-- Approvals and Memory still use `web/src/components/Placeholder.tsx`. Tickets 018 and 026 replace those pages. Delete the component when no route uses it.
+- Approvals and Memory still use `web/src/components/Placeholder.tsx`. Tickets 018 and 027 replace those pages. Delete the component when no route uses it.

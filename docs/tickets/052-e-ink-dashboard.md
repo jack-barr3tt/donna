@@ -2,7 +2,7 @@
 
 - **Phase:** 6, Dashboard
 - **Status:** todo
-- **Depends on:** 024, 025
+- **Depends on:** 025, 026
 - **Spec:** §13.1, §8.4
 
 ## Goal

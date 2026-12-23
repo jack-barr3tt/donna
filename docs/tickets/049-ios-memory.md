@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 043, 026
+- **Depends on:** 043, 027
 - **Spec:** §12.2 (Memory)
 
 ## Goal

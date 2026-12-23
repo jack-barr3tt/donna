@@ -2,7 +2,7 @@
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 033, 036, 038
+- **Depends on:** 036, 038
 - **Spec:** §3.1, §9.1, §9.2, §9.5
 
 ## Goal
