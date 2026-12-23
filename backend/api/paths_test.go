@@ -22,6 +22,11 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodPut, "/inference"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/inference/models"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/tools"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/tools/probe"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/tools/servers"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/tools/servers/pond"))
+	assert.True(t, api.RequiresAuth(http.MethodPut, "/tools/servers/pond"))
+	assert.True(t, api.RequiresAuth(http.MethodDelete, "/tools/servers/pond"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/plans"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/captures"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/captures"))
@@ -44,7 +49,10 @@ func TestAPIPathFromSpec(t *testing.T) {
 		"/devices":          true,
 		"/inference":        true,
 		"/inference/models": true,
-		"/tools":            true,
+		"/tools":                 true,
+		"/tools/probe":           true,
+		"/tools/servers":         true,
+		"/tools/servers/pond":    true,
 		"/plans":            true,
 		"/river":            true,
 		"/river/jobs":       true,

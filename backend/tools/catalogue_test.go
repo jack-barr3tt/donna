@@ -1,7 +1,9 @@
 package tools_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/backend/config"
+	"github.com/jack-barr3tt/donna/backend/crypto"
+	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/tools"
 	"github.com/jack-barr3tt/donna/backend/tools/testserver"
 )
@@ -36,25 +39,28 @@ func TestAllowListOverHTTPStdioAndInProcess(t *testing.T) {
 		srv := testserver.New()
 		httpSrv := httptest.NewServer(srv.Handler())
 		t.Cleanup(httpSrv.Close)
-		cat := startExternal(t, ctx, config.ToolServer{
-			Enabled:   true,
-			Transport: "http",
-			URL:       httpSrv.URL,
-			Trust:     "trusted",
-			Note:      testserver.ServerNote,
-			Tools:     allowConfig(testserver.AllowList()),
+		cat := startExternal(t, ctx, extServer{
+			URL:   httpSrv.URL,
+			Trust: "trusted",
+			Note:  testserver.ServerNote,
+			Tools: testserver.AllowList(),
 		})
 		assertListed(t, cat, testserver.ServerName)
 	})
 
 	t.Run("stdio", func(t *testing.T) {
-		cat := startExternal(t, ctx, config.ToolServer{
-			Enabled:   true,
-			Transport: "stdio",
-			Command:   os.Args[0],
-			Trust:     "trusted",
-			Tools:     allowConfig(testserver.AllowList()),
-		})
+		t.Setenv("DONNA_MCP_TEST_STDIO", "1")
+
+		cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: time.Hour})
+		require.NoError(t, cat.RegisterChild(tools.ChildServer{
+			Name:    testserver.ServerName,
+			Command: os.Args[0],
+			Trust:   "trusted",
+			Tools:   ownAllow(testserver.AllowList()),
+		}))
+		require.NoError(t, cat.Start(ctx))
+		t.Cleanup(func() { require.NoError(t, cat.Close()) })
+		require.NotEmpty(t, cat.Reader().List(), serverNamed(t, cat, testserver.ServerName).Error)
 		assertListed(t, cat, testserver.ServerName)
 	})
 
@@ -80,14 +86,12 @@ func TestReaderRefusesImpureAndMissingAccess(t *testing.T) {
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
 
-	allow := allowConfig(testserver.AllowList())
-	allow[testserver.ToolSearch] = config.ToolAllow{}
-	cat := startExternal(t, ctx, config.ToolServer{
-		Enabled:   true,
-		Transport: "http",
-		URL:       httpSrv.URL,
-		Trust:     "trusted",
-		Tools:     allow,
+	allow := testserver.AllowList()
+	allow[testserver.ToolSearch] = testserver.Allow{}
+	cat := startExternal(t, ctx, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: allow,
 	})
 
 	listed := map[string]tools.Tool{}
@@ -129,24 +133,17 @@ func TestTimeoutUnknownAndRefusedNeverSent(t *testing.T) {
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
 
-	allow := allowConfig(testserver.AllowList())
-	allow[testserver.ToolWait] = config.ToolAllow{Access: "impure", Approval: "manual"}
-	cat := tools.New(tools.Options{
-		Servers: map[string]config.ToolServer{
-			testserver.ServerName: {
-				Enabled:   true,
-				Transport: "http",
-				URL:       httpSrv.URL,
-				Trust:     "trusted",
-				Tools:     allow,
-			},
-		},
+	allow := testserver.AllowList()
+	allow[testserver.ToolWait] = testserver.Allow{Access: "impure", Approval: "manual"}
+	cat := startExternalOpts(t, ctx, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: allow,
+	}, tools.Options{
 		CallTimeout:     200 * time.Millisecond,
 		ReconnectEvery:  time.Hour,
 		ResultMaxTokens: 2000,
 	})
-	require.NoError(t, cat.Start(ctx))
-	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 
 	_, err := cat.Executor().Call(ctx, tools.Call{
 		Server:    testserver.ServerName,
@@ -163,20 +160,14 @@ func TestTimeoutUnknownAndRefusedNeverSent(t *testing.T) {
 	refusedURL := closed.URL
 	closed.Close()
 
-	down := tools.New(tools.Options{
-		Servers: map[string]config.ToolServer{
-			testserver.ServerName: {
-				Enabled:   true,
-				Transport: "http",
-				URL:       refusedURL,
-				Trust:     "trusted",
-				Tools: map[string]config.ToolAllow{
-					testserver.ToolAdd: {Access: "impure"},
-				},
-			},
+	down, store := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour})
+	_, err = store.Create(ctx, saveExt(testserver.ServerName, extServer{
+		URL: refusedURL,
+		Tools: map[string]testserver.Allow{
+			testserver.ToolAdd: {Access: "impure"},
 		},
-		ReconnectEvery: time.Hour,
-	})
+	}))
+	require.NoError(t, err)
 	require.NoError(t, down.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, down.Close()) })
 
@@ -197,18 +188,13 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 	httpSrv := httptest.NewServer(ext.Handler())
 	t.Cleanup(httpSrv.Close)
 
-	cat := tools.New(tools.Options{
-		Servers: map[string]config.ToolServer{
-			"ext": {
-				Enabled:   true,
-				Transport: "http",
-				URL:       httpSrv.URL,
-				Trust:     "trusted",
-				Tools:     allowConfig(testserver.AllowList()),
-			},
-		},
-		ReconnectEvery: time.Hour,
-	})
+	cat, store := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour})
+	_, err := store.Create(ctx, saveExt("ext", extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}))
+	require.NoError(t, err)
 	require.NoError(t, cat.RegisterOwn(tools.OwnServer{
 		Name:  "own",
 		Trust: "trusted",
@@ -225,7 +211,7 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 		Trust:     tools.TrustTrusted,
 		URLs:      []string{"https://example.com/a"},
 	}
-	_, err := cat.Reader().Call(ctx, tools.Call{
+	_, err = cat.Reader().Call(ctx, tools.Call{
 		Server:    "own",
 		Tool:      testserver.ToolMeta,
 		Arguments: json.RawMessage(`{}`),
@@ -258,21 +244,14 @@ func TestHealthRecoverySameAddress(t *testing.T) {
 	ln := httptest.NewServer(srv.Handler())
 	url := ln.URL
 
-	cat := tools.New(tools.Options{
-		Servers: map[string]config.ToolServer{
-			testserver.ServerName: {
-				Enabled:   true,
-				Transport: "http",
-				URL:       url,
-				Trust:     "trusted",
-				Tools:     allowConfig(testserver.AllowList()),
-			},
-		},
+	cat := startExternalOpts(t, ctx, extServer{
+		URL:   url,
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}, tools.Options{
 		ReconnectEvery: 50 * time.Millisecond,
 		PingTimeout:    100 * time.Millisecond,
 	})
-	require.NoError(t, cat.Start(ctx))
-	t.Cleanup(func() { _ = cat.Close() })
 	require.NotEmpty(t, cat.Reader().List())
 
 	ln.Close()
@@ -298,19 +277,14 @@ func TestMissingListedToolMarksUnhealthy(t *testing.T) {
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
 
-	allow := allowConfig(testserver.AllowList())
-	allow["does_not_exist"] = config.ToolAllow{Access: "pure"}
-	cat := tools.New(tools.Options{
-		Servers: map[string]config.ToolServer{
-			testserver.ServerName: {
-				Enabled:   true,
-				Transport: "http",
-				URL:       httpSrv.URL,
-				Tools:     allow,
-			},
-		},
-		ReconnectEvery: time.Hour,
-	})
+	allow := testserver.AllowList()
+	allow["does_not_exist"] = testserver.Allow{Access: "pure"}
+	cat, _ := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour})
+	_, err := cat.Create(ctx, saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Tools: allow,
+	}))
+	require.NoError(t, err)
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 
@@ -333,15 +307,13 @@ func TestBearerAuthAndResultTrust(t *testing.T) {
 		inner.ServeHTTP(w, r)
 	}))
 	t.Cleanup(httpSrv.Close)
-	t.Setenv("DUCK_POND_MCP_TOKEN", "duck-pond-token")
 
-	cat := startExternal(t, ctx, config.ToolServer{
-		Enabled:   true,
-		Transport: "http",
-		URL:       httpSrv.URL,
-		Auth:      config.ToolAuth{Type: "bearer", TokenEnv: "DUCK_POND_MCP_TOKEN"},
-		Trust:     "trusted",
-		Tools:     allowConfig(testserver.AllowList()),
+	cat := startExternal(t, ctx, extServer{
+		URL:   httpSrv.URL,
+		Auth:  "bearer",
+		Token: "duck-pond-token",
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
 	})
 
 	res, err := cat.Reader().Call(ctx, tools.Call{
@@ -371,6 +343,102 @@ func TestBearerAuthAndResultTrust(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, tools.TrustUntrusted, res.Trust)
+}
+
+func TestSaveReloadAndDeleteWithoutRestart(t *testing.T) {
+	ctx := context.Background()
+	srv := testserver.New()
+	inner := srv.Handler()
+	httpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer duck-pond-token" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		inner.ServeHTTP(w, r)
+	}))
+	t.Cleanup(httpSrv.Close)
+
+	cat, _ := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour, ResultMaxTokens: 2000})
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+	assert.Empty(t, cat.Reader().List())
+
+	_, err := cat.Create(ctx, saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Auth:  "bearer",
+		Token: "duck-pond-token",
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}))
+	require.NoError(t, err)
+
+	listed := map[string]tools.Tool{}
+	for _, tool := range cat.Reader().List() {
+		listed[tool.Name] = tool
+	}
+
+	require.Contains(t, listed, testserver.ToolSearch)
+	assert.NotContains(t, listed, testserver.ToolWhisper)
+
+	require.NoError(t, cat.Remove(ctx, testserver.ServerName))
+	assert.Empty(t, cat.Reader().List())
+}
+
+func TestNewlyPublishedToolStaysDisabled(t *testing.T) {
+	ctx := context.Background()
+	srv := testserver.New()
+	httpSrv := httptest.NewServer(srv.Handler())
+	t.Cleanup(httpSrv.Close)
+
+	allow := testserver.AllowList()
+	delete(allow, testserver.ToolWhisper)
+
+	cat, store := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour})
+	_, err := store.Create(ctx, saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: allow,
+	}))
+	require.NoError(t, err)
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	listed := map[string]tools.Tool{}
+	for _, tool := range cat.Reader().List() {
+		listed[tool.Name] = tool
+	}
+
+	assert.NotContains(t, listed, testserver.ToolWhisper)
+
+	st := serverNamed(t, cat, testserver.ServerName)
+
+	var whisper tools.ToolStatus
+
+	for _, tool := range st.Tools {
+		if tool.Name == testserver.ToolWhisper {
+			whisper = tool
+		}
+	}
+
+	assert.Equal(t, testserver.ToolWhisper, whisper.Name)
+	assert.False(t, whisper.Enabled)
+
+	rec, ok, err := store.Get(ctx, testserver.ServerName)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	found := false
+
+	for _, tool := range rec.Tools {
+		if tool.Name == testserver.ToolWhisper {
+			found = true
+
+			assert.False(t, tool.Enabled)
+		}
+	}
+
+	assert.True(t, found)
 }
 
 func TestConcurrentImpureCallsStayHealthy(t *testing.T) {
@@ -415,12 +483,10 @@ func TestPureCallFailureBecomesResult(t *testing.T) {
 	srv := testserver.New()
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
-	cat := startExternal(t, ctx, config.ToolServer{
-		Enabled:   true,
-		Transport: "http",
-		URL:       httpSrv.URL,
-		Trust:     "trusted",
-		Tools:     allowConfig(testserver.AllowList()),
+	cat := startExternal(t, ctx, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
 	})
 	res, err := cat.Reader().Call(ctx, tools.Call{
 		Server:    testserver.ServerName,
@@ -438,14 +504,12 @@ func TestExecutorToolError(t *testing.T) {
 	httpSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(httpSrv.Close)
 
-	allow := allowConfig(testserver.AllowList())
-	allow[testserver.ToolCount] = config.ToolAllow{Access: "impure"}
-	cat := startExternal(t, ctx, config.ToolServer{
-		Enabled:   true,
-		Transport: "http",
-		URL:       httpSrv.URL,
-		Trust:     "trusted",
-		Tools:     allow,
+	allow := testserver.AllowList()
+	allow[testserver.ToolCount] = testserver.Allow{Access: "impure"}
+	cat := startExternal(t, ctx, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: allow,
 	})
 	_, err := cat.Executor().Call(ctx, tools.Call{
 		Server:    testserver.ServerName,
@@ -459,23 +523,78 @@ func TestExecutorToolError(t *testing.T) {
 	assert.Equal(t, tools.FailureTool, callErr.Kind)
 }
 
-func startExternal(t *testing.T, ctx context.Context, server config.ToolServer) *tools.Catalogue {
+type extServer struct {
+	URL   string
+	Auth  string
+	Token string
+	Trust string
+	Note  string
+	Tools map[string]testserver.Allow
+}
+
+func startExternal(t *testing.T, ctx context.Context, server extServer) *tools.Catalogue {
 	t.Helper()
 
-	if server.Transport == "stdio" {
-		t.Setenv("DONNA_MCP_TEST_STDIO", "1")
-	}
-
-	cat := tools.New(tools.Options{
-		Servers:         map[string]config.ToolServer{testserver.ServerName: server},
+	return startExternalOpts(t, ctx, server, tools.Options{
 		ResultMaxTokens: 2000,
 		ReconnectEvery:  time.Hour,
 	})
+}
+
+func startExternalOpts(t *testing.T, ctx context.Context, server extServer, opt tools.Options) *tools.Catalogue {
+	t.Helper()
+
+	cat, store := newStoredCatalogue(t, opt)
+	_, err := store.Create(ctx, saveExt(testserver.ServerName, server))
+	require.NoError(t, err)
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 	require.NotEmpty(t, cat.Reader().List(), serverNamed(t, cat, testserver.ServerName).Error)
 
 	return cat
+}
+
+func newStoredCatalogue(t *testing.T, opt tools.Options) (*tools.Catalogue, *tools.Store) {
+	t.Helper()
+
+	pool := testdb.Open(t)
+	creds, err := tools.NewCredentials(pool, hex.EncodeToString(bytes.Repeat([]byte{0x33}, crypto.KeySize)))
+	require.NoError(t, err)
+
+	store := tools.NewStore(pool, creds)
+	opt.Store = store
+
+	return tools.New(opt), store
+}
+
+func saveExt(name string, server extServer) tools.SaveServer {
+	enabled := true
+
+	auth := server.Auth
+	if auth == "" {
+		auth = "none"
+	}
+
+	toolsList := make([]tools.ToolRecord, 0, len(server.Tools))
+	for tool, allow := range server.Tools {
+		toolsList = append(toolsList, tools.ToolRecord{
+			Name:     tool,
+			Access:   allow.Access,
+			Approval: allow.Approval,
+			Enabled:  true,
+		})
+	}
+
+	return tools.SaveServer{
+		Name:    name,
+		URL:     server.URL,
+		Auth:    auth,
+		Token:   server.Token,
+		Trust:   server.Trust,
+		Note:    server.Note,
+		Enabled: &enabled,
+		Tools:   toolsList,
+	}
 }
 
 func assertListed(t *testing.T, cat *tools.Catalogue, server string) {
@@ -504,15 +623,6 @@ func assertListed(t *testing.T, cat *tools.Catalogue, server string) {
 	})
 	require.NoError(t, err)
 	assert.Contains(t, res.Text, "from the pond")
-}
-
-func allowConfig(in map[string]testserver.Allow) map[string]config.ToolAllow {
-	out := make(map[string]config.ToolAllow, len(in))
-	for name, allow := range in {
-		out[name] = config.ToolAllow{Access: allow.Access, Approval: allow.Approval}
-	}
-
-	return out
 }
 
 func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {

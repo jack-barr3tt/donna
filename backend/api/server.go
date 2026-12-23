@@ -86,7 +86,7 @@ func (s *Server) SetClarifications(store *clarifications.Service) {
 	s.clarifications = store
 }
 
-// SetTools sets the catalogue used by GET /tools.
+// SetTools sets the catalogue used by the /tools routes.
 func (s *Server) SetTools(catalogue *tools.Catalogue) {
 	s.tools = catalogue
 }

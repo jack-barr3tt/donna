@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 
@@ -9,7 +11,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
-// ListTools returns tool servers with health and each allow-listed tool.
+// ListTools returns tool servers with health and each stored tool.
 func (s *Server) ListTools(c fiber.Ctx) error {
 	if s.tools == nil {
 		return c.Status(http.StatusOK).JSON([]ToolServer{})
@@ -24,6 +26,231 @@ func (s *Server) ListTools(c fiber.Ctx) error {
 	}
 
 	return c.Status(http.StatusOK).JSON(out)
+}
+
+// ProbeToolServer connects to a candidate MCP URL and lists its tools without saving.
+func (s *Server) ProbeToolServer(c fiber.Ctx) error {
+	if s.tools == nil {
+		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
+	}
+
+	var req ProbeToolServerRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	token := ""
+	if req.Token != nil {
+		token = *req.Token
+	}
+
+	got, err := s.tools.Probe(c.Context(), req.Url, token)
+	if err != nil {
+		return toolServerError(err)
+	}
+
+	out := ProbeToolServerResponse{
+		Auth:  ProbeToolServerResponseAuth(got.Auth),
+		Tools: make([]ProbeTool, 0, len(got.Tools)),
+	}
+	for _, tool := range got.Tools {
+		item := ProbeTool{Name: tool.Name}
+		if tool.Description != "" {
+			desc := tool.Description
+			item.Description = &desc
+		}
+
+		if len(tool.InputSchema) > 0 {
+			var schema map[string]any
+			if err := json.Unmarshal(tool.InputSchema, &schema); err == nil {
+				item.InputSchema = &schema
+			}
+		}
+
+		out.Tools = append(out.Tools, item)
+	}
+
+	return c.Status(http.StatusOK).JSON(out)
+}
+
+// CreateToolServer stores an external MCP server and reloads the catalogue.
+func (s *Server) CreateToolServer(c fiber.Ctx) error {
+	if s.tools == nil {
+		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
+	}
+
+	var req SaveToolServerRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	got, err := s.tools.Create(c.Context(), saveFromCreate(req))
+	if err != nil {
+		return toolServerError(err)
+	}
+
+	return c.Status(http.StatusCreated).JSON(toAPISavedToolServer(got))
+}
+
+// GetToolServer returns one stored external MCP server.
+func (s *Server) GetToolServer(c fiber.Ctx, name string) error {
+	if s.tools == nil {
+		return fiber.NewError(http.StatusNotFound, "tool server not found")
+	}
+
+	got, err := s.tools.Saved(c.Context(), name)
+	if err != nil {
+		return toolServerError(err)
+	}
+
+	return c.Status(http.StatusOK).JSON(toAPISavedToolServer(got))
+}
+
+// UpdateToolServer changes a stored external MCP server and reloads the catalogue.
+func (s *Server) UpdateToolServer(c fiber.Ctx, name string) error {
+	if s.tools == nil {
+		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
+	}
+
+	var req UpdateToolServerRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	got, err := s.tools.Update(c.Context(), name, saveFromUpdate(req))
+	if err != nil {
+		return toolServerError(err)
+	}
+
+	return c.Status(http.StatusOK).JSON(toAPISavedToolServer(got))
+}
+
+// DeleteToolServer removes a stored external MCP server and reloads the catalogue.
+func (s *Server) DeleteToolServer(c fiber.Ctx, name string) error {
+	if s.tools == nil {
+		return fiber.NewError(http.StatusNotFound, "tool server not found")
+	}
+
+	if err := s.tools.Remove(c.Context(), name); err != nil {
+		return toolServerError(err)
+	}
+
+	return c.SendStatus(http.StatusNoContent)
+}
+
+func saveFromCreate(req SaveToolServerRequest) tools.SaveServer {
+	in := tools.SaveServer{
+		Name:    req.Name,
+		URL:     req.Url,
+		Note:    deref(req.Note),
+		Enabled: req.Enabled,
+	}
+	if req.Auth != nil {
+		in.Auth = string(*req.Auth)
+	}
+
+	if req.Token != nil {
+		in.Token = *req.Token
+	}
+
+	if req.Trust != nil {
+		in.Trust = string(*req.Trust)
+	}
+
+	if req.Template != nil {
+		in.Template = req.Template
+	}
+
+	if req.Tools != nil {
+		in.Tools = classificationsFromAPI(*req.Tools)
+	}
+
+	return in
+}
+
+func saveFromUpdate(req UpdateToolServerRequest) tools.SaveServer {
+	in := tools.SaveServer{
+		URL:     req.Url,
+		Note:    deref(req.Note),
+		Enabled: req.Enabled,
+	}
+	if req.Auth != nil {
+		in.Auth = string(*req.Auth)
+	}
+
+	if req.Token != nil {
+		in.Token = *req.Token
+	}
+
+	if req.Trust != nil {
+		in.Trust = string(*req.Trust)
+	}
+
+	if req.Template != nil {
+		in.Template = req.Template
+	}
+
+	if req.Tools != nil {
+		in.Tools = classificationsFromAPI(*req.Tools)
+	}
+
+	return in
+}
+
+func classificationsFromAPI(in []SaveToolClassification) []tools.ToolRecord {
+	out := make([]tools.ToolRecord, 0, len(in))
+	for _, tool := range in {
+		rec := tools.ToolRecord{Name: tool.Name}
+		if tool.Access != nil {
+			rec.Access = string(*tool.Access)
+		}
+
+		if tool.Approval != nil {
+			rec.Approval = string(*tool.Approval)
+		}
+
+		if tool.Enabled != nil {
+			rec.Enabled = *tool.Enabled
+		}
+
+		out = append(out, rec)
+	}
+
+	return out
+}
+
+func toAPISavedToolServer(srv tools.SavedServer) SavedToolServer {
+	item := SavedToolServer{
+		Name:     srv.Name,
+		Url:      srv.URL,
+		Auth:     SavedToolServerAuth(srv.Auth),
+		Trust:    SavedToolServerTrust(srv.Trust),
+		Enabled:  srv.Enabled,
+		TokenSet: srv.TokenSet,
+		Tools:    make([]SaveToolClassification, 0, len(srv.Tools)),
+	}
+	if srv.Note != "" {
+		note := srv.Note
+		item.Note = &note
+	}
+
+	if srv.Template != nil {
+		item.Template = srv.Template
+	}
+
+	for _, tool := range srv.Tools {
+		access := SaveToolClassificationAccess(tool.Access)
+		approval := SaveToolClassificationApproval(tool.Approval)
+		enabled := tool.Enabled
+		item.Tools = append(item.Tools, SaveToolClassification{
+			Name:     tool.Name,
+			Access:   &access,
+			Approval: &approval,
+			Enabled:  &enabled,
+		})
+	}
+
+	return item
 }
 
 func toAPIToolServer(srv tools.ServerStatus) ToolServer {
@@ -44,12 +271,28 @@ func toAPIToolServer(srv tools.ServerStatus) ToolServer {
 		item.Error = &err
 	}
 
+	if srv.URL != "" {
+		url := srv.URL
+		item.Url = &url
+	}
+
+	if srv.Auth != "" {
+		auth := ToolServerAuth(srv.Auth)
+		item.Auth = &auth
+	}
+
+	if !srv.Own {
+		tokenSet := srv.TokenSet
+		item.TokenSet = &tokenSet
+	}
+
 	sort.Slice(srv.Tools, func(i, j int) bool { return srv.Tools[i].Name < srv.Tools[j].Name })
 
 	for _, tool := range srv.Tools {
 		info := ToolInfo{
 			Name:          tool.Name,
 			Access:        ToolInfoAccess(tool.Access),
+			Enabled:       tool.Enabled,
 			ApprovedCount: tool.ApprovedCount,
 			RejectedCount: tool.RejectedCount,
 		}
@@ -72,4 +315,25 @@ func toAPIToolServer(srv tools.ServerStatus) ToolServer {
 	}
 
 	return item
+}
+
+func toolServerError(err error) error {
+	switch {
+	case errors.Is(err, tools.ErrInvalid), errors.Is(err, tools.ErrNoKey):
+		return fiber.NewError(http.StatusBadRequest, err.Error())
+	case errors.Is(err, tools.ErrExists):
+		return fiber.NewError(http.StatusConflict, err.Error())
+	case errors.Is(err, tools.ErrNotFound):
+		return fiber.NewError(http.StatusNotFound, "tool server not found")
+	default:
+		return err
+	}
+}
+
+func deref(v *string) string {
+	if v == nil {
+		return ""
+	}
+
+	return *v
 }

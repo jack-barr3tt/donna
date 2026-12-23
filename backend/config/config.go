@@ -82,35 +82,10 @@ type Retention struct {
 	ImagesAfterResolved time.Duration `mapstructure:"images_after_resolved"`
 }
 
-// Tools holds MCP server configuration.
+// Tools holds settings for servers Donna ships.
 type Tools struct {
-	Servers map[string]ToolServer `mapstructure:"servers"`
-	Notes   Notes                 `mapstructure:"notes"`
-	Web     Web                   `mapstructure:"web"`
-}
-
-// ToolServer is one entry under tools.servers.
-type ToolServer struct {
-	Enabled   bool                 `mapstructure:"enabled"`
-	Transport string               `mapstructure:"transport"`
-	URL       string               `mapstructure:"url"`
-	Command   string               `mapstructure:"command"`
-	Auth      ToolAuth             `mapstructure:"auth"`
-	Trust     string               `mapstructure:"trust"`
-	Note      string               `mapstructure:"note"`
-	Tools     map[string]ToolAllow `mapstructure:"tools"`
-}
-
-// ToolAuth is how Donna authenticates to an external MCP server.
-type ToolAuth struct {
-	Type     string `mapstructure:"type"`
-	TokenEnv string `mapstructure:"token_env"`
-}
-
-// ToolAllow is one allow-listed tool on a server.
-type ToolAllow struct {
-	Access   string `mapstructure:"access"`
-	Approval string `mapstructure:"approval"`
+	Notes Notes `mapstructure:"notes"`
+	Web   Web   `mapstructure:"web"`
 }
 
 // Notes holds the notes server settings.

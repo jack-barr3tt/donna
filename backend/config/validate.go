@@ -110,59 +110,6 @@ func (c *Config) Validate() error {
 }
 
 func (c *Config) validateTools() error {
-	for name, server := range c.Tools.Servers {
-		prefix := "tools.servers." + name
-
-		if !server.Enabled {
-			continue
-		}
-
-		switch server.Transport {
-		case "http":
-			if err := requireHTTPURL(prefix+".url", server.URL); err != nil {
-				return err
-			}
-		case "stdio":
-			if strings.TrimSpace(server.Command) == "" {
-				return fmt.Errorf("%s.command is required for stdio", prefix)
-			}
-		default:
-			return fmt.Errorf("%s.transport must be http or stdio", prefix)
-		}
-
-		switch server.Trust {
-		case "", "trusted", "untrusted":
-		default:
-			return fmt.Errorf("%s.trust must be trusted or untrusted", prefix)
-		}
-
-		switch server.Auth.Type {
-		case "", "bearer", "google":
-		default:
-			return fmt.Errorf("%s.auth.type must be bearer or google", prefix)
-		}
-
-		if server.Auth.Type == "bearer" && strings.TrimSpace(server.Auth.TokenEnv) == "" {
-			return fmt.Errorf("%s.auth.token_env is required for bearer auth", prefix)
-		}
-
-		for tool, allow := range server.Tools {
-			toolPrefix := prefix + ".tools." + tool
-
-			switch allow.Access {
-			case "", "pure", "impure":
-			default:
-				return fmt.Errorf("%s.access must be pure or impure", toolPrefix)
-			}
-
-			switch allow.Approval {
-			case "", "auto", "manual":
-			default:
-				return fmt.Errorf("%s.approval must be auto or manual", toolPrefix)
-			}
-		}
-	}
-
 	if err := c.validateNotes(); err != nil {
 		return err
 	}

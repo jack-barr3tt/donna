@@ -220,6 +220,141 @@ func (e PlanSyncRecordType) Valid() bool {
 	}
 }
 
+// Defines values for ProbeToolServerResponseAuth.
+const (
+	ProbeToolServerResponseAuthBearer ProbeToolServerResponseAuth = "bearer"
+	ProbeToolServerResponseAuthNone   ProbeToolServerResponseAuth = "none"
+	ProbeToolServerResponseAuthOauth  ProbeToolServerResponseAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the ProbeToolServerResponseAuth enum.
+func (e ProbeToolServerResponseAuth) Valid() bool {
+	switch e {
+	case ProbeToolServerResponseAuthBearer:
+		return true
+	case ProbeToolServerResponseAuthNone:
+		return true
+	case ProbeToolServerResponseAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveToolClassificationAccess.
+const (
+	SaveToolClassificationAccessImpure SaveToolClassificationAccess = "impure"
+	SaveToolClassificationAccessPure   SaveToolClassificationAccess = "pure"
+)
+
+// Valid indicates whether the value is a known member of the SaveToolClassificationAccess enum.
+func (e SaveToolClassificationAccess) Valid() bool {
+	switch e {
+	case SaveToolClassificationAccessImpure:
+		return true
+	case SaveToolClassificationAccessPure:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveToolClassificationApproval.
+const (
+	SaveToolClassificationApprovalAuto   SaveToolClassificationApproval = "auto"
+	SaveToolClassificationApprovalManual SaveToolClassificationApproval = "manual"
+)
+
+// Valid indicates whether the value is a known member of the SaveToolClassificationApproval enum.
+func (e SaveToolClassificationApproval) Valid() bool {
+	switch e {
+	case SaveToolClassificationApprovalAuto:
+		return true
+	case SaveToolClassificationApprovalManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveToolServerRequestAuth.
+const (
+	SaveToolServerRequestAuthBearer SaveToolServerRequestAuth = "bearer"
+	SaveToolServerRequestAuthNone   SaveToolServerRequestAuth = "none"
+	SaveToolServerRequestAuthOauth  SaveToolServerRequestAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the SaveToolServerRequestAuth enum.
+func (e SaveToolServerRequestAuth) Valid() bool {
+	switch e {
+	case SaveToolServerRequestAuthBearer:
+		return true
+	case SaveToolServerRequestAuthNone:
+		return true
+	case SaveToolServerRequestAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SaveToolServerRequestTrust.
+const (
+	SaveToolServerRequestTrustTrusted   SaveToolServerRequestTrust = "trusted"
+	SaveToolServerRequestTrustUntrusted SaveToolServerRequestTrust = "untrusted"
+)
+
+// Valid indicates whether the value is a known member of the SaveToolServerRequestTrust enum.
+func (e SaveToolServerRequestTrust) Valid() bool {
+	switch e {
+	case SaveToolServerRequestTrustTrusted:
+		return true
+	case SaveToolServerRequestTrustUntrusted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedToolServerAuth.
+const (
+	SavedToolServerAuthBearer SavedToolServerAuth = "bearer"
+	SavedToolServerAuthNone   SavedToolServerAuth = "none"
+	SavedToolServerAuthOauth  SavedToolServerAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the SavedToolServerAuth enum.
+func (e SavedToolServerAuth) Valid() bool {
+	switch e {
+	case SavedToolServerAuthBearer:
+		return true
+	case SavedToolServerAuthNone:
+		return true
+	case SavedToolServerAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedToolServerTrust.
+const (
+	SavedToolServerTrustTrusted   SavedToolServerTrust = "trusted"
+	SavedToolServerTrustUntrusted SavedToolServerTrust = "untrusted"
+)
+
+// Valid indicates whether the value is a known member of the SavedToolServerTrust enum.
+func (e SavedToolServerTrust) Valid() bool {
+	switch e {
+	case SavedToolServerTrustTrusted:
+		return true
+	case SavedToolServerTrustUntrusted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SyncOpResultReason.
 const (
 	SyncOpResultReasonInvalidState     SyncOpResultReason = "invalid_state"
@@ -318,16 +453,16 @@ func (e ToolCallSyncRecordType) Valid() bool {
 
 // Defines values for ToolInfoAccess.
 const (
-	Impure ToolInfoAccess = "impure"
-	Pure   ToolInfoAccess = "pure"
+	ToolInfoAccessImpure ToolInfoAccess = "impure"
+	ToolInfoAccessPure   ToolInfoAccess = "pure"
 )
 
 // Valid indicates whether the value is a known member of the ToolInfoAccess enum.
 func (e ToolInfoAccess) Valid() bool {
 	switch e {
-	case Impure:
+	case ToolInfoAccessImpure:
 		return true
-	case Pure:
+	case ToolInfoAccessPure:
 		return true
 	default:
 		return false
@@ -336,16 +471,16 @@ func (e ToolInfoAccess) Valid() bool {
 
 // Defines values for ToolInfoApproval.
 const (
-	Auto   ToolInfoApproval = "auto"
-	Manual ToolInfoApproval = "manual"
+	ToolInfoApprovalAuto   ToolInfoApproval = "auto"
+	ToolInfoApprovalManual ToolInfoApproval = "manual"
 )
 
 // Valid indicates whether the value is a known member of the ToolInfoApproval enum.
 func (e ToolInfoApproval) Valid() bool {
 	switch e {
-	case Auto:
+	case ToolInfoApprovalAuto:
 		return true
-	case Manual:
+	case ToolInfoApprovalManual:
 		return true
 	default:
 		return false
@@ -355,9 +490,9 @@ func (e ToolInfoApproval) Valid() bool {
 // Defines values for ToolInfoApprovalSource.
 const (
 	Code    ToolInfoApprovalSource = "code"
-	Config  ToolInfoApprovalSource = "config"
 	Default ToolInfoApprovalSource = "default"
 	Rule    ToolInfoApprovalSource = "rule"
+	Stored  ToolInfoApprovalSource = "stored"
 )
 
 // Valid indicates whether the value is a known member of the ToolInfoApprovalSource enum.
@@ -365,11 +500,32 @@ func (e ToolInfoApprovalSource) Valid() bool {
 	switch e {
 	case Code:
 		return true
-	case Config:
-		return true
 	case Default:
 		return true
 	case Rule:
+		return true
+	case Stored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolServerAuth.
+const (
+	ToolServerAuthBearer ToolServerAuth = "bearer"
+	ToolServerAuthNone   ToolServerAuth = "none"
+	ToolServerAuthOauth  ToolServerAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the ToolServerAuth enum.
+func (e ToolServerAuth) Valid() bool {
+	switch e {
+	case ToolServerAuthBearer:
+		return true
+	case ToolServerAuthNone:
+		return true
+	case ToolServerAuthOauth:
 		return true
 	default:
 		return false
@@ -378,16 +534,55 @@ func (e ToolInfoApprovalSource) Valid() bool {
 
 // Defines values for ToolServerTrust.
 const (
-	Trusted   ToolServerTrust = "trusted"
-	Untrusted ToolServerTrust = "untrusted"
+	ToolServerTrustTrusted   ToolServerTrust = "trusted"
+	ToolServerTrustUntrusted ToolServerTrust = "untrusted"
 )
 
 // Valid indicates whether the value is a known member of the ToolServerTrust enum.
 func (e ToolServerTrust) Valid() bool {
 	switch e {
-	case Trusted:
+	case ToolServerTrustTrusted:
 		return true
-	case Untrusted:
+	case ToolServerTrustUntrusted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateToolServerRequestAuth.
+const (
+	UpdateToolServerRequestAuthBearer UpdateToolServerRequestAuth = "bearer"
+	UpdateToolServerRequestAuthNone   UpdateToolServerRequestAuth = "none"
+	UpdateToolServerRequestAuthOauth  UpdateToolServerRequestAuth = "oauth"
+)
+
+// Valid indicates whether the value is a known member of the UpdateToolServerRequestAuth enum.
+func (e UpdateToolServerRequestAuth) Valid() bool {
+	switch e {
+	case UpdateToolServerRequestAuthBearer:
+		return true
+	case UpdateToolServerRequestAuthNone:
+		return true
+	case UpdateToolServerRequestAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateToolServerRequestTrust.
+const (
+	UpdateToolServerRequestTrustTrusted   UpdateToolServerRequestTrust = "trusted"
+	UpdateToolServerRequestTrustUntrusted UpdateToolServerRequestTrust = "untrusted"
+)
+
+// Valid indicates whether the value is a known member of the UpdateToolServerRequestTrust enum.
+func (e UpdateToolServerRequestTrust) Valid() bool {
+	switch e {
+	case UpdateToolServerRequestTrustTrusted:
+		return true
+	case UpdateToolServerRequestTrustUntrusted:
 		return true
 	default:
 		return false
@@ -798,6 +993,29 @@ type PlanSyncRecord struct {
 // PlanSyncRecordType defines model for PlanSyncRecord.Type.
 type PlanSyncRecordType string
 
+// ProbeTool defines model for ProbeTool.
+type ProbeTool struct {
+	Description *string         `json:"description,omitempty"`
+	InputSchema *map[string]any `json:"input_schema,omitempty"`
+	Name        string          `json:"name"`
+}
+
+// ProbeToolServerRequest defines model for ProbeToolServerRequest.
+type ProbeToolServerRequest struct {
+	// Token Optional bearer token used only for this probe. Never stored.
+	Token *string `json:"token,omitempty"`
+	Url   string  `json:"url"`
+}
+
+// ProbeToolServerResponse defines model for ProbeToolServerResponse.
+type ProbeToolServerResponse struct {
+	Auth  ProbeToolServerResponseAuth `json:"auth"`
+	Tools []ProbeTool                 `json:"tools"`
+}
+
+// ProbeToolServerResponseAuth defines model for ProbeToolServerResponse.Auth.
+type ProbeToolServerResponseAuth string
+
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
@@ -809,6 +1027,60 @@ type RegisterDeviceRequest struct {
 	Id        openapi_types.UUID `json:"id"`
 	Name      string             `json:"name"`
 }
+
+// SaveToolClassification defines model for SaveToolClassification.
+type SaveToolClassification struct {
+	Access   *SaveToolClassificationAccess   `json:"access,omitempty"`
+	Approval *SaveToolClassificationApproval `json:"approval,omitempty"`
+	Enabled  *bool                           `json:"enabled,omitempty"`
+	Name     string                          `json:"name"`
+}
+
+// SaveToolClassificationAccess defines model for SaveToolClassification.Access.
+type SaveToolClassificationAccess string
+
+// SaveToolClassificationApproval defines model for SaveToolClassification.Approval.
+type SaveToolClassificationApproval string
+
+// SaveToolServerRequest defines model for SaveToolServerRequest.
+type SaveToolServerRequest struct {
+	Auth     *SaveToolServerRequestAuth `json:"auth,omitempty"`
+	Enabled  *bool                      `json:"enabled,omitempty"`
+	Name     string                     `json:"name"`
+	Note     *string                    `json:"note,omitempty"`
+	Template *string                    `json:"template"`
+
+	// Token Bearer token. Required when auth is bearer. Never returned.
+	Token *string                     `json:"token,omitempty"`
+	Tools *[]SaveToolClassification   `json:"tools,omitempty"`
+	Trust *SaveToolServerRequestTrust `json:"trust,omitempty"`
+	Url   string                      `json:"url"`
+}
+
+// SaveToolServerRequestAuth defines model for SaveToolServerRequest.Auth.
+type SaveToolServerRequestAuth string
+
+// SaveToolServerRequestTrust defines model for SaveToolServerRequest.Trust.
+type SaveToolServerRequestTrust string
+
+// SavedToolServer defines model for SavedToolServer.
+type SavedToolServer struct {
+	Auth     SavedToolServerAuth      `json:"auth"`
+	Enabled  bool                     `json:"enabled"`
+	Name     string                   `json:"name"`
+	Note     *string                  `json:"note,omitempty"`
+	Template *string                  `json:"template"`
+	TokenSet bool                     `json:"token_set"`
+	Tools    []SaveToolClassification `json:"tools"`
+	Trust    SavedToolServerTrust     `json:"trust"`
+	Url      string                   `json:"url"`
+}
+
+// SavedToolServerAuth defines model for SavedToolServer.Auth.
+type SavedToolServerAuth string
+
+// SavedToolServerTrust defines model for SavedToolServer.Trust.
+type SavedToolServerTrust string
 
 // SyncOp defines model for SyncOp.
 type SyncOp struct {
@@ -939,6 +1211,7 @@ type ToolInfo struct {
 	ApprovalSource *ToolInfoApprovalSource `json:"approval_source"`
 	ApprovedCount  int                     `json:"approved_count"`
 	Description    *string                 `json:"description,omitempty"`
+	Enabled        bool                    `json:"enabled"`
 	Name           string                  `json:"name"`
 	RejectedCount  int                     `json:"rejected_count"`
 }
@@ -954,14 +1227,20 @@ type ToolInfoApprovalSource string
 
 // ToolServer defines model for ToolServer.
 type ToolServer struct {
-	Enabled bool            `json:"enabled"`
-	Error   *string         `json:"error"`
-	Healthy bool            `json:"healthy"`
-	Name    string          `json:"name"`
-	Note    *string         `json:"note,omitempty"`
-	Tools   []ToolInfo      `json:"tools"`
-	Trust   ToolServerTrust `json:"trust"`
+	Auth     *ToolServerAuth `json:"auth,omitempty"`
+	Enabled  bool            `json:"enabled"`
+	Error    *string         `json:"error"`
+	Healthy  bool            `json:"healthy"`
+	Name     string          `json:"name"`
+	Note     *string         `json:"note,omitempty"`
+	TokenSet *bool           `json:"token_set,omitempty"`
+	Tools    []ToolInfo      `json:"tools"`
+	Trust    ToolServerTrust `json:"trust"`
+	Url      *string         `json:"url,omitempty"`
 }
+
+// ToolServerAuth defines model for ToolServer.Auth.
+type ToolServerAuth string
 
 // ToolServerTrust defines model for ToolServer.Trust.
 type ToolServerTrust string
@@ -980,11 +1259,34 @@ type UpdateInferenceRequest struct {
 	Vision           bool    `json:"vision"`
 }
 
+// UpdateToolServerRequest defines model for UpdateToolServerRequest.
+type UpdateToolServerRequest struct {
+	Auth     *UpdateToolServerRequestAuth `json:"auth,omitempty"`
+	Enabled  *bool                        `json:"enabled,omitempty"`
+	Note     *string                      `json:"note,omitempty"`
+	Template *string                      `json:"template"`
+
+	// Token When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token.
+	Token *string                       `json:"token,omitempty"`
+	Tools *[]SaveToolClassification     `json:"tools,omitempty"`
+	Trust *UpdateToolServerRequestTrust `json:"trust,omitempty"`
+	Url   string                        `json:"url"`
+}
+
+// UpdateToolServerRequestAuth defines model for UpdateToolServerRequest.Auth.
+type UpdateToolServerRequestAuth string
+
+// UpdateToolServerRequestTrust defines model for UpdateToolServerRequest.Trust.
+type UpdateToolServerRequestTrust string
+
 // AttachmentId defines model for AttachmentId.
 type AttachmentId = openapi_types.UUID
 
 // CaptureId defines model for CaptureId.
 type CaptureId = openapi_types.UUID
+
+// ToolServerName defines model for ToolServerName.
+type ToolServerName = string
 
 // NotFound defines model for NotFound.
 type NotFound = Error
@@ -1033,6 +1335,15 @@ type PutInferenceJSONRequestBody = UpdateInferenceRequest
 
 // SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
 type SyncPushJSONRequestBody = SyncPushRequest
+
+// ProbeToolServerJSONRequestBody defines body for ProbeToolServer for application/json ContentType.
+type ProbeToolServerJSONRequestBody = ProbeToolServerRequest
+
+// CreateToolServerJSONRequestBody defines body for CreateToolServer for application/json ContentType.
+type CreateToolServerJSONRequestBody = SaveToolServerRequest
+
+// UpdateToolServerJSONRequestBody defines body for UpdateToolServer for application/json ContentType.
+type UpdateToolServerJSONRequestBody = UpdateToolServerRequest
 
 // AsCaptureCreatePayload returns the union data inside the SyncOp_Payload as a CaptureCreatePayload
 func (t SyncOp_Payload) AsCaptureCreatePayload() (CaptureCreatePayload, error) {
@@ -1569,6 +1880,21 @@ type ServerInterface interface {
 	// ListTools List tool servers
 	// (GET /tools)
 	ListTools(c fiber.Ctx) error
+	// ProbeToolServer Probe a candidate MCP server
+	// (POST /tools/probe)
+	ProbeToolServer(c fiber.Ctx) error
+	// CreateToolServer Add an external MCP server
+	// (POST /tools/servers)
+	CreateToolServer(c fiber.Ctx) error
+	// DeleteToolServer Remove an external MCP server
+	// (DELETE /tools/servers/{name})
+	DeleteToolServer(c fiber.Ctx, name ToolServerName) error
+	// GetToolServer Get an external MCP server
+	// (GET /tools/servers/{name})
+	GetToolServer(c fiber.Ctx, name ToolServerName) error
+	// UpdateToolServer Change an external MCP server
+	// (PUT /tools/servers/{name})
+	UpdateToolServer(c fiber.Ctx, name ToolServerName) error
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -2079,6 +2405,129 @@ func (siw *ServerInterfaceWrapper) ListTools(c fiber.Ctx) error {
 	return handler(c)
 }
 
+// ProbeToolServer operation middleware
+func (siw *ServerInterfaceWrapper) ProbeToolServer(c fiber.Ctx) error {
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.ProbeToolServer(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// CreateToolServer operation middleware
+func (siw *ServerInterfaceWrapper) CreateToolServer(c fiber.Ctx) error {
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.CreateToolServer(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// DeleteToolServer operation middleware
+func (siw *ServerInterfaceWrapper) DeleteToolServer(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name ToolServerName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", c.Params("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter name: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.DeleteToolServer(c, name)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetToolServer operation middleware
+func (siw *ServerInterfaceWrapper) GetToolServer(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name ToolServerName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", c.Params("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter name: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.GetToolServer(c, name)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// UpdateToolServer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateToolServer(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name ToolServerName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", c.Params("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter name: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.UpdateToolServer(c, name)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // FiberServerOptions provides options for the Fiber server.
 type FiberServerOptions struct {
 	BaseURL            string
@@ -2140,6 +2589,16 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 
 	router.Get(options.BaseURL+"/tools", wrapper.ListTools)
 
+	router.Post(options.BaseURL+"/tools/probe", wrapper.ProbeToolServer)
+
+	router.Post(options.BaseURL+"/tools/servers", wrapper.CreateToolServer)
+
+	router.Delete(options.BaseURL+"/tools/servers/:name", wrapper.DeleteToolServer)
+
+	router.Get(options.BaseURL+"/tools/servers/:name", wrapper.GetToolServer)
+
+	router.Put(options.BaseURL+"/tools/servers/:name", wrapper.UpdateToolServer)
+
 	router.Post(options.BaseURL+"/devices", wrapper.RegisterDevice)
 
 }
@@ -2149,88 +2608,99 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"hWjfq/h493j3+J8BAA==",
+	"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",
+	"G/vtvmb/7fb59vn/BgA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

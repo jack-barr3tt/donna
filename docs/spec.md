@@ -413,7 +413,7 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `tool_servers`: one external MCP server added from Settings (8.4). Columns: `name` (pk), `url`, `auth` (`none`, `bearer`, `oauth`), `trust`, `note`, `enabled`, `template` (nullable), `created_at`, `updated_at`. Donna's own servers are not rows here.
 
-`tool_server_tools`: the allow-list and classification for one tool on an external server. Columns: `server`, `tool` (together the primary key), `access` (`pure`, `impure`), `approval` (`auto`, `manual`), `enabled`. A discovered tool the user has not enabled is stored with `enabled = false` and is never offered.
+`tool_server_tools`: the allow-list and classification for one tool on an external server. Columns: `server`, `tool` (together the primary key), `access` (`pure`, `impure`), `approval` (`auto`, `manual`), `enabled`. A discovered tool the user has not enabled is stored with `enabled = false` and is never offered. `GET /tools` includes those disabled tools so Settings can classify them.
 
 `tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses its stored default, then `manual`.
 
@@ -552,7 +552,7 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | `GET /plans` | Plans awaiting a decision, with each call and the capture body |
 | `GET /tools` | Tool servers with health, and each server's tools with `access`, approval mode, where the mode comes from, and approved and rejected counts |
 | `POST /tools/probe` | Connect to a candidate MCP URL, detect auth, and list its tools. Does not save the server |
-| `POST /tools/servers`, `PUT /tools/servers/{name}`, `DELETE /tools/servers/{name}` | Add, change or remove an external MCP server from Settings |
+| `GET /tools/servers/{name}`, `POST /tools/servers`, `PUT /tools/servers/{name}`, `DELETE /tools/servers/{name}` | Read, add, change or remove an external MCP server from Settings. Responses never include a bearer token |
 | `GET /tools/oauth/start`, `GET /tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server |
 | `PUT /tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |

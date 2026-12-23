@@ -625,6 +625,15 @@ export const ToolServerTrust = {
   untrusted: 'untrusted',
 } as const;
 
+export type ToolServerAuth = typeof ToolServerAuth[keyof typeof ToolServerAuth];
+
+
+export const ToolServerAuth = {
+  none: 'none',
+  bearer: 'bearer',
+  oauth: 'oauth',
+} as const;
+
 export type ToolInfoAccess = typeof ToolInfoAccess[keyof typeof ToolInfoAccess];
 
 
@@ -652,7 +661,7 @@ export type ToolInfoApprovalSource = typeof ToolInfoApprovalSource[keyof typeof 
 
 export const ToolInfoApprovalSource = {
   rule: 'rule',
-  config: 'config',
+  stored: 'stored',
   code: 'code',
   default: 'default',
 } as const;
@@ -661,6 +670,7 @@ export interface ToolInfo {
   name: string;
   description?: string;
   access: ToolInfoAccess;
+  enabled: boolean;
   /** @nullable */
   approval?: ToolInfoApproval;
   /** @nullable */
@@ -677,7 +687,152 @@ export interface ToolServer {
   error?: string | null;
   trust: ToolServerTrust;
   note?: string;
+  url?: string;
+  auth?: ToolServerAuth;
+  token_set?: boolean;
   tools: ToolInfo[];
+}
+
+export interface ProbeToolServerRequest {
+  url: string;
+  /** Optional bearer token used only for this probe. Never stored. */
+  token?: string;
+}
+
+export type ProbeToolServerResponseAuth = typeof ProbeToolServerResponseAuth[keyof typeof ProbeToolServerResponseAuth];
+
+
+export const ProbeToolServerResponseAuth = {
+  none: 'none',
+  bearer: 'bearer',
+  oauth: 'oauth',
+} as const;
+
+export type ProbeToolInputSchema = { [key: string]: unknown };
+
+export interface ProbeTool {
+  name: string;
+  description?: string;
+  input_schema?: ProbeToolInputSchema;
+}
+
+export interface ProbeToolServerResponse {
+  auth: ProbeToolServerResponseAuth;
+  tools: ProbeTool[];
+}
+
+export type SaveToolServerRequestAuth = typeof SaveToolServerRequestAuth[keyof typeof SaveToolServerRequestAuth];
+
+
+export const SaveToolServerRequestAuth = {
+  none: 'none',
+  bearer: 'bearer',
+  oauth: 'oauth',
+} as const;
+
+export type SaveToolServerRequestTrust = typeof SaveToolServerRequestTrust[keyof typeof SaveToolServerRequestTrust];
+
+
+export const SaveToolServerRequestTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
+export type SaveToolClassificationAccess = typeof SaveToolClassificationAccess[keyof typeof SaveToolClassificationAccess];
+
+
+export const SaveToolClassificationAccess = {
+  pure: 'pure',
+  impure: 'impure',
+} as const;
+
+export type SaveToolClassificationApproval = typeof SaveToolClassificationApproval[keyof typeof SaveToolClassificationApproval];
+
+
+export const SaveToolClassificationApproval = {
+  auto: 'auto',
+  manual: 'manual',
+} as const;
+
+export interface SaveToolClassification {
+  name: string;
+  access?: SaveToolClassificationAccess;
+  approval?: SaveToolClassificationApproval;
+  enabled?: boolean;
+}
+
+export interface SaveToolServerRequest {
+  name: string;
+  url: string;
+  auth?: SaveToolServerRequestAuth;
+  /** Bearer token. Required when auth is bearer. Never returned. */
+  token?: string;
+  trust?: SaveToolServerRequestTrust;
+  note?: string;
+  enabled?: boolean;
+  /** @nullable */
+  template?: string | null;
+  tools?: SaveToolClassification[];
+}
+
+export type UpdateToolServerRequestAuth = typeof UpdateToolServerRequestAuth[keyof typeof UpdateToolServerRequestAuth];
+
+
+export const UpdateToolServerRequestAuth = {
+  none: 'none',
+  bearer: 'bearer',
+  oauth: 'oauth',
+} as const;
+
+export type UpdateToolServerRequestTrust = typeof UpdateToolServerRequestTrust[keyof typeof UpdateToolServerRequestTrust];
+
+
+export const UpdateToolServerRequestTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
+export interface UpdateToolServerRequest {
+  url: string;
+  auth?: UpdateToolServerRequestAuth;
+  /** When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token. */
+  token?: string;
+  trust?: UpdateToolServerRequestTrust;
+  note?: string;
+  enabled?: boolean;
+  /** @nullable */
+  template?: string | null;
+  tools?: SaveToolClassification[];
+}
+
+export type SavedToolServerAuth = typeof SavedToolServerAuth[keyof typeof SavedToolServerAuth];
+
+
+export const SavedToolServerAuth = {
+  none: 'none',
+  bearer: 'bearer',
+  oauth: 'oauth',
+} as const;
+
+export type SavedToolServerTrust = typeof SavedToolServerTrust[keyof typeof SavedToolServerTrust];
+
+
+export const SavedToolServerTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
+export interface SavedToolServer {
+  name: string;
+  url: string;
+  auth: SavedToolServerAuth;
+  trust: SavedToolServerTrust;
+  note?: string;
+  enabled: boolean;
+  /** @nullable */
+  template?: string | null;
+  token_set: boolean;
+  tools: SaveToolClassification[];
 }
 
 export interface AuthStatus {
@@ -2339,7 +2494,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
 
 
 /**
- * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
  * @summary List tool servers
  */
 export const listTools = (
@@ -2388,7 +2543,7 @@ export type ListToolsQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2402,7 +2557,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2416,7 +2571,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2424,7 +2579,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each allow-listed tool with access, approval mode and where that mode comes from. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2444,6 +2599,392 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
 
 
 
+
+/**
+ * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A bearer token in the request is used only for this probe.
+ * @summary Probe a candidate MCP server
+ */
+export const probeToolServer = (
+    probeToolServerRequest: BodyType<ProbeToolServerRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<ProbeToolServerResponse>(
+      {url: `/tools/probe`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: probeToolServerRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getProbeToolServerMutationKey = () => ['probeToolServer'] as const;
+
+export const getProbeToolServerMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof probeToolServer>>, TError,ProbeToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof probeToolServer>>, TError,ProbeToolServerMutationVariables, TContext> => {
+
+const mutationKey = getProbeToolServerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof probeToolServer>>, ProbeToolServerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  probeToolServer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProbeToolServerMutationResult = NonNullable<Awaited<ReturnType<typeof probeToolServer>>>
+    export type ProbeToolServerMutationBody = BodyType<ProbeToolServerRequest>
+    export type ProbeToolServerMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type ProbeToolServerMutationVariables = {data: BodyType<ProbeToolServerRequest>}
+
+    /**
+ * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A bearer token in the request is used only for this probe.
+ * @summary Probe a candidate MCP server
+ */
+export const useProbeToolServer = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof probeToolServer>>, TError,ProbeToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof probeToolServer>>,
+        TError,
+        ProbeToolServerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProbeToolServerMutationOptions(options), queryClient);
+    }
+
+/**
+ * Stores an external MCP server and its tool classification. A bearer token is encrypted and never returned. The catalogue reloads without a restart.
+ * @summary Add an external MCP server
+ */
+export const createToolServer = (
+    saveToolServerRequest: BodyType<SaveToolServerRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SavedToolServer>(
+      {url: `/tools/servers`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: saveToolServerRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateToolServerMutationKey = () => ['createToolServer'] as const;
+
+export const getCreateToolServerMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createToolServer>>, TError,CreateToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createToolServer>>, TError,CreateToolServerMutationVariables, TContext> => {
+
+const mutationKey = getCreateToolServerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createToolServer>>, CreateToolServerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createToolServer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateToolServerMutationResult = NonNullable<Awaited<ReturnType<typeof createToolServer>>>
+    export type CreateToolServerMutationBody = BodyType<SaveToolServerRequest>
+    export type CreateToolServerMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type CreateToolServerMutationVariables = {data: BodyType<SaveToolServerRequest>}
+
+    /**
+ * Stores an external MCP server and its tool classification. A bearer token is encrypted and never returned. The catalogue reloads without a restart.
+ * @summary Add an external MCP server
+ */
+export const useCreateToolServer = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createToolServer>>, TError,CreateToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createToolServer>>,
+        TError,
+        CreateToolServerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateToolServerMutationOptions(options), queryClient);
+    }
+
+/**
+ * Returns one stored external MCP server. The bearer token is never returned.
+ * @summary Get an external MCP server
+ */
+export const getToolServer = (
+    name: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SavedToolServer>(
+      {url: `/tools/servers/${name}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetToolServerQueryKey = (name: string,) => {
+    const queryKey = [
+    `/tools/servers/${name}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getToolServer>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+
+export const getGetToolServerQueryOptions = <TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolServer>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetToolServerQueryKey(name);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getToolServer>>> = ({ signal }) => getToolServer(name, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: name !== null && name !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getToolServer>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
+}
+
+export type GetToolServerQueryResult = NonNullable<Awaited<ReturnType<typeof getToolServer>>>
+export type GetToolServerQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * Returns one stored external MCP server. The bearer token is never returned.
+ * @summary Get an external MCP server
+ */
+export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ name: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolServer>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getToolServer>>,
+          TError,
+          Awaited<ReturnType<typeof getToolServer>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
+/**
+ * Returns one stored external MCP server. The bearer token is never returned.
+ * @summary Get an external MCP server
+ */
+export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolServer>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getToolServer>>,
+          TError,
+          Awaited<ReturnType<typeof getToolServer>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
+/**
+ * Returns one stored external MCP server. The bearer token is never returned.
+ * @summary Get an external MCP server
+ */
+export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolServer>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> }
+/**
+ * Returns one stored external MCP server. The bearer token is never returned.
+ * @summary Get an external MCP server
+ */
+export function useGetToolServer<TData = Awaited<ReturnType<typeof getToolServer>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ name: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolServer>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> } {
+
+  const queryOptions = getGetToolServerQueryOptions(name,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolServer>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. The catalogue reloads without a restart.
+ * @summary Change an external MCP server
+ */
+export const updateToolServer = (
+    name: string,
+    updateToolServerRequest: BodyType<UpdateToolServerRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SavedToolServer>(
+      {url: `/tools/servers/${name}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateToolServerRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateToolServerMutationKey = () => ['updateToolServer'] as const;
+
+export const getUpdateToolServerMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateToolServer>>, TError,UpdateToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateToolServer>>, TError,UpdateToolServerMutationVariables, TContext> => {
+
+const mutationKey = getUpdateToolServerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateToolServer>>, UpdateToolServerMutationVariables> = (props) => {
+          const {name,data} = props ?? {};
+
+          return  updateToolServer(name,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateToolServerMutationResult = NonNullable<Awaited<ReturnType<typeof updateToolServer>>>
+    export type UpdateToolServerMutationBody = BodyType<UpdateToolServerRequest>
+    export type UpdateToolServerMutationError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+    export type UpdateToolServerMutationVariables = {name: string;data: BodyType<UpdateToolServerRequest>}
+
+    /**
+ * Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. The catalogue reloads without a restart.
+ * @summary Change an external MCP server
+ */
+export const useUpdateToolServer = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateToolServer>>, TError,UpdateToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateToolServer>>,
+        TError,
+        UpdateToolServerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateToolServerMutationOptions(options), queryClient);
+    }
+
+/**
+ * Deletes a stored external MCP server, its tools and its credentials. The catalogue reloads without a restart.
+ * @summary Remove an external MCP server
+ */
+export const deleteToolServer = (
+    name: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/tools/servers/${name}`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getDeleteToolServerMutationKey = () => ['deleteToolServer'] as const;
+
+export const getDeleteToolServerMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteToolServer>>, TError,DeleteToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteToolServer>>, TError,DeleteToolServerMutationVariables, TContext> => {
+
+const mutationKey = getDeleteToolServerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteToolServer>>, DeleteToolServerMutationVariables> = (props) => {
+          const {name} = props ?? {};
+
+          return  deleteToolServer(name,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteToolServerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteToolServer>>>
+
+    export type DeleteToolServerMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+    export type DeleteToolServerMutationVariables = {name: string}
+
+    /**
+ * Deletes a stored external MCP server, its tools and its credentials. The catalogue reloads without a restart.
+ * @summary Remove an external MCP server
+ */
+export const useDeleteToolServer = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteToolServer>>, TError,DeleteToolServerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteToolServer>>,
+        TError,
+        DeleteToolServerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteToolServerMutationOptions(options), queryClient);
+    }
 
 /**
  * Stores the APNs token for a device. The client generates the device ID.
