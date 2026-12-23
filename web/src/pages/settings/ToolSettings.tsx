@@ -1,9 +1,43 @@
-import { Alert } from "flowbite-react";
-import { useListTools } from "../../api/generated";
+import { useQueryClient } from "@tanstack/react-query";
+import { Alert, Button } from "flowbite-react";
+import { useState } from "react";
+import { getListToolsQueryKey, useDeleteToolServer, useListTools } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { ToolServerCard } from "./ToolServerCard";
+import { ToolWizard } from "./ToolWizard";
 
-export function ToolSettings({ enabled }: { enabled: boolean }) {
+export function ToolSettings({
+  enabled,
+  oauth,
+}: {
+  enabled: boolean;
+  oauth?: "ok" | "error";
+}) {
+  const queryClient = useQueryClient();
   const tools = useListTools({ query: { enabled } });
+  const remove = useDeleteToolServer();
+  const [wizard, setWizard] = useState<{ mode: "add" } | { mode: "edit"; name: string } | null>(null);
+  const [removing, setRemoving] = useState("");
+  const [error, setError] = useState("");
+
+  async function onRemove(name: string) {
+    if (!window.confirm(`Remove ${name}? Its tools will leave the catalogue.`)) {
+      return;
+    }
+    setRemoving(name);
+    setError("");
+    try {
+      await remove.mutateAsync({ name });
+      await queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
+      if (wizard?.mode === "edit" && wizard.name === name) {
+        setWizard(null);
+      }
+    } catch (err) {
+      setError(requestError(err, "Could not remove the tool server."));
+    } finally {
+      setRemoving("");
+    }
+  }
 
   if (!enabled) {
     return (
@@ -18,48 +52,57 @@ export function ToolSettings({ enabled }: { enabled: boolean }) {
     <section className="mt-10">
       <h2 className="mb-2 text-[1.25rem]">Tools</h2>
       <p className="mb-4">
-        Servers and allow-listed tools from the catalogue. This list is
-        read-only.
+        Add an external MCP server with the setup wizard. Donna's own servers appear here and skip
+        the wizard.
       </p>
+      {oauth === "ok" ? (
+        <Alert className="mb-4" color="success" role="status">
+          OAuth connected. Re-open the server to classify any newly discovered tools.
+        </Alert>
+      ) : null}
+      {oauth === "error" ? (
+        <Alert className="mb-4" color="failure" role="status">
+          OAuth did not finish. Re-open the server and try connecting again.
+        </Alert>
+      ) : null}
       {tools.isError ? (
         <Alert className="mb-4" color="failure" role="status">
           {requestError(tools.error, "Could not load tools.")}
         </Alert>
       ) : null}
+      {error ? (
+        <Alert className="mb-4" color="failure" role="status">
+          {error}
+        </Alert>
+      ) : null}
+      {wizard ? (
+        <ToolWizard
+          mode={wizard.mode}
+          serverName={wizard.mode === "edit" ? wizard.name : undefined}
+          onClose={() => {
+            setWizard(null);
+            void queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
+          }}
+        />
+      ) : (
+        <div className="mb-4">
+          <Button type="button" onClick={() => setWizard({ mode: "add" })}>
+            Add server
+          </Button>
+        </div>
+      )}
       {tools.isLoading ? <p>Loading tools…</p> : null}
-      {tools.data && tools.data.length === 0 ? (
+      {tools.data && tools.data.length === 0 && !wizard ? (
         <p>No tool servers are configured.</p>
       ) : null}
       {tools.data?.map((server) => (
-        <article key={server.name} className="mb-6 border border-[#d9d0c1] p-3">
-          <h3 className="mb-1 text-[1.1rem]">{server.name}</h3>
-          <p className="mb-2">
-            {server.healthy ? "Healthy" : "Unhealthy"}
-            {server.enabled ? "" : " · disabled"}
-            {server.trust ? ` · ${server.trust}` : ""}
-          </p>
-          {server.error ? (
-            <Alert className="mb-2" color="failure" role="status">
-              {server.error}
-            </Alert>
-          ) : null}
-          {server.note ? <p className="mb-2">{server.note}</p> : null}
-          {server.tools.length === 0 ? (
-            <p>No allow-listed tools.</p>
-          ) : (
-            <ul className="grid gap-2">
-              {server.tools.map((tool) => (
-                <li key={tool.name}>
-                  <strong>{tool.name}</strong>
-                  {` · ${tool.access}`}
-                  {tool.approval ? ` · ${tool.approval}` : ""}
-                  {tool.approval_source ? ` (${tool.approval_source})` : ""}
-                  {tool.description ? ` — ${tool.description}` : ""}
-                </li>
-              ))}
-            </ul>
-          )}
-        </article>
+        <ToolServerCard
+          key={server.name}
+          server={server}
+          removing={removing === server.name}
+          onEdit={() => setWizard({ mode: "edit", name: server.name })}
+          onRemove={() => void onRemove(server.name)}
+        />
       ))}
     </section>
   );

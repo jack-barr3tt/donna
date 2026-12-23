@@ -78,6 +78,9 @@ const memoryRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
+  validateSearch: (search: Record<string, unknown>): { oauth?: "ok" | "error" } => ({
+    oauth: search.oauth === "ok" || search.oauth === "error" ? search.oauth : undefined,
+  }),
   component: Settings,
 });
 
