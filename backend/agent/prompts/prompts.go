@@ -58,6 +58,7 @@ type CaptureData struct {
 	Body      string
 	Untrusted bool
 	Notes     []string
+	Questions []QuestionData
 	Metadata  string
 	Rounds    []RoundData
 }
@@ -70,6 +71,15 @@ type RoundData struct {
 	Summary   string
 	PureCalls []PureCallData
 	Plan      *PlanData
+	Questions []QuestionData
+}
+
+// QuestionData is one clarification as round.tmpl writes it.
+type QuestionData struct {
+	Prompt string
+	Kind   string
+	Status string
+	Answer string
 }
 
 // PureCallData is one earlier pure call, without its result.

@@ -165,6 +165,41 @@ export interface Plan {
   calls: ToolCall[];
 }
 
+export interface ClarificationOption {
+  id: string;
+  label: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface ClarificationAnswer {
+  id: string;
+  clarification_id: string;
+  option_ids: string[];
+  /** @nullable */
+  value?: string | null;
+  /** @nullable */
+  text?: string | null;
+  skipped: boolean;
+  answered_at: string;
+  received_at: string;
+}
+
+export interface Clarification {
+  id: string;
+  /** @nullable */
+  run_id?: string | null;
+  capture_id: string;
+  position: number;
+  prompt: string;
+  kind: string;
+  options?: ClarificationOption[];
+  status: string;
+  answer?: ClarificationAnswer;
+  created_at: string;
+  updated_at: string;
+}
+
 export type AgentRoundStepsItem = { [key: string]: unknown };
 
 export interface AgentRound {
@@ -187,6 +222,7 @@ export interface AgentRound {
   tainted: boolean;
   steps: AgentRoundStepsItem[];
   plan?: Plan;
+  questions: Clarification[];
   /** @nullable */
   validation_errors?: string[] | null;
   created_at: string;
@@ -195,6 +231,7 @@ export interface AgentRound {
 export type CaptureDetail = Capture & {
   tainted: boolean;
   rounds: AgentRound[];
+  notes: Clarification[];
 };
 
 export type AwaitingPlan = Plan & {
@@ -253,13 +290,23 @@ export interface CallRejectPayload {
   reason?: string;
 }
 
+export interface ClarificationAnswerPayload {
+  id: string;
+  clarification_id: string;
+  option_ids?: string[];
+  value?: string;
+  text?: string;
+  skipped?: boolean;
+  answered_at?: string;
+}
+
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, call.approve and call.reject. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve and call.reject. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload;
+  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload;
 }
 
 export interface SyncPushRequest {
@@ -484,7 +531,56 @@ export interface ToolCallSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord;
+export type ClarificationSyncRecordType = typeof ClarificationSyncRecordType[keyof typeof ClarificationSyncRecordType];
+
+
+export const ClarificationSyncRecordType = {
+  clarification: 'clarification',
+} as const;
+
+export interface ClarificationSyncRecord {
+  type: ClarificationSyncRecordType;
+  id: string;
+  /** @nullable */
+  run_id?: string | null;
+  capture_id: string;
+  position: number;
+  prompt: string;
+  kind: string;
+  options?: ClarificationOption[];
+  status: string;
+  created_at: string;
+  updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type ClarificationAnswerSyncRecordType = typeof ClarificationAnswerSyncRecordType[keyof typeof ClarificationAnswerSyncRecordType];
+
+
+export const ClarificationAnswerSyncRecordType = {
+  clarification_answer: 'clarification_answer',
+} as const;
+
+export interface ClarificationAnswerSyncRecord {
+  type: ClarificationAnswerSyncRecordType;
+  id: string;
+  clarification_id: string;
+  option_ids: string[];
+  /** @nullable */
+  value?: string | null;
+  /** @nullable */
+  text?: string | null;
+  skipped: boolean;
+  answered_at: string;
+  received_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -915,7 +1011,7 @@ export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse
     }
 
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
  * @summary Get a capture
  */
 export const getCapture = (
@@ -964,7 +1060,7 @@ export type GetCaptureQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
 
 
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -978,7 +1074,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -992,7 +1088,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -1000,7 +1096,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(

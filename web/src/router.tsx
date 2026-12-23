@@ -7,6 +7,8 @@ import {
 import { Root } from "./Root";
 import { Approvals } from "./pages/approvals";
 import { CaptureDetail } from "./pages/capture";
+import { ClarificationThread } from "./pages/clarification";
+import { Clarifications } from "./pages/clarifications";
 import { Inbox } from "./pages/inbox";
 import { Memory } from "./pages/memory";
 import { Settings } from "./pages/settings";
@@ -41,6 +43,18 @@ const approvalsRoute = createRoute({
   component: Approvals,
 });
 
+const clarificationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/clarifications",
+  component: Clarifications,
+});
+
+const clarificationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/clarifications/$captureId",
+  component: ClarificationThread,
+});
+
 const memoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/memory",
@@ -58,6 +72,8 @@ const routeTree = rootRoute.addChildren([
   inboxRoute,
   captureRoute,
   approvalsRoute,
+  clarificationsRoute,
+  clarificationRoute,
   memoryRoute,
   settingsRoute,
 ]);

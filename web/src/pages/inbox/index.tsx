@@ -150,7 +150,7 @@ export function Inbox() {
             return (
               <li key={capture.id}>
                 <Link
-                  to="/inbox/$captureId"
+                  to={capture.status === "clarifying" ? "/clarifications/$captureId" : "/inbox/$captureId"}
                   params={{ captureId: capture.id }}
                   className="block border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3 text-inherit no-underline hover:bg-[#efeae1]"
                 >

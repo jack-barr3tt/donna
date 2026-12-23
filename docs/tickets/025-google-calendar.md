@@ -2,7 +2,7 @@
 
 - **Phase:** 2, Agent loop and first tools
 - **Status:** todo
-- **Depends on:** 021
+- **Depends on:** 021, 022
 - **Spec:** §8.5.4, §7 (Google OAuth), §11
 
 ## Goal
@@ -25,5 +25,6 @@ A Google Calendar REST client. Other Google services.
 - [ ] OAuth tested with a fake token endpoint, including refresh on expiry and a revoked token shown as unhealthy.
 - [ ] Creating, moving and deleting an event each work from a real capture, or are listed as pending with the user's steps.
 - [ ] An all-day event across two days covers exactly those days.
+- [ ] The weekend-visit example from spec §10 leads to a plan after at most one answer, or is listed as pending with the user's steps.
 
 ## Notes

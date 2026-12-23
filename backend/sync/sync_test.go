@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	"github.com/jack-barr3tt/donna/backend/plans"
@@ -243,11 +244,15 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	planSvc := plans.New(pool, capSvc, 10)
 	planSvc.SetJobs(client)
 
+	clarifySvc := clarifications.New(pool, capSvc)
+	planSvc.SetClarifications(clarifySvc)
+
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
+	syncsvc.RegisterClarifications(reg, clarifySvc)
 
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }

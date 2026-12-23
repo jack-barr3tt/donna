@@ -17,6 +17,12 @@ Notes:
 - {{.}}
 {{end -}}
 {{end -}}
+{{if .Questions -}}
+Notes:
+{{range .Questions -}}
+- {{.Prompt}}: {{if .Answer}}{{.Answer}}{{else}}{{.Status}}{{end}}
+{{end -}}
+{{end -}}
 {{if .Metadata -}}
 Metadata: {{.Metadata}}
 {{end -}}

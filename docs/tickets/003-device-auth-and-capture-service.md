@@ -34,6 +34,6 @@ Sync ops (005), attachments upload (006).
 - `donna apikey revoke` takes `--id` or `--name` and sets `devices.revoked_at`. Spec §5.1 and §7 were updated.
 - `POST /captures` accepts optional `attachments` (`kind`, `content_type`, optional `id`) so a capture can enter `awaiting_attachments` before ticket 006. Ticket 006 still owns upload and creating rows from `capture.create`.
 - `GET /captures/{id}` returns the capture row with attachment metadata, triage rounds and actions. Pure-pass results and clarifications are added by later tickets.
-- Requeue notes live in `metadata.notes[]` until 024.
+- Requeue notes are stored as synthetic clarifications by ticket 022.
 - River UI is mounted at `/river` behind the same bearer auth. The UI's own frontend does not send that header, so a browser needs a client that can add `Authorization: Bearer …`.
 - HTTP errors use Fiber's `ErrorHandler`: handlers and auth middleware return `fiber.NewError`, and the handler writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.

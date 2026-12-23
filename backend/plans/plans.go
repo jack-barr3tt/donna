@@ -13,14 +13,16 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/agentcontract"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
 const (
-	outcomeDone    = "done"
-	outcomeInvalid = "invalid"
-	outcomePlan    = "plan"
+	outcomeDone         = "done"
+	outcomeInvalid      = "invalid"
+	outcomePlan         = "plan"
+	outcomeQuestions    = "questions"
 	triggerCapture      = "capture"
 	triggerRetry        = "retry"
 	triggerRequeue      = "requeue"
@@ -96,20 +98,22 @@ type Call struct {
 	UpdatedAt    time.Time
 }
 
-// Round is a run with its optional plan, as shown on capture detail.
+// Round is a run with its optional plan and questions, as shown on capture detail.
 type Round struct {
-	Run  Run
-	Plan *Plan
+	Run       Run
+	Plan      *Plan
+	Questions []clarifications.Question
 }
 
 // Service reads and writes runs, plans and tool calls, and implements the
 // Core operations the agent needs.
 type Service struct {
-	pool      *pgxpool.Pool
-	captures  *captures.Service
-	jobs      *jobs.Client
-	executor  tools.Executor
-	maxRounds int
+	pool           *pgxpool.Pool
+	captures       *captures.Service
+	clarifications *clarifications.Service
+	jobs           *jobs.Client
+	executor       tools.Executor
+	maxRounds      int
 }
 
 var _ agentcontract.Core = (*Service)(nil)
@@ -128,6 +132,11 @@ func (s *Service) SetJobs(jobsClient *jobs.Client) {
 // SetExecutor attaches the impure-tool runner used after approval.
 func (s *Service) SetExecutor(executor tools.Executor) {
 	s.executor = executor
+}
+
+// SetClarifications attaches the questions store used for rounds and dismiss.
+func (s *Service) SetClarifications(store *clarifications.Service) {
+	s.clarifications = store
 }
 
 // LoadThread marks a queued capture as triaging and returns its thread.
@@ -211,6 +220,15 @@ func (s *Service) assembleThread(ctx context.Context, cap captures.Capture, trig
 		if round.Run.Tainted {
 			tainted = true
 		}
+	}
+
+	if s.clarifications != nil {
+		notes, err := s.clarifications.CaptureNotes(ctx, cap.ID)
+		if err != nil {
+			return agentcontract.Thread{}, err
+		}
+
+		thread.Notes = threadQuestions(notes)
 	}
 
 	if cap.ParentCaptureID != nil {
@@ -326,6 +344,20 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 		}
 
 		next = captures.StatusAwaitingApproval
+	case outcomeQuestions:
+		if s.clarifications == nil {
+			return fmt.Errorf("clarifications store is not configured")
+		}
+
+		if len(out.Questions) == 0 {
+			return fmt.Errorf("questions outcome requires questions")
+		}
+
+		if err := s.clarifications.StoreQuestionsTx(ctx, tx, runID, captureID, out.Questions); err != nil {
+			return err
+		}
+
+		next = captures.StatusClarifying
 	case outcomeDone:
 		changed, err := s.captureChanged(ctx, tx, captureID)
 		if err != nil {
@@ -368,12 +400,33 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 		return nil, err
 	}
 
+	questionsByRun := map[uuid.UUID][]clarifications.Question{}
+
+	if s.clarifications != nil {
+		all, err := s.clarifications.ByCapture(ctx, captureID)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, question := range all {
+			if question.RunID == nil {
+				continue
+			}
+
+			questionsByRun[*question.RunID] = append(questionsByRun[*question.RunID], question)
+		}
+	}
+
 	out := make([]Round, 0, len(runs))
 	for _, run := range runs {
-		round := Round{Run: run}
+		round := Round{Run: run, Questions: questionsByRun[run.ID]}
 		if plan, ok := plansByRun[run.ID]; ok {
 			p := plan
 			round.Plan = &p
+		}
+
+		if round.Questions == nil {
+			round.Questions = []clarifications.Question{}
 		}
 
 		out = append(out, round)
@@ -545,7 +598,8 @@ func threadRound(round Round) agentcontract.Round {
 		Outcome: round.Run.Outcome,
 		Summary: round.Run.Summary,
 		Tainted: round.Run.Tainted,
-		Steps:   decodeSteps(round.Run.Steps),
+		Steps:     decodeSteps(round.Run.Steps),
+		Questions: threadQuestions(round.Questions),
 	}
 	if round.Plan == nil {
 		return item
@@ -578,6 +632,45 @@ func threadRound(round Round) agentcontract.Round {
 	item.Plan = &plan
 
 	return item
+}
+
+func threadQuestions(questions []clarifications.Question) []agentcontract.Question {
+	out := make([]agentcontract.Question, 0, len(questions))
+	for _, question := range questions {
+		item := agentcontract.Question{
+			ID:     question.ID,
+			Prompt: question.Prompt,
+			Kind:   question.Kind,
+			Status: question.Status,
+		}
+		for _, option := range question.Options {
+			item.Options = append(item.Options, agentcontract.QuestionOption{
+				ID:    option.ID,
+				Label: option.Label,
+				URL:   option.URL,
+			})
+		}
+
+		if question.Answer != nil {
+			answer := agentcontract.QuestionAnswer{
+				OptionIDs: question.Answer.OptionIDs,
+				Skipped:   question.Answer.Skipped,
+			}
+			if question.Answer.Value != nil {
+				answer.Value = *question.Answer.Value
+			}
+
+			if question.Answer.Text != nil {
+				answer.Text = *question.Answer.Text
+			}
+
+			item.Answer = &answer
+		}
+
+		out = append(out, item)
+	}
+
+	return out
 }
 
 func insertPlan(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, proposed agentcontract.ProposedPlan) error {

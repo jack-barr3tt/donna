@@ -100,9 +100,6 @@ func TestDismissAndRequeue(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, captures.StatusQueued, got.Status)
 			assert.Nil(t, got.ResolvedAt)
-			notes, _ := got.Metadata["notes"].([]any)
-			require.Len(t, notes, 1)
-			assert.Equal(t, "try again", notes[0])
 		})
 	}
 }

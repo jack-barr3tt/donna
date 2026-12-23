@@ -1,5 +1,6 @@
 import { Button } from "flowbite-react";
 import type { AgentRound } from "../../api/generated";
+import { QuestionCard } from "../../components/QuestionCard";
 import { ToolCallCard } from "../../components/ToolCallCard";
 import { outcomeLabel } from "../../lib/round";
 
@@ -85,6 +86,18 @@ export function AgentRoundView({
             <li key={item}>{item}</li>
           ))}
         </ul>
+      ) : null}
+      {(round.questions ?? []).length > 0 ? (
+        <>
+          <h2 className="mb-2 text-[1.2rem]">Questions</h2>
+          <ul className="m-0 mb-3 grid list-none gap-3 p-0">
+            {round.questions.map((question) => (
+              <li key={question.id}>
+                <QuestionCard question={question} />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       {calls.length > 0 ? (
         <>

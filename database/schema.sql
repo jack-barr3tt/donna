@@ -229,3 +229,60 @@ CREATE TRIGGER tool_calls_set_sync_seq
 CREATE INDEX tool_calls_seq_idx ON tool_calls (seq);
 CREATE INDEX tool_calls_capture_id_idx ON tool_calls (capture_id);
 CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
+
+CREATE TABLE clarifications (
+  id uuid PRIMARY KEY,
+  run_id uuid REFERENCES agent_runs (id),
+  capture_id uuid NOT NULL REFERENCES captures (id),
+  position integer NOT NULL,
+  prompt text NOT NULL,
+  kind text NOT NULL,
+  options jsonb,
+  status text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
+  CONSTRAINT clarifications_kind_check CHECK (
+    kind IN ('single_choice', 'multi_choice', 'date', 'datetime', 'confirm', 'free_text')
+  ),
+  CONSTRAINT clarifications_status_check CHECK (
+    status IN ('open', 'answered', 'skipped', 'superseded')
+  )
+);
+
+CREATE TRIGGER clarifications_set_sync_seq
+  BEFORE INSERT OR UPDATE ON clarifications
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE INDEX clarifications_seq_idx ON clarifications (seq);
+CREATE INDEX clarifications_capture_id_idx ON clarifications (capture_id);
+CREATE INDEX clarifications_run_id_idx ON clarifications (run_id);
+
+CREATE TABLE clarification_answers (
+  id uuid PRIMARY KEY,
+  clarification_id uuid NOT NULL REFERENCES clarifications (id),
+  option_ids text[] NOT NULL DEFAULT '{}',
+  value text,
+  text text,
+  skipped boolean NOT NULL DEFAULT false,
+  answered_at timestamptz NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
+  CONSTRAINT clarification_answers_content_check CHECK (
+    skipped
+    OR cardinality(option_ids) > 0
+    OR (value IS NOT NULL AND btrim(value) <> '')
+    OR (text IS NOT NULL AND btrim(text) <> '')
+  )
+);
+
+CREATE TRIGGER clarification_answers_set_sync_seq
+  BEFORE INSERT OR UPDATE ON clarification_answers
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE INDEX clarification_answers_seq_idx ON clarification_answers (seq);
+CREATE INDEX clarification_answers_clarification_id_idx ON clarification_answers (clarification_id);

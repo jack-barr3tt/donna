@@ -279,8 +279,7 @@ func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error 
 	return s.transitionTx(ctx, tx, id, StatusDismissed, nil, kindDismiss)
 }
 
-// Requeue sends any capture back to queued and stores note in metadata.notes[].
-// Ticket 025 will migrate those notes onto a synthetic clarification.
+// Requeue sends any capture back to queued. The note is stored by clarifications.
 func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -299,14 +298,11 @@ func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error 
 	return nil
 }
 
-// RequeueTx sends any capture back to queued on tx and stores note in metadata.notes[].
+// RequeueTx sends any capture back to queued on tx. note is ignored here;
+// clarifications stores it as a synthetic answered question.
 func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note string) error {
 	cap, err := getForUpdate(ctx, tx, id)
 	if err != nil {
-		return err
-	}
-
-	if err := appendNote(ctx, tx, cap, note); err != nil {
 		return err
 	}
 
@@ -589,35 +585,4 @@ func scanCapture(row rowScanner) (Capture, error) {
 	}
 
 	return cap, nil
-}
-
-func appendNote(ctx context.Context, tx pgx.Tx, cap Capture, note string) error {
-	note = strings.TrimSpace(note)
-	if note == "" {
-		return nil
-	}
-
-	notes := []any{}
-
-	if raw, ok := cap.Metadata["notes"]; ok {
-		if existing, ok := raw.([]any); ok {
-			notes = existing
-		}
-	}
-
-	notes = append(notes, note)
-	cap.Metadata["notes"] = notes
-
-	meta, err := json.Marshal(cap.Metadata)
-	if err != nil {
-		return fmt.Errorf("encode metadata: %w", err)
-	}
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE captures SET metadata = $2, updated_at = now() WHERE id = $1
-	`, cap.ID, meta); err != nil {
-		return fmt.Errorf("store requeue note: %w", err)
-	}
-
-	return nil
 }

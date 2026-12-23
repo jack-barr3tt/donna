@@ -11,6 +11,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/plans"
 )
 
@@ -174,6 +175,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 		TranscriptSource: cap.TranscriptSource,
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,
+		Notes:            []Clarification{},
 	}
 	if s.plans == nil {
 		return detail, nil
@@ -196,6 +198,17 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 	}
 
 	detail.Tainted = tainted
+
+	if s.clarifications != nil {
+		notes, err := s.clarifications.CaptureNotes(c.Context(), id)
+		if err != nil {
+			return CaptureDetail{}, err
+		}
+
+		for _, note := range notes {
+			detail.Notes = append(detail.Notes, toAPIClarification(note))
+		}
+	}
 
 	return detail, nil
 }
@@ -245,6 +258,11 @@ func toAPIRound(round plans.Round) AgentRound {
 	if round.Plan != nil {
 		plan := toAPIPlan(*round.Plan)
 		out.Plan = &plan
+	}
+
+	out.Questions = make([]Clarification, 0, len(round.Questions))
+	for _, question := range round.Questions {
+		out.Questions = append(out.Questions, toAPIClarification(question))
 	}
 
 	if len(run.ValidationErrors) > 0 {
@@ -300,6 +318,58 @@ func toAPIToolCall(call plans.Call) ToolCall {
 		Tool:         call.Tool,
 		UpdatedAt:    call.UpdatedAt,
 	}
+}
+
+func toAPIClarification(question clarifications.Question) Clarification {
+	out := Clarification{
+		CaptureId: openapi_types.UUID(question.CaptureID),
+		CreatedAt: question.CreatedAt,
+		Id:        openapi_types.UUID(question.ID),
+		Kind:      question.Kind,
+		Position:  question.Position,
+		Prompt:    question.Prompt,
+		Status:    question.Status,
+		UpdatedAt: question.UpdatedAt,
+	}
+	if question.RunID != nil {
+		id := openapi_types.UUID(*question.RunID)
+		out.RunId = &id
+	}
+
+	if len(question.Options) > 0 {
+		options := make([]ClarificationOption, 0, len(question.Options))
+		for _, option := range question.Options {
+			item := ClarificationOption{Id: option.ID, Label: option.Label}
+			if option.URL != "" {
+				url := option.URL
+				item.Url = &url
+			}
+
+			options = append(options, item)
+		}
+
+		out.Options = &options
+	}
+
+	if question.Answer != nil {
+		answer := ClarificationAnswer{
+			AnsweredAt:      question.Answer.AnsweredAt,
+			ClarificationId: openapi_types.UUID(question.Answer.ClarificationID),
+			Id:              openapi_types.UUID(question.Answer.ID),
+			OptionIds:       question.Answer.OptionIDs,
+			ReceivedAt:      question.Answer.ReceivedAt,
+			Skipped:         question.Answer.Skipped,
+			Text:            question.Answer.Text,
+			Value:           question.Answer.Value,
+		}
+		if answer.OptionIds == nil {
+			answer.OptionIds = []string{}
+		}
+
+		out.Answer = &answer
+	}
+
+	return out
 }
 
 func decodeSteps(raw json.RawMessage) []map[string]any {

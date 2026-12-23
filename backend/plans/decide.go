@@ -62,6 +62,12 @@ func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, captureID uuid.UUID)
 		return fmt.Errorf("cancel plans: %w", err)
 	}
 
+	if s.clarifications != nil {
+		if err := s.clarifications.SupersedeOpenTx(ctx, tx, captureID); err != nil {
+			return err
+		}
+	}
+
 	return s.captures.DismissTx(ctx, tx, captureID)
 }
 

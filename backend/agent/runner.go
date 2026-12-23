@@ -16,17 +16,19 @@ import (
 )
 
 const (
-	outcomeDone    = "done"
-	outcomePlan    = "plan"
-	outcomeInvalid = "invalid"
+	outcomeDone      = "done"
+	outcomePlan      = "plan"
+	outcomeQuestions = "questions"
+	outcomeInvalid   = "invalid"
 )
 
 // Limits are the agent.* caps the loop enforces.
 type Limits struct {
-	MaxCallsPerPlan     int
-	MaxPureTurns        int
-	MaxPureCallsPerTurn int
-	ContextMaxTokens    int
+	MaxCallsPerPlan      int
+	MaxQuestionsPerRound int
+	MaxPureTurns         int
+	MaxPureCallsPerTurn  int
+	ContextMaxTokens     int
 }
 
 // Runner works through one capture in turns.
@@ -52,6 +54,10 @@ func New(opt Options) *Runner {
 	limits := opt.Limits
 	if limits.MaxCallsPerPlan <= 0 {
 		limits.MaxCallsPerPlan = 10
+	}
+
+	if limits.MaxQuestionsPerRound <= 0 {
+		limits.MaxQuestionsPerRound = 4
 	}
 
 	if limits.MaxPureTurns <= 0 {
@@ -110,6 +116,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 			allowCalls:   allowCalls,
 			maxPureCalls: r.limits.MaxPureCallsPerTurn,
 			maxPlanCalls: r.limits.MaxCallsPerPlan,
+			maxQuestions: r.limits.MaxQuestionsPerRound,
 			tools:        listed,
 		})
 
@@ -128,6 +135,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				allowCalls:   false,
 				maxPureCalls: r.limits.MaxPureCallsPerTurn,
 				maxPlanCalls: r.limits.MaxCallsPerPlan,
+				maxQuestions: r.limits.MaxQuestionsPerRound,
 				tools:        listed,
 			})
 
@@ -154,6 +162,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				allowCalls:   allowCalls,
 				maxPureCalls: r.limits.MaxPureCallsPerTurn,
 				maxPlanCalls: r.limits.MaxCallsPerPlan,
+				maxQuestions: r.limits.MaxQuestionsPerRound,
 				tools:        listed,
 				doneCalls:    doneCalls,
 			})
@@ -174,6 +183,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 					allowCalls:   allowCalls,
 					maxPureCalls: r.limits.MaxPureCallsPerTurn,
 					maxPlanCalls: r.limits.MaxCallsPerPlan,
+					maxQuestions: r.limits.MaxQuestionsPerRound,
 					tools:        listed,
 					doneCalls:    doneCalls,
 				})
@@ -237,6 +247,37 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				Summary:       parsed.Summary,
 				LatencyMS:     int(time.Since(started).Milliseconds()),
 				Plan:          plan,
+			})
+		case kindQuestions:
+			questions := make([]agentcontract.ProposedQuestion, 0, len(parsed.Questions))
+			for _, question := range parsed.Questions {
+				item := agentcontract.ProposedQuestion{
+					ID:     question.ID,
+					Prompt: question.Prompt,
+					Kind:   question.Kind,
+				}
+				for _, option := range question.Options {
+					item.Options = append(item.Options, agentcontract.QuestionOption{
+						ID:    option.ID,
+						Label: option.Label,
+						URL:   option.URL,
+					})
+				}
+
+				questions = append(questions, item)
+			}
+
+			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+				Trigger:       triggerOr(thread, trigger),
+				Model:         r.modelName(),
+				PromptName:    promptName,
+				PromptVersion: promptVersion,
+				Steps:         encodeSteps(steps),
+				Tainted:       tainted,
+				RawOutput:     encodeRaw(lastRaw, lastReasoning),
+				Outcome:       outcomeQuestions,
+				LatencyMS:     int(time.Since(started).Milliseconds()),
+				Questions:     questions,
 			})
 		case kindDone:
 			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{

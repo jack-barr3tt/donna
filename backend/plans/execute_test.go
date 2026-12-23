@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/backend/captures"
+	"github.com/jack-barr3tt/donna/backend/clarifications"
 	"github.com/jack-barr3tt/donna/backend/internal/testdb"
 	"github.com/jack-barr3tt/donna/backend/jobs"
 	"github.com/jack-barr3tt/donna/backend/plans"
@@ -232,6 +233,7 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
 	planSvc := plans.New(pool, svc, 10)
+	planSvc.SetClarifications(clarifications.New(pool, svc))
 
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
