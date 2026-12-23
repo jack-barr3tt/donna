@@ -1,8 +1,8 @@
-# 024: MCP OAuth
+# 026: MCP OAuth
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 3, Account, tools and intake
 - **Status:** todo
-- **Depends on:** 023
+- **Depends on:** 025
 - **Spec:** §8.4 (Auth), §7, §11
 
 ## Goal
@@ -20,7 +20,7 @@ Donna can connect to an HTTP MCP server that uses MCP OAuth 2.1, including one t
 
 ## Out of scope
 
-The web wizard screens (025). Known MCP templates (034). Gmail API intake (036).
+The web wizard screens (027). Known MCP templates (037).
 
 ## Acceptance criteria
 

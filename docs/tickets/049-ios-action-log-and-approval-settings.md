@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 047, 029, 013
+- **Depends on:** 047, 035, 013
 - **Spec:** §12.2 (Activity, Approvals, Settings), §8.6
 
 ## Goal

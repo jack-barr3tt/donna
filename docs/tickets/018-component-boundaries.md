@@ -1,6 +1,6 @@
 # 018: Component boundaries
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 2, Agent loop
 - **Status:** done
 - **Depends on:** 016, 017
 - **Spec:** §3.2, §4, §5.1, §5.2, §7
@@ -39,4 +39,4 @@ The MCP client (019), the loop (020), execution (021).
 - `plans.Service` implements `agentcontract.Core`. `main.go` passes it to the agent. The worker probes chat and snoozes if it is unavailable.
 - Agent jobs are not unique by capture. A completed unique job would block requeue until River cleaned it up. The worker skips a capture that is no longer `queued`.
 - A capture that was already `queued` when this migration ran, and whose old `triage` job had finished, stays queued until it is requeued.
-- Shipped server settings later moved under `tools` (`tools.notes`, `tools.web`). External servers are added from Settings once 023 is done; known MCP templates land in 034.
+- Shipped server settings later moved under `tools` (`tools.notes`, `tools.web`). External servers are added from Settings once 025 is done; known MCP templates land in 037.

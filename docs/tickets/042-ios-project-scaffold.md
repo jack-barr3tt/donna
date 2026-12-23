@@ -7,14 +7,14 @@
 
 ## Goal
 
-An iOS project with all targets, a shared local database, a generated API client and a settings screen, ready for the sync engine and capture features. Starts only after the web client is complete, email and evals are done, and the inference server is deployed.
+An iOS project with all targets, a shared local database, a generated API client and a login screen, ready for the sync engine and capture features. Starts only after the web client is complete, evals and tracing are done, and the inference server is deployed.
 
 ## Scope
 
 - `ios/project.yml` (XcodeGen): app target `Donna` (iOS 26), share extension, widget extension, shared Swift package or framework `DonnaKit` for code used by every target, App Group shared container, Keychain sharing group, Swift Testing test target.
 - `DonnaKit`: GRDB database in the App Group container with a migrator; tables mirroring server records (`captures`, `attachments`; later tickets add more), `sync_state` (cursor), and `outbox` (op_id, type, payload JSON, created_at, attempts, last_error). Tool calls are stored and rendered generically, never per tool.
 - API client generated with Swift OpenAPI Generator from `backend/openapi.yaml` (symlink or copy step in `project.yml`; document which).
-- Settings screen: server URL, API key stored in the shared Keychain, a "Test connection" button calling `/health` with auth.
+- Login screen: server URL, account password. Refresh token in the shared Keychain; access JWT in memory. A "Test connection" button calling an authenticated route.
 - App shell: tab or sidebar navigation with placeholder screens (Inbox, Approvals, Memory, Settings).
 
 ## Out of scope
@@ -25,7 +25,7 @@ Sync engine (043), capture UI (044 onwards).
 
 - [ ] `xcodegen && xcodebuild build` succeeds for all targets; tests run on a simulator.
 - [ ] Database tests: migrations apply on a fresh store; the database is readable from the share extension's container path.
-- [ ] The settings screen saves the key to the Keychain and "Test connection" reports success against a local backend.
+- [ ] Login stores the refresh token in the Keychain and "Test connection" reports success against a local backend.
 
 ## Notes
 

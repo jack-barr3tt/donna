@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 044, 033
+- **Depends on:** 044, 036
 - **Spec:** §12.2 (Follow-ups)
 
 ## Goal

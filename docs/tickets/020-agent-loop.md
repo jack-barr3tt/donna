@@ -1,6 +1,6 @@
 # 020: Agent loop
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 2, Agent loop
 - **Status:** done
 - **Depends on:** 019
 - **Spec:** §8.1, §8.2, §8.11, §8.13, §11
@@ -24,7 +24,7 @@ The agent works through a capture in turns: pure calls as needed, then a plan, q
 
 ## Out of scope
 
-Executing plans (021). Questions (022). Images (032).
+Executing plans (021). Questions (022). Images (034).
 
 ## Acceptance criteria
 

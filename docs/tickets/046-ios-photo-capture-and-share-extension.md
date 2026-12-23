@@ -19,7 +19,7 @@ Photo captures from the in-app camera and the share sheet, with location metadat
 
 ## Out of scope
 
-Server-side image handling (032).
+Server-side image handling (034).
 
 ## Acceptance criteria
 

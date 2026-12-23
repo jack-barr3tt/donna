@@ -1,8 +1,8 @@
-# 034: Known MCP templates
+# 037: Known MCP templates
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 025
+- **Depends on:** 027
 - **Spec:** §8.4, §8.5.3, §8.5.4
 
 ## Goal
@@ -19,7 +19,7 @@ The setup wizard can fill suggested values for a few known MCP servers. The user
 
 ## Out of scope
 
-Connecting a real Vikunja or Calendar as a product requirement. A Vikunja or Calendar REST client. Other Google services. Gmail API intake (036).
+Connecting a real Vikunja or Calendar as a product requirement. A Vikunja or Calendar REST client. Other Google services.
 
 ## Acceptance criteria
 

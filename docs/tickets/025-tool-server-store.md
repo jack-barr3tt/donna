@@ -1,8 +1,8 @@
-# 023: External tool servers in the database
+# 025: External tool servers in the database
 
-- **Phase:** 2, Agent loop and first tools
+- **Phase:** 3, Account, tools and intake
 - **Status:** todo
-- **Depends on:** 022
+- **Depends on:** 023
 - **Spec:** §2.3, §5.1 (`tool_servers`, `tool_server_tools`, `tool_credentials`), §8.4, §7
 
 ## Goal
@@ -20,7 +20,7 @@ The catalogue connects to external MCP servers stored in the database. Adding or
 
 ## Out of scope
 
-MCP OAuth (024). The web wizard (025). Templates (034).
+MCP OAuth (026). The web wizard (027). Templates (037).
 
 ## Acceptance criteria
 

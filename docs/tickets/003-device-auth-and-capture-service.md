@@ -37,3 +37,4 @@ Sync ops (005), attachments upload (006).
 - Requeue notes are stored as synthetic clarifications by ticket 022.
 - River UI is mounted at `/river` behind the same bearer auth. The UI's own frontend does not send that header, so a browser needs a client that can add `Authorization: Bearer …`.
 - HTTP errors use Fiber's `ErrorHandler`: handlers and auth middleware return `fiber.NewError`, and the handler writes the OpenAPI `{"error": "..."}` body. Unexpected errors are logged and returned as a generic 500.
+- Ticket 023 replaces device API keys with account login, short-lived JWTs and refresh tokens.

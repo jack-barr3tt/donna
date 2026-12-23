@@ -1,6 +1,6 @@
-# 032: Vision input
+# 034: Vision input
 
-- **Phase:** 4, Notes, web, images and follow-ups
+- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
 - **Status:** todo
 - **Depends on:** 006, 020
 - **Spec:** §8.8, §9.1

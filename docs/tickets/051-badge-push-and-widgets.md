@@ -2,7 +2,7 @@
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 022, 029, 044
+- **Depends on:** 022, 035, 044
 - **Spec:** §12.2 (Badge, Widgets), §3
 
 ## Goal

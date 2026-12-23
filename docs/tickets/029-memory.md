@@ -1,18 +1,18 @@
-# 027: Donna Memory
+# 029: Donna Memory
 
-- **Phase:** 3, Memory and approval rules
+- **Phase:** 4, Memory
 - **Status:** todo
 - **Depends on:** 022
 - **Spec:** §8.7, §8.5.2, §5.1 (`memories`, `memory_links`), §12.1
 
 ## Goal
 
-One memory service that the agent uses over MCP and the user manages from the browser. Full-text search only; 028 adds embeddings.
+One memory service that the agent uses over MCP and the user manages from the browser. Full-text search only; 030 adds embeddings.
 
 ## Scope
 
-- `backend/memory/`: store and rules, with search behind an interface so 028 can replace it. Tables `memories` and `memory_links`, with pull registration.
-- In-process MCP server with `memory_search` (pure) and `memory_create`, `memory_update`, `memory_link` and `memory_delete` (impure). Declared defaults per §8.7; `auto` takes effect with 029.
+- `backend/memory/`: store and rules, with search behind an interface so 030 can replace it. Tables `memories` and `memory_links`, with pull registration.
+- In-process MCP server with `memory_search` (pure) and `memory_create`, `memory_update`, `memory_link` and `memory_delete` (impure). Declared defaults per §8.7; `auto` takes effect with 035.
 - `confirmed` and `source_capture_id` come from the call context, not from the model.
 - Pinned memories in the thread, capped at `memory.pinned_token_budget`.
 - Ops `memory.update`, `memory.delete` and `memory.pin`, including confirming a memory; last write by `client_time` wins.
@@ -21,7 +21,7 @@ One memory service that the agent uses over MCP and the user manages from the br
 
 ## Out of scope
 
-Embeddings (028). Creating memories by hand.
+Embeddings (030). Creating memories by hand.
 
 ## Acceptance criteria
 
