@@ -193,6 +193,7 @@ export interface AgentRound {
 }
 
 export type CaptureDetail = Capture & {
+  tainted: boolean;
   rounds: AgentRound[];
 };
 

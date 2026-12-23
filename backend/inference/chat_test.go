@@ -88,6 +88,7 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 	rf, _ := got.raw["response_format"].(map[string]any)
 	assert.Equal(t, "json_schema", rf["type"])
 	js, _ := rf["json_schema"].(map[string]any)
+	assert.Equal(t, true, js["strict"])
 	sentSchema, _ := js["schema"].(map[string]any)
 	assert.Equal(t, "object", sentSchema["type"])
 

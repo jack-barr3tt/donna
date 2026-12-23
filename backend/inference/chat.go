@@ -109,7 +109,7 @@ func chatParams(model string, messages []Message, jsonSchema map[string]any) (op
 				JSONSchema: shared.ResponseFormatJSONSchemaJSONSchemaParam{
 					Name:   "donna_response",
 					Schema: schema,
-					Strict: openai.Bool(false),
+					Strict: openai.Bool(true),
 				},
 			},
 		},

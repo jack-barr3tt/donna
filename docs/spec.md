@@ -583,7 +583,7 @@ Limits:
 
 ### 8.2 Turn format
 
-Each turn is one JSON document, enforced with JSON-schema constrained decoding (`response_format`). The schema lists only the turn kinds and tool names allowed at that point. `arguments` is a JSON-encoded string, because MCP servers publish schemas that constrained decoding cannot always express; Go parses it and validates it against the tool's own schema.
+Each turn is one JSON document, enforced with JSON-schema constrained decoding (`response_format` with `strict: true`). The schema lists only the turn kinds and tool names allowed at that point. It is a single object: OpenAI strict mode requires an object root, and llama.cpp cannot mix `properties` with `anyOf` on the same type. Every field is required; a field the turn does not use is null. `arguments` is a JSON-encoded string, because MCP servers publish schemas that constrained decoding cannot always express; Go parses it and validates it against the tool's own schema.
 
 ```json
 { "kind": "calls", "calls": [
@@ -778,7 +778,7 @@ Captured: Sunday 2026-12-20 09:14 (Europe/London)
 
 ### 8.12 Prompt management and tracing
 
-Prompts are files in `backend/agent/prompts/`, one per prompt (`agent.tmpl`, `repair.tmpl` and shared partials), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources, before data is filled in).
+Prompts are files in `backend/agent/prompts/`, one per prompt (`agent.tmpl`, `repair.tmpl`, `thread.tmpl`, `results.tmpl`, and the shared partials `capture.tmpl` and `round.tmpl`), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources used for that round, including the thread and result templates, before data is filled in).
 
 Why this rather than the alternatives:
 

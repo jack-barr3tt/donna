@@ -1,7 +1,7 @@
-The previous plan failed validation. Return a corrected JSON plan that matches the schema. Fix every error listed below. Do not repeat the invalid plan unchanged.
+The previous turn failed validation. Return a corrected JSON turn that matches the schema. Fix every error listed below. Do not repeat the invalid turn unchanged.
 
 ## Validation errors
 output is not valid JSON
 
-## Previous plan
-{"summary":"example"}
+## Previous turn
+{"kind":"done"}

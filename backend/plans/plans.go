@@ -86,24 +86,49 @@ type Round struct {
 // Service reads and writes runs, plans and tool calls, and implements the
 // Core operations the agent needs.
 type Service struct {
-	pool     *pgxpool.Pool
-	captures *captures.Service
+	pool      *pgxpool.Pool
+	captures  *captures.Service
+	maxRounds int
 }
 
 var _ agentcontract.Core = (*Service)(nil)
 
-// New returns a plans service.
-func New(pool *pgxpool.Pool, svc *captures.Service) *Service {
-	return &Service{pool: pool, captures: svc}
+// New returns a plans service. maxRounds is agent.max_rounds; a capture pauses
+// when that many rounds have finished since the last capture, requeue or undo.
+func New(pool *pgxpool.Pool, svc *captures.Service, maxRounds int) *Service {
+	return &Service{pool: pool, captures: svc, maxRounds: maxRounds}
 }
 
 // LoadThread marks a queued capture as triaging and returns its thread.
-func (s *Service) LoadThread(ctx context.Context, captureID uuid.UUID) (agentcontract.Thread, error) {
+// When the round limit is already reached, it pauses the capture instead.
+func (s *Service) LoadThread(ctx context.Context, captureID uuid.UUID, trigger string) (agentcontract.Thread, error) {
 	cap, err := s.captures.Get(ctx, captureID)
 	if err != nil {
 		return agentcontract.Thread{}, err
 	}
+	if trigger == "" {
+		trigger = triggerCapture
+	}
 	if cap.Status == captures.StatusQueued {
+		rounds, err := s.RoundsByCapture(ctx, captureID)
+		if err != nil {
+			return agentcontract.Thread{}, err
+		}
+		if s.maxRounds > 0 && !resetsRoundCount(trigger) && roundsSinceReset(rounds) >= s.maxRounds {
+			reason := fmt.Sprintf("Paused after %d rounds. Continue to keep going.", s.maxRounds)
+			if err := s.captures.Transition(ctx, captureID, captures.StatusPaused, &reason); err != nil {
+				return agentcontract.Thread{}, err
+			}
+			cap, err = s.captures.Get(ctx, captureID)
+			if err != nil {
+				return agentcontract.Thread{}, err
+			}
+			return agentcontract.Thread{
+				CaptureID: cap.ID,
+				Status:    string(cap.Status),
+				Skip:      true,
+			}, nil
+		}
 		if err := s.captures.Transition(ctx, captureID, captures.StatusTriaging, nil); err != nil {
 			return agentcontract.Thread{}, err
 		}
@@ -112,6 +137,10 @@ func (s *Service) LoadThread(ctx context.Context, captureID uuid.UUID) (agentcon
 			return agentcontract.Thread{}, err
 		}
 	}
+	return s.assembleThread(ctx, cap, trigger, cap.Status != captures.StatusTriaging)
+}
+
+func (s *Service) assembleThread(ctx context.Context, cap captures.Capture, trigger string, skip bool) (agentcontract.Thread, error) {
 	thread := agentcontract.Thread{
 		CaptureID:  cap.ID,
 		Source:     cap.Source,
@@ -121,20 +150,54 @@ func (s *Service) LoadThread(ctx context.Context, captureID uuid.UUID) (agentcon
 		Metadata:   cap.Metadata,
 		Trust:      cap.Trust,
 		Status:     string(cap.Status),
-		Skip:       cap.Status != captures.StatusTriaging,
+		Trigger:    trigger,
+		Skip:       skip,
 	}
-	if thread.Skip {
+	if skip {
 		return thread, nil
 	}
-	rounds, err := s.RoundsByCapture(ctx, captureID)
+	rounds, err := s.RoundsByCapture(ctx, cap.ID)
 	if err != nil {
 		return agentcontract.Thread{}, err
 	}
 	thread.Rounds = make([]agentcontract.Round, 0, len(rounds))
+	tainted := cap.Trust == "untrusted"
 	for _, round := range rounds {
-		thread.Rounds = append(thread.Rounds, threadRound(round))
+		item := threadRound(round)
+		thread.Rounds = append(thread.Rounds, item)
+		if round.Run.Tainted {
+			tainted = true
+		}
 	}
+	if cap.ParentCaptureID != nil {
+		parent, err := s.captures.Get(ctx, *cap.ParentCaptureID)
+		if err != nil {
+			return agentcontract.Thread{}, err
+		}
+		parentThread, err := s.assembleThread(ctx, parent, "", false)
+		if err != nil {
+			return agentcontract.Thread{}, err
+		}
+		thread.Parent = &parentThread
+		if parentThread.Tainted {
+			tainted = true
+		}
+	}
+	thread.Tainted = tainted
 	return thread, nil
+}
+
+// EffectiveTaint reports whether the capture is tainted (spec §11).
+func (s *Service) EffectiveTaint(ctx context.Context, captureID uuid.UUID) (bool, error) {
+	cap, err := s.captures.Get(ctx, captureID)
+	if err != nil {
+		return false, err
+	}
+	thread, err := s.assembleThread(ctx, cap, "", false)
+	if err != nil {
+		return false, err
+	}
+	return thread.Tainted, nil
 }
 
 // StoreRound writes the round and applies the capture status for its outcome.
@@ -203,7 +266,14 @@ func (s *Service) StoreRound(ctx context.Context, captureID uuid.UUID, out agent
 		}
 		next = captures.StatusAwaitingApproval
 	case outcomeDone:
+		changed, err := s.captureChanged(ctx, tx, captureID)
+		if err != nil {
+			return err
+		}
 		next = captures.StatusNoAction
+		if changed {
+			next = captures.StatusActioned
+		}
 		if out.Summary != "" {
 			msg := out.Summary
 			reason = &msg
@@ -381,6 +451,8 @@ func threadRound(round Round) agentcontract.Round {
 		Trigger: round.Run.Trigger,
 		Outcome: round.Run.Outcome,
 		Summary: round.Run.Summary,
+		Tainted: round.Run.Tainted,
+		Steps:   decodeSteps(round.Run.Steps),
 	}
 	if round.Plan == nil {
 		return item
@@ -399,6 +471,9 @@ func threadRound(round Round) agentcontract.Round {
 		}
 		if call.Error != nil {
 			converted.Error = *call.Error
+		}
+		if call.RejectReason != nil {
+			converted.RejectReason = *call.RejectReason
 		}
 		plan.Calls = append(plan.Calls, converted)
 	}
@@ -440,6 +515,67 @@ func triggerFor(round int, cap captures.Capture) string {
 		return triggerRequeue
 	}
 	return triggerCapture
+}
+
+func resetsRoundCount(trigger string) bool {
+	switch trigger {
+	case triggerCapture, triggerRequeue, "undo", "followup":
+		return true
+	default:
+		return false
+	}
+}
+
+func roundsSinceReset(rounds []Round) int {
+	start := 0
+	for i, round := range rounds {
+		switch round.Run.Trigger {
+		case triggerCapture, triggerRequeue, "undo", "followup":
+			start = i
+		}
+	}
+	if len(rounds) == 0 {
+		return 0
+	}
+	return len(rounds) - start
+}
+
+func (s *Service) captureChanged(ctx context.Context, tx pgx.Tx, captureID uuid.UUID) (bool, error) {
+	var n int
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM tool_calls
+		WHERE capture_id = $1 AND status = 'done' AND deleted_at IS NULL
+	`, captureID).Scan(&n); err != nil {
+		return false, fmt.Errorf("count successful calls: %w", err)
+	}
+	return n > 0, nil
+}
+
+func decodeSteps(raw json.RawMessage) []agentcontract.PureTurn {
+	if len(raw) == 0 {
+		return nil
+	}
+	var turns []agentcontract.PureTurn
+	if err := json.Unmarshal(raw, &turns); err == nil {
+		return turns
+	}
+	var generic []map[string]any
+	if err := json.Unmarshal(raw, &generic); err != nil {
+		return nil
+	}
+	out := make([]agentcontract.PureTurn, 0, len(generic))
+	for _, item := range generic {
+		b, err := json.Marshal(item)
+		if err != nil {
+			continue
+		}
+		var turn agentcontract.PureTurn
+		if err := json.Unmarshal(b, &turn); err != nil {
+			continue
+		}
+		out = append(out, turn)
+	}
+	return out
 }
 
 func joinErrors(errs []string) string {

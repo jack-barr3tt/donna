@@ -1,42 +1,73 @@
-// Package agent runs the model loop for one capture (spec §8). Ticket 020
-// replaces the placeholder round with turns.
+// Package agent runs the model loop for one capture (spec §8).
 package agent
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/backend/agentcontract"
+	"github.com/jack-barr3tt/donna/backend/inference"
+	"github.com/jack-barr3tt/donna/backend/tools"
 )
 
 const (
-	outcomeDone        = "done"
-	placeholderSummary = "The agent loop is not running yet."
-	placeholderPrompt  = promptNameTriage
+	outcomeDone    = "done"
+	outcomePlan    = "plan"
+	outcomeInvalid = "invalid"
 )
 
-// Runner finishes one capture with a placeholder round until ticket 020.
+// Limits are the agent.* caps the loop enforces.
+type Limits struct {
+	MaxCallsPerPlan     int
+	MaxPureTurns        int
+	MaxPureCallsPerTurn int
+	ContextMaxTokens    int
+}
+
+// Runner works through one capture in turns.
 type Runner struct {
-	core  agentcontract.Core
-	model func() string
+	core   agentcontract.Core
+	reader tools.Reader
+	chat   ChatFunc
+	model  func() string
+	limits Limits
 }
 
 // Options configures a Runner.
 type Options struct {
-	Core  agentcontract.Core
-	Model func() string
+	Core   agentcontract.Core
+	Reader tools.Reader
+	Chat   ChatFunc
+	Model  func() string
+	Limits Limits
 }
 
 // New returns a runner.
 func New(opt Options) *Runner {
-	return &Runner{core: opt.Core, model: opt.Model}
+	limits := opt.Limits
+	if limits.MaxCallsPerPlan <= 0 {
+		limits.MaxCallsPerPlan = 10
+	}
+	if limits.MaxPureTurns <= 0 {
+		limits.MaxPureTurns = 20
+	}
+	if limits.MaxPureCallsPerTurn <= 0 {
+		limits.MaxPureCallsPerTurn = 10
+	}
+	if limits.ContextMaxTokens <= 0 {
+		limits.ContextMaxTokens = 24000
+	}
+	return &Runner{core: opt.Core, reader: opt.Reader, chat: opt.Chat, model: opt.Model, limits: limits}
 }
 
-// Run loads the thread and stores a placeholder done round.
-func (r *Runner) Run(ctx context.Context, captureID uuid.UUID) error {
-	thread, err := r.core.LoadThread(ctx, captureID)
+// Run loads the thread and works through turns until the round ends.
+func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) error {
+	thread, err := r.core.LoadThread(ctx, captureID, trigger)
 	if err != nil {
 		return err
 	}
@@ -44,20 +75,235 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID) error {
 		return nil
 	}
 
-	_, promptVersion, err := renderTriagePrompt(map[string]any{"type": "object"})
-	if err != nil {
-		return err
+	chat := r.chatClient()
+	if chat == nil {
+		return fmt.Errorf("%w: chat client is not configured", inference.ErrUnavailable)
 	}
 
 	started := time.Now()
-	return r.core.StoreRound(ctx, captureID, agentcontract.RoundOutcome{
-		Model:         r.modelName(),
-		PromptName:    placeholderPrompt,
-		PromptVersion: promptVersion,
-		Outcome:       outcomeDone,
-		Summary:       placeholderSummary,
-		LatencyMS:     int(time.Since(started).Milliseconds()),
-	})
+	listed := r.listTools()
+	threadText, err := renderThread(thread)
+	if err != nil {
+		return err
+	}
+	messages := []inference.Message{{Role: "user", Text: threadText}}
+	var steps []agentcontract.PureTurn
+	pureTurns := 0
+	tainted := false
+	var lastRaw, lastReasoning, promptName, promptVersion string
+	doneCalls := doneCallsFrom(thread)
+
+	for {
+		allowCalls := pureTurns < r.limits.MaxPureTurns
+		schema := turnSchema(schemaOpts{
+			allowCalls:   allowCalls,
+			maxPureCalls: r.limits.MaxPureCallsPerTurn,
+			maxPlanCalls: r.limits.MaxCallsPerPlan,
+			tools:        listed,
+		})
+		system, version, err := renderAgentPrompt(schema, listed)
+		if err != nil {
+			return err
+		}
+		promptName = promptNameAgent
+		promptVersion = version
+		turnMessages := append([]inference.Message{{Role: "system", Text: system}}, messages...)
+		if tokenCount(system)+tokenCount(joinMessages(messages)) >= r.limits.ContextMaxTokens {
+			allowCalls = false
+			schema = turnSchema(schemaOpts{
+				allowCalls:   false,
+				maxPureCalls: r.limits.MaxPureCallsPerTurn,
+				maxPlanCalls: r.limits.MaxCallsPerPlan,
+				tools:        listed,
+			})
+			system, version, err = renderAgentPrompt(schema, listed)
+			if err != nil {
+				return err
+			}
+			promptVersion = version
+			turnMessages = append([]inference.Message{{Role: "system", Text: system}}, messages...)
+		}
+
+		call, err := callModel(ctx, chat, turnMessages, schema)
+		if err != nil {
+			return err
+		}
+		lastRaw, lastReasoning = call.raw, call.reasoning
+		parsed, valErrs := parseTurn(call.raw)
+		if len(valErrs) == 0 {
+			valErrs = validateTurn(parsed, validateOpts{
+				allowCalls:   allowCalls,
+				maxPureCalls: r.limits.MaxPureCallsPerTurn,
+				maxPlanCalls: r.limits.MaxCallsPerPlan,
+				tools:        listed,
+				doneCalls:    doneCalls,
+			})
+		}
+		if len(valErrs) > 0 {
+			repaired, name, repairVersion, err := repairOnce(ctx, chat, turnMessages, schema, call, valErrs)
+			if err != nil {
+				return err
+			}
+			lastRaw, lastReasoning = repaired.raw, repaired.reasoning
+			promptName, promptVersion = name, repairVersion
+			parsed, valErrs = parseTurn(repaired.raw)
+			if len(valErrs) == 0 {
+				valErrs = validateTurn(parsed, validateOpts{
+					allowCalls:   allowCalls,
+					maxPureCalls: r.limits.MaxPureCallsPerTurn,
+					maxPlanCalls: r.limits.MaxCallsPerPlan,
+					tools:        listed,
+					doneCalls:    doneCalls,
+				})
+			}
+			if len(valErrs) > 0 {
+				return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+					Trigger:          triggerOr(thread, trigger),
+					Model:            r.modelName(),
+					PromptName:       promptName,
+					PromptVersion:    promptVersion,
+					Steps:            encodeSteps(steps),
+					Tainted:          tainted,
+					RawOutput:        encodeRaw(lastRaw, lastReasoning),
+					Outcome:          outcomeInvalid,
+					ValidationErrors: valErrs,
+					LatencyMS:        int(time.Since(started).Milliseconds()),
+				})
+			}
+		}
+
+		switch parsed.Kind {
+		case kindCalls:
+			results, stepTainted := r.runPure(ctx, thread, parsed.Calls)
+			if stepTainted {
+				tainted = true
+			}
+			steps = append(steps, agentcontract.PureTurn{Calls: results})
+			pureTurns++
+			resultText, err := renderResults(results)
+			if err != nil {
+				return err
+			}
+			messages = append(messages,
+				inference.Message{Role: "assistant", Text: lastRaw},
+				inference.Message{Role: "user", Text: resultText},
+			)
+		case kindPlan:
+			plan := &agentcontract.ProposedPlan{Summary: parsed.Summary}
+			for _, call := range parsed.Calls {
+				plan.Calls = append(plan.Calls, agentcontract.ProposedCall{
+					Server:    call.Server,
+					Tool:      call.Tool,
+					Arguments: call.Arguments,
+					Summary:   call.Summary,
+				})
+			}
+			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+				Trigger:       triggerOr(thread, trigger),
+				Model:         r.modelName(),
+				PromptName:    promptName,
+				PromptVersion: promptVersion,
+				Steps:         encodeSteps(steps),
+				Tainted:       tainted,
+				RawOutput:     encodeRaw(lastRaw, lastReasoning),
+				Outcome:       outcomePlan,
+				Summary:       parsed.Summary,
+				LatencyMS:     int(time.Since(started).Milliseconds()),
+				Plan:          plan,
+			})
+		case kindDone:
+			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+				Trigger:       triggerOr(thread, trigger),
+				Model:         r.modelName(),
+				PromptName:    promptName,
+				PromptVersion: promptVersion,
+				Steps:         encodeSteps(steps),
+				Tainted:       tainted,
+				RawOutput:     encodeRaw(lastRaw, lastReasoning),
+				Outcome:       outcomeDone,
+				Summary:       parsed.Summary,
+				LatencyMS:     int(time.Since(started).Milliseconds()),
+			})
+		default:
+			return fmt.Errorf("validated turn has unknown kind %q", parsed.Kind)
+		}
+	}
+}
+
+func (r *Runner) store(ctx context.Context, captureID uuid.UUID, thread agentcontract.Thread, out agentcontract.RoundOutcome) error {
+	if out.Trigger == "" {
+		out.Trigger = thread.Trigger
+	}
+	return r.core.StoreRound(ctx, captureID, out)
+}
+
+func (r *Runner) runPure(ctx context.Context, thread agentcontract.Thread, calls []turnCall) ([]agentcontract.PureCall, bool) {
+	out := make([]agentcontract.PureCall, len(calls))
+	var wg sync.WaitGroup
+	trust := tools.TrustTrusted
+	if thread.Tainted || thread.Trust == "untrusted" {
+		trust = tools.TrustUntrusted
+	}
+	for i, call := range calls {
+		wg.Add(1)
+		go func(i int, call turnCall) {
+			defer wg.Done()
+			item := agentcontract.PureCall{
+				Server:    call.Server,
+				Tool:      call.Tool,
+				Arguments: call.Arguments,
+			}
+			if r.reader == nil {
+				item.Error = "no tool reader is configured"
+				item.Trust = string(tools.TrustUntrusted)
+				out[i] = item
+				return
+			}
+			res, err := r.reader.Call(ctx, tools.Call{
+				Server:    call.Server,
+				Tool:      call.Tool,
+				Arguments: call.Arguments,
+				Context: tools.CallContext{
+					CaptureID: thread.CaptureID.String(),
+					Trust:     trust,
+				},
+			})
+			if err != nil {
+				item.Error = err.Error()
+				item.Trust = string(tools.TrustUntrusted)
+				out[i] = item
+				return
+			}
+			item.Result = res.Text
+			item.Trust = string(res.Trust)
+			if res.IsError {
+				item.Error = res.Text
+			}
+			out[i] = item
+		}(i, call)
+	}
+	wg.Wait()
+	tainted := false
+	for _, item := range out {
+		if item.Trust == string(tools.TrustUntrusted) {
+			tainted = true
+		}
+	}
+	return out, tainted
+}
+
+func (r *Runner) listTools() []tools.Tool {
+	if r.reader == nil {
+		return nil
+	}
+	return r.reader.List()
+}
+
+func (r *Runner) chatClient() inference.Chat {
+	if r.chat == nil {
+		return nil
+	}
+	return r.chat()
 }
 
 func (r *Runner) modelName() string {
@@ -65,4 +311,50 @@ func (r *Runner) modelName() string {
 		return ""
 	}
 	return r.model()
+}
+
+func encodeSteps(steps []agentcontract.PureTurn) json.RawMessage {
+	if steps == nil {
+		steps = []agentcontract.PureTurn{}
+	}
+	b, err := json.Marshal(steps)
+	if err != nil {
+		return json.RawMessage(`[]`)
+	}
+	return b
+}
+
+func doneCallsFrom(thread agentcontract.Thread) []agentcontract.Call {
+	var out []agentcontract.Call
+	collect := func(rounds []agentcontract.Round) {
+		for _, round := range rounds {
+			if round.Plan == nil {
+				continue
+			}
+			out = append(out, round.Plan.Calls...)
+		}
+	}
+	collect(thread.Rounds)
+	if thread.Parent != nil {
+		collect(thread.Parent.Rounds)
+	}
+	return out
+}
+
+func joinMessages(messages []inference.Message) string {
+	out := ""
+	for i, msg := range messages {
+		if i > 0 {
+			out += "\n"
+		}
+		out += msg.Text
+	}
+	return out
+}
+
+func triggerOr(thread agentcontract.Thread, trigger string) string {
+	if trigger != "" {
+		return trigger
+	}
+	return thread.Trigger
 }

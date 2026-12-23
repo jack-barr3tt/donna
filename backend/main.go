@@ -120,11 +120,19 @@ func run() error {
 		return err
 	}
 
-	planSvc := plans.New(pool, svc)
+	planSvc := plans.New(pool, svc, cfg.Agent.MaxRounds)
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
-		Core:  planSvc,
-		Model: runtime.ChatModel,
+		Core:   planSvc,
+		Reader: catalogue.Reader(),
+		Chat:   func() inference.Chat { return runtime.Chat() },
+		Model:  runtime.ChatModel,
+		Limits: agent.Limits{
+			MaxCallsPerPlan:     cfg.Agent.MaxCallsPerPlan,
+			MaxPureTurns:        cfg.Agent.MaxPureTurns,
+			MaxPureCallsPerTurn: cfg.Agent.MaxPureCallsPerTurn,
+			ContextMaxTokens:    cfg.Agent.ContextMaxTokens,
+		},
 	})
 	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)
 	attachments.AddWorker(workers, attSvc)
