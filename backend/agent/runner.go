@@ -3,6 +3,7 @@ package agent
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"sync"
@@ -99,7 +100,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 		return err
 	}
 
-	messages := []inference.Message{{Role: "user", Text: threadText}}
+	messages := []inference.Message{threadMessage(threadText, thread)}
 
 	var steps []agentcontract.PureTurn
 
@@ -441,7 +442,58 @@ func joinMessages(messages []inference.Message) string {
 			out += "\n"
 		}
 
-		out += msg.Text
+		out += messageText(msg)
+	}
+
+	return out
+}
+
+func messageText(msg inference.Message) string {
+	if len(msg.Parts) == 0 {
+		return msg.Text
+	}
+
+	out := ""
+
+	for _, part := range msg.Parts {
+		if part.Type == "image_url" {
+			continue
+		}
+
+		out += part.Text
+	}
+
+	return out
+}
+
+func threadMessage(text string, thread agentcontract.Thread) inference.Message {
+	urls := imageURLs(thread)
+	if len(urls) == 0 {
+		return inference.Message{Role: "user", Text: text}
+	}
+
+	parts := make([]inference.Part, 0, 1+len(urls))
+	parts = append(parts, inference.Part{Type: "text", Text: text})
+
+	for _, url := range urls {
+		parts = append(parts, inference.Part{Type: "image_url", ImageURL: url})
+	}
+
+	return inference.Message{Role: "user", Parts: parts}
+}
+
+func imageURLs(thread agentcontract.Thread) []string {
+	var out []string
+	if thread.Parent != nil {
+		out = append(out, imageURLs(*thread.Parent)...)
+	}
+
+	for _, img := range thread.Images {
+		if len(img.JPEG) == 0 {
+			continue
+		}
+
+		out = append(out, "data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString(img.JPEG))
 	}
 
 	return out

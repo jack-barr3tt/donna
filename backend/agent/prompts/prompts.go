@@ -68,7 +68,17 @@ type CaptureData struct {
 	Notes     []string
 	Questions []QuestionData
 	Metadata  string
+	Images    []ImageData
 	Rounds    []RoundData
+}
+
+// ImageData is one capture image as capture.tmpl writes it.
+type ImageData struct {
+	Index     int
+	TakenAt   string
+	PlaceName string
+	Locality  string
+	Seen      bool
 }
 
 // RoundData is one earlier round as round.tmpl writes it.

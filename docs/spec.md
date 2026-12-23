@@ -745,7 +745,7 @@ Photos are captured from the in-app camera, the share sheet (including from Phot
 
 - On the device, the app reads the image's EXIF (date taken, GPS) and reverse-geocodes the location with `CLGeocoder`, storing a summary in `metadata.images[]`: `taken_at`, `lat`, `lon`, `place_name` (e.g. "John Lewis, Manchester"), `locality`. Location is included only if the user granted it. The original file is uploaded unchanged.
 - The capture waits in `awaiting_attachments` until its images are uploaded.
-- Before each model call, the server resizes images to `agent.image_max_edge_px` on the long edge and sends them as `image_url` content parts. This needs the Settings vision flag on; llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are handled from their text and metadata only, and the prompt says the image could not be seen.
+- Before each model call, the server decodes JPEG, HEIC and PNG, applies orientation, resizes to `agent.image_max_edge_px` on the long edge, encodes JPEG, caches the result, and sends the images as `image_url` content parts. The thread lists each image's time, place name and locality from `metadata.images[]`. This needs the Settings vision flag on; llama.cpp loads the model's vision projector (`--mmproj`, about 0.6 GB for Bonsai 27B), and an OpenAI model must itself accept images. If vision is off, image captures are handled from their text and metadata only, and the prompt says the image could not be seen. The agent describes what is shown, looks a product or place up rather than guessing, and asks with up to three options when unsure.
 
 Example: a photo of a mug with "good christmas gift idea for priya".
 

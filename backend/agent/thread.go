@@ -81,6 +81,7 @@ func captureData(thread agentcontract.Thread, parent bool) prompts.CaptureData {
 		Untrusted: thread.Trust == "untrusted",
 		Notes:     metadataNotes(thread.Metadata),
 		Questions: questionData(thread.Notes),
+		Images:    imageData(thread.Images),
 		Rounds:    roundData(thread.Rounds),
 	}
 	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
@@ -236,11 +237,26 @@ func metadataWithoutNotes(meta map[string]any) map[string]any {
 
 	out := make(map[string]any, len(meta))
 	for k, v := range meta {
-		if k == "notes" {
+		if k == "notes" || k == "images" {
 			continue
 		}
 
 		out[k] = v
+	}
+
+	return out
+}
+
+func imageData(images []agentcontract.Image) []prompts.ImageData {
+	out := make([]prompts.ImageData, 0, len(images))
+	for i, img := range images {
+		out = append(out, prompts.ImageData{
+			Index:     i + 1,
+			TakenAt:   img.TakenAt,
+			PlaceName: img.PlaceName,
+			Locality:  img.Locality,
+			Seen:      len(img.JPEG) > 0,
+		})
 	}
 
 	return out

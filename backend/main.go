@@ -26,6 +26,7 @@ import (
 	"github.com/jack-barr3tt/donna/backend/db"
 	"github.com/jack-barr3tt/donna/backend/inference"
 	"github.com/jack-barr3tt/donna/backend/jobs"
+	"github.com/jack-barr3tt/donna/backend/media"
 	"github.com/jack-barr3tt/donna/backend/memory"
 	"github.com/jack-barr3tt/donna/backend/plans"
 	"github.com/jack-barr3tt/donna/backend/robotapi"
@@ -172,6 +173,7 @@ func run() error {
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
 	planSvc.SetMemory(memSvc)
+	planSvc.SetImages(attSvc, media.NewCache(cfg.Agent.ImageMaxEdgePx), runtime.ChatVision)
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
