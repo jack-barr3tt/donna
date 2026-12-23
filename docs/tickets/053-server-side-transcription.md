@@ -1,8 +1,8 @@
-# 054: Server-side transcription
+# 053: Server-side transcription
 
 - **Phase:** Optional (only if needed)
 - **Status:** todo
-- **Depends on:** 006, 041
+- **Depends on:** 006, 040
 - **Spec:** §9.3
 
 ## Goal

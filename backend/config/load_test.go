@@ -39,10 +39,6 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Followups.MaxDelay)
 	assert.Equal(t, 10, cfg.Agent.MaxRounds)
-	assert.Equal(t, "/vault", cfg.Tools.Notes.VaultPath)
-	require.NotEmpty(t, cfg.Tools.Notes.Access.Rules)
-	assert.Equal(t, "Diary/**", cfg.Tools.Notes.Access.Rules[0].Path)
-	assert.Equal(t, "http://searxng:8080", cfg.Tools.Web.SearxngURL)
 }
 
 func TestToolsServersKeyFails(t *testing.T) {
@@ -50,6 +46,7 @@ func TestToolsServersKeyFails(t *testing.T) {
 	require.NoError(t, err)
 
 	contents := string(src) + `
+tools:
   servers:
     tasks:
       enabled: true
@@ -57,7 +54,7 @@ func TestToolsServersKeyFails(t *testing.T) {
 `
 	_, err = config.Load(writeConfig(t, contents))
 	require.Error(t, err)
-	assert.ErrorContains(t, err, "servers")
+	assert.ErrorContains(t, err, "tools")
 }
 
 func TestUnknownKeyFails(t *testing.T) {

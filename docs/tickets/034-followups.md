@@ -1,8 +1,8 @@
-# 036: Follow-ups
+# 034: Follow-ups
 
-- **Phase:** 5, JavaScript, notes, web, images, approval rules and follow-ups
+- **Phase:** 5, JavaScript, images, file arguments, approval rules and follow-ups
 - **Status:** todo
-- **Depends on:** 035
+- **Depends on:** 033
 - **Spec:** §8.9, §8.5.7, §5.1 (`followups`), §12.1
 
 ## Goal

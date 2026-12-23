@@ -37,13 +37,4 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault(key("retention", "audio_after_resolved"), 168*time.Hour)
 	v.SetDefault(key("retention", "images_after_resolved"), time.Duration(0))
-
-	v.SetDefault(key("tools", "notes", "enabled"), true)
-	v.SetDefault(key("tools", "notes", "vault_path"), "/vault")
-	v.SetDefault(key("tools", "notes", "attachments_folder"), "Attachments")
-	v.SetDefault(key("tools", "notes", "access", "default"), "read")
-
-	v.SetDefault(key("tools", "web", "enabled"), true)
-	v.SetDefault(key("tools", "web", "searxng_url"), "http://searxng:8080")
-	v.SetDefault(key("tools", "web", "fetch_max_bytes"), 200000)
 }

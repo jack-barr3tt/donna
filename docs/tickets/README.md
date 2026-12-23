@@ -2,7 +2,7 @@
 
 Each ticket is a self-contained task for an agent, with a testable deliverable. Follow the workflow in [`AGENTS.md`](../../AGENTS.md): start only when dependencies are `done`, keep the status here and in the ticket in step, and update the spec and other tickets when the plan changes.
 
-The web app is the first client and is finished before any iOS ticket starts. Chat and embeddings use OpenAI BYOK through phases 2 to 5. After the web screens in phases 2 to 5 are `done`, tickets 037 to 040 add known MCP templates, evals and tracing; ticket 041 then deploys the home GPU server; iOS work starts after that.
+The web app is the first client and is finished before any iOS ticket starts. Chat and embeddings use OpenAI BYOK through phases 2 to 5. After the web screens in phases 2 to 5 are `done`, tickets 036 to 039 add known MCP templates, evals and tracing; ticket 040 then deploys the home GPU server; iOS work starts after that.
 
 Tickets 011 to 017 were built before the components in spec §3.2 were defined. Ticket 018 reshapes that code, and later tickets build on 018 rather than on their descriptions.
 
@@ -60,16 +60,15 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 029 | [Donna Memory](029-memory.md) | 022 | done |
 | 030 | [Embeddings and hybrid search](030-embeddings-and-hybrid-search.md) | 011, 029 | todo |
 
-## Phase 5: JavaScript, notes, web, images, approval rules and follow-ups
+## Phase 5: JavaScript, images, file arguments, approval rules and follow-ups
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
 | 031 | [JavaScript server](031-javascript-server.md) | 022 | todo |
-| 032 | [Notes server](032-notes-server.md) | 030 | todo |
-| 033 | [Web server](033-web-server.md) | 022 | todo |
-| 034 | [Vision input](034-vision-input.md) | 006, 020 | todo |
-| 035 | [Approval rules, activity and undo](035-approval-rules-activity-and-undo.md) | 022, 028, 029, 034 | todo |
-| 036 | [Follow-ups](036-followups.md) | 035 | todo |
+| 032 | [Vision input](032-vision-input.md) | 006, 020 | todo |
+| 033 | [Approval rules, activity and undo](033-approval-rules-activity-and-undo.md) | 022, 028, 029, 032 | todo |
+| 034 | [Follow-ups](034-followups.md) | 033 | todo |
+| 035 | [MCP file arguments](035-mcp-file-arguments.md) | 006, 021, 027 | todo |
 
 ## Templates, evals and tracing
 
@@ -77,10 +76,10 @@ Starts after the web client is complete, and before self-hosted inference and iO
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 037 | [Known MCP templates](037-known-mcp-templates.md) | 027 | todo |
-| 038 | [Eval runner](038-eval-runner.md) | 032, 033, 034, 035, 036 | todo |
-| 039 | [Eval cases](039-eval-cases.md) | 013, 030, 031, 036, 038 | todo |
-| 040 | [OpenTelemetry tracing and MLflow](040-tracing-and-mlflow.md) | 038, 039 | todo |
+| 036 | [Known MCP templates](036-known-mcp-templates.md) | 027 | todo |
+| 037 | [Eval runner](037-eval-runner.md) | 032, 033, 034, 035 | todo |
+| 038 | [Eval cases](038-eval-cases.md) | 013, 030, 031, 034, 035, 037 | todo |
+| 039 | [OpenTelemetry tracing and MLflow](039-tracing-and-mlflow.md) | 037, 038 | todo |
 
 ## Self-hosted inference
 
@@ -88,38 +87,38 @@ Starts after the web client, evals and tracing are complete, and before any iOS 
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 041 | [Inference server deployment](041-inference-server-deployment.md) | 039 | todo |
+| 040 | [Inference server deployment](040-inference-server-deployment.md) | 038 | todo |
 
 ## iOS app
 
-Starts only after the web client is complete, evals and tracing are done, and 041 is `done`.
+Starts only after the web client is complete, evals and tracing are done, and 040 is `done`.
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 042 | [iOS project scaffold](042-ios-project-scaffold.md) | 041 | todo |
-| 043 | [iOS sync engine](043-ios-sync-engine.md) | 005, 006, 042 | todo |
-| 044 | [iOS text capture and inbox](044-ios-text-capture-and-inbox.md) | 043 | todo |
-| 045 | [iOS voice capture and App Intent](045-ios-voice-capture-and-app-intent.md) | 044 | todo |
-| 046 | [iOS photo capture and share extension](046-ios-photo-capture-and-share-extension.md) | 044 | todo |
-| 047 | [iOS capture detail and approvals](047-ios-capture-detail-and-approvals.md) | 044, 021 | todo |
-| 048 | [iOS clarifications](048-ios-clarifications.md) | 047, 022 | todo |
-| 049 | [iOS activity, undo and approval settings](049-ios-action-log-and-approval-settings.md) | 047, 035, 013 | todo |
-| 050 | [iOS memory](050-ios-memory.md) | 044, 029 | todo |
-| 051 | [Badge pushes and widgets](051-badge-push-and-widgets.md) | 022, 035, 044 | todo |
-| 052 | [iOS follow-ups](052-ios-follow-ups.md) | 044, 036 | todo |
+| 041 | [iOS project scaffold](041-ios-project-scaffold.md) | 040 | todo |
+| 042 | [iOS sync engine](042-ios-sync-engine.md) | 005, 006, 041 | todo |
+| 043 | [iOS text capture and inbox](043-ios-text-capture-and-inbox.md) | 042 | todo |
+| 044 | [iOS voice capture and App Intent](044-ios-voice-capture-and-app-intent.md) | 043 | todo |
+| 045 | [iOS photo capture and share extension](045-ios-photo-capture-and-share-extension.md) | 043 | todo |
+| 046 | [iOS capture detail and approvals](046-ios-capture-detail-and-approvals.md) | 043, 021 | todo |
+| 047 | [iOS clarifications](047-ios-clarifications.md) | 046, 022 | todo |
+| 048 | [iOS activity, undo and approval settings](048-ios-action-log-and-approval-settings.md) | 046, 033, 013 | todo |
+| 049 | [iOS memory](049-ios-memory.md) | 043, 029 | todo |
+| 050 | [Badge pushes and widgets](050-badge-push-and-widgets.md) | 022, 033, 043 | todo |
+| 051 | [iOS follow-ups](051-ios-follow-ups.md) | 043, 034 | todo |
 
 ## Phase 7: Dashboard
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 053 | [E-ink dashboard](053-e-ink-dashboard.md) | 027 | todo |
+| 052 | [E-ink dashboard](052-e-ink-dashboard.md) | 027 | todo |
 
 ## Optional and stretch
 
 | ID | Ticket | Depends on | Status |
 | --- | --- | --- | --- |
-| 054 | [Server-side transcription](054-server-side-transcription.md) | 006, 041 | todo |
-| 055 | [Watch app](055-watch-app.md) | 045, 048 | todo |
+| 053 | [Server-side transcription](053-server-side-transcription.md) | 006, 040 | todo |
+| 054 | [Watch app](054-watch-app.md) | 044, 047 | todo |
 
 ## Ticket format
 

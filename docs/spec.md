@@ -53,8 +53,8 @@ Non-goals:
 | Undo | The user asks for a reversal and the agent plans it, with approval | MCP has no undo; the agent already has the tools and the call's result. See 8.6 |
 | Tasks | Whatever tasks service the user configures; the default example is Vikunja through its own MCP server. Viewed on iOS with mDone | Native offline iOS client, local reminders, no subscription |
 | Calendar | Whatever calendar the user configures; the default example is Google's Calendar MCP server | Existing calendar |
-| Notes | Obsidian vault mirrored to the VPS by the Self-hosted LiveSync CLI; Donna ships a self-contained notes MCP server with its own index | See 8.5.5 |
-| Web search | Self-hosted SearXNG on the home server | Free, no API key; a residential IP is blocked less by search engines; results untrusted |
+| Notes | Whatever notes MCP server the user configures; the default example is Obsidian through its Local REST API MCP endpoint | See 8.5.5 |
+| Web search | Whatever web MCP server the user configures | Results untrusted. See 8.5.6 |
 | Memory | Postgres tables with hybrid search, one service with two entrances: an MCP server for the agent and Core's API for the user | See 8.7 |
 | Embeddings | Default: EmbeddingGemma 300M on the home server's CPU. Optional: OpenAI embeddings with the user's API key and a chosen model | See 9.2 |
 | Prompts | One template file per prompt, Go `text/template`, embedded in the binary, versioned by content hash | See 8.12 |
@@ -91,7 +91,7 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the URL clients and OAuth authorization servers use to reach this API; it is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. Shipped servers that need settings of their own are configured under `tools` (`tools.notes`, `tools.web`). `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the URL clients and OAuth authorization servers use to reach this API; it is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings for Donna Memory. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes external MCP servers and their tool classification, tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key, a bearer token or an OAuth secret entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults. Adding or changing an external MCP server takes effect without a restart.
 
@@ -138,22 +138,6 @@ followups:
 retention:
   audio_after_resolved: 168h
   images_after_resolved: 0    # 0 keeps them
-
-tools:
-  notes:
-    enabled: true
-    vault_path: /vault
-    attachments_folder: Attachments
-    access:                     # first matching rule wins; globs relative to the vault
-      default: read             # none, read or write
-      rules:
-        - { path: "Diary/**", access: none }
-        - { path: "Web clips/**", access: read, trust: untrusted }
-        - { path: "Donna/**", access: write }
-  web:
-    enabled: true
-    searxng_url: http://searxng:8080
-    fetch_max_bytes: 200000
 ```
 
 ### 2.4 Open source and private data
@@ -188,8 +172,8 @@ flowchart LR
     CORE -->|memory screen and sync| MEM
     CAT -->|memory MCP| MEM
   end
-  CAT --> OWN[Donna's servers: js, followups, notes, web]
-  CAT --> EXT[External servers: Vikunja, Google Calendar]
+  CAT --> OWN[Donna's servers: js, followups]
+  CAT --> EXT[External servers: Vikunja, Google Calendar, notes, web]
   CORE --> PG[(Postgres + pgvector)]
   MEM --> PG
   AGENT -->|Tailscale or HTTPS| LLM[Chat model]
@@ -201,12 +185,12 @@ flowchart LR
 VPS:
 
 - `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
-- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. The same binary hosts Donna's own MCP servers in-process and starts the JavaScript server as a stdio child. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference, embeddings and SearXNG, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. The same binary hosts Donna's own MCP servers in-process and starts the JavaScript server as a stdio child. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432` and RustFS at `http://rustfs:9000`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference and embeddings, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
 - RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the Compose network, not the host or the public reverse proxy.
 - Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
 
-Donna's deploy stack runs Donna, Postgres and RustFS. External services (Vikunja, Google Calendar, the Obsidian vault mirror, SearXNG, mail) are hosted separately. MCP servers the user adds are reached through Settings. Vault, SearXNG and mail settings stay in `config.yaml`. Donna does not ship Compose files or runbooks for those services.
+Donna's deploy stack runs Donna, Postgres and RustFS. External services (Vikunja, Google Calendar, a notes MCP server, a web MCP server, mail) are hosted separately. MCP servers the user adds are reached through Settings. Donna does not ship Compose files or runbooks for those services.
 
 Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self-hosted chat model and for self-hosted embeddings:
 
@@ -267,7 +251,7 @@ donna/
     # Tools
     tools/                  # catalogue, MCP client, Reader and Executor, credentials
     servers/                # MCP servers Donna ships
-      js/  followups/  notes/  web/
+      js/  followups/
 
     # Memory
     memory/                 # store, search, and its MCP server
@@ -423,7 +407,7 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `tool_credentials`: bearer tokens, OAuth tokens and OAuth client secrets per tool server, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`server`, `name`); columns `ciphertext` and `updated_at`.
 
-A server Donna ships that needs its own tables keeps them in a Postgres schema named after it (`notes.*`), with goose migrations in `database/migrations/`. Core tables never reference them. `database/schema.sql` is the desired core schema; each change to it also adds a migration.
+A server Donna ships that needs its own tables keeps them in a Postgres schema named after it, with goose migrations in `database/migrations/`. Core tables never reference them. `database/schema.sql` is the desired core schema; each change to it also adds a migration.
 
 `applied_ops`: idempotency for sync pushes. Columns: `op_id` (pk), `type`, `applied_at`, `result` (jsonb).
 
@@ -518,7 +502,7 @@ Rules:
 
 The device uploads attachments with background `URLSession` upload tasks from files on disk, so they continue while the app is suspended and resume once there is signal. The device deletes its local copy once the upload is confirmed.
 
-Retention: a daily periodic job deletes attachments whose capture has been resolved for longer than the configured period and sets `purged_at`. Defaults: audio 7 days after resolution, images kept. A requeued capture clears `resolved_at`, so its files are kept until it resolves again. Images copied into the Obsidian vault by the notes server are unaffected.
+Retention: a daily periodic job deletes attachments whose capture has been resolved for longer than the configured period and sets `purged_at`. Defaults: audio 7 days after resolution, images kept. A requeued capture clears `resolved_at`, so its files are kept until it resolves again. Copies a tool has already stored elsewhere are unaffected.
 
 ### 6.3 Pull
 
@@ -564,7 +548,7 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
 | `POST /devices` | Register a device ID, name and APNs token |
 | `GET /dashboard/{device}.png` | E-ink image (phase 7) |
-| `GET /health` | Process status, database reachability, and chat and embedding endpoint status. Later tickets add vault mirror status |
+| `GET /health` | Process status, database reachability, and chat and embedding endpoint status |
 
 ## 8. Donna Agent, Tools and Memory
 
@@ -661,13 +645,14 @@ Every tool is an MCP tool. The catalogue in `backend/tools/` uses the official G
 
 - **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from the stored classification for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive. A template may suggest a classification; the user can change it.
 - **Allow-list.** A tool that is not enabled is never offered. A listed tool the server does not have marks that server unhealthy with a clear message. When a connected server later publishes a new tool, that tool stays disabled until the user classifies it in Settings.
-- **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server, as notes do for some folders. An untrusted result taints the capture (11).
+- **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server. An untrusted result taints the capture (11).
+- **File arguments.** A tool may mark an argument as a file (`x-mcp-file` / `io.modelcontextprotocol/files`). The model sees a host-defined handle, such as a capture attachment ID. After the call is approved, Core sends the bytes the way that extension specifies. The model never sees the file bytes or an upload URL. A handle that is not an attachment of this capture, or whose bytes have been purged, fails the call.
 - **Transport.** External servers use streamable HTTP. Donna's own servers run in-process, except `js`, which is a stdio child. The Settings wizard does not add stdio servers.
 - **Auth.** An external HTTP server uses no auth, a bearer token, or MCP OAuth 2.1 (authorization code with PKCE, protected-resource metadata, RFC 8414 and OpenID discovery, and a resource indicator). Probe treats a 401 whose protected-resource metadata names an authorization server as OAuth, and any other 401 or 403 as bearer. Client registration uses a stored client ID when one is saved, otherwise a Client ID Metadata Document when the authorization server supports it, otherwise dynamic registration. When none of those work, the user enters the client ID and secret in the wizard. `GET /tools/oauth/start` returns the authorization URL; `GET /tools/oauth/callback` exchanges the code and stores tokens. Access tokens refresh on expiry. A revoked refresh token marks the server unhealthy. Tokens and secrets are stored encrypted and never returned by the API.
 - **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
 - **Call context.** Calls to Donna's own servers carry MCP `_meta` with the capture ID, call ID, whether the user approved the call, the capture's effective trust, and URLs from the capture and answers. External servers never receive it.
 
-The user adds an external server from Settings with a setup wizard: enter the URL, complete auth, review the discovered tools, set allow-list, pure or impure, trust and `note`, then save. For OAuth the wizard saves the server, starts the browser flow, and returns to Settings; tools discovered after authorization stay disabled until the user classifies them. A template for a known server fills URL, auth, trust, `note` and suggested classification; the user can change every field. Known templates are listed in 8.5.3 and 8.5.4. The wizard explains that a read which sends private data elsewhere is impure. Donna's own servers skip the wizard.
+The user adds an external server from Settings with a setup wizard: enter the URL, complete auth, review the discovered tools, set allow-list, pure or impure, trust and `note`, then save. For OAuth the wizard saves the server, starts the browser flow, and returns to Settings; tools discovered after authorization stay disabled until the user classifies them. A template for a known server fills URL, auth, trust, `note` and suggested classification; the user can change every field. Known templates are listed in 8.5.3, 8.5.4, 8.5.5 and 8.5.6. The wizard explains that a read which sends private data elsewhere is impure. Donna's own servers skip the wizard.
 
 Write one of Donna's own servers in `backend/servers/<name>/` when the service has no MCP server that does what Donna needs, the tool must see call context, or the tool needs Donna's tables or a sandbox the host must not expose. Classification and default approval live in code. Register from `main.go` with `Catalogue.RegisterOwn`. A server that needs tables keeps them in a Postgres schema named after it. Publish a normal MCP input schema. Return tool errors as results the agent can act on. Do not add the server's tools to Core, Agent or the clients.
 
@@ -691,22 +676,19 @@ Vikunja 2.7 and later serves MCP at `/api/v2/mcp`. Donna connects with a bearer 
 
 Google's Calendar MCP server is `https://calendarmcp.googleapis.com/mcp/v1`. It uses MCP OAuth with a pre-registered Google OAuth client (client ID and secret entered in the wizard). Reading events is pure; creating, updating and deleting are impure. The server's `note` names the calendar to use.
 
-#### 8.5.5 Notes
+#### 8.5.5 Notes (external)
 
-The vault already syncs through Self-hosted LiveSync and CouchDB. The user runs the LiveSync CLI (or another mirror) so a plain directory of Markdown files stays in two-way sync. Donna reads and writes that directory, configured as `tools.notes.vault_path`. Donna does not deploy the mirror.
+Notes are whatever notes MCP server the user adds from Settings. Donna has no vault, no notes index and no notes schema. Memory holds facts about the user; notes hold content the user wants noted.
 
-Donna ships the notes MCP server. It is self-contained: vault access, path rules, index and search all live in `backend/servers/notes/`, with tables in the `notes` schema. Memory holds facts about the user; notes stay in the vault.
+The default example is Obsidian's Local REST API plugin, which serves Streamable HTTP MCP with a bearer API key. The user runs Obsidian and that plugin wherever the vault is available, including on a machine that keeps the vault in sync. Access rules, indexing and file inputs belong on that server. Donna uses the tools the server publishes, under its own names and schemas.
 
-- **Access**: `tools.notes.access` (2.3) is an ordered list of glob rules, each giving `none`, `read` or `write` and optionally a trust level, with a default for paths no rule matches. `none` paths are never indexed, read or listed; writes need `write`. Rules are checked on every operation. Changing them takes effect on restart, when the index drops anything no longer readable.
-- **Index**: a watcher on the vault (fsnotify plus a periodic rescan) chunks changed notes by heading and re-embeds only changed chunks. Search uses the shared hybrid search library (8.7).
-- **Pure tools**: `note_search` (`query`, `folder?`), `note_read` (`path`, `heading?`).
-- **Impure tools**, default `manual`: `note_create` (`path`, `body`, `frontmatter?`), `note_append` (`path`, `text`, `heading?`, `image_ids?`), `note_replace_section` (`path`, `heading`, `body`), `note_delete` (`path`). `image_ids` copies capture images into `attachments_folder` and embeds them. `note_append` creates a missing heading. `note_replace_section` and `note_delete` take the hash returned by `note_read` and refuse if the note has changed since. `note_delete` moves the note to the vault's `.trash` folder.
+The notes template lists list, read and search tools as pure, and create, edit, delete and binary write as impure. A capture image is handed to a file argument (8.4), not copied by Donna-specific code.
 
-#### 8.5.6 Web
+#### 8.5.6 Web (external)
 
-Pure tools, untrusted: `web_search` (`query`, `max_results?`) against a SearXNG JSON API the user hosts, returning title, URL and snippet; `web_fetch` (`url`), returning the page's main text, capped at `tools.web.fetch_max_bytes`.
+Web search and fetch are whatever web MCP server the user adds from Settings. Donna does not ship a search or fetch server and has no SearXNG settings.
 
-`web_fetch` accepts only a URL that appears in the capture, in an answer, or in a `web_search` result for the same capture. A fetch only reads, but its URL can carry data out, so the agent cannot build one from private information.
+The web template marks the server untrusted, search as pure, and fetch as impure, because a fetch URL can carry data out. SSRF protection belongs on the server that makes the request. Donna uses the tools the server publishes, under its own names and schemas.
 
 #### 8.5.7 Follow-ups (always on)
 
@@ -741,7 +723,7 @@ A memory is `confirmed` when the user approved the call that wrote it or confirm
 
 Pinned memories (for example "I live in Manchester") are included in every prompt, capped at `memory.pinned_token_budget`. Core adds them to the thread (8.11). The Memory screen warns when pinned memories exceed the budget.
 
-**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory or note chunk written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The search code is a library in `backend/search/`; Memory and the notes server each run it over their own tables.
+**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The search code is a library in `backend/search/`; Memory runs it over its tables.
 
 Storage alternatives considered:
 
@@ -758,9 +740,9 @@ Photos are captured from the in-app camera, the share sheet (including from Phot
 
 Example: a photo of a mug with "good christmas gift idea for priya".
 
-1. `calls`: the agent recognises the product and requests `web_search` for its best guess (using the place name from metadata as a hint) and `note_search` for "christmas gift ideas".
-2. `plan`: with the search results and an existing note `Donna/Christmas gifts.md`, it plans `note_append` under "Priya" with the product name, price, a link and the image. If it is unsure, it asks "Is this the one?" with up to three product options, each with a link, instead.
-3. Web results are untrusted, so the plan waits for approval even if `note_append` is `auto`.
+1. `calls`: the agent recognises the product and requests the web server's search tool for its best guess (using the place name from metadata as a hint) and the notes server's search tool for "christmas gift ideas".
+2. `plan`: with the search results and an existing note such as `Christmas gifts.md`, it plans a notes write under "Priya" with the product name, price, a link, and the capture image as a file argument. If it is unsure, it asks "Is this the one?" with up to three product options, each with a link, instead.
+3. Web results are untrusted, so the plan waits for approval even if the notes write is `auto`.
 4. After it runs, the agent sees the result and says `done`.
 
 ### 8.9 Follow-ups
@@ -853,7 +835,7 @@ The eval runner uses the chat URL and model currently configured, so a hosted mo
 
 Embeddings use their own base URL and model, set in Settings independently of chat. Until Settings is saved, the default is EmbeddingGemma 300M (Google), served by a separate `llama-server --embeddings` on the home server's CPU, using 768 dimensions. The user can instead set the embedding URL to OpenAI, enter the OpenAI key as the embedding API key, and pick an OpenAI embedding model. OpenAI v3 models (`text-embedding-*`) accept a `dimensions` parameter, so Donna requests `inference.embedding.dimensions` (768) and the `vector(768)` columns stay unchanged. Prefixes come from the model name, not the URL: EmbeddingGemma uses query and document prefixes; other models, including OpenAI, are sent unprefixed unless the prefix table says otherwise.
 
-Stored vectors record `embedding_model`. Changing the URL, model or dimensions re-embeds everything in a background job, during which search falls back to full-text. Memories, note chunks and search queries are sent to whatever host the embedding URL names.
+Stored vectors record `embedding_model`. Changing the URL, model or dimensions re-embeds everything in a background job, during which search falls back to full-text. Memories and search queries are sent to whatever host the embedding URL names.
 
 | Model | Size (Q8) | MTEB English v2 | Notes |
 | --- | --- | --- | --- |
@@ -861,7 +843,7 @@ Stored vectors record `embedding_model`. Changing the URL, model or dimensions r
 | Qwen3-Embedding 0.6B | about 0.6 GB | 70.5 | Apache 2.0, 32k input; needs `--pooling last` and an instruction prefix on queries, and retrieval collapses to near zero without them |
 | Qwen3-Embedding 8B | about 8 GB | 75.2 | Best quality, but needs GPU memory the chat model is using |
 
-EmbeddingGemma is chosen because it is as good as Qwen3-Embedding 0.6B in practice (independent retrieval tests put it slightly ahead on recall), is harder to misconfigure, and is fast enough on a CPU for Donna's volume: a few hundred memories and a vault of a few thousand chunks, embedded once and then incrementally. Running it on the CPU keeps the GPU's memory for the chat model. Memories and note chunks are short, so the 2k input limit does not matter.
+EmbeddingGemma is chosen because it is as good as Qwen3-Embedding 0.6B in practice (independent retrieval tests put it slightly ahead on recall), is harder to misconfigure, and is fast enough on a CPU for Donna's volume: a few hundred memories, embedded once and then incrementally. Running it on the CPU keeps the GPU's memory for the chat model. Memories are short, so the 2k input limit does not matter.
 
 Queries and documents use the configured model's query and document prefixes when that model is in the prefix table in `inference/`.
 
@@ -875,7 +857,7 @@ If real captures show transcription errors causing bad plans (names and places a
 
 ### 9.4 Availability
 
-Workers probe the chat URL before claiming an agent job with `GET {base_url}/models`, sending the stored chat API key when one is set. When it is unreachable, or the key is rejected, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding URL the same way and snooze when it is down; search falls back to full-text until vectors are filled in. SearXNG being down fails only `web_search`; the agent sees the error as that call's result.
+Workers probe the chat URL before claiming an agent job with `GET {base_url}/models`, sending the stored chat API key when one is set. When it is unreachable, or the key is rejected, they snooze the job (River `JobSnooze`) with backoff up to 15 minutes instead of consuming retry attempts. The app shows "Waiting for inference" on queued captures when the health endpoint reports inference down. Embedding jobs probe the embedding URL the same way and snooze when it is down; search falls back to full-text until vectors are filled in. An external tool server being down fails only that server's tools; the agent sees the error as that call's result.
 
 ### 9.5 Hardware
 
@@ -927,11 +909,10 @@ Start with about 30 cases drawn from real brain dumps, kept in the private direc
 - The API is public behind TLS. The account logs in with a password; requests use short-lived JWTs. Self-hosted inference and embeddings are reachable only over Tailscale. Services the user hosts should likewise stay off the public internet unless they are meant to be public.
 - Credentials are encrypted at rest or come from the environment; each external server gets only the permissions Donna needs. Chat and embedding API keys, MCP bearer tokens and OAuth secrets are never returned by the API.
 - When the chat URL is OpenAI, capture content, images, memories and tool results leave the user's hardware and are sent to OpenAI for that run.
-- When the embedding URL is OpenAI, memories, note chunks and search queries are sent to OpenAI to be embedded.
+- When the embedding URL is OpenAI, memories and search queries are sent to OpenAI to be embedded.
 - **The agent cannot act on its own.** It holds only a `Reader` (3.2). Every impure call is a stored row that Core executes after the user or a rule approves it.
 - **Prompt injection.** Robot captures, shared web pages, search results, fetched pages and any other third-party text are untrusted, and are passed to the model in a clearly delimited block. A capture is **tainted** when it is itself untrusted or any of its rounds read an untrusted result; its parent's taint carries into a follow-up. Every call in a tainted capture's plans needs the user's approval, whatever the rules say.
-- **Pure tools can still leak.** A read that sends data to a third party can carry private information in its arguments. `web_fetch` is limited to known URLs (8.5.6), and a tool that sends free text to an untrusted party should be marked impure.
-- `web_fetch` only fetches `http` and `https` URLs that resolve to public addresses, so a prompt cannot make Donna probe the tailnet or the VPS.
+- **Pure tools can still leak.** A read that sends data to a third party can carry private information in its arguments. A tool that sends free text or a URL to an untrusted party should be marked impure.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
 
 ## 12. Clients
@@ -1012,7 +993,7 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | 2. Agent loop | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications | A real capture is looked up, planned, approved in the web app, executed and finished with `done` |
 | 3. Account, tools and intake | Account login; Settings wizard for external MCP servers; robot API | The user logs in, adds a tool server from Settings, and a robot can create an untrusted capture |
 | 4. Memory | Memory service, MCP server and screen; embeddings and hybrid search | Donna recalls a memory by paraphrase |
-| 5. JavaScript, notes, web, images, approval rules and follow-ups | JavaScript server; notes server with its own index; web server; vision input; `auto` rules, activity log and undo; follow-ups | The gift-idea photo ends up appended to the right note after at most one question; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan; a follow-up fires and checks current state |
+| 5. JavaScript, images, file arguments, approval rules and follow-ups | JavaScript server; vision input; MCP file arguments; `auto` rules, activity log and undo; follow-ups | The gift-idea photo ends up appended to the right note after at most one question, using notes and web MCP servers the user added; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan; a follow-up fires and checks current state |
 | Templates, evals and tracing | After the web client is complete and before iOS: known MCP templates; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |
 | Self-hosted inference | After the web client, evals and tracing are complete, and before iOS: home GPU serving for chat and embeddings | Smoke script succeeds over the tailnet |
 | iOS app | After the web client, evals, tracing and self-hosted inference are complete: iOS scaffold, sync, capture (text, voice with on-device transcription, photo, App Intent, share extension), approvals, clarifications, activity, memory, follow-ups, badge pushes and widgets | A capture made in flight mode appears on the server after landing, without opening the app; a clarification can be answered offline |

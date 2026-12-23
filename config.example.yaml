@@ -40,19 +40,3 @@ followups:
 retention:
   audio_after_resolved: 168h
   images_after_resolved: 0    # 0 keeps them
-
-tools:
-  notes:
-    enabled: true
-    vault_path: /vault
-    attachments_folder: Attachments
-    access:                     # first matching rule wins; globs relative to the vault
-      default: read             # none, read or write
-      rules:
-        - { path: "Diary/**", access: none }
-        - { path: "Web clips/**", access: read, trust: untrusted }
-        - { path: "Donna/**", access: write }
-  web:
-    enabled: true
-    searxng_url: http://searxng:8080
-    fetch_max_bytes: 200000

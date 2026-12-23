@@ -1,8 +1,8 @@
-# 041: Inference server deployment
+# 040: Inference server deployment
 
 - **Phase:** Before iOS
 - **Status:** todo
-- **Depends on:** 039
+- **Depends on:** 038
 - **Spec:** §3.1, §9.1, §9.2, §9.5
 
 ## Goal
@@ -17,7 +17,7 @@ Reproducible configs for serving the chat model and the embedding model on the h
 
 ## Out of scope
 
-Choosing or installing hardware. External tool services, including SearXNG. iOS work (042 onwards).
+Choosing or installing hardware. External tool services, including a web MCP server. iOS work (041 onwards).
 
 ## Acceptance criteria
 
@@ -28,4 +28,4 @@ Choosing or installing hardware. External tool services, including SearXNG. iOS 
 
 - Needs the user's server; prepare configs and ask them to run the steps that need hardware access. Keep hardware details out of the repository (spec §2.4).
 - The VPS Donna stack reaches this server through the VPS Tailscale install. Set the chat and embedding base URLs in Settings to the home server's tailnet name or Tailscale IP.
-- Evals and prompt tuning land in 039. This ticket adds the self-hosted path.
+- Evals and prompt tuning land in 038. This ticket adds the self-hosted path.

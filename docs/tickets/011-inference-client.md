@@ -11,7 +11,7 @@
 
 ## Scope
 
-- Chat client on `openai-go` with the configured base URL, model and API key: `Plan(ctx, messages, jsonSchema) (raw string, reasoning string, usage, error)` using `response_format: json_schema`, supporting image content parts (used by 034), timeouts from config, and capturing reasoning text when the server returns it (llama.cpp `reasoning_content`, or the equivalent OpenAI field when present).
+- Chat client on `openai-go` with the configured base URL, model and API key: `Plan(ctx, messages, jsonSchema) (raw string, reasoning string, usage, error)` using `response_format: json_schema`, supporting image content parts (used by 032), timeouts from config, and capturing reasoning text when the server returns it (llama.cpp `reasoning_content`, or the equivalent OpenAI field when present).
 - Chat and embeddings each use their configured `base_url` and the API key stored for that URL in Settings.
 - Embedding client: `Embed(ctx, texts, kind)` where kind is `query` or `document`. Applies the configured model's prefixes from one table (EmbeddingGemma's `task: search result | query: ` and `title: none | text: `). Models named `text-embedding-*` request `dimensions` from config. Returns `[]float32` of `inference.embedding.dimensions`.
 - Availability: `Probe(ctx)` for chat and for embeddings (`GET {base_url}/models`), cached briefly; `ErrUnavailable` for connection failures and rejected keys so callers can snooze instead of failing.
@@ -22,7 +22,7 @@
 
 ## Out of scope
 
-Prompt construction (015, 016). Server deployment (041). Settings UI and listing OpenAI models (013).
+Prompt construction (015, 016). Server deployment (040). Settings UI and listing OpenAI models (013).
 
 ## Acceptance criteria
 

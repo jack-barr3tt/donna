@@ -1,6 +1,6 @@
 # VPS deployment
 
-Donna, Postgres and RustFS run on the VPS. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, Obsidian LiveSync and SearXNG are hosted separately. External MCP servers are added from Settings. Notes and web search stay in `config.yaml`. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
+Donna, Postgres and RustFS run on the VPS. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
 
 Local development uses the repository root `compose.yaml` and [`DEV.md`](../DEV.md), not this stack.
 
@@ -73,7 +73,6 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `storage.bucket`: `donna`
 - Chat and embedding URLs, keys, models and vision are set in the web Settings screen. Until Settings is saved, Donna uses the built-in self-hosted URLs. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
 - External MCP servers are added from Settings after login. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`.
-- `tools.notes` and `tools.web`: point at services you already run. Disable either shipped server you are not using. Startup checks URL shape, not reachability.
 
 Copy [`backend/.env.example`](../backend/.env.example) to `/opt/donna/backend/.env`. Production does not set `DONNA_DEV_ACCOUNT`.
 

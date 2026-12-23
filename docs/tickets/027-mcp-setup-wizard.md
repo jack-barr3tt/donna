@@ -18,7 +18,7 @@ The user adds, edits and removes an external MCP server from web Settings, witho
 
 ## Out of scope
 
-Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates for known servers (037).
+Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates for known servers (036).
 
 ## Acceptance criteria
 

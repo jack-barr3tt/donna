@@ -7,7 +7,7 @@
 
 ## Goal
 
-Memory search finds things by meaning as well as by words, through a library the notes server can reuse.
+Memory search finds things by meaning as well as by words.
 
 ## Scope
 
@@ -18,7 +18,7 @@ Memory search finds things by meaning as well as by words, through a library the
 
 ## Out of scope
 
-Notes (032).
+Search inside a notes app the user connects over MCP.
 
 ## Acceptance criteria
 

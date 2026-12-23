@@ -18,7 +18,7 @@ The web app sets up the account on first visit, then logs in. It no longer asks 
 
 ## Out of scope
 
-Account API (023). Robot users (028). iOS login (042).
+Account API (023). Robot users (028). iOS login (041).
 
 ## Acceptance criteria
 

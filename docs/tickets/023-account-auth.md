@@ -20,7 +20,7 @@ Donna authenticates the account, not a long-lived device key. Request auth uses 
 
 ## Out of scope
 
-Web login screens (024). Robot users and the robot API (028). iOS login (042).
+Web login screens (024). Robot users and the robot API (028). iOS login (041).
 
 ## Acceptance criteria
 

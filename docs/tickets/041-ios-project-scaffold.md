@@ -1,8 +1,8 @@
-# 042: iOS project scaffold
+# 041: iOS project scaffold
 
 - **Phase:** iOS app
 - **Status:** todo
-- **Depends on:** 041
+- **Depends on:** 040
 - **Spec:** §12.2
 
 ## Goal
@@ -19,7 +19,7 @@ An iOS project with all targets, a shared local database, a generated API client
 
 ## Out of scope
 
-Sync engine (043), capture UI (044 onwards).
+Sync engine (042), capture UI (043 onwards).
 
 ## Acceptance criteria
 
