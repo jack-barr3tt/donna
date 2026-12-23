@@ -15,8 +15,10 @@ import (
 
 func examplePath(t *testing.T) string {
 	t.Helper()
+
 	path, err := filepath.Abs(filepath.Join("..", "..", "config.example.yaml"))
 	require.NoError(t, err)
+
 	return path
 }
 
@@ -24,6 +26,7 @@ func writeConfig(t *testing.T, contents string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(contents), 0o600))
+
 	return path
 }
 
@@ -45,6 +48,7 @@ func TestLoadExample(t *testing.T) {
 func TestLoadExternalServer(t *testing.T) {
 	src, err := os.ReadFile(examplePath(t))
 	require.NoError(t, err)
+
 	contents := string(src) + `
   servers:
     tasks:
@@ -81,6 +85,7 @@ func TestEnvOverride(t *testing.T) {
 func TestOutOfRangeFails(t *testing.T) {
 	src, err := os.ReadFile(examplePath(t))
 	require.NoError(t, err)
+
 	contents := strings.Replace(string(src), "max_rounds: 10", "max_rounds: 0", 1)
 	_, err = config.Load(writeConfig(t, contents))
 	require.Error(t, err)

@@ -8,6 +8,7 @@ linters:
     - unused
     - testifylint
     - depguard
+    - wsl_v5
   exclusions:
     paths:
       - api/gen.go

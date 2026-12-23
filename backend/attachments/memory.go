@@ -25,9 +25,12 @@ func (s *MemoryStore) Put(_ context.Context, key string, body io.Reader, _ int64
 	if err != nil {
 		return fmt.Errorf("read object: %w", err)
 	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	s.objs[key] = b
+
 	return nil
 }
 
@@ -35,10 +38,12 @@ func (s *MemoryStore) Put(_ context.Context, key string, body io.Reader, _ int64
 func (s *MemoryStore) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	b, ok := s.objs[key]
 	if !ok {
 		return nil, ErrNotFound
 	}
+
 	return io.NopCloser(bytes.NewReader(append([]byte(nil), b...))), nil
 }
 
@@ -46,11 +51,14 @@ func (s *MemoryStore) Get(_ context.Context, key string) (io.ReadCloser, error) 
 func (s *MemoryStore) Copy(_ context.Context, src, dst string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	b, ok := s.objs[src]
 	if !ok {
 		return ErrNotFound
 	}
+
 	s.objs[dst] = append([]byte(nil), b...)
+
 	return nil
 }
 
@@ -58,7 +66,9 @@ func (s *MemoryStore) Copy(_ context.Context, src, dst string) error {
 func (s *MemoryStore) Delete(_ context.Context, key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	delete(s.objs, key)
+
 	return nil
 }
 
@@ -66,6 +76,8 @@ func (s *MemoryStore) Delete(_ context.Context, key string) error {
 func (s *MemoryStore) Has(key string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	_, ok := s.objs[key]
+
 	return ok
 }

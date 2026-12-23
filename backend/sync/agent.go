@@ -90,6 +90,7 @@ func pullAgentRuns(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 	defer rows.Close()
 
 	var out []Record
+
 	for rows.Next() {
 		var rec AgentRunRecord
 		if err := rows.Scan(
@@ -98,12 +99,15 @@ func pullAgentRuns(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 		); err != nil {
 			return nil, fmt.Errorf("scan agent run: %w", err)
 		}
+
 		rec.Type = "agent_run"
 		out = append(out, Record{Seq: rec.Seq, Body: rec})
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("pull agent runs: %w", err)
 	}
+
 	return out, nil
 }
 
@@ -121,6 +125,7 @@ func pullPlans(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record
 	defer rows.Close()
 
 	var out []Record
+
 	for rows.Next() {
 		var rec PlanRecord
 		if err := rows.Scan(
@@ -129,12 +134,15 @@ func pullPlans(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record
 		); err != nil {
 			return nil, fmt.Errorf("scan plan: %w", err)
 		}
+
 		rec.Type = "plan"
 		out = append(out, Record{Seq: rec.Seq, Body: rec})
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("pull plans: %w", err)
 	}
+
 	return out, nil
 }
 
@@ -154,9 +162,12 @@ func pullToolCalls(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 	defer rows.Close()
 
 	var out []Record
+
 	for rows.Next() {
-		var rec ToolCallRecord
-		var arguments []byte
+		var (
+			rec       ToolCallRecord
+			arguments []byte
+		)
 		if err := rows.Scan(
 			&rec.ID, &rec.PlanID, &rec.CaptureID, &rec.Position, &rec.Server, &rec.Tool, &arguments,
 			&rec.Summary, &rec.Status, &rec.DecidedBy, &rec.RejectReason, &rec.Result, &rec.Error,
@@ -164,13 +175,16 @@ func pullToolCalls(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 		); err != nil {
 			return nil, fmt.Errorf("scan tool call: %w", err)
 		}
+
 		rec.Type = "tool_call"
 		rec.Arguments = decodeObject(arguments)
 		out = append(out, Record{Seq: rec.Seq, Body: rec})
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("pull tool calls: %w", err)
 	}
+
 	return out, nil
 }
 
@@ -178,12 +192,15 @@ func decodeObject(raw []byte) map[string]any {
 	if len(raw) == 0 {
 		return map[string]any{}
 	}
+
 	var out map[string]any
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return map[string]any{}
 	}
+
 	if out == nil {
 		return map[string]any{}
 	}
+
 	return out
 }

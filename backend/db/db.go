@@ -18,14 +18,17 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	if databaseURL == "" {
 		return nil, fmt.Errorf("DATABASE_URL is required")
 	}
+
 	pool, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("connect database: %w", err)
 	}
+
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
+
 	return pool, nil
 }
 
@@ -34,21 +37,26 @@ func MigrationsDir() (string, error) {
 	if dir := os.Getenv("DONNA_MIGRATIONS_DIR"); dir != "" {
 		return dir, nil
 	}
+
 	wd, err := os.Getwd()
 	if err != nil {
 		return "", fmt.Errorf("get working directory: %w", err)
 	}
+
 	dir := wd
 	for {
 		candidate := filepath.Join(dir, "database", "migrations")
+
 		info, err := os.Stat(candidate)
 		if err == nil && info.IsDir() {
 			return candidate, nil
 		}
+
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return "", fmt.Errorf("database/migrations not found from %s", wd)
 		}
+
 		dir = parent
 	}
 }
@@ -60,9 +68,11 @@ func Apply(ctx context.Context, databaseURL, migrationsDir string) error {
 		return err
 	}
 	defer closeSQL(sqlDB)
+
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
+
 	return nil
 }
 
@@ -78,13 +88,16 @@ func CheckCurrent(ctx context.Context, databaseURL, migrationsDir string) error 
 	if err != nil {
 		return fmt.Errorf("check migrations: %w", err)
 	}
+
 	if pending {
 		current, target, verErr := provider.GetVersions(ctx)
 		if verErr != nil {
 			return fmt.Errorf("pending database migrations; apply them with ./migrate-local up")
 		}
+
 		return fmt.Errorf("pending database migrations (current %d, target %d); apply them with ./migrate-local up", current, target)
 	}
+
 	return nil
 }
 
@@ -93,11 +106,13 @@ func newProvider(databaseURL, migrationsDir string) (*goose.Provider, *sql.DB, e
 	if err != nil {
 		return nil, nil, fmt.Errorf("open database: %w", err)
 	}
+
 	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS(migrationsDir))
 	if err != nil {
 		_ = sqlDB.Close()
 		return nil, nil, fmt.Errorf("goose provider: %w", err)
 	}
+
 	return provider, sqlDB, nil
 }
 

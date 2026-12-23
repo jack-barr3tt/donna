@@ -28,39 +28,48 @@ func New(pool *pgxpool.Pool, encryptionKey string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &Store{pool: pool, key: key}, nil
 }
 
 // Has reports whether a ciphertext is stored for name.
 func (s *Store) Has(ctx context.Context, name string) (bool, error) {
 	var n int
+
 	err := s.pool.QueryRow(ctx, `SELECT 1 FROM app_secrets WHERE name = $1`, name).Scan(&n)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
+
 	if err != nil {
 		return false, fmt.Errorf("lookup secret %s: %w", name, err)
 	}
+
 	return true, nil
 }
 
 // Get decrypts the named secret. ok is false when no row exists.
 func (s *Store) Get(ctx context.Context, name string) ([]byte, bool, error) {
 	var ciphertext []byte
+
 	err := s.pool.QueryRow(ctx, `SELECT ciphertext FROM app_secrets WHERE name = $1`, name).Scan(&ciphertext)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
+
 	if err != nil {
 		return nil, false, fmt.Errorf("load secret %s: %w", name, err)
 	}
+
 	plain, err := s.key.Decrypt(ciphertext)
 	if err != nil {
 		if errors.Is(err, ErrNoKey) {
 			return nil, false, err
 		}
+
 		return nil, false, fmt.Errorf("decrypt secret %s: %w", name, err)
 	}
+
 	return plain, true, nil
 }
 
@@ -71,8 +80,10 @@ func (s *Store) Put(ctx context.Context, name string, plaintext []byte) error {
 		if errors.Is(err, ErrNoKey) {
 			return err
 		}
+
 		return fmt.Errorf("encrypt secret %s: %w", name, err)
 	}
+
 	_, err = s.pool.Exec(ctx, `
 		INSERT INTO app_secrets (name, ciphertext, updated_at)
 		VALUES ($1, $2, now())
@@ -82,5 +93,6 @@ func (s *Store) Put(ctx context.Context, name string, plaintext []byte) error {
 	if err != nil {
 		return fmt.Errorf("store secret %s: %w", name, err)
 	}
+
 	return nil
 }

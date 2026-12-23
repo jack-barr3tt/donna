@@ -35,12 +35,15 @@ type FakeChat struct {
 func (f *FakeChat) Plan(_ context.Context, messages []Message, jsonSchema map[string]any) (string, string, Usage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	f.Requests = append(f.Requests, ChatRequest{Messages: messages, JSONSchema: jsonSchema})
 	if len(f.Responses) == 0 {
 		return "", "", Usage{}, fmt.Errorf("fake chat: no queued response")
 	}
+
 	resp := f.Responses[0]
 	f.Responses = f.Responses[1:]
+
 	return resp.Raw, resp.Reasoning, resp.Usage, resp.Err
 }
 
@@ -67,6 +70,7 @@ type EmbedCall struct {
 // Embed implements Embedder.
 func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][]float32, error) {
 	f.mu.Lock()
+
 	copied := append([]string(nil), texts...)
 	f.Calls = append(f.Calls, EmbedCall{Texts: copied, Kind: kind})
 	f.mu.Unlock()
@@ -75,10 +79,12 @@ func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][
 	if dims <= 0 {
 		dims = 768
 	}
+
 	out := make([][]float32, len(texts))
 	for i, text := range texts {
 		out[i] = hashVector(string(kind)+":"+text, dims)
 	}
+
 	return out, nil
 }
 
@@ -89,16 +95,21 @@ func (f *FakeEmbedding) Probe(context.Context) error {
 
 func hashVector(text string, dims int) []float32 {
 	out := make([]float32, dims)
+
 	var seed [32]byte
+
 	sum := sha256.Sum256([]byte(text))
 	copy(seed[:], sum[:])
+
 	for i := 0; i < dims; i++ {
 		if i%8 == 0 && i > 0 {
 			seed = sha256.Sum256(seed[:])
 		}
+
 		bits := binary.LittleEndian.Uint32(seed[(i%8)*4 : (i%8)*4+4])
 		// Map to [-1, 1] so tests can compare without huge magnitudes.
 		out[i] = float32(int32(bits)) / float32(math.MaxInt32)
 	}
+
 	return out
 }

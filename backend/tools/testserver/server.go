@@ -83,12 +83,14 @@ func New() *Server {
 		Name:        ToolWhisper,
 		Description: "A duck-pond tool that is not on the allow-list.",
 	}, s.search)
+
 	destructive := true
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:        ToolDrain,
 		Description: "Drain the pond.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive},
 	}, s.add)
+
 	return s
 }
 
@@ -113,13 +115,16 @@ func RunStdio() error {
 func (s *Server) LastMeta() mcp.Meta {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.lastMeta == nil {
 		return nil
 	}
+
 	out := make(mcp.Meta, len(s.lastMeta))
 	for k, v := range s.lastMeta {
 		out[k] = v
 	}
+
 	return out
 }
 
@@ -127,14 +132,17 @@ func (s *Server) LastMeta() mcp.Meta {
 func (s *Server) Ducks() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	out := make([]string, len(s.ducks))
 	copy(out, s.ducks)
+
 	return out
 }
 
 func (s *Server) record(req *mcp.CallToolRequest) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if req != nil && req.Params != nil {
 		s.lastMeta = req.Params.Meta
 	} else {
@@ -144,22 +152,27 @@ func (s *Server) record(req *mcp.CallToolRequest) {
 
 func (s *Server) search(_ context.Context, req *mcp.CallToolRequest, in duckIn) (*mcp.CallToolResult, duckOut, error) {
 	s.record(req)
+
 	name := in.Name
 	if name == "" {
 		name = "a rubber duck"
 	}
+
 	return nil, duckOut{Text: "found " + name + " in the pond"}, nil
 }
 
 func (s *Server) add(_ context.Context, req *mcp.CallToolRequest, in duckIn) (*mcp.CallToolResult, duckOut, error) {
 	s.record(req)
+
 	name := in.Name
 	if name == "" {
 		name = "a rubber duck"
 	}
+
 	s.mu.Lock()
 	s.ducks = append(s.ducks, name)
 	s.mu.Unlock()
+
 	return nil, duckOut{Text: "added " + name + " to the pond"}, nil
 }
 
@@ -168,37 +181,45 @@ func (s *Server) count(_ context.Context, req *mcp.CallToolRequest, _ duckIn) (*
 	s.mu.Lock()
 	n := len(s.ducks)
 	s.mu.Unlock()
+
 	if n == 0 {
 		return nil, duckOut{}, fmt.Errorf("the pond has no ducks")
 	}
+
 	return nil, duckOut{Text: fmt.Sprintf("%d ducks in the pond", n)}, nil
 }
 
 func (s *Server) wait(_ context.Context, req *mcp.CallToolRequest, _ duckIn) (*mcp.CallToolResult, duckOut, error) {
 	s.record(req)
 	time.Sleep(5 * time.Second)
+
 	return nil, duckOut{Text: "still waiting by the pond"}, nil
 }
 
 func (s *Server) meta(_ context.Context, req *mcp.CallToolRequest, _ duckIn) (*mcp.CallToolResult, duckOut, error) {
 	s.record(req)
+
 	payload := map[string]any{}
 	if req != nil && req.Params != nil && req.Params.Meta != nil {
 		payload = req.Params.Meta
 	}
+
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return nil, duckOut{}, err
 	}
+
 	return nil, duckOut{Text: string(b)}, nil
 }
 
 func (s *Server) sighting(_ context.Context, req *mcp.CallToolRequest, in duckIn) (*mcp.CallToolResult, duckOut, error) {
 	s.record(req)
+
 	name := in.Name
 	if name == "" {
 		name = "a yellow duck"
 	}
+
 	return &mcp.CallToolResult{
 		Meta: mcp.Meta{"donna/trust": "untrusted"},
 	}, duckOut{Text: "someone said they saw " + name}, nil

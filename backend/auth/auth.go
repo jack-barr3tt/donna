@@ -52,12 +52,15 @@ func (s *Store) Create(ctx context.Context, name string) (Device, string, error)
 	if name == "" {
 		return Device{}, "", fmt.Errorf("device name is required")
 	}
+
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return Device{}, "", fmt.Errorf("generate api key: %w", err)
 	}
+
 	key := keyPrefix + hex.EncodeToString(raw)
 	dev := Device{ID: uuid.New(), Name: name}
+
 	err := s.pool.QueryRow(ctx, `
 		INSERT INTO devices (id, name, api_key_hash)
 		VALUES ($1, $2, $3)
@@ -66,6 +69,7 @@ func (s *Store) Create(ctx context.Context, name string) (Device, string, error)
 	if err != nil {
 		return Device{}, "", fmt.Errorf("insert device: %w", err)
 	}
+
 	return dev, key, nil
 }
 
@@ -83,6 +87,7 @@ func (s *Store) Revoke(ctx context.Context, id uuid.UUID, name string) (int64, e
 		if err != nil {
 			return 0, fmt.Errorf("revoke device: %w", err)
 		}
+
 		return tag.RowsAffected(), nil
 	case name != "":
 		tag, err := s.pool.Exec(ctx, `
@@ -92,6 +97,7 @@ func (s *Store) Revoke(ctx context.Context, id uuid.UUID, name string) (int64, e
 		if err != nil {
 			return 0, fmt.Errorf("revoke device: %w", err)
 		}
+
 		return tag.RowsAffected(), nil
 	default:
 		return 0, fmt.Errorf("revoke requires --id or --name")
@@ -101,6 +107,7 @@ func (s *Store) Revoke(ctx context.Context, id uuid.UUID, name string) (int64, e
 // Lookup returns the active device for key, or pgx.ErrNoRows.
 func (s *Store) Lookup(ctx context.Context, key string) (Device, error) {
 	var dev Device
+
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, name, created_at, last_seen_at, revoked_at
 		FROM devices
@@ -110,8 +117,10 @@ func (s *Store) Lookup(ctx context.Context, key string) (Device, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Device{}, err
 		}
+
 		return Device{}, fmt.Errorf("lookup device: %w", err)
 	}
+
 	return dev, nil
 }
 
@@ -122,6 +131,7 @@ func (s *Store) Touch(ctx context.Context, id uuid.UUID) error {
 	`, id); err != nil {
 		return fmt.Errorf("update last_seen_at: %w", err)
 	}
+
 	return nil
 }
 
@@ -131,15 +141,18 @@ func (s *Store) SetAPNsToken(ctx context.Context, id uuid.UUID, token string) er
 	if token == "" {
 		return ErrEmptyToken
 	}
+
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE devices SET apns_token = $2 WHERE id = $1 AND revoked_at IS NULL
 	`, id, token)
 	if err != nil {
 		return fmt.Errorf("set apns token: %w", err)
 	}
+
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
 	}
+
 	return nil
 }
 
@@ -149,5 +162,6 @@ func BearerToken(header string) string {
 	if len(header) < len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {
 		return ""
 	}
+
 	return strings.TrimSpace(header[len(prefix):])
 }

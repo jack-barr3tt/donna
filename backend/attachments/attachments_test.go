@@ -70,22 +70,28 @@ func TestFinalImageQueuesOnceConcurrently(t *testing.T) {
 	require.NoError(t, err)
 
 	var wg sync.WaitGroup
+
 	errCh := make(chan error, 2)
 	firstPNG := pngBytes(t, 2, 3)
 	secondPNG := pngBytes(t, 4, 5)
+
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
+
 		_, err := svc.Upload(ctx, a, captureID, "image/png", bytes.NewReader(firstPNG), int64(len(firstPNG)))
 		errCh <- err
 	}()
 	go func() {
 		defer wg.Done()
+
 		_, err := svc.Upload(ctx, b, captureID, "image/png", bytes.NewReader(secondPNG), int64(len(secondPNG)))
 		errCh <- err
 	}()
+
 	wg.Wait()
 	close(errCh)
+
 	for err := range errCh {
 		require.NoError(t, err)
 	}
@@ -107,8 +113,10 @@ func TestFinalImageQueuesOnceConcurrently(t *testing.T) {
 
 func TestUploadStreamsWithSmallBuffer(t *testing.T) {
 	const bufSize = 64
+
 	svc, capSvc, _, store := start(t, attachments.Options{CopyBuffer: bufSize, MaxBytes: 1 << 20})
 	assert.Equal(t, bufSize, svc.CopyBuffer())
+
 	ctx := context.Background()
 
 	captureID := uuid.New()
@@ -204,6 +212,7 @@ func TestRetentionFakeClock(t *testing.T) {
 	require.NoError(t, capSvc.Requeue(ctx, requeuedID, "retry"))
 
 	clock = resolved.Add(7 * 24 * time.Hour)
+
 	require.NoError(t, svc.Purge(ctx))
 	require.NoError(t, svc.Purge(ctx))
 
@@ -230,16 +239,20 @@ func start(t *testing.T, opt attachments.Options) (*attachments.Service, *captur
 	if opt.Store == nil {
 		opt.Store = store
 	}
+
 	if opt.MaxBytes == 0 {
 		opt.MaxBytes = 1 << 20
 	}
+
 	svc, err := attachments.New(pool, capSvc, opt)
 	require.NoError(t, err)
+
 	return svc, capSvc, pool, store
 }
 
 func createPhoto(t *testing.T, capSvc *captures.Service, captureID, attID uuid.UUID) {
 	t.Helper()
+
 	_, _, err := capSvc.Create(context.Background(), captures.CreateInput{
 		ID:         captureID,
 		Source:     "photo",
@@ -254,9 +267,12 @@ func createPhoto(t *testing.T, capSvc *captures.Service, captureID, attID uuid.U
 
 func pngBytes(t *testing.T, w, h int) []byte {
 	t.Helper()
+
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
+
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, img))
+
 	return buf.Bytes()
 }
 
@@ -267,36 +283,45 @@ func hashOf(b []byte) string {
 
 func jobCount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) int {
 	t.Helper()
+
 	var n int
 	require.NoError(t, pool.QueryRow(context.Background(), `
 		SELECT count(*) FROM river.river_job WHERE args->>'capture_id' = $1
 	`, id.String()).Scan(&n))
+
 	return n
 }
 
 func assertPurged(t *testing.T, pool *pgxpool.Pool, store *attachments.MemoryStore, id uuid.UUID, want bool) {
 	t.Helper()
+
 	var purged *time.Time
 	require.NoError(t, pool.QueryRow(context.Background(), `SELECT purged_at FROM attachments WHERE id = $1`, id).Scan(&purged))
+
 	present := store.Has(id.String())
 	if want {
 		assert.NotNilf(t, purged, "%s", id)
 		assert.Falsef(t, present, "%s", id)
+
 		return
 	}
+
 	assert.Nilf(t, purged, "%s", id)
 	assert.Truef(t, present, "%s", id)
 }
 
 func readObject(t *testing.T, store *attachments.MemoryStore, key string) []byte {
 	t.Helper()
+
 	body, err := store.Get(context.Background(), key)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, body.Close())
 	})
+
 	got, err := io.ReadAll(body)
 	require.NoError(t, err)
+
 	return got
 }
 

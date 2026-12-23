@@ -33,6 +33,7 @@ func TestListToolsHealth(t *testing.T) {
 	for name, item := range testserver.AllowList() {
 		allow[name] = config.ToolAllow{Access: item.Access, Approval: item.Approval}
 	}
+
 	cat := tools.New(tools.Options{
 		Servers: map[string]config.ToolServer{
 			testserver.ServerName: {
@@ -61,6 +62,7 @@ func TestListToolsHealth(t *testing.T) {
 
 	got := request(t, app, http.MethodGet, "/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
+
 	var servers []api.ToolServer
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &servers))
 	require.Len(t, servers, 1)
@@ -68,10 +70,12 @@ func TestListToolsHealth(t *testing.T) {
 	assert.True(t, servers[0].Healthy)
 	require.NotNil(t, servers[0].Note)
 	assert.Equal(t, testserver.ServerNote, *servers[0].Note)
+
 	names := map[string]api.ToolInfo{}
 	for _, tool := range servers[0].Tools {
 		names[tool.Name] = tool
 	}
+
 	require.Contains(t, names, testserver.ToolSearch)
 	assert.Equal(t, api.Pure, names[testserver.ToolSearch].Access)
 	assert.Equal(t, api.Impure, names[testserver.ToolAdd].Access)
@@ -85,10 +89,12 @@ func TestListToolsHealth(t *testing.T) {
 		if listed.StatusCode != http.StatusOK {
 			return false
 		}
+
 		var body []api.ToolServer
 		if err := json.Unmarshal([]byte(listed.Body), &body); err != nil || len(body) != 1 {
 			return false
 		}
+
 		return !body[0].Healthy && body[0].Error != nil && *body[0].Error != ""
 	}, 3*time.Second, 20*time.Millisecond)
 }

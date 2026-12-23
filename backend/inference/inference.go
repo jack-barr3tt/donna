@@ -98,11 +98,14 @@ func (t bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if next == nil {
 		next = http.DefaultTransport
 	}
+
 	if t.key == "" {
 		return next.RoundTrip(req)
 	}
+
 	clone := req.Clone(req.Context())
 	clone.Header.Set("Authorization", "Bearer "+t.key)
+
 	return next.RoundTrip(clone)
 }
 
@@ -110,24 +113,30 @@ func wrapUnavailable(err error) error {
 	if err == nil {
 		return nil
 	}
+
 	if errors.Is(err, ErrUnavailable) {
 		return err
 	}
+
 	var apiErr *openai.Error
 	if errors.As(err, &apiErr) {
 		if apiErr.StatusCode == 401 || apiErr.StatusCode == 403 {
 			return fmt.Errorf("%w: %s", ErrUnavailable, apiErr.Message)
 		}
+
 		return err
 	}
+
 	var netErr net.Error
 	if errors.As(err, &netErr) {
 		return fmt.Errorf("%w: %s", ErrUnavailable, err)
 	}
+
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		return fmt.Errorf("%w: %s", ErrUnavailable, err)
 	}
+
 	msg := err.Error()
 	if strings.Contains(msg, "connection refused") ||
 		strings.Contains(msg, "no such host") ||
@@ -135,6 +144,7 @@ func wrapUnavailable(err error) error {
 		strings.Contains(msg, "network is unreachable") {
 		return fmt.Errorf("%w: %s", ErrUnavailable, err)
 	}
+
 	return err
 }
 
@@ -142,5 +152,6 @@ func probeModels(ctx context.Context, sdk openai.Client) error {
 	if _, err := sdk.Models.List(ctx); err != nil {
 		return wrapUnavailable(fmt.Errorf("probe models: %w", err))
 	}
+
 	return nil
 }

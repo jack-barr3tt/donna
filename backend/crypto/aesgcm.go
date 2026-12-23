@@ -25,10 +25,12 @@ func LoadKey(raw string) (Key, error) {
 	if strings.TrimSpace(raw) == "" {
 		return Key{}, nil
 	}
+
 	b, err := ParseKey(raw)
 	if err != nil {
 		return Key{}, err
 	}
+
 	return Key{raw: b}, nil
 }
 
@@ -42,6 +44,7 @@ func (k Key) Encrypt(plaintext []byte) ([]byte, error) {
 	if !k.Set() {
 		return nil, ErrNoKey
 	}
+
 	return Encrypt(k.raw, plaintext)
 }
 
@@ -50,6 +53,7 @@ func (k Key) Decrypt(ciphertext []byte) ([]byte, error) {
 	if !k.Set() {
 		return nil, ErrNoKey
 	}
+
 	return Decrypt(k.raw, ciphertext)
 }
 
@@ -62,18 +66,23 @@ func ParseKey(raw string) ([]byte, error) {
 	if raw == "" {
 		return nil, fmt.Errorf("ENCRYPTION_KEY is required")
 	}
+
 	if b, err := hex.DecodeString(raw); err == nil && len(b) == KeySize {
 		return b, nil
 	}
+
 	if b, err := base64.StdEncoding.DecodeString(raw); err == nil && len(b) == KeySize {
 		return b, nil
 	}
+
 	if b, err := base64.RawStdEncoding.DecodeString(raw); err == nil && len(b) == KeySize {
 		return b, nil
 	}
+
 	if len(raw) == KeySize {
 		return []byte(raw), nil
 	}
+
 	return nil, fmt.Errorf("ENCRYPTION_KEY must be 32 bytes, or 32 bytes encoded as hex or base64")
 }
 
@@ -83,6 +92,7 @@ func Encrypt(key, plaintext []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return gcm.Seal(nil, nil, plaintext, nil), nil
 }
 
@@ -92,10 +102,12 @@ func Decrypt(key, ciphertext []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	plain, err := gcm.Open(nil, nil, ciphertext, nil)
 	if err != nil {
 		return nil, fmt.Errorf("decrypt: %w", err)
 	}
+
 	return plain, nil
 }
 
@@ -103,13 +115,16 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 	if len(key) != KeySize {
 		return nil, fmt.Errorf("encryption key must be %d bytes", KeySize)
 	}
+
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, fmt.Errorf("aes cipher: %w", err)
 	}
+
 	gcm, err := cipher.NewGCMWithRandomNonce(block)
 	if err != nil {
 		return nil, fmt.Errorf("aes-gcm: %w", err)
 	}
+
 	return gcm, nil
 }

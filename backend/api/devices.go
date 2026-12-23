@@ -20,18 +20,23 @@ func (s *Server) RegisterDevice(c fiber.Ctx) error {
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
+
 	id, _ := c.Locals(deviceIDKey).(uuid.UUID)
 	if id == uuid.Nil {
 		return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 	}
+
 	if strings.TrimSpace(req.ApnsToken) == "" {
 		return fiber.NewError(http.StatusBadRequest, "apns_token is required")
 	}
+
 	if err := s.devices.SetAPNsToken(c.Context(), id, req.ApnsToken); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 		}
+
 		return err
 	}
+
 	return c.SendStatus(http.StatusNoContent)
 }

@@ -66,15 +66,19 @@ func TestGetHealthDatabaseUnreachable(t *testing.T) {
 
 func getHealth(t *testing.T, app *fiber.App) (api.Health, int) {
 	t.Helper()
+
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, resp.Body.Close())
 	})
+
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
+
 	var health api.Health
 	require.NoError(t, json.Unmarshal(body, &health))
+
 	return health, resp.StatusCode
 }

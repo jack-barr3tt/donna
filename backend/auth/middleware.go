@@ -21,21 +21,27 @@ func Middleware(store *Store) fiber.Handler {
 		if skipAuth(c) {
 			return c.Next()
 		}
+
 		token := BearerToken(c.Get("Authorization"))
 		if token == "" {
 			return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 		}
+
 		dev, err := store.Lookup(c.Context(), token)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 			}
+
 			return err
 		}
+
 		if err := store.Touch(c.Context(), dev.ID); err != nil {
 			return err
 		}
+
 		c.Locals(deviceIDKey, dev.ID)
+
 		return c.Next()
 	}
 }
@@ -50,8 +56,10 @@ func skipAuth(c fiber.Ctx) bool {
 	if c.Method() == http.MethodOptions {
 		return true
 	}
+
 	if (c.Method() == http.MethodGet || c.Method() == http.MethodHead) && !api.APIPath(c.Path()) {
 		return true
 	}
+
 	return !api.RequiresAuth(c.Method(), c.Path())
 }

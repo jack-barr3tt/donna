@@ -55,11 +55,13 @@ func assertBody(t *testing.T, app *fiber.App, path string, status int, want stri
 
 func get(t *testing.T, app *fiber.App, path string) *http.Response {
 	t.Helper()
+
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		assert.NoError(t, resp.Body.Close())
 	})
+
 	return resp
 }

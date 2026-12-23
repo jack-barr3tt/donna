@@ -32,6 +32,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
+
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
@@ -62,6 +63,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	}
 	first := request(t, app, http.MethodPost, "/sync/push", "Bearer "+key, body)
 	assert.Equal(t, http.StatusOK, first.StatusCode, first.Body)
+
 	var push api.SyncPushResponse
 	require.NoError(t, json.Unmarshal([]byte(first.Body), &push))
 	require.Len(t, push.Results, 1)
@@ -78,6 +80,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 
 	pull := request(t, app, http.MethodGet, "/sync/pull?since=0&limit=10", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
+
 	var page api.SyncPullResponse
 	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
 	require.NotEmpty(t, page.Records)

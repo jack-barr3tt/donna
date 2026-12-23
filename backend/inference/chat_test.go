@@ -20,6 +20,7 @@ import (
 
 func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 	var got chatCapture
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/v1/models":
@@ -30,11 +31,14 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 			if err != nil {
 				t.Errorf("read body: %v", err)
 				http.Error(w, "bad", 500)
+
 				return
 			}
+
 			if err := json.Unmarshal(body, &got.raw); err != nil {
 				t.Errorf("decode request: %v", err)
 			}
+
 			got.auth = r.Header.Get("Authorization")
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{
@@ -107,17 +111,21 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 
 func TestHTTPChatSendsAPIKey(t *testing.T) {
 	var auth string
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
 		if r.URL.Path == "/v1/models" {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
+
 			return
 		}
+
 		if r.URL.Path != "/v1/chat/completions" {
 			http.NotFound(w, r)
 			return
 		}
+
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{
 			"id":"chatcmpl-test",
@@ -142,8 +150,11 @@ func TestHTTPChatSendsAPIKey(t *testing.T) {
 }
 
 func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
-	var auth string
-	var sawSchema bool
+	var (
+		auth      string
+		sawSchema bool
+	)
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
 		switch {
@@ -152,6 +163,7 @@ func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
 				http.Error(w, "no", http.StatusUnauthorized)
 				return
 			}
+
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"gpt-test","object":"model","created":1,"owned_by":"openai"}]}`))
 		case strings.HasSuffix(r.URL.Path, "/chat/completions"):
@@ -159,8 +171,10 @@ func TestOpenAIChatSendsKeyAndSchema(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode: %v", err)
 			}
+
 			rf, _ := body["response_format"].(map[string]any)
 			sawSchema = rf["type"] == "json_schema"
+
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{
 				"id":"chatcmpl-test",
@@ -209,6 +223,7 @@ func TestOpenAIUnauthorizedIsUnavailable(t *testing.T) {
 func TestConnectionRefusedIsUnavailable(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
+
 	addr := ln.Addr().String()
 	require.NoError(t, ln.Close())
 
@@ -228,10 +243,12 @@ func TestRealConstrainedCall(t *testing.T) {
 	if base == "" {
 		t.Skip("DONNA_TEST_LLM_URL not set")
 	}
+
 	model := os.Getenv("DONNA_TEST_LLM_MODEL")
 	if model == "" {
 		model = "bonsai-27b"
 	}
+
 	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: base,
 		Model:   model,
@@ -249,6 +266,7 @@ func TestRealConstrainedCall(t *testing.T) {
 		"additionalProperties": false,
 	})
 	require.NoError(t, err)
+
 	var parsed map[string]any
 	require.NoError(t, json.Unmarshal([]byte(raw), &parsed), "raw %q", raw)
 }

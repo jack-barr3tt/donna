@@ -91,9 +91,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, er
 	if err != nil {
 		return Capture{}, false, err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return Capture{}, false, fmt.Errorf("commit create: %w", err)
 	}
+
 	return cap, created, nil
 }
 
@@ -102,12 +104,15 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	if err := validateCreate(in); err != nil {
 		return Capture{}, false, err
 	}
+
 	if in.ID == uuid.Nil {
 		in.ID = uuid.New()
 	}
+
 	if in.Trust == "" {
 		in.Trust = "trusted"
 	}
+
 	if in.Metadata == nil {
 		in.Metadata = map[string]any{}
 	}
@@ -116,6 +121,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	if err == nil {
 		return existing, false, nil
 	}
+
 	if !errors.Is(err, ErrNotFound) {
 		return Capture{}, false, err
 	}
@@ -124,6 +130,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	if err != nil {
 		return Capture{}, false, fmt.Errorf("%w: metadata: %v", ErrInvalid, err)
 	}
+
 	_, err = tx.Exec(ctx, `
 		INSERT INTO captures (
 			id, source, body, transcript_source, captured_at, captured_tz,
@@ -138,12 +145,15 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 		if att.ID == uuid.Nil {
 			att.ID = uuid.New()
 		}
+
 		if att.Kind != "audio" && att.Kind != "image" && att.Kind != "file" {
 			return Capture{}, false, fmt.Errorf("%w: attachment kind", ErrInvalid)
 		}
+
 		if strings.TrimSpace(att.ContentType) == "" {
 			return Capture{}, false, fmt.Errorf("%w: attachment content_type", ErrInvalid)
 		}
+
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO attachments (id, capture_id, kind, content_type)
 			VALUES ($1, $2, $3, $4)
@@ -156,11 +166,13 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	if err := s.transitionTx(ctx, tx, in.ID, next, nil, kindNormal); err != nil {
 		return Capture{}, false, err
 	}
+
 	if next == StatusQueued {
 		trigger := "capture"
 		if in.Source == "followup" {
 			trigger = "followup"
 		}
+
 		if err := s.enqueueTx(ctx, tx, in.ID, trigger); err != nil {
 			return Capture{}, false, err
 		}
@@ -170,6 +182,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	if err != nil {
 		return Capture{}, false, err
 	}
+
 	return cap, true, nil
 }
 
@@ -184,6 +197,7 @@ func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Capture,
 	if since != nil && until != nil && !since.Before(*until) {
 		return nil, fmt.Errorf("%w: since must be before until", ErrInvalid)
 	}
+
 	rows, err := s.pool.Query(ctx, captureSelect+`
 		WHERE deleted_at IS NULL
 		  AND ($1::timestamptz IS NULL OR captured_at >= $1)
@@ -196,19 +210,24 @@ func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Capture,
 	defer rows.Close()
 
 	var out []Capture
+
 	for rows.Next() {
 		cap, err := scanCapture(rows)
 		if err != nil {
 			return nil, err
 		}
+
 		out = append(out, cap)
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list captures: %w", err)
 	}
+
 	if out == nil {
 		out = []Capture{}
 	}
+
 	return out, nil
 }
 
@@ -219,12 +238,15 @@ func (s *Service) Transition(ctx context.Context, id uuid.UUID, to Status, reaso
 		return fmt.Errorf("begin transition: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if err := s.TransitionTx(ctx, tx, id, to, reason); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transition: %w", err)
 	}
+
 	return nil
 }
 
@@ -240,12 +262,15 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("begin dismiss: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if err := s.DismissTx(ctx, tx, id); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit dismiss: %w", err)
 	}
+
 	return nil
 }
 
@@ -262,12 +287,15 @@ func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error 
 		return fmt.Errorf("begin requeue: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if err := s.RequeueTx(ctx, tx, id, note); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit requeue: %w", err)
 	}
+
 	return nil
 }
 
@@ -277,9 +305,11 @@ func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note s
 	if err != nil {
 		return err
 	}
+
 	if err := appendNote(ctx, tx, cap, note); err != nil {
 		return err
 	}
+
 	if cap.Status != StatusQueued {
 		if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindRequeue); err != nil {
 			return err
@@ -291,9 +321,11 @@ func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note s
 			return fmt.Errorf("clear resolved_at: %w", err)
 		}
 	}
+
 	if err := s.enqueueTx(ctx, tx, id, "requeue"); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -304,12 +336,15 @@ func (s *Service) SetTranscript(ctx context.Context, id uuid.UUID, body, transcr
 		return fmt.Errorf("begin transcript: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if err := s.SetTranscriptTx(ctx, tx, id, body, transcriptSource); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transcript: %w", err)
 	}
+
 	return nil
 }
 
@@ -319,9 +354,11 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if body == "" {
 		return fmt.Errorf("%w: body is required", ErrInvalid)
 	}
+
 	if transcriptSource == "" {
 		transcriptSource = "device"
 	}
+
 	if transcriptSource != "device" {
 		return fmt.Errorf("%w: transcript_source", ErrInvalid)
 	}
@@ -330,9 +367,11 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return err
 	}
+
 	if cap.Status != StatusAwaitingTranscript {
 		return fmt.Errorf("%w: transcript requires awaiting_transcript, got %s", ErrIllegalTransition, cap.Status)
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE captures
 		SET body = $2, transcript_source = $3, updated_at = now()
@@ -340,9 +379,11 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	`, id, body, transcriptSource); err != nil {
 		return fmt.Errorf("store transcript: %w", err)
 	}
+
 	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
 		return err
 	}
+
 	return s.enqueueTx(ctx, tx, id, "capture")
 }
 
@@ -353,9 +394,11 @@ func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.U
 	if err != nil {
 		return err
 	}
+
 	if cap.Status != StatusAwaitingAttachments {
 		return nil
 	}
+
 	var pending int
 	if err := tx.QueryRow(ctx, `
 		SELECT count(*) FROM attachments
@@ -363,12 +406,15 @@ func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.U
 	`, id).Scan(&pending); err != nil {
 		return fmt.Errorf("count pending images: %w", err)
 	}
+
 	if pending > 0 {
 		return nil
 	}
+
 	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
 		return err
 	}
+
 	return s.enqueueTx(ctx, tx, id, "capture")
 }
 
@@ -384,22 +430,28 @@ func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
 	if err != nil {
 		return Capture{}, err
 	}
+
 	if cap.Status != StatusFailed {
 		return Capture{}, fmt.Errorf("%w: retry requires failed, got %s", ErrIllegalTransition, cap.Status)
 	}
+
 	if err := s.transitionTx(ctx, tx, id, StatusQueued, nil, kindNormal); err != nil {
 		return Capture{}, err
 	}
+
 	if err := s.enqueueTx(ctx, tx, id, "retry"); err != nil {
 		return Capture{}, err
 	}
+
 	cap, err = getTx(ctx, tx, id)
 	if err != nil {
 		return Capture{}, err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return Capture{}, fmt.Errorf("commit retry: %w", err)
 	}
+
 	return cap, nil
 }
 
@@ -408,6 +460,7 @@ func (s *Service) transitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to 
 	if err != nil {
 		return err
 	}
+
 	if !legalTransition(cap.Status, to, kind) {
 		return fmt.Errorf("%w: %s -> %s", ErrIllegalTransition, cap.Status, to)
 	}
@@ -416,6 +469,7 @@ func (s *Service) transitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to 
 	if to.Final() {
 		resolved = time.Now().UTC()
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE captures
 		SET status = $2, status_reason = $3, resolved_at = $4, updated_at = now()
@@ -423,6 +477,7 @@ func (s *Service) transitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to 
 	`, id, to, reason, resolved); err != nil {
 		return fmt.Errorf("update capture status: %w", err)
 	}
+
 	return nil
 }
 
@@ -430,9 +485,11 @@ func (s *Service) enqueueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, trigge
 	if s.jobs == nil {
 		return fmt.Errorf("jobs client is not configured")
 	}
+
 	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts()); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -440,11 +497,13 @@ func nextAfterCreate(in CreateInput) Status {
 	if in.Source == "voice" && strings.TrimSpace(in.Body) == "" {
 		return StatusAwaitingTranscript
 	}
+
 	for _, att := range in.Attachments {
 		if att.Kind == "image" {
 			return StatusAwaitingAttachments
 		}
 	}
+
 	return StatusQueued
 }
 
@@ -452,21 +511,27 @@ func validateCreate(in CreateInput) error {
 	if strings.TrimSpace(in.Source) == "" {
 		return fmt.Errorf("%w: source is required", ErrInvalid)
 	}
+
 	if in.CapturedAt.IsZero() {
 		return fmt.Errorf("%w: captured_at is required", ErrInvalid)
 	}
+
 	if strings.TrimSpace(in.CapturedTZ) == "" {
 		return fmt.Errorf("%w: captured_tz is required", ErrInvalid)
 	}
+
 	if _, err := time.LoadLocation(in.CapturedTZ); err != nil {
 		return fmt.Errorf("%w: captured_tz: %v", ErrInvalid, err)
 	}
+
 	if in.TranscriptSource != nil && *in.TranscriptSource != "device" {
 		return fmt.Errorf("%w: transcript_source", ErrInvalid)
 	}
+
 	if in.Trust != "" && in.Trust != "trusted" && in.Trust != "untrusted" {
 		return fmt.Errorf("%w: trust", ErrInvalid)
 	}
+
 	return nil
 }
 
@@ -493,9 +558,12 @@ const captureSelect = `
 `
 
 func scanCapture(row rowScanner) (Capture, error) {
-	var cap Capture
-	var meta []byte
-	var status string
+	var (
+		cap    Capture
+		meta   []byte
+		status string
+	)
+
 	err := row.Scan(
 		&cap.ID, &cap.Source, &cap.Body, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTZ, &meta,
 		&cap.Trust, &cap.ParentCaptureID, &status, &cap.StatusReason, &cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
@@ -504,17 +572,21 @@ func scanCapture(row rowScanner) (Capture, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Capture{}, ErrNotFound
 		}
+
 		return Capture{}, fmt.Errorf("scan capture: %w", err)
 	}
+
 	cap.Status = Status(status)
 	if len(meta) > 0 {
 		if err := json.Unmarshal(meta, &cap.Metadata); err != nil {
 			return Capture{}, fmt.Errorf("decode metadata: %w", err)
 		}
 	}
+
 	if cap.Metadata == nil {
 		cap.Metadata = map[string]any{}
 	}
+
 	return cap, nil
 }
 
@@ -523,22 +595,28 @@ func appendNote(ctx context.Context, tx pgx.Tx, cap Capture, note string) error 
 	if note == "" {
 		return nil
 	}
+
 	notes := []any{}
+
 	if raw, ok := cap.Metadata["notes"]; ok {
 		if existing, ok := raw.([]any); ok {
 			notes = existing
 		}
 	}
+
 	notes = append(notes, note)
 	cap.Metadata["notes"] = notes
+
 	meta, err := json.Marshal(cap.Metadata)
 	if err != nil {
 		return fmt.Errorf("encode metadata: %w", err)
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE captures SET metadata = $2, updated_at = now() WHERE id = $1
 	`, cap.ID, meta); err != nil {
 		return fmt.Errorf("store requeue note: %w", err)
 	}
+
 	return nil
 }

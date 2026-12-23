@@ -42,6 +42,7 @@ func TestInsertTxRollbackAndCommit(t *testing.T) {
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 

@@ -45,6 +45,7 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 		assert.False(t, created)
 		assert.Equal(t, id, again.ID)
 		assert.Equal(t, 1, jobCount(t, pool, id))
+
 		var capturesN int
 		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, id).Scan(&capturesN))
 		assert.Equal(t, 1, capturesN)
@@ -84,20 +85,24 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 
 func startService(t *testing.T, pool *pgxpool.Pool) (*captures.Service, *jobs.Client) {
 	t.Helper()
+
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	svc.SetJobs(client)
+
 	return svc, client
 }
 
 func jobCount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) int {
 	t.Helper()
+
 	var n int
 	require.NoError(t, pool.QueryRow(context.Background(), `
 		SELECT count(*) FROM river.river_job WHERE args->>'capture_id' = $1
 	`, id.String()).Scan(&n))
+
 	return n
 }

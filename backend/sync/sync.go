@@ -109,8 +109,10 @@ func decodePayload(op Op, dest any) error {
 	if len(op.Payload) == 0 {
 		return fmt.Errorf("payload is required")
 	}
+
 	if err := json.Unmarshal(op.Payload, dest); err != nil {
 		return fmt.Errorf("payload: %w", err)
 	}
+
 	return nil
 }

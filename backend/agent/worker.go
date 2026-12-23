@@ -25,16 +25,19 @@ func NewWorker(runner *Runner, chat ChatFunc, model func() string) *Worker {
 // Work implements jobs.Worker.
 func (w *Worker) Work(ctx context.Context, job *jobs.Job[jobs.AgentArgs]) error {
 	id := job.Args.CaptureID
+
 	model := ""
 	if w.model != nil {
 		model = w.model()
 	}
+
 	slog.Info("agent", "capture_id", id, "model", model)
 
 	chat := w.chatClient()
 	if chat == nil {
 		return jobs.SnoozeIfUnavailable(job, fmt.Errorf("%w: chat client is not configured", inference.ErrUnavailable))
 	}
+
 	if err := chat.Probe(ctx); err != nil {
 		return jobs.SnoozeIfUnavailable(job, err)
 	}
@@ -42,6 +45,7 @@ func (w *Worker) Work(ctx context.Context, job *jobs.Job[jobs.AgentArgs]) error 
 	if err := w.runner.Run(ctx, id, job.Args.Trigger); err != nil {
 		return jobs.SnoozeIfUnavailable(job, err)
 	}
+
 	return nil
 }
 
@@ -49,6 +53,7 @@ func (w *Worker) chatClient() inference.Chat {
 	if w.chat == nil {
 		return nil
 	}
+
 	return w.chat()
 }
 

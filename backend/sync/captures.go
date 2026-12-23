@@ -58,15 +58,21 @@ func (p *attachmentPayload) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(data, &id); err != nil {
 			return err
 		}
+
 		p.ID = id
+
 		return nil
 	}
+
 	type raw attachmentPayload
+
 	var v raw
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
 	}
+
 	*p = attachmentPayload(v)
+
 	return nil
 }
 
@@ -100,13 +106,16 @@ func createHandler(svc *captures.Service) Handler {
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if p.ID == uuid.Nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		atts := p.Attachments
 		if len(atts) == 0 {
 			atts = p.AttachmentIDs
 		}
+
 		in := captures.CreateInput{
 			ID:               p.ID,
 			Source:           p.Source,
@@ -117,19 +126,23 @@ func createHandler(svc *captures.Service) Handler {
 			Metadata:         p.Metadata,
 			Trust:            "trusted",
 		}
+
 		for _, att := range atts {
 			if att.Kind == "" || att.ContentType == "" {
 				return Rejected(ReasonValidation), nil
 			}
+
 			in.Attachments = append(in.Attachments, captures.Attachment{
 				ID:          att.ID,
 				Kind:        att.Kind,
 				ContentType: att.ContentType,
 			})
 		}
+
 		if _, _, err := svc.CreateTx(ctx, tx, in); err != nil {
 			return mapCaptureErr(err)
 		}
+
 		return Applied(), nil
 	}
 }
@@ -140,12 +153,15 @@ func transcriptHandler(svc *captures.Service) Handler {
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if p.ID == uuid.Nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if err := svc.SetTranscriptTx(ctx, tx, p.ID, p.Body, p.TranscriptSource); err != nil {
 			return mapCaptureErr(err)
 		}
+
 		return Applied(), nil
 	}
 }
@@ -156,12 +172,15 @@ func dismissHandler(svc *captures.Service) Handler {
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if p.ID == uuid.Nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if err := svc.DismissTx(ctx, tx, p.ID); err != nil {
 			return mapCaptureErr(err)
 		}
+
 		return Applied(), nil
 	}
 }
@@ -172,12 +191,15 @@ func requeueHandler(svc *captures.Service) Handler {
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if p.ID == uuid.Nil {
 			return Rejected(ReasonValidation), nil
 		}
+
 		if err := svc.RequeueTx(ctx, tx, p.ID, p.Note); err != nil {
 			return mapCaptureErr(err)
 		}
+
 		return Applied(), nil
 	}
 }
@@ -211,9 +233,12 @@ func pullCaptures(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Rec
 	defer rows.Close()
 
 	var out []Record
+
 	for rows.Next() {
-		var rec CaptureRecord
-		var meta []byte
+		var (
+			rec  CaptureRecord
+			meta []byte
+		)
 		if err := rows.Scan(
 			&rec.ID, &rec.Source, &rec.Body, &rec.TranscriptSource, &rec.CapturedAt, &rec.CapturedTZ, &meta,
 			&rec.Trust, &rec.ParentCaptureID, &rec.Status, &rec.StatusReason, &rec.ResolvedAt,
@@ -221,19 +246,24 @@ func pullCaptures(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Rec
 		); err != nil {
 			return nil, fmt.Errorf("scan capture: %w", err)
 		}
+
 		rec.Type = "capture"
 		if len(meta) > 0 {
 			if err := json.Unmarshal(meta, &rec.Metadata); err != nil {
 				return nil, fmt.Errorf("decode metadata: %w", err)
 			}
 		}
+
 		if rec.Metadata == nil {
 			rec.Metadata = map[string]any{}
 		}
+
 		out = append(out, Record{Seq: rec.Seq, Body: rec})
 	}
+
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("pull captures: %w", err)
 	}
+
 	return out, nil
 }

@@ -17,32 +17,41 @@ import (
 
 func TestLocalEmbeddingPrefixes(t *testing.T) {
 	var inputs [][]string
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/models" {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
+
 			return
 		}
+
 		if r.URL.Path != "/v1/embeddings" {
 			http.NotFound(w, r)
 			return
 		}
+
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Errorf("read: %v", err)
 		}
+
 		var req map[string]any
 		if err := json.Unmarshal(body, &req); err != nil {
 			t.Errorf("decode: %v", err)
 		}
+
 		if _, ok := req["dimensions"]; ok {
 			t.Errorf("embeddinggemma should not send dimensions: %#v", req["dimensions"])
 		}
+
 		raw, _ := req["input"].([]any)
+
 		got := make([]string, len(raw))
 		for i, v := range raw {
 			got[i], _ = v.(string)
 		}
+
 		inputs = append(inputs, got)
 		writeEmbeddingResponse(w, len(got), 4)
 	}))
@@ -59,6 +68,7 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, vecs, 1)
 	assert.Len(t, vecs[0], 4)
+
 	_, err = client.Embed(context.Background(), []string{"book a visit"}, inference.KindDocument)
 	require.NoError(t, err)
 	require.Len(t, inputs, 2)
@@ -68,22 +78,29 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 }
 
 func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
-	var got map[string]any
-	var auth string
+	var (
+		got  map[string]any
+		auth string
+	)
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
 		if strings.HasSuffix(r.URL.Path, "/models") {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
+
 			return
 		}
+
 		if !strings.HasSuffix(r.URL.Path, "/embeddings") {
 			http.NotFound(w, r)
 			return
 		}
+
 		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 			t.Errorf("decode: %v", err)
 		}
+
 		writeEmbeddingResponse(w, 1, 4)
 	}))
 	t.Cleanup(srv.Close)
@@ -98,9 +115,11 @@ func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
 	_, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
 	require.NoError(t, err)
 	assert.Equal(t, "Bearer test-openai-key", auth)
+
 	dims, ok := got["dimensions"].(float64)
 	require.True(t, ok)
 	assert.Equal(t, 4, int(dims))
+
 	input, _ := got["input"].([]any)
 	require.Len(t, input, 1)
 	assert.Equal(t, "dentist", input[0])
@@ -108,17 +127,21 @@ func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
 
 func TestHTTPEmbeddingSendsAPIKey(t *testing.T) {
 	var auth string
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
 		if r.URL.Path == "/v1/models" {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"object":"list","data":[]}`))
+
 			return
 		}
+
 		if r.URL.Path != "/v1/embeddings" {
 			http.NotFound(w, r)
 			return
 		}
+
 		writeEmbeddingResponse(w, 1, 4)
 	}))
 	t.Cleanup(srv.Close)
@@ -152,12 +175,14 @@ func writeEmbeddingResponse(w http.ResponseWriter, n, dims int) {
 		for j := range vec {
 			vec[j] = float64(i+j) / 10
 		}
+
 		data[i] = map[string]any{
 			"object":    "embedding",
 			"index":     i,
 			"embedding": vec,
 		}
 	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"object": "list",

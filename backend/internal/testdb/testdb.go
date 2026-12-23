@@ -44,12 +44,14 @@ func OpenEmpty(t *testing.T) *pgxpool.Pool {
 func open(t *testing.T, migrated bool) *pgxpool.Pool {
 	t.Helper()
 	setupOnce.Do(setup)
+
 	if setupErr != nil {
 		t.Fatalf("testdb setup: %v", setupErr)
 	}
 
 	name := "t" + randomHex(8)
 	ctx := context.Background()
+
 	admin, err := pgx.Connect(ctx, adminURL)
 	if err != nil {
 		t.Fatalf("admin connect: %v", err)
@@ -60,6 +62,7 @@ func open(t *testing.T, migrated bool) *pgxpool.Pool {
 	if migrated {
 		create += " TEMPLATE " + pgx.Identifier{templateName}.Sanitize()
 	}
+
 	if _, err := admin.Exec(ctx, create); err != nil {
 		t.Fatalf("create database %s: %v", name, err)
 	}
@@ -68,29 +71,36 @@ func open(t *testing.T, migrated bool) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("database url: %v", err)
 	}
+
 	pool, err := db.Connect(ctx, dbURL)
 	if err != nil {
 		t.Fatalf("connect %s: %v", name, err)
 	}
+
 	t.Cleanup(func() {
 		pool.Close()
+
 		dropCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+
 		conn, err := pgx.Connect(dropCtx, adminURL)
 		if err != nil {
 			t.Errorf("drop connect: %v", err)
 			return
 		}
 		defer closeConn(conn)
+
 		if _, err := conn.Exec(dropCtx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
+
 	return pool
 }
 
 func setup() {
 	ctx := context.Background()
+
 	if raw := os.Getenv("TEST_DATABASE_URL"); raw != "" {
 		adminURL = raw
 		templateName = "donna_tmpl_" + randomHex(8)
@@ -111,6 +121,7 @@ func setup() {
 			setupErr = fmt.Errorf("connection string: %w", err)
 			return
 		}
+
 		adminURL = baseURL
 		templateName = "donna_template"
 	}
@@ -120,11 +131,15 @@ func setup() {
 		setupErr = fmt.Errorf("admin connect: %w", err)
 		return
 	}
+
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{templateName}.Sanitize()); err != nil {
 		closeConn(admin)
+
 		setupErr = fmt.Errorf("create template: %w", err)
+
 		return
 	}
+
 	closeConn(admin)
 
 	templateURL, err := withDatabase(adminURL, templateName)
@@ -132,25 +147,32 @@ func setup() {
 		setupErr = err
 		return
 	}
+
 	migrationsDir, err := db.MigrationsDir()
 	if err != nil {
 		setupErr = err
 		return
 	}
+
 	if err := db.Apply(ctx, templateURL, migrationsDir); err != nil {
 		setupErr = err
 		return
 	}
+
 	pool, err := db.Connect(ctx, templateURL)
 	if err != nil {
 		setupErr = err
 		return
 	}
+
 	if err := jobs.Migrate(ctx, pool); err != nil {
 		pool.Close()
+
 		setupErr = err
+
 		return
 	}
+
 	pool.Close()
 }
 
@@ -163,7 +185,9 @@ func withDatabase(raw, name string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("parse database url: %w", err)
 	}
+
 	u.Path = "/" + name
+
 	return u.String(), nil
 }
 
@@ -172,5 +196,6 @@ func randomHex(n int) string {
 	if _, err := rand.Read(b); err != nil {
 		panic(err)
 	}
+
 	return hex.EncodeToString(b)
 }

@@ -107,15 +107,19 @@ func New(opt Options) *Catalogue {
 	if opt.ResultMaxTokens <= 0 {
 		opt.ResultMaxTokens = defaultResultMaxTokens
 	}
+
 	if opt.CallTimeout <= 0 {
 		opt.CallTimeout = defaultCallTimeout
 	}
+
 	if opt.ReconnectEvery <= 0 {
 		opt.ReconnectEvery = defaultReconnectEvery
 	}
+
 	if opt.PingTimeout <= 0 {
 		opt.PingTimeout = defaultPingTimeout
 	}
+
 	c := &Catalogue{
 		opt:     opt,
 		servers: make(map[string]*server),
@@ -123,6 +127,7 @@ func New(opt Options) *Catalogue {
 	for name, cfg := range opt.Servers {
 		c.servers[name] = externalServer(name, cfg)
 	}
+
 	return c
 }
 
@@ -131,6 +136,7 @@ func externalServer(name string, cfg config.ToolServer) *server {
 	if cfg.Trust == string(TrustTrusted) {
 		trust = TrustTrusted
 	}
+
 	s := &server{
 		name:      name,
 		enabled:   cfg.Enabled,
@@ -147,6 +153,7 @@ func externalServer(name string, cfg config.ToolServer) *server {
 	if !cfg.Enabled {
 		s.err = "disabled"
 	}
+
 	return s
 }
 
@@ -155,6 +162,7 @@ func classifyAllow(tools map[string]config.ToolAllow, own bool) map[string]class
 	for name, allow := range tools {
 		out[name] = classify(allow.Access, allow.Approval, own)
 	}
+
 	return out
 }
 
@@ -163,6 +171,7 @@ func classifyOwn(tools map[string]Allow) map[string]classified {
 	for name, allow := range tools {
 		out[name] = classify(allow.Access, allow.Approval, true)
 	}
+
 	return out
 }
 
@@ -172,8 +181,10 @@ func classify(access, approval string, own bool) classified {
 		c.access = AccessPure
 		c.approval = ""
 		c.approvalSource = ""
+
 		return c
 	}
+
 	if approval == "auto" || approval == "manual" {
 		c.approval = approval
 		if own {
@@ -184,6 +195,7 @@ func classify(access, approval string, own bool) classified {
 	} else if own {
 		c.approvalSource = "code"
 	}
+
 	return c
 }
 
@@ -192,18 +204,23 @@ func (c *Catalogue) RegisterOwn(own OwnServer) error {
 	if strings.TrimSpace(own.Name) == "" {
 		return fmt.Errorf("own server name is required")
 	}
+
 	if own.MCP == nil {
 		return fmt.Errorf("own server %s has no MCP server", own.Name)
 	}
+
 	trust := TrustTrusted
 	if own.Trust == string(TrustUntrusted) {
 		trust = TrustUntrusted
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if _, exists := c.servers[own.Name]; exists {
 		return fmt.Errorf("tool server %s is already registered", own.Name)
 	}
+
 	c.servers[own.Name] = &server{
 		name:      own.Name,
 		enabled:   true,
@@ -215,6 +232,7 @@ func (c *Catalogue) RegisterOwn(own OwnServer) error {
 		mcpServer: own.MCP,
 		tools:     make(map[string]listedTool),
 	}
+
 	return nil
 }
 
@@ -225,6 +243,7 @@ func (c *Catalogue) Start(ctx context.Context) error {
 		c.mu.Unlock()
 		return fmt.Errorf("catalogue is closed")
 	}
+
 	runCtx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
 	servers := c.snapshotServers()
@@ -234,11 +253,13 @@ func (c *Catalogue) Start(ctx context.Context) error {
 		if !s.enabled {
 			continue
 		}
+
 		c.connect(ctx, s)
 	}
 
 	c.wg.Add(1)
 	go c.watch(runCtx)
+
 	return nil
 }
 
@@ -249,19 +270,24 @@ func (c *Catalogue) Close() error {
 		c.mu.Unlock()
 		return nil
 	}
+
 	c.closed = true
 	cancel := c.cancel
 	servers := c.snapshotServers()
 	c.mu.Unlock()
+
 	if cancel != nil {
 		cancel()
 	}
+
 	c.wg.Wait()
+
 	for _, s := range servers {
 		if err := s.closeSession(); err != nil {
 			slog.Warn("close tool server session", "server", s.name, "err", err)
 		}
 	}
+
 	return nil
 }
 
@@ -270,13 +296,16 @@ func (c *Catalogue) snapshotServers() []*server {
 	for _, s := range c.servers {
 		out = append(out, s)
 	}
+
 	return out
 }
 
 func (c *Catalogue) watch(ctx context.Context) {
 	defer c.wg.Done()
+
 	ticker := time.NewTicker(c.opt.ReconnectEvery)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -285,10 +314,12 @@ func (c *Catalogue) watch(ctx context.Context) {
 			c.mu.Lock()
 			servers := c.snapshotServers()
 			c.mu.Unlock()
+
 			for _, s := range servers {
 				if !s.enabled {
 					continue
 				}
+
 				c.check(ctx, s)
 			}
 		}
@@ -300,12 +331,15 @@ func (c *Catalogue) check(ctx context.Context, s *server) {
 	session := s.session
 	healthy := s.healthy
 	s.mu.Unlock()
+
 	if session == nil || !healthy {
 		c.connect(ctx, s)
 		return
 	}
+
 	pingCtx, cancel := context.WithTimeout(ctx, c.opt.PingTimeout)
 	defer cancel()
+
 	if err := session.Ping(pingCtx, nil); err != nil {
 		s.markDown(fmt.Sprintf("ping failed: %v", err))
 		_ = s.closeSession()
@@ -316,12 +350,15 @@ func (c *Catalogue) connect(ctx context.Context, s *server) {
 	if err := s.closeSession(); err != nil {
 		slog.Warn("close tool server session", "server", s.name, "err", err)
 	}
+
 	session, listed, err := c.dial(ctx, s)
 	if err != nil {
 		s.markDown(err.Error())
 		slog.Warn("tool server unhealthy", "server", s.name, "err", err)
+
 		return
 	}
+
 	s.mu.Lock()
 	s.session = session
 	s.healthy = true
@@ -335,16 +372,20 @@ func (c *Catalogue) dial(ctx context.Context, s *server) (*mcp.ClientSession, ma
 	if err != nil {
 		return nil, nil, err
 	}
+
 	client := mcp.NewClient(&mcp.Implementation{Name: "donna", Version: "v0.0.1"}, nil)
+
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("connect: %w", err)
 	}
+
 	listed, err := c.loadTools(ctx, s, session)
 	if err != nil {
 		_ = session.Close()
 		return nil, nil, err
 	}
+
 	return session, listed, nil
 }
 
@@ -354,23 +395,29 @@ func (c *Catalogue) transport(s *server) (mcp.Transport, error) {
 		if s.mcpServer == nil {
 			return nil, fmt.Errorf("in-process server is missing")
 		}
+
 		clientTransport, serverTransport := mcp.NewInMemoryTransports()
 		if _, err := s.mcpServer.Connect(context.Background(), serverTransport, nil); err != nil {
 			return nil, fmt.Errorf("connect in-process server: %w", err)
 		}
+
 		return clientTransport, nil
 	case "http":
 		httpClient := &http.Client{Timeout: c.opt.CallTimeout}
+
 		if s.authType == "google" {
 			return nil, fmt.Errorf("google auth is not available yet")
 		}
+
 		if s.authType == "bearer" {
 			token := strings.TrimSpace(os.Getenv(s.tokenEnv))
 			if token == "" {
 				return nil, fmt.Errorf("environment variable %s is empty", s.tokenEnv)
 			}
+
 			httpClient.Transport = bearerRoundTripper{token: token, base: http.DefaultTransport}
 		}
+
 		return &mcp.StreamableClientTransport{
 			Endpoint:             s.url,
 			HTTPClient:           httpClient,
@@ -382,8 +429,10 @@ func (c *Catalogue) transport(s *server) (mcp.Transport, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Env = os.Environ()
+
 		return &mcp.CommandTransport{Command: cmd}, nil
 	default:
 		return nil, fmt.Errorf("unknown transport %q", s.transport)
@@ -392,27 +441,35 @@ func (c *Catalogue) transport(s *server) (mcp.Transport, error) {
 
 func (c *Catalogue) loadTools(ctx context.Context, s *server, session *mcp.ClientSession) (map[string]listedTool, error) {
 	found := make(map[string]*mcp.Tool)
+
 	for tool, err := range session.Tools(ctx, nil) {
 		if err != nil {
 			return nil, fmt.Errorf("list tools: %w", err)
 		}
+
 		found[tool.Name] = tool
 	}
+
 	listed := make(map[string]listedTool, len(s.allow))
+
 	var missing []string
+
 	for name, class := range s.allow {
 		tool, ok := found[name]
 		if !ok {
 			missing = append(missing, name)
 			continue
 		}
+
 		schema, err := json.Marshal(tool.InputSchema)
 		if err != nil {
 			return nil, fmt.Errorf("schema for %s: %w", name, err)
 		}
+
 		if class.access == AccessPure && destructiveHint(tool) {
 			slog.Warn("tool marked pure is hinted as destructive", "server", s.name, "tool", name)
 		}
+
 		listed[name] = listedTool{
 			name:        tool.Name,
 			description: tool.Description,
@@ -420,9 +477,11 @@ func (c *Catalogue) loadTools(ctx context.Context, s *server, session *mcp.Clien
 			classified:  class,
 		}
 	}
+
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("server is missing listed tools: %s", strings.Join(missing, ", "))
 	}
+
 	return listed, nil
 }
 
@@ -430,12 +489,14 @@ func destructiveHint(tool *mcp.Tool) bool {
 	if tool == nil || tool.Annotations == nil || tool.Annotations.DestructiveHint == nil {
 		return false
 	}
+
 	return *tool.Annotations.DestructiveHint
 }
 
 func (s *server) markDown(msg string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	s.healthy = false
 	s.err = msg
 	s.tools = make(map[string]listedTool)
@@ -446,9 +507,11 @@ func (s *server) closeSession() error {
 	session := s.session
 	s.session = nil
 	s.mu.Unlock()
+
 	if session == nil {
 		return nil
 	}
+
 	return session.Close()
 }
 
@@ -457,7 +520,9 @@ func (c *Catalogue) List() []Tool {
 	c.mu.Lock()
 	servers := c.snapshotServers()
 	c.mu.Unlock()
+
 	var out []Tool
+
 	for _, s := range servers {
 		s.mu.Lock()
 		if s.healthy {
@@ -476,6 +541,7 @@ func (c *Catalogue) List() []Tool {
 		}
 		s.mu.Unlock()
 	}
+
 	return out
 }
 
@@ -484,9 +550,11 @@ func (c *Catalogue) Status() []ServerStatus {
 	c.mu.Lock()
 	servers := c.snapshotServers()
 	c.mu.Unlock()
+
 	out := make([]ServerStatus, 0, len(servers))
 	for _, s := range servers {
 		s.mu.Lock()
+
 		st := ServerStatus{
 			Name:    s.name,
 			Enabled: s.enabled,
@@ -506,11 +574,14 @@ func (c *Catalogue) Status() []ServerStatus {
 			if tool, ok := s.tools[name]; ok {
 				item.Description = tool.description
 			}
+
 			st.Tools = append(st.Tools, item)
 		}
 		s.mu.Unlock()
+
 		out = append(out, st)
 	}
+
 	return out
 }
 
@@ -524,9 +595,11 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	if err != nil {
 		return Result{}, err
 	}
+
 	if want == AccessPure && tool.classified.access != AccessPure {
 		return Result{}, fmt.Errorf("%w: %s/%s", ErrImpure, call.Server, call.Tool)
 	}
+
 	if want == AccessImpure && tool.classified.access != AccessImpure {
 		return Result{}, fmt.Errorf("%w: %s/%s", ErrPure, call.Server, call.Tool)
 	}
@@ -537,6 +610,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	own := s.own
 	trust := s.trust
 	s.mu.Unlock()
+
 	if !healthy || session == nil {
 		return Result{}, &CallError{Kind: FailureNeverSent, Err: ErrServerDown}
 	}
@@ -545,6 +619,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	if err != nil {
 		return Result{}, &CallError{Kind: FailureNeverSent, Err: err}
 	}
+
 	params := &mcp.CallToolParams{Name: call.Tool, Arguments: args}
 	if own {
 		params.Meta = callMeta(call.Context)
@@ -552,6 +627,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 
 	callCtx, cancel := context.WithTimeout(ctx, c.opt.CallTimeout)
 	defer cancel()
+
 	res, err := session.CallTool(callCtx, params)
 	if err != nil {
 		kind := classifyCallError(err)
@@ -559,6 +635,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 			s.markDown(err.Error())
 			_ = s.closeSession()
 		}
+
 		return Result{}, &CallError{Kind: kind, Err: err}
 	}
 
@@ -568,6 +645,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 		Trust:   Trust(resultTrust(string(trust), own, res)),
 		IsError: res != nil && res.IsError,
 	}
+
 	return out, nil
 }
 
@@ -575,21 +653,27 @@ func (c *Catalogue) lookup(serverName, toolName string) (*server, listedTool, er
 	c.mu.Lock()
 	s, ok := c.servers[serverName]
 	c.mu.Unlock()
+
 	if !ok {
 		return nil, listedTool{}, fmt.Errorf("%w: %s/%s", ErrUnknownTool, serverName, toolName)
 	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if !s.enabled {
 		return nil, listedTool{}, &CallError{Kind: FailureNeverSent, Err: fmt.Errorf("server %s is disabled", serverName)}
 	}
+
 	if !s.healthy {
 		return nil, listedTool{}, &CallError{Kind: FailureNeverSent, Err: ErrServerDown}
 	}
+
 	tool, ok := s.tools[toolName]
 	if !ok {
 		return nil, listedTool{}, fmt.Errorf("%w: %s/%s", ErrUnknownTool, serverName, toolName)
 	}
+
 	return s, tool, nil
 }
 
@@ -597,10 +681,12 @@ func decodeArgs(raw json.RawMessage) (any, error) {
 	if len(raw) == 0 {
 		return map[string]any{}, nil
 	}
+
 	var args any
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return nil, fmt.Errorf("arguments: %w", err)
 	}
+
 	return args, nil
 }
 
@@ -609,20 +695,25 @@ func callMeta(ctx CallContext) mcp.Meta {
 	if ctx.CaptureID != "" {
 		meta[metaCaptureID] = ctx.CaptureID
 	}
+
 	if ctx.CallID != "" {
 		meta[metaCallID] = ctx.CallID
 	}
+
 	meta[metaApproved] = ctx.Approved
 	if ctx.Trust != "" {
 		meta[metaTrust] = string(ctx.Trust)
 	}
+
 	if len(ctx.URLs) > 0 {
 		urls := make([]any, len(ctx.URLs))
 		for i, u := range ctx.URLs {
 			urls[i] = u
 		}
+
 		meta[metaURLs] = urls
 	}
+
 	return meta
 }
 
@@ -630,9 +721,11 @@ func classifyCallError(err error) FailureKind {
 	if err == nil {
 		return ""
 	}
+
 	if neverSent(err) {
 		return FailureNeverSent
 	}
+
 	return FailureUnknown
 }
 
@@ -640,17 +733,22 @@ func neverSent(err error) bool {
 	if err == nil {
 		return false
 	}
+
 	if errors.Is(err, ErrServerDown) {
 		return true
 	}
+
 	var op *net.OpError
 	if errors.As(err, &op) && op.Op == "dial" {
 		return true
 	}
+
 	if errors.Is(err, syscall.ECONNREFUSED) {
 		return true
 	}
+
 	msg := strings.ToLower(err.Error())
+
 	return strings.Contains(msg, "connection refused") ||
 		strings.Contains(msg, "no such host") ||
 		strings.Contains(msg, "network is unreachable")
@@ -664,10 +762,12 @@ type bearerRoundTripper struct {
 func (b bearerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	clone := req.Clone(req.Context())
 	clone.Header.Set("Authorization", "Bearer "+b.token)
+
 	base := b.base
 	if base == nil {
 		base = http.DefaultTransport
 	}
+
 	return base.RoundTrip(clone)
 }
 
@@ -692,11 +792,14 @@ func (r reader) Call(ctx context.Context, call Call) (Result, error) {
 		if errors.As(err, &callErr) {
 			return Result{Text: callErr.Error(), Trust: TrustUntrusted, IsError: true}, nil
 		}
+
 		return Result{}, err
 	}
+
 	if res.IsError {
 		return res, nil
 	}
+
 	return res, nil
 }
 
@@ -707,8 +810,10 @@ func (e executor) Call(ctx context.Context, call Call) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+
 	if res.IsError {
 		return res, &CallError{Kind: FailureTool, Err: errors.New(res.Text)}
 	}
+
 	return res, nil
 }

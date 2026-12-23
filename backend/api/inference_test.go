@@ -46,6 +46,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 
 	got := request(t, app, http.MethodGet, "/inference", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
+
 	var settings api.InferenceSettings
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &settings))
 	assert.Equal(t, chatSrv.URL+"/v1", settings.ChatBaseUrl)
@@ -89,6 +90,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 
 	models := request(t, app, http.MethodGet, "/inference/models", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, models.StatusCode, models.Body)
+
 	var listed api.InferenceModels
 	require.NoError(t, json.Unmarshal([]byte(models.Body), &listed))
 	assert.Equal(t, []string{"chat-a"}, listed.Chat)
@@ -126,8 +128,10 @@ func TestHealthRejectedKey(t *testing.T) {
 
 func startAPIRuntime(t *testing.T, pool *pgxpool.Pool, chatURL, embedURL string) *inference.Runtime {
 	t.Helper()
+
 	secretStore, err := secrets.New(pool, hex.EncodeToString(bytes.Repeat([]byte{0x66}, crypto.KeySize)))
 	require.NoError(t, err)
+
 	store := inference.NewStore(pool, secretStore)
 	require.NoError(t, store.Save(context.Background(), inference.Update{
 		Settings: inference.Settings{
@@ -143,16 +147,19 @@ func startAPIRuntime(t *testing.T, pool *pgxpool.Pool, chatURL, embedURL string)
 		Dimensions: 768,
 	})
 	require.NoError(t, err)
+
 	return runtime
 }
 
 func inferenceModelsServer(t *testing.T, id string) *httptest.Server {
 	t.Helper()
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/models" {
 			http.NotFound(w, r)
 			return
 		}
+
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"object": "list",
@@ -160,5 +167,6 @@ func inferenceModelsServer(t *testing.T, id string) *httptest.Server {
 		})
 	}))
 	t.Cleanup(srv.Close)
+
 	return srv
 }

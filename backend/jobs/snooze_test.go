@@ -32,19 +32,23 @@ func (w *unavailableWorker) Work(ctx context.Context, job *jobs.Job[unavailableA
 	if err == nil {
 		err = errors.New("expected probe to fail")
 	}
+
 	out := jobs.SnoozeIfUnavailable(job, err)
 	select {
 	case w.ran <- out:
 	default:
 	}
+
 	return out
 }
 
 func TestSnoozeIfUnavailable(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
+
 	addr := ln.Addr().String()
 	require.NoError(t, ln.Close())
+
 	chat, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: "http://" + addr + "/v1",
 		Model:   "bonsai-27b",
@@ -64,6 +68,7 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
@@ -80,20 +85,28 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 	}
 
 	deadline := time.Now().Add(10 * time.Second)
+
 	for {
-		var state string
-		var attempt int
+		var (
+			state   string
+			attempt int
+		)
+
 		err := pool.QueryRow(ctx, `SELECT state, attempt FROM river.river_job WHERE args->>'token' = 'snooze-me'`).Scan(&state, &attempt)
 		require.NoError(t, err)
+
 		if state == "scheduled" {
 			assert.Equal(t, 0, attempt)
 			return
 		}
+
 		require.NotEqual(t, "retryable", state)
 		require.NotEqual(t, "discarded", state)
+
 		if time.Now().After(deadline) {
 			t.Fatalf("job state = %s, want scheduled", state)
 		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }

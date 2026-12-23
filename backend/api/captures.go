@@ -21,20 +21,25 @@ func (s *Server) ListCaptures(c fiber.Ctx, params ListCapturesParams) error {
 		if errors.Is(err, captures.ErrInvalid) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
+
 		return err
 	}
+
 	ids := make([]uuid.UUID, 0, len(caps))
 	for _, cap := range caps {
 		ids = append(ids, cap.ID)
 	}
+
 	byCapture, err := s.attachmentsByCapture(c, ids)
 	if err != nil {
 		return err
 	}
+
 	out := make([]Capture, 0, len(caps))
 	for _, cap := range caps {
 		out = append(out, toAPICapture(cap, byCapture[cap.ID]))
 	}
+
 	return c.Status(http.StatusOK).JSON(out)
 }
 
@@ -44,6 +49,7 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
+
 	in := captures.CreateInput{
 		Source:     req.Source,
 		CapturedAt: req.CapturedAt,
@@ -53,16 +59,20 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 	if req.Id != nil {
 		in.ID = uuid.UUID(*req.Id)
 	}
+
 	if req.Body != nil {
 		in.Body = *req.Body
 	}
+
 	if req.Metadata != nil {
 		in.Metadata = *req.Metadata
 	}
+
 	if req.TranscriptSource != nil {
 		src := string(*req.TranscriptSource)
 		in.TranscriptSource = &src
 	}
+
 	if req.Attachments != nil {
 		for _, att := range *req.Attachments {
 			item := captures.Attachment{
@@ -72,6 +82,7 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 			if att.Id != nil {
 				item.ID = uuid.UUID(*att.Id)
 			}
+
 			in.Attachments = append(in.Attachments, item)
 		}
 	}
@@ -81,16 +92,20 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 		if errors.Is(err, captures.ErrInvalid) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
+
 		return err
 	}
+
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
 	}
+
 	listed, err := s.captureJSON(c, cap)
 	if err != nil {
 		return err
 	}
+
 	return c.Status(status).JSON(listed)
 }
 
@@ -101,16 +116,20 @@ func (s *Server) GetCapture(c fiber.Ctx, id CaptureId) error {
 		if errors.Is(err, captures.ErrNotFound) {
 			return fiber.NewError(http.StatusNotFound, "capture not found")
 		}
+
 		return err
 	}
+
 	listed, err := s.captureJSON(c, cap)
 	if err != nil {
 		return err
 	}
+
 	detail, err := s.captureDetail(c, listed)
 	if err != nil {
 		return err
 	}
+
 	return c.Status(http.StatusOK).JSON(detail)
 }
 
@@ -127,10 +146,12 @@ func (s *Server) RetryCapture(c fiber.Ctx, id CaptureId) error {
 			return err
 		}
 	}
+
 	listed, err := s.captureJSON(c, cap)
 	if err != nil {
 		return err
 	}
+
 	return c.Status(http.StatusOK).JSON(listed)
 }
 
@@ -157,24 +178,31 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 	if s.plans == nil {
 		return detail, nil
 	}
+
 	id := uuid.UUID(cap.Id)
+
 	rounds, err := s.plans.RoundsByCapture(c.Context(), id)
 	if err != nil {
 		return CaptureDetail{}, err
 	}
+
 	for _, round := range rounds {
 		detail.Rounds = append(detail.Rounds, toAPIRound(round))
 	}
+
 	tainted, err := s.plans.EffectiveTaint(c.Context(), id)
 	if err != nil {
 		return CaptureDetail{}, err
 	}
+
 	detail.Tainted = tainted
+
 	return detail, nil
 }
 
 func toAPIRound(round plans.Round) AgentRound {
 	run := round.Run
+
 	out := AgentRound{
 		CaptureId: openapi_types.UUID(run.CaptureID),
 		CreatedAt: run.CreatedAt,
@@ -188,36 +216,44 @@ func toAPIRound(round plans.Round) AgentRound {
 		ms := run.LatencyMS
 		out.LatencyMs = &ms
 	}
+
 	if run.Model != "" {
 		model := run.Model
 		out.Model = &model
 	}
+
 	if run.Outcome != "" {
 		outcome := run.Outcome
 		out.Outcome = &outcome
 	}
+
 	if run.Summary != "" {
 		summary := run.Summary
 		out.Summary = &summary
 	}
+
 	if run.PromptName != "" {
 		name := run.PromptName
 		out.PromptName = &name
 	}
+
 	if run.PromptVersion != "" {
 		version := run.PromptVersion
 		out.PromptVersion = &version
 	}
+
 	if round.Plan != nil {
 		plan := toAPIPlan(*round.Plan)
 		out.Plan = &plan
 	}
+
 	if len(run.ValidationErrors) > 0 {
 		var errs []string
 		if err := json.Unmarshal(run.ValidationErrors, &errs); err == nil {
 			out.ValidationErrors = &errs
 		}
 	}
+
 	return out
 }
 
@@ -226,6 +262,7 @@ func toAPIPlan(plan plans.Plan) Plan {
 	for _, call := range plan.Calls {
 		calls = append(calls, toAPIToolCall(call))
 	}
+
 	return Plan{
 		Calls:     calls,
 		CaptureId: openapi_types.UUID(plan.CaptureID),
@@ -243,6 +280,7 @@ func toAPIToolCall(call plans.Call) ToolCall {
 	if len(call.Arguments) > 0 {
 		_ = json.Unmarshal(call.Arguments, &args)
 	}
+
 	return ToolCall{
 		Arguments:    args,
 		CaptureId:    openapi_types.UUID(call.CaptureID),
@@ -268,10 +306,12 @@ func decodeSteps(raw json.RawMessage) []map[string]any {
 	if len(raw) == 0 {
 		return []map[string]any{}
 	}
+
 	var steps []map[string]any
 	if err := json.Unmarshal(raw, &steps); err != nil || steps == nil {
 		return []map[string]any{}
 	}
+
 	return steps
 }
 
@@ -280,6 +320,7 @@ func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (Capture, error)
 	if err != nil {
 		return Capture{}, err
 	}
+
 	return toAPICapture(cap, byCapture[cap.ID]), nil
 }
 
@@ -288,13 +329,16 @@ func (s *Server) attachmentsByCapture(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UU
 	if s.attachments == nil || len(ids) == 0 {
 		return out, nil
 	}
+
 	items, err := s.attachments.ListByCaptureIDs(c.Context(), ids)
 	if err != nil {
 		return nil, err
 	}
+
 	for _, item := range items {
 		out[item.CaptureID] = append(out[item.CaptureID], toAPIAttachment(item))
 	}
+
 	return out, nil
 }
 
@@ -318,13 +362,17 @@ func toAPICapture(cap captures.Capture, atts []AttachmentMeta) Capture {
 		id := openapi_types.UUID(*cap.ParentCaptureID)
 		out.ParentCaptureId = &id
 	}
+
 	if out.Metadata == nil {
 		out.Metadata = map[string]any{}
 	}
+
 	if atts == nil {
 		atts = []AttachmentMeta{}
 	}
+
 	out.Attachments = &atts
+
 	return out
 }
 

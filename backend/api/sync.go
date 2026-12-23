@@ -18,12 +18,14 @@ func (s *Server) SyncPush(c fiber.Ctx) error {
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
+
 	ops := make([]syncsvc.Op, 0, len(req.Ops))
 	for _, item := range req.Ops {
 		payload, err := json.Marshal(item.Payload)
 		if err != nil {
 			return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 		}
+
 		ops = append(ops, syncsvc.Op{
 			OpID:       uuid.UUID(item.OpId),
 			Type:       item.Type,
@@ -31,17 +33,21 @@ func (s *Server) SyncPush(c fiber.Ctx) error {
 			Payload:    payload,
 		})
 	}
+
 	results, err := s.sync.Push(c.Context(), ops)
 	if err != nil {
 		if errors.Is(err, syncsvc.ErrBatchTooLarge) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
+
 		return err
 	}
+
 	out := SyncPushResponse{Results: make([]SyncOpResult, 0, len(results))}
 	for _, res := range results {
 		out.Results = append(out.Results, toAPIOpResult(res))
 	}
+
 	return c.Status(http.StatusOK).JSON(out)
 }
 
@@ -51,17 +57,21 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 	if params.Since != nil {
 		since = *params.Since
 	}
+
 	limit := 0
 	if params.Limit != nil {
 		limit = *params.Limit
 	}
+
 	page, err := s.sync.Pull(c.Context(), since, limit)
 	if err != nil {
 		return err
 	}
+
 	records := make([]SyncRecord, 0, len(page.Records))
 	for _, raw := range page.Records {
 		var item SyncRecord
+
 		switch rec := raw.(type) {
 		case syncsvc.CaptureRecord:
 			if err := item.FromCaptureSyncRecord(toAPICaptureSync(rec)); err != nil {
@@ -86,8 +96,10 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 		default:
 			return fiber.NewError(http.StatusInternalServerError, "internal server error")
 		}
+
 		records = append(records, item)
 	}
+
 	return c.Status(http.StatusOK).JSON(SyncPullResponse{
 		HasMore: page.HasMore,
 		Next:    page.Next,
@@ -104,14 +116,17 @@ func toAPIOpResult(res syncsvc.OpResult) SyncOpResult {
 		reason := SyncOpResultReason(res.Reason)
 		out.Reason = &reason
 	}
+
 	if res.Original != nil {
 		stored := SyncStoredResult{Status: SyncStoredResultStatus(res.Original.Status)}
 		if res.Original.Reason != "" {
 			reason := SyncStoredResultReason(res.Original.Reason)
 			stored.Reason = &reason
 		}
+
 		out.Result = &stored
 	}
+
 	return out
 }
 
@@ -138,9 +153,11 @@ func toAPICaptureSync(rec syncsvc.CaptureRecord) CaptureSyncRecord {
 		id := openapi_types.UUID(*rec.ParentCaptureID)
 		out.ParentCaptureId = &id
 	}
+
 	if out.Metadata == nil {
 		out.Metadata = map[string]any{}
 	}
+
 	return out
 }
 
@@ -184,6 +201,7 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) AgentRunSyncRecord {
 		id := openapi_types.UUID(*rec.UndoCallID)
 		out.UndoCallId = &id
 	}
+
 	return out
 }
 
@@ -207,6 +225,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) ToolCallSyncRecord {
 	if args == nil {
 		args = map[string]any{}
 	}
+
 	return ToolCallSyncRecord{
 		Arguments:    args,
 		CaptureId:    openapi_types.UUID(rec.CaptureID),

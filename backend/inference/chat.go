@@ -37,10 +37,12 @@ func NewChat(cfg ChatConfig, apiKey string) (*Client, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		return nil, fmt.Errorf("chat base_url is required")
 	}
+
 	timeout := cfg.Timeout
 	if timeout <= 0 {
 		timeout = 10 * time.Minute
 	}
+
 	return &Client{
 		model:    cfg.Model,
 		sdk:      newSDK(cfg.BaseURL, apiKey, timeout),
@@ -55,19 +57,23 @@ func (c *Client) Plan(ctx context.Context, messages []Message, jsonSchema map[st
 	if err != nil {
 		return "", "", Usage{}, err
 	}
+
 	resp, err := c.sdk.Chat.Completions.New(ctx, params)
 	if err != nil {
 		return "", "", Usage{}, wrapUnavailable(fmt.Errorf("chat completions: %w", err))
 	}
+
 	if len(resp.Choices) == 0 {
 		return "", "", Usage{}, fmt.Errorf("chat completions: empty choices")
 	}
+
 	msg := resp.Choices[0].Message
 	usage := Usage{
 		PromptTokens:     int(resp.Usage.PromptTokens),
 		CompletionTokens: int(resp.Usage.CompletionTokens),
 		TotalTokens:      int(resp.Usage.TotalTokens),
 	}
+
 	return msg.Content, reasoningText(msg), usage, nil
 }
 
@@ -75,12 +81,15 @@ func (c *Client) Plan(ctx context.Context, messages []Message, jsonSchema map[st
 func (c *Client) Probe(ctx context.Context) error {
 	c.probeMu.Lock()
 	defer c.probeMu.Unlock()
+
 	if !c.probeAt.IsZero() && time.Since(c.probeAt) < c.probeTTL {
 		return c.probeErr
 	}
+
 	err := c.probeOnce(ctx)
 	c.probeAt = time.Now()
 	c.probeErr = err
+
 	return err
 }
 
@@ -95,12 +104,15 @@ func chatParams(model string, messages []Message, jsonSchema map[string]any) (op
 		if err != nil {
 			return openai.ChatCompletionNewParams{}, fmt.Errorf("message %d: %w", i, err)
 		}
+
 		converted = append(converted, u)
 	}
+
 	schema := jsonSchema
 	if schema == nil {
 		schema = map[string]any{"type": "object"}
 	}
+
 	return openai.ChatCompletionNewParams{
 		Model:    model,
 		Messages: converted,
@@ -130,9 +142,11 @@ func toSDKMessage(msg Message) (openai.ChatCompletionMessageParamUnion, error) {
 			return openai.ChatCompletionMessageParamUnion{}, fmt.Errorf("unsupported role %q", msg.Role)
 		}
 	}
+
 	if role != "user" && role != "" {
 		return openai.ChatCompletionMessageParamUnion{}, fmt.Errorf("multipart content is only supported on user messages")
 	}
+
 	parts := make([]openai.ChatCompletionContentPartUnionParam, 0, len(msg.Parts))
 	for _, part := range msg.Parts {
 		switch part.Type {
@@ -142,6 +156,7 @@ func toSDKMessage(msg Message) (openai.ChatCompletionMessageParamUnion, error) {
 			if strings.TrimSpace(part.ImageURL) == "" {
 				return openai.ChatCompletionMessageParamUnion{}, fmt.Errorf("image_url part is missing url")
 			}
+
 			parts = append(parts, openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
 				URL: part.ImageURL,
 			}))
@@ -149,6 +164,7 @@ func toSDKMessage(msg Message) (openai.ChatCompletionMessageParamUnion, error) {
 			return openai.ChatCompletionMessageParamUnion{}, fmt.Errorf("unsupported content part %q", part.Type)
 		}
 	}
+
 	return openai.UserMessage(parts), nil
 }
 
@@ -158,6 +174,7 @@ func reasoningText(msg openai.ChatCompletionMessage) string {
 			return text
 		}
 	}
+
 	return ""
 }
 
@@ -166,10 +183,12 @@ func extraString(fields map[string]respjson.Field, key string) string {
 	if !ok || field.Raw() == "" || field.Raw() == "null" {
 		return ""
 	}
+
 	var s string
 	if err := json.Unmarshal([]byte(field.Raw()), &s); err == nil {
 		return s
 	}
+
 	var obj map[string]any
 	if err := json.Unmarshal([]byte(field.Raw()), &obj); err == nil {
 		for _, nested := range []string{"content", "text", "summary"} {
@@ -178,5 +197,6 @@ func extraString(fields map[string]respjson.Field, key string) string {
 			}
 		}
 	}
+
 	return ""
 }
