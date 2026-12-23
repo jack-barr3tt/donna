@@ -71,12 +71,16 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 			if err := item.FromAttachmentSyncRecord(toAPIAttachmentSync(rec)); err != nil {
 				return err
 			}
-		case syncsvc.TriageRunRecord:
-			if err := item.FromTriageRunSyncRecord(toAPITriageRunSync(rec)); err != nil {
+		case syncsvc.AgentRunRecord:
+			if err := item.FromAgentRunSyncRecord(toAPIAgentRunSync(rec)); err != nil {
 				return err
 			}
-		case syncsvc.ActionRecord:
-			if err := item.FromActionSyncRecord(toAPIActionSync(rec)); err != nil {
+		case syncsvc.PlanRecord:
+			if err := item.FromPlanSyncRecord(toAPIPlanSync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.ToolCallRecord:
+			if err := item.FromToolCallSyncRecord(toAPIToolCallSync(rec)); err != nil {
 				return err
 			}
 		default:
@@ -158,8 +162,8 @@ func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) AttachmentSyncRecord {
 	}
 }
 
-func toAPITriageRunSync(rec syncsvc.TriageRunRecord) TriageRunSyncRecord {
-	return TriageRunSyncRecord{
+func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) AgentRunSyncRecord {
+	out := AgentRunSyncRecord{
 		CaptureId:     openapi_types.UUID(rec.CaptureID),
 		CreatedAt:     rec.CreatedAt,
 		DeletedAt:     rec.DeletedAt,
@@ -171,63 +175,58 @@ func toAPITriageRunSync(rec syncsvc.TriageRunRecord) TriageRunSyncRecord {
 		PromptVersion: rec.PromptVersion,
 		Round:         rec.Round,
 		Seq:           rec.Seq,
+		Summary:       rec.Summary,
+		Tainted:       rec.Tainted,
 		Trigger:       rec.Trigger,
-		Type:          "triage_run",
+		Type:          AgentRun,
+	}
+	if rec.UndoCallID != nil {
+		id := openapi_types.UUID(*rec.UndoCallID)
+		out.UndoCallId = &id
+	}
+	return out
+}
+
+func toAPIPlanSync(rec syncsvc.PlanRecord) PlanSyncRecord {
+	return PlanSyncRecord{
+		CaptureId: openapi_types.UUID(rec.CaptureID),
+		CreatedAt: rec.CreatedAt,
+		DeletedAt: rec.DeletedAt,
+		Id:        openapi_types.UUID(rec.ID),
+		RunId:     openapi_types.UUID(rec.RunID),
+		Seq:       rec.Seq,
+		Status:    rec.Status,
+		Summary:   rec.Summary,
+		Type:      PlanSyncRecordTypePlan,
+		UpdatedAt: rec.UpdatedAt,
 	}
 }
 
-func toAPIActionSync(rec syncsvc.ActionRecord) ActionSyncRecord {
-	deps := make([]openapi_types.UUID, 0, len(rec.DependsOn))
-	for _, id := range rec.DependsOn {
-		deps = append(deps, openapi_types.UUID(id))
+func toAPIToolCallSync(rec syncsvc.ToolCallRecord) ToolCallSyncRecord {
+	args := rec.Arguments
+	if args == nil {
+		args = map[string]any{}
 	}
-	params := rec.Params
-	if params == nil {
-		params = map[string]any{}
-	}
-	display := ActionDisplay{}
-	if rec.Display != nil {
-		if title, ok := rec.Display["title"].(string); ok {
-			display.Title = title
-		}
-		if subtitle, ok := rec.Display["subtitle"].(string); ok && subtitle != "" {
-			display.Subtitle = &subtitle
-		}
-		if link, ok := rec.Display["link"].(string); ok && link != "" {
-			display.Link = &link
-		}
-		if icon, ok := rec.Display["icon"].(string); ok && icon != "" {
-			display.Icon = &icon
-		}
-	}
-	out := ActionSyncRecord{
-		ActionType:   rec.ActionType,
-		ApprovalMode: rec.ApprovalMode,
+	return ToolCallSyncRecord{
+		Arguments:    args,
 		CaptureId:    openapi_types.UUID(rec.CaptureID),
-		Confidence:   float32(rec.Confidence),
 		CreatedAt:    rec.CreatedAt,
+		DecidedAt:    rec.DecidedAt,
+		DecidedBy:    rec.DecidedBy,
 		DeletedAt:    rec.DeletedAt,
-		DependsOn:    deps,
-		Display:      display,
 		Error:        rec.Error,
 		ExecutedAt:   rec.ExecutedAt,
 		Id:           openapi_types.UUID(rec.ID),
-		Params:       params,
-		Rationale:    rec.Rationale,
+		PlanId:       openapi_types.UUID(rec.PlanID),
+		Position:     rec.Position,
+		RejectReason: rec.RejectReason,
+		Result:       rec.Result,
 		Seq:          rec.Seq,
+		Server:       rec.Server,
 		Status:       rec.Status,
-		TriageRunId:  openapi_types.UUID(rec.TriageRunID),
-		Type:         "action",
-		UndoneAt:     rec.UndoneAt,
+		Summary:      rec.Summary,
+		Tool:         rec.Tool,
+		Type:         ToolCallSyncRecordTypeToolCall,
 		UpdatedAt:    rec.UpdatedAt,
 	}
-	if rec.ExternalRef != nil {
-		ref := rec.ExternalRef
-		out.ExternalRef = &ref
-	}
-	if rec.Undo != nil {
-		undo := rec.Undo
-		out.Undo = &undo
-	}
-	return out
 }

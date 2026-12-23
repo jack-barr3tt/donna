@@ -37,22 +37,28 @@ func (c *Config) Validate() error {
 		return err
 	}
 
-	if err := requirePositive("triage.max_actions_per_plan", c.Triage.MaxActionsPerPlan); err != nil {
+	if err := requirePositive("agent.max_rounds", c.Agent.MaxRounds); err != nil {
 		return err
 	}
-	if err := requirePositive("triage.max_questions_per_round", c.Triage.MaxQuestionsPerRound); err != nil {
+	if err := requirePositive("agent.max_calls_per_plan", c.Agent.MaxCallsPerPlan); err != nil {
 		return err
 	}
-	if err := requirePositive("triage.max_rounds", c.Triage.MaxRounds); err != nil {
+	if err := requirePositive("agent.max_questions_per_round", c.Agent.MaxQuestionsPerRound); err != nil {
 		return err
 	}
-	if c.Triage.MaxLookupPasses < 0 {
-		return fmt.Errorf("triage.max_lookup_passes must be 0 or greater")
-	}
-	if err := requirePositive("triage.max_lookups_per_pass", c.Triage.MaxLookupsPerPass); err != nil {
+	if err := requirePositive("agent.max_pure_turns", c.Agent.MaxPureTurns); err != nil {
 		return err
 	}
-	if err := requirePositive("triage.image_max_edge_px", c.Triage.ImageMaxEdgePx); err != nil {
+	if err := requirePositive("agent.max_pure_calls_per_turn", c.Agent.MaxPureCallsPerTurn); err != nil {
+		return err
+	}
+	if err := requirePositive("agent.tool_result_max_tokens", c.Agent.ToolResultMaxTokens); err != nil {
+		return err
+	}
+	if err := requirePositive("agent.context_max_tokens", c.Agent.ContextMaxTokens); err != nil {
+		return err
+	}
+	if err := requirePositive("agent.image_max_edge_px", c.Agent.ImageMaxEdgePx); err != nil {
 		return err
 	}
 
@@ -68,11 +74,11 @@ func (c *Config) Validate() error {
 		return err
 	}
 
-	if err := requirePositive("scheduling.max_chain_depth", c.Scheduling.MaxChainDepth); err != nil {
+	if err := requirePositive("followups.max_chain_depth", c.Followups.MaxChainDepth); err != nil {
 		return err
 	}
-	if c.Scheduling.MaxDelay <= 0 {
-		return fmt.Errorf("scheduling.max_delay must be greater than 0")
+	if c.Followups.MaxDelay <= 0 {
+		return fmt.Errorf("followups.max_delay must be greater than 0")
 	}
 
 	if c.Retention.AudioAfterResolved < 0 {
@@ -82,12 +88,103 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("retention.images_after_resolved must be 0 or greater")
 	}
 
-	for action, mode := range c.ApprovalDefaults {
-		if err := requireApprovalMode("approval_defaults."+action, mode); err != nil {
-			return err
+	return c.validateTools()
+}
+
+func (c *Config) validateTools() error {
+	for name, server := range c.Tools.Servers {
+		prefix := "tools.servers." + name
+		if !server.Enabled {
+			continue
+		}
+		switch server.Transport {
+		case "http":
+			if err := requireHTTPURL(prefix+".url", server.URL); err != nil {
+				return err
+			}
+		case "stdio":
+			if strings.TrimSpace(server.Command) == "" {
+				return fmt.Errorf("%s.command is required for stdio", prefix)
+			}
+		default:
+			return fmt.Errorf("%s.transport must be http or stdio", prefix)
+		}
+		switch server.Trust {
+		case "", "trusted", "untrusted":
+		default:
+			return fmt.Errorf("%s.trust must be trusted or untrusted", prefix)
+		}
+		switch server.Auth.Type {
+		case "", "bearer", "google":
+		default:
+			return fmt.Errorf("%s.auth.type must be bearer or google", prefix)
+		}
+		if server.Auth.Type == "bearer" && strings.TrimSpace(server.Auth.TokenEnv) == "" {
+			return fmt.Errorf("%s.auth.token_env is required for bearer auth", prefix)
+		}
+		for tool, allow := range server.Tools {
+			toolPrefix := prefix + ".tools." + tool
+			switch allow.Access {
+			case "", "pure", "impure":
+			default:
+				return fmt.Errorf("%s.access must be pure or impure", toolPrefix)
+			}
+			switch allow.Approval {
+			case "", "auto", "manual":
+			default:
+				return fmt.Errorf("%s.approval must be auto or manual", toolPrefix)
+			}
 		}
 	}
+	if err := c.validateNotes(); err != nil {
+		return err
+	}
+	return c.validateWeb()
+}
 
+func (c *Config) validateNotes() error {
+	if !c.Tools.Notes.Enabled {
+		return nil
+	}
+	if strings.TrimSpace(c.Tools.Notes.VaultPath) == "" {
+		return fmt.Errorf("tools.notes.vault_path is required")
+	}
+	if strings.TrimSpace(c.Tools.Notes.AttachmentsFolder) == "" {
+		return fmt.Errorf("tools.notes.attachments_folder is required")
+	}
+	switch c.Tools.Notes.Access.Default {
+	case "none", "read", "write":
+	default:
+		return fmt.Errorf("tools.notes.access.default must be none, read or write")
+	}
+	for i, rule := range c.Tools.Notes.Access.Rules {
+		if strings.TrimSpace(rule.Path) == "" {
+			return fmt.Errorf("tools.notes.access.rules[%d].path is required", i)
+		}
+		switch rule.Access {
+		case "none", "read", "write":
+		default:
+			return fmt.Errorf("tools.notes.access.rules[%d].access must be none, read or write", i)
+		}
+		switch rule.Trust {
+		case "", "trusted", "untrusted":
+		default:
+			return fmt.Errorf("tools.notes.access.rules[%d].trust must be trusted or untrusted", i)
+		}
+	}
+	return nil
+}
+
+func (c *Config) validateWeb() error {
+	if !c.Tools.Web.Enabled {
+		return nil
+	}
+	if err := requireHTTPURL("tools.web.searxng_url", c.Tools.Web.SearxngURL); err != nil {
+		return err
+	}
+	if err := requirePositive("tools.web.fetch_max_bytes", c.Tools.Web.FetchMaxBytes); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -113,13 +210,4 @@ func requireHTTPURL(name, raw string) error {
 		return fmt.Errorf("%s must include a host", name)
 	}
 	return nil
-}
-
-func requireApprovalMode(name, mode string) error {
-	switch mode {
-	case "auto", "manual", "blocking":
-		return nil
-	default:
-		return fmt.Errorf("%s must be auto, manual or blocking", name)
-	}
 }

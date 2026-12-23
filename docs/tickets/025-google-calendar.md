@@ -14,6 +14,7 @@ Donna can read and change events through Google's Calendar MCP server.
 - `auth: { type: google }` in `backend/tools/`: `GET /tools/google/start` and `/callback` (state parameter, offline access, required scopes), tokens in `tool_credentials`, automatic refresh. Client ID and secret from the environment. A "Connect" button beside the server in web Settings.
 - Document creating the Google OAuth client in `deploy/README.md`.
 - Allow-list: event reads as pure; create, update and delete as impure and `manual`. A `note` giving the calendar ID, time zone handling, and whether all-day end dates are exclusive.
+- Put the working entry in `config.example.yaml`.
 
 ## Out of scope
 

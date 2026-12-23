@@ -15,12 +15,59 @@ linters:
   settings:
     depguard:
       rules:
-        integration-boundary:
+        # Agent may use the standard library, third-party modules, and the
+        # packages named here. Any other backend package is denied, including
+        # Core packages added later.
+        agent-boundary:
+          list-mode: lax
+          files:
+            - "**/agent/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/backend/
+              desc: agent may import only agent, agentcontract, inference, jobs and tools
+          allow:
+            - github.com/jack-barr3tt/donna/backend/agent$
+            - github.com/jack-barr3tt/donna/backend/agent/
+            - github.com/jack-barr3tt/donna/backend/agentcontract$
+            - github.com/jack-barr3tt/donna/backend/agentcontract/
+            - github.com/jack-barr3tt/donna/backend/inference$
+            - github.com/jack-barr3tt/donna/backend/inference/
+            - github.com/jack-barr3tt/donna/backend/jobs$
+            - github.com/jack-barr3tt/donna/backend/jobs/
+            - github.com/jack-barr3tt/donna/backend/tools$
+            - github.com/jack-barr3tt/donna/backend/tools/
+        # The Agent/Core contract holds types only. It must not import either side.
+        agentcontract-boundary:
+          list-mode: lax
+          files:
+            - "**/agentcontract/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/backend/
+              desc: agentcontract may import only agentcontract
+          allow:
+            - github.com/jack-barr3tt/donna/backend/agentcontract$
+            - github.com/jack-barr3tt/donna/backend/agentcontract/
+        # Only main.go wires the agent. A new package cannot import it unless
+        # this rule is given an explicit exception.
+        agent-import:
           files:
             - $all
             - "!$test"
             - "!**/main.go"
-            - "!**/integrations/**"
+            - "!**/agent/**"
           deny:
-            - pkg: github.com/jack-barr3tt/donna/backend/integrations/
-              desc: only main.go and integrations packages may import an integration package
+            - pkg: github.com/jack-barr3tt/donna/backend/agent$
+              desc: only main.go may import agent
+            - pkg: github.com/jack-barr3tt/donna/backend/agent/
+              desc: only main.go may import agent
+        servers-boundary:
+          files:
+            - $all
+            - "!$test"
+            - "!**/main.go"
+            - "!**/tools/**"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/backend/servers/
+              desc: only main.go and tools wiring may import servers

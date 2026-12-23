@@ -11,6 +11,8 @@ const (
 	StatusTriaging            Status = "triaging"
 	StatusClarifying          Status = "clarifying"
 	StatusAwaitingApproval    Status = "awaiting_approval"
+	StatusExecuting           Status = "executing"
+	StatusPaused              Status = "paused"
 	StatusActioned            Status = "actioned"
 	StatusNoAction            Status = "no_action"
 	StatusFailed              Status = "failed"
@@ -26,6 +28,8 @@ var AllStatuses = []Status{
 	StatusTriaging,
 	StatusClarifying,
 	StatusAwaitingApproval,
+	StatusExecuting,
+	StatusPaused,
 	StatusActioned,
 	StatusNoAction,
 	StatusFailed,
@@ -55,7 +59,7 @@ func legalTransition(from, to Status, kind transitionKind) bool {
 		return to == StatusQueued
 	}
 	if kind == kindDismiss {
-		return to == StatusDismissed && !from.Final()
+		return to == StatusDismissed && !from.Final() && from != StatusExecuting
 	}
 	switch from {
 	case StatusReceived:
@@ -63,13 +67,17 @@ func legalTransition(from, to Status, kind transitionKind) bool {
 	case StatusAwaitingTranscript, StatusAwaitingAttachments:
 		return to == StatusQueued
 	case StatusQueued:
-		return to == StatusTriaging
+		return to == StatusTriaging || to == StatusPaused
 	case StatusTriaging:
-		return to == StatusClarifying || to == StatusAwaitingApproval || to == StatusActioned || to == StatusNoAction || to == StatusFailed
+		return to == StatusClarifying || to == StatusAwaitingApproval || to == StatusExecuting || to == StatusActioned || to == StatusNoAction || to == StatusFailed
 	case StatusClarifying:
 		return to == StatusQueued
 	case StatusAwaitingApproval:
-		return to == StatusActioned || to == StatusDismissed || to == StatusQueued
+		return to == StatusExecuting || to == StatusQueued
+	case StatusExecuting:
+		return to == StatusQueued
+	case StatusPaused:
+		return to == StatusQueued
 	case StatusFailed:
 		return to == StatusQueued
 	default:

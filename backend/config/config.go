@@ -5,24 +5,15 @@ import "time"
 
 // Config is the typed form of config.yaml (spec §2.3). Secrets are not part of this struct.
 type Config struct {
-	Server           Server                    `mapstructure:"server"`
-	Storage          Storage                   `mapstructure:"storage"`
-	Sync             Sync                      `mapstructure:"sync"`
-	Inference        Inference                 `mapstructure:"inference"`
-	Triage           Triage                    `mapstructure:"triage"`
-	Memory           Memory                    `mapstructure:"memory"`
-	Scheduling       Scheduling                `mapstructure:"scheduling"`
-	Retention        Retention                 `mapstructure:"retention"`
-	ApprovalDefaults map[string]string         `mapstructure:"approval_defaults"`
-	Integrations     map[string]map[string]any `mapstructure:"integrations"`
-}
-
-// IntegrationSection returns the raw config for name, or nil when it is absent.
-func (c *Config) IntegrationSection(name string) map[string]any {
-	if c == nil || c.Integrations == nil {
-		return nil
-	}
-	return c.Integrations[name]
+	Server    Server    `mapstructure:"server"`
+	Storage   Storage   `mapstructure:"storage"`
+	Sync      Sync      `mapstructure:"sync"`
+	Inference Inference `mapstructure:"inference"`
+	Agent     Agent     `mapstructure:"agent"`
+	Memory    Memory    `mapstructure:"memory"`
+	Followups Followups `mapstructure:"followups"`
+	Retention Retention `mapstructure:"retention"`
+	Tools     Tools     `mapstructure:"tools"`
 }
 
 // Server holds HTTP listen settings.
@@ -60,13 +51,15 @@ type Embedding struct {
 	Dimensions int `mapstructure:"dimensions"`
 }
 
-// Triage holds agent loop limits.
-type Triage struct {
-	MaxActionsPerPlan    int `mapstructure:"max_actions_per_plan"`
-	MaxQuestionsPerRound int `mapstructure:"max_questions_per_round"`
+// Agent holds agent loop limits.
+type Agent struct {
 	MaxRounds            int `mapstructure:"max_rounds"`
-	MaxLookupPasses      int `mapstructure:"max_lookup_passes"`
-	MaxLookupsPerPass    int `mapstructure:"max_lookups_per_pass"`
+	MaxCallsPerPlan      int `mapstructure:"max_calls_per_plan"`
+	MaxQuestionsPerRound int `mapstructure:"max_questions_per_round"`
+	MaxPureTurns         int `mapstructure:"max_pure_turns"`
+	MaxPureCallsPerTurn  int `mapstructure:"max_pure_calls_per_turn"`
+	ToolResultMaxTokens  int `mapstructure:"tool_result_max_tokens"`
+	ContextMaxTokens     int `mapstructure:"context_max_tokens"`
 	ImageMaxEdgePx       int `mapstructure:"image_max_edge_px"`
 }
 
@@ -77,8 +70,8 @@ type Memory struct {
 	PinnedTokenBudget int    `mapstructure:"pinned_token_budget"`
 }
 
-// Scheduling holds scheduled-capture limits.
-type Scheduling struct {
+// Followups holds follow-up limits.
+type Followups struct {
 	MaxChainDepth int           `mapstructure:"max_chain_depth"`
 	MaxDelay      time.Duration `mapstructure:"max_delay"`
 }
@@ -87,6 +80,65 @@ type Scheduling struct {
 type Retention struct {
 	AudioAfterResolved  time.Duration `mapstructure:"audio_after_resolved"`
 	ImagesAfterResolved time.Duration `mapstructure:"images_after_resolved"`
+}
+
+// Tools holds MCP server configuration.
+type Tools struct {
+	Servers map[string]ToolServer `mapstructure:"servers"`
+	Notes   Notes                 `mapstructure:"notes"`
+	Web     Web                   `mapstructure:"web"`
+}
+
+// ToolServer is one entry under tools.servers.
+type ToolServer struct {
+	Enabled   bool                 `mapstructure:"enabled"`
+	Transport string               `mapstructure:"transport"`
+	URL       string               `mapstructure:"url"`
+	Command   string               `mapstructure:"command"`
+	Auth      ToolAuth             `mapstructure:"auth"`
+	Trust     string               `mapstructure:"trust"`
+	Note      string               `mapstructure:"note"`
+	Tools     map[string]ToolAllow `mapstructure:"tools"`
+}
+
+// ToolAuth is how Donna authenticates to an external MCP server.
+type ToolAuth struct {
+	Type     string `mapstructure:"type"`
+	TokenEnv string `mapstructure:"token_env"`
+}
+
+// ToolAllow is one allow-listed tool on a server.
+type ToolAllow struct {
+	Access   string `mapstructure:"access"`
+	Approval string `mapstructure:"approval"`
+}
+
+// Notes holds the notes server settings.
+type Notes struct {
+	Enabled           bool        `mapstructure:"enabled"`
+	VaultPath         string      `mapstructure:"vault_path"`
+	AttachmentsFolder string      `mapstructure:"attachments_folder"`
+	Access            NotesAccess `mapstructure:"access"`
+}
+
+// NotesAccess is the vault path access policy.
+type NotesAccess struct {
+	Default string            `mapstructure:"default"`
+	Rules   []NotesAccessRule `mapstructure:"rules"`
+}
+
+// NotesAccessRule is one glob rule in tools.notes.access.rules.
+type NotesAccessRule struct {
+	Path   string `mapstructure:"path"`
+	Access string `mapstructure:"access"`
+	Trust  string `mapstructure:"trust"`
+}
+
+// Web holds the web search and fetch server settings.
+type Web struct {
+	Enabled       bool   `mapstructure:"enabled"`
+	SearxngURL    string `mapstructure:"searxng_url"`
+	FetchMaxBytes int    `mapstructure:"fetch_max_bytes"`
 }
 
 // Secrets are loaded only from the environment, never from config.yaml.

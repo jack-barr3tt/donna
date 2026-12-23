@@ -3,7 +3,7 @@
 - **Phase:** 4, Notes, web, images and follow-ups
 - **Status:** todo
 - **Depends on:** 021, 027
-- **Spec:** §8.5.5, §2.3 (`notes`)
+- **Spec:** §8.5.5, §2.3 (`tools.notes`)
 
 ## Goal
 

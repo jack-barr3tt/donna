@@ -22,36 +22,15 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// Defines values for ActionApprovalMode.
+// Defines values for AgentRunSyncRecordType.
 const (
-	Auto     ActionApprovalMode = "auto"
-	Blocking ActionApprovalMode = "blocking"
-	Manual   ActionApprovalMode = "manual"
+	AgentRun AgentRunSyncRecordType = "agent_run"
 )
 
-// Valid indicates whether the value is a known member of the ActionApprovalMode enum.
-func (e ActionApprovalMode) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentRunSyncRecordType enum.
+func (e AgentRunSyncRecordType) Valid() bool {
 	switch e {
-	case Auto:
-		return true
-	case Blocking:
-		return true
-	case Manual:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ActionSyncRecordType.
-const (
-	ActionSyncRecordTypeAction ActionSyncRecordType = "action"
-)
-
-// Valid indicates whether the value is a known member of the ActionSyncRecordType enum.
-func (e ActionSyncRecordType) Valid() bool {
-	switch e {
-	case ActionSyncRecordTypeAction:
+	case AgentRun:
 		return true
 	default:
 		return false
@@ -196,6 +175,21 @@ func (e CreateCaptureRequestTranscriptSource) Valid() bool {
 	}
 }
 
+// Defines values for PlanSyncRecordType.
+const (
+	PlanSyncRecordTypePlan PlanSyncRecordType = "plan"
+)
+
+// Valid indicates whether the value is a known member of the PlanSyncRecordType enum.
+func (e PlanSyncRecordType) Valid() bool {
+	switch e {
+	case PlanSyncRecordTypePlan:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SyncOpResultReason.
 const (
 	SyncOpResultReasonInvalidState     SyncOpResultReason = "invalid_state"
@@ -277,81 +271,62 @@ func (e SyncStoredResultStatus) Valid() bool {
 	}
 }
 
-// Defines values for TriageRunSyncRecordType.
+// Defines values for ToolCallSyncRecordType.
 const (
-	TriageRun TriageRunSyncRecordType = "triage_run"
+	ToolCallSyncRecordTypeToolCall ToolCallSyncRecordType = "tool_call"
 )
 
-// Valid indicates whether the value is a known member of the TriageRunSyncRecordType enum.
-func (e TriageRunSyncRecordType) Valid() bool {
+// Valid indicates whether the value is a known member of the ToolCallSyncRecordType enum.
+func (e ToolCallSyncRecordType) Valid() bool {
 	switch e {
-	case TriageRun:
+	case ToolCallSyncRecordTypeToolCall:
 		return true
 	default:
 		return false
 	}
 }
 
-// Action defines model for Action.
-type Action struct {
-	ApprovalMode ActionApprovalMode   `json:"approval_mode"`
-	CaptureId    openapi_types.UUID   `json:"capture_id"`
-	Confidence   float32              `json:"confidence"`
-	CreatedAt    time.Time            `json:"created_at"`
-	DependsOn    []openapi_types.UUID `json:"depends_on"`
-	Display      ActionDisplay        `json:"display"`
-	Error        *string              `json:"error"`
-	ExecutedAt   *time.Time           `json:"executed_at"`
-	ExternalRef  *map[string]any      `json:"external_ref"`
-	Id           openapi_types.UUID   `json:"id"`
-	Params       map[string]any       `json:"params"`
-	Rationale    string               `json:"rationale"`
-	Status       string               `json:"status"`
-	TriageRunId  openapi_types.UUID   `json:"triage_run_id"`
-	Type         string               `json:"type"`
-	Undo         *map[string]any      `json:"undo"`
-	UndoneAt     *time.Time           `json:"undone_at"`
-	UpdatedAt    time.Time            `json:"updated_at"`
+// AgentRound defines model for AgentRound.
+type AgentRound struct {
+	CaptureId        openapi_types.UUID `json:"capture_id"`
+	CreatedAt        time.Time          `json:"created_at"`
+	Id               openapi_types.UUID `json:"id"`
+	LatencyMs        *int               `json:"latency_ms"`
+	Model            *string            `json:"model"`
+	Outcome          *string            `json:"outcome"`
+	Plan             *Plan              `json:"plan,omitempty"`
+	PromptName       *string            `json:"prompt_name"`
+	PromptVersion    *string            `json:"prompt_version"`
+	Round            int                `json:"round"`
+	Steps            []map[string]any   `json:"steps"`
+	Summary          *string            `json:"summary"`
+	Tainted          bool               `json:"tainted"`
+	Trigger          string             `json:"trigger"`
+	ValidationErrors *[]string          `json:"validation_errors"`
 }
 
-// ActionApprovalMode defines model for Action.ApprovalMode.
-type ActionApprovalMode string
-
-// ActionDisplay defines model for ActionDisplay.
-type ActionDisplay struct {
-	Icon     *string `json:"icon,omitempty"`
-	Link     *string `json:"link,omitempty"`
-	Subtitle *string `json:"subtitle,omitempty"`
-	Title    string  `json:"title"`
+// AgentRunSyncRecord defines model for AgentRunSyncRecord.
+type AgentRunSyncRecord struct {
+	CaptureId     openapi_types.UUID     `json:"capture_id"`
+	CreatedAt     time.Time              `json:"created_at"`
+	DeletedAt     *time.Time             `json:"deleted_at"`
+	Id            openapi_types.UUID     `json:"id"`
+	LatencyMs     *int                   `json:"latency_ms"`
+	Model         *string                `json:"model"`
+	Outcome       *string                `json:"outcome"`
+	PromptName    *string                `json:"prompt_name"`
+	PromptVersion *string                `json:"prompt_version"`
+	Round         int                    `json:"round"`
+	Seq           int64                  `json:"seq"`
+	Summary       *string                `json:"summary"`
+	Tainted       bool                   `json:"tainted"`
+	Trigger       string                 `json:"trigger"`
+	Type          AgentRunSyncRecordType `json:"type"`
+	UndoCallId    *openapi_types.UUID    `json:"undo_call_id"`
 }
 
-// ActionSyncRecord defines model for ActionSyncRecord.
-type ActionSyncRecord struct {
-	ActionType   string               `json:"action_type"`
-	ApprovalMode string               `json:"approval_mode"`
-	CaptureId    openapi_types.UUID   `json:"capture_id"`
-	Confidence   float32              `json:"confidence"`
-	CreatedAt    time.Time            `json:"created_at"`
-	DeletedAt    *time.Time           `json:"deleted_at"`
-	DependsOn    []openapi_types.UUID `json:"depends_on"`
-	Display      ActionDisplay        `json:"display"`
-	Error        *string              `json:"error"`
-	ExecutedAt   *time.Time           `json:"executed_at"`
-	ExternalRef  *map[string]any      `json:"external_ref"`
-	Id           openapi_types.UUID   `json:"id"`
-	Params       map[string]any       `json:"params"`
-	Rationale    string               `json:"rationale"`
-	Seq          int64                `json:"seq"`
-	Status       string               `json:"status"`
-	TriageRunId  openapi_types.UUID   `json:"triage_run_id"`
-	Type         ActionSyncRecordType `json:"type"`
-	Undo         *map[string]any      `json:"undo"`
-	UndoneAt     *time.Time           `json:"undone_at"`
-	UpdatedAt    time.Time            `json:"updated_at"`
-}
-
-// ActionSyncRecordType defines model for ActionSyncRecord.Type.
-type ActionSyncRecordType string
+// AgentRunSyncRecordType defines model for AgentRunSyncRecord.Type.
+type AgentRunSyncRecordType string
 
 // AttachmentMeta defines model for AttachmentMeta.
 type AttachmentMeta struct {
@@ -438,7 +413,7 @@ type CaptureDetail struct {
 	Metadata         map[string]any      `json:"metadata"`
 	ParentCaptureId  *openapi_types.UUID `json:"parent_capture_id"`
 	ResolvedAt       *time.Time          `json:"resolved_at"`
-	Rounds           []TriageRound       `json:"rounds"`
+	Rounds           []AgentRound        `json:"rounds"`
 	Source           string              `json:"source"`
 	Status           string              `json:"status"`
 	StatusReason     *string             `json:"status_reason"`
@@ -564,15 +539,34 @@ type InferenceSettings struct {
 	Vision          bool   `json:"vision"`
 }
 
-// IntegrationStatus defines model for IntegrationStatus.
-type IntegrationStatus struct {
-	Enabled bool `json:"enabled"`
-
-	// Error Health error when healthy is false
-	Error   *string `json:"error,omitempty"`
-	Healthy bool    `json:"healthy"`
-	Name    string  `json:"name"`
+// Plan defines model for Plan.
+type Plan struct {
+	Calls     []ToolCall         `json:"calls"`
+	CaptureId openapi_types.UUID `json:"capture_id"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	RunId     openapi_types.UUID `json:"run_id"`
+	Status    string             `json:"status"`
+	Summary   string             `json:"summary"`
+	UpdatedAt time.Time          `json:"updated_at"`
 }
+
+// PlanSyncRecord defines model for PlanSyncRecord.
+type PlanSyncRecord struct {
+	CaptureId openapi_types.UUID `json:"capture_id"`
+	CreatedAt time.Time          `json:"created_at"`
+	DeletedAt *time.Time         `json:"deleted_at"`
+	Id        openapi_types.UUID `json:"id"`
+	RunId     openapi_types.UUID `json:"run_id"`
+	Seq       int64              `json:"seq"`
+	Status    string             `json:"status"`
+	Summary   string             `json:"summary"`
+	Type      PlanSyncRecordType `json:"type"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+// PlanSyncRecordType defines model for PlanSyncRecord.Type.
+type PlanSyncRecordType string
 
 // RegisterDeviceRequest defines model for RegisterDeviceRequest.
 type RegisterDeviceRequest struct {
@@ -644,42 +638,53 @@ type SyncStoredResultReason string
 // SyncStoredResultStatus defines model for SyncStoredResult.Status.
 type SyncStoredResultStatus string
 
-// TriageRound defines model for TriageRound.
-type TriageRound struct {
-	Actions          []Action           `json:"actions"`
-	CaptureId        openapi_types.UUID `json:"capture_id"`
-	CreatedAt        time.Time          `json:"created_at"`
-	Id               openapi_types.UUID `json:"id"`
-	LatencyMs        *int               `json:"latency_ms"`
-	Model            *string            `json:"model"`
-	Outcome          *string            `json:"outcome"`
-	Plan             *map[string]any    `json:"plan"`
-	PromptName       *string            `json:"prompt_name"`
-	PromptVersion    *string            `json:"prompt_version"`
-	Round            int                `json:"round"`
-	Trigger          string             `json:"trigger"`
-	ValidationErrors *[]string          `json:"validation_errors"`
+// ToolCall defines model for ToolCall.
+type ToolCall struct {
+	Arguments    map[string]any     `json:"arguments"`
+	CaptureId    openapi_types.UUID `json:"capture_id"`
+	CreatedAt    time.Time          `json:"created_at"`
+	DecidedAt    *time.Time         `json:"decided_at"`
+	DecidedBy    *string            `json:"decided_by"`
+	Error        *string            `json:"error"`
+	ExecutedAt   *time.Time         `json:"executed_at"`
+	Id           openapi_types.UUID `json:"id"`
+	PlanId       openapi_types.UUID `json:"plan_id"`
+	Position     int                `json:"position"`
+	RejectReason *string            `json:"reject_reason"`
+	Result       *string            `json:"result"`
+	Server       string             `json:"server"`
+	Status       string             `json:"status"`
+	Summary      string             `json:"summary"`
+	Tool         string             `json:"tool"`
+	UpdatedAt    time.Time          `json:"updated_at"`
 }
 
-// TriageRunSyncRecord defines model for TriageRunSyncRecord.
-type TriageRunSyncRecord struct {
-	CaptureId     openapi_types.UUID      `json:"capture_id"`
-	CreatedAt     time.Time               `json:"created_at"`
-	DeletedAt     *time.Time              `json:"deleted_at"`
-	Id            openapi_types.UUID      `json:"id"`
-	LatencyMs     *int                    `json:"latency_ms"`
-	Model         *string                 `json:"model"`
-	Outcome       *string                 `json:"outcome"`
-	PromptName    *string                 `json:"prompt_name"`
-	PromptVersion *string                 `json:"prompt_version"`
-	Round         int                     `json:"round"`
-	Seq           int64                   `json:"seq"`
-	Trigger       string                  `json:"trigger"`
-	Type          TriageRunSyncRecordType `json:"type"`
+// ToolCallSyncRecord defines model for ToolCallSyncRecord.
+type ToolCallSyncRecord struct {
+	Arguments    map[string]any         `json:"arguments"`
+	CaptureId    openapi_types.UUID     `json:"capture_id"`
+	CreatedAt    time.Time              `json:"created_at"`
+	DecidedAt    *time.Time             `json:"decided_at"`
+	DecidedBy    *string                `json:"decided_by"`
+	DeletedAt    *time.Time             `json:"deleted_at"`
+	Error        *string                `json:"error"`
+	ExecutedAt   *time.Time             `json:"executed_at"`
+	Id           openapi_types.UUID     `json:"id"`
+	PlanId       openapi_types.UUID     `json:"plan_id"`
+	Position     int                    `json:"position"`
+	RejectReason *string                `json:"reject_reason"`
+	Result       *string                `json:"result"`
+	Seq          int64                  `json:"seq"`
+	Server       string                 `json:"server"`
+	Status       string                 `json:"status"`
+	Summary      string                 `json:"summary"`
+	Tool         string                 `json:"tool"`
+	Type         ToolCallSyncRecordType `json:"type"`
+	UpdatedAt    time.Time              `json:"updated_at"`
 }
 
-// TriageRunSyncRecordType defines model for TriageRunSyncRecord.Type.
-type TriageRunSyncRecordType string
+// ToolCallSyncRecordType defines model for ToolCallSyncRecord.Type.
+type ToolCallSyncRecordType string
 
 // UpdateInferenceRequest defines model for UpdateInferenceRequest.
 type UpdateInferenceRequest struct {
@@ -919,31 +924,31 @@ func (t *SyncRecord) MergeAttachmentSyncRecord(v AttachmentSyncRecord) error {
 	return err
 }
 
-// AsTriageRunSyncRecord returns the union data inside the SyncRecord as a TriageRunSyncRecord
-func (t SyncRecord) AsTriageRunSyncRecord() (TriageRunSyncRecord, error) {
-	var body TriageRunSyncRecord
+// AsAgentRunSyncRecord returns the union data inside the SyncRecord as a AgentRunSyncRecord
+func (t SyncRecord) AsAgentRunSyncRecord() (AgentRunSyncRecord, error) {
+	var body AgentRunSyncRecord
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromTriageRunSyncRecord overwrites any union data inside the SyncRecord as the provided TriageRunSyncRecord
-func (t *SyncRecord) FromTriageRunSyncRecord(v TriageRunSyncRecord) error {
+// FromAgentRunSyncRecord overwrites any union data inside the SyncRecord as the provided AgentRunSyncRecord
+func (t *SyncRecord) FromAgentRunSyncRecord(v AgentRunSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"triage_run"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent_run"}`))
 	t.union = b
 	return err
 }
 
-// MergeTriageRunSyncRecord performs a merge with any union data inside the SyncRecord, using the provided TriageRunSyncRecord
-func (t *SyncRecord) MergeTriageRunSyncRecord(v TriageRunSyncRecord) error {
+// MergeAgentRunSyncRecord performs a merge with any union data inside the SyncRecord, using the provided AgentRunSyncRecord
+func (t *SyncRecord) MergeAgentRunSyncRecord(v AgentRunSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"triage_run"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent_run"}`))
 	if err != nil {
 		return err
 	}
@@ -953,31 +958,65 @@ func (t *SyncRecord) MergeTriageRunSyncRecord(v TriageRunSyncRecord) error {
 	return err
 }
 
-// AsActionSyncRecord returns the union data inside the SyncRecord as a ActionSyncRecord
-func (t SyncRecord) AsActionSyncRecord() (ActionSyncRecord, error) {
-	var body ActionSyncRecord
+// AsPlanSyncRecord returns the union data inside the SyncRecord as a PlanSyncRecord
+func (t SyncRecord) AsPlanSyncRecord() (PlanSyncRecord, error) {
+	var body PlanSyncRecord
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromActionSyncRecord overwrites any union data inside the SyncRecord as the provided ActionSyncRecord
-func (t *SyncRecord) FromActionSyncRecord(v ActionSyncRecord) error {
+// FromPlanSyncRecord overwrites any union data inside the SyncRecord as the provided PlanSyncRecord
+func (t *SyncRecord) FromPlanSyncRecord(v PlanSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"action"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"plan"}`))
 	t.union = b
 	return err
 }
 
-// MergeActionSyncRecord performs a merge with any union data inside the SyncRecord, using the provided ActionSyncRecord
-func (t *SyncRecord) MergeActionSyncRecord(v ActionSyncRecord) error {
+// MergePlanSyncRecord performs a merge with any union data inside the SyncRecord, using the provided PlanSyncRecord
+func (t *SyncRecord) MergePlanSyncRecord(v PlanSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"action"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"plan"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsToolCallSyncRecord returns the union data inside the SyncRecord as a ToolCallSyncRecord
+func (t SyncRecord) AsToolCallSyncRecord() (ToolCallSyncRecord, error) {
+	var body ToolCallSyncRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromToolCallSyncRecord overwrites any union data inside the SyncRecord as the provided ToolCallSyncRecord
+func (t *SyncRecord) FromToolCallSyncRecord(v ToolCallSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"tool_call"}`))
+	t.union = b
+	return err
+}
+
+// MergeToolCallSyncRecord performs a merge with any union data inside the SyncRecord, using the provided ToolCallSyncRecord
+func (t *SyncRecord) MergeToolCallSyncRecord(v ToolCallSyncRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"tool_call"}`))
 	if err != nil {
 		return err
 	}
@@ -1001,14 +1040,16 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return nil, err
 	}
 	switch discriminator {
-	case "action":
-		return t.AsActionSyncRecord()
+	case "agent_run":
+		return t.AsAgentRunSyncRecord()
 	case "attachment":
 		return t.AsAttachmentSyncRecord()
 	case "capture":
 		return t.AsCaptureSyncRecord()
-	case "triage_run":
-		return t.AsTriageRunSyncRecord()
+	case "plan":
+		return t.AsPlanSyncRecord()
+	case "tool_call":
+		return t.AsToolCallSyncRecord()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -1059,9 +1100,6 @@ type ServerInterface interface {
 	// ListInferenceModels List inference models
 	// (GET /inference/models)
 	ListInferenceModels(c fiber.Ctx) error
-	// ListIntegrations List integrations
-	// (GET /integrations)
-	ListIntegrations(c fiber.Ctx) error
 	// SyncPull Pull records since a cursor
 	// (GET /sync/pull)
 	SyncPull(c fiber.Ctx, params SyncPullParams) error
@@ -1390,24 +1428,6 @@ func (siw *ServerInterfaceWrapper) ListInferenceModels(c fiber.Ctx) error {
 	return handler(c)
 }
 
-// ListIntegrations operation middleware
-func (siw *ServerInterfaceWrapper) ListIntegrations(c fiber.Ctx) error {
-
-	handler := func(c fiber.Ctx) error {
-		return siw.Handler.ListIntegrations(c)
-	}
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		m := siw.HandlerMiddlewares[i]
-		next := handler
-		handler = func(c fiber.Ctx) error {
-			return m(c, next)
-		}
-	}
-
-	return handler(c)
-}
-
 // SyncPull operation middleware
 func (siw *ServerInterfaceWrapper) SyncPull(c fiber.Ctx) error {
 
@@ -1517,8 +1537,6 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 
 	router.Get(options.BaseURL+"/inference/models", wrapper.ListInferenceModels)
 
-	router.Get(options.BaseURL+"/integrations", wrapper.ListIntegrations)
-
 	router.Post(options.BaseURL+"/devices", wrapper.RegisterDevice)
 
 }
@@ -1528,70 +1546,68 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7Fzbb9w2s/9XCJ3zcgB517m0OPWbG/e0BtLGsBOcDwiMBVeaXTGWSIakvNkG+79/4EUXrqjLxl437tc3",
-	"W+JlOPObC2dG+zVKWMEZBapkdPY14ljgAhQI89+5UjjJCqDqMtX/ExqdRRyrLIojiguIziKSRnEk4HNJ",
-	"BKTRmRIlxJFMMiiwnrFiosAqOovK0oxUW65nSSUIXUe7XRy9wVyVAo61wU5PlpxRCeZIfzD1f6ykZreE",
-	"UQVU6T8x5zlJsCKMzj9JRvWzZpP/FrCKzqL/mjfMmtu3cv6LEEzYjVKQiSBcLxKdRdeQMJEiyhRamR13",
-	"cfSB4lJlTJA/4Qko+J1ISegaMYEIvcc5SdH51SW6g63hvJtvBJ3YKV8jLhgHoYjlFuZcsHucLwqWgn4A",
-	"tCyis48RLhWL4qjAtMR5FEfLnCV3muO3HRHEUWJFvCDpBInFmikrkgJNzI7uNS2LJQjzWgBWkC6w8lZL",
-	"sYITRQoILZkCB5rKhT0jUVDISaS4B1gIvDXrEMlzvB2TiGXnhRu8iyMwIjr7GtEyz/EyhwrInR3hCyTl",
-	"yPEmLKJAUJwvDI1fI5ymRFOE86uWeO3knsXY8hMkSi82UWrGcsix3TqrC2yHtmXdLCoVVqUMvlKC4DUs",
-	"REmn4so+CCxV0pQ9mE16EQoPElvJ0wORvWubxo/WVvqM8bTPza+F5SlGg+62VDx1jPcMQi0gTyu9g9wG",
-	"WOWrR8fokMSqaYc/OaF3wReyXCqiejDU92aPd3ZYP7k3W5pYkx4wk2bEohdgHTP6XZrIHB5qd/4xs8/U",
-	"zMJnb3NC1Y+vm90JVbC2yDqKQa6DCiPPYAjxtzHRzgCPW+q2TXlKg23RELSD9W3gd1C4awWXWwUyiKMe",
-	"trZwdbj9U0BVv8XNgKwzNWAKWntP3POO0NRDa5kSpkVZ4DVEcbQinv9oJvJSrB9oaWSGX/7w4yTLVvKc",
-	"4fSB+21IqrIp3AsFIB6MDdf2BDYMriFH+z1B7DEc5t8NptP9yHRAd7xEjZTo9nvDf9u6j6pBv6V1OZFA",
-	"oFmfXXoR1mCU5JvtQLi1ZOl2KCo9LJCsJ6k/w4t+Q3A6EfsFKJxihccihQ7DORZaLMMmYhQ1AiTL7x+q",
-	"Q6wUycG3YftqIQC71NG4WglMbbJo0Ww5YVYpVfgS/SiXV0eKw6SPQB9aLWlXZH3jddRp2xsz5Qpvtf14",
-	"HNWzSzYK+Ncr37EVaQC9QcBVRj2Fe5KE/NIgSPrRMSDnC1CY5OZkef5uFZ19HBGinRbt4n1ICJ3WnY6G",
-	"9ybcv65ywT4Q9s7plu4e47Z1ECILImUvYifJusvfAdZdw+cSSnjYjnFEmZqQkBkmZTBK/O792WPEjv9J",
-	"PnF6XPlMved+kOu43hPhPmIO4tgOdzTIfV9zstes9Orz1DzTo3keQ0nwMPuevnOI0fvkce93e6eZei23",
-	"52qbf6n+iY2+z9joG8OiX6qkuS/TOpc+vKkdFlr3N8C5yroLa94tsTRH9OvV7A5tMqDoikm1FiARpnID",
-	"QiKMOKHrGDGVgdgQCaikAnCSGWurE/G44LnZ/i4kMiiWkKb6n949VQaoHoY+XL9tby7YEvzd8T0m+cTd",
-	"CV2BqGo1/bsnGVaPu3Hj8YZH7uOosum1pNpnaHMzJPbLauTvLIVcBgxhhpVnJUbLQZ74pk7bO5TZdTLt",
-	"N6AUoese6heaKYtS5GHbpEfcwXYhQXUl/l6UYGWOrcRdRwYiEknFBKRoJViBKgpm6H0G1QAK9yCQAFUK",
-	"CumskeSSsRwwrbfXyf4wdTUDhg/RDJtyEtpSncc+T0NJ/6HuiSRezbieH0BBc3CPWfUqQR516dgTdIhl",
-	"YYgpWNtqzU2tnnuWl2r9TkPHaZU4fWFYY4vMWyuUzDwxbF7hXAY9ohsT3sn2X43ZfzMqrmlu1gwd/hrW",
-	"RCoQF8aj9YcTnMqFYndAx/dvjQ3tqK+J73hAjXNi4h5SgOf0BwMIxheTq7R1KOvL6R1H7t0M3WSYA3IF",
-	"PcQo0stoJWAUpucl/LTVLp40qRt0T5y4l3OYOGsvb2CSGFUcvN80ZxECKWLcMgRdZVgCeoFwkgBXErmA",
-	"ZmavHHH9fxNENc9SSy/CNK2fCUvNbNQRWnnH1X2pjZlGxP2ouwZZ5gF4T4dRcyGtYsGS3lG2obrjoPbH",
-	"rrdvof22/t/8h3tL6aIma0hy+gg3xn67Y/jxRHX50E2LRu3T0rYvagIEaEZAOh6yVhx2K/fx8qrM82vX",
-	"xdnlZ4blomACeswYfFETkwfC5JOmX2FaOajRfJ5b2tETN0T3n1lmvRaS8cOofMdHKdRLDtPSx38LqEMJ",
-	"amA1wji7eB9pTQ4wJVr5C0Kxsh6ywJy7oNF1lgz2EbVWi9tFxtGymjexStwMG0RvStMGMpI5LqmPOCeG",
-	"7R/GU1v+7A50H96KUwuJB0wKkz6lr6s94dZJ27NIASAewVwOGb3phm7AwLXLAj2dhQcUe8340CXq0PaH",
-	"41Vpc6yAJttFIQeSpi2zXMf9o/lVVqqEFdNysTzH9MEdZVywgqtFFSqPb2rH34OoLiyjU0QFjC5jlCBr",
-	"/WfwSlSjemEuBXL47txDRtgmd9sbLJENRXv54ArFA/AvBxtsnwC8T1iS+U4U4C/F7vSSzhDK98smLVd6",
-	"e0gV5BAw99UzPpiiR51C6o3dTNoAc6LTBN0L0P/ruztl9AQKrrYxEsBznIA0KUKXUGnnjWboXUGU/sQn",
-	"B3wPyExDiqE7AG4mJaUQQJUZHFSWaRmtKSmlB52qk0J6+NEOTnZ9XymmLsqM4iSlIGp7oz2+q48BFiDO",
-	"S5ttN6GAodA8bviSKcXtZ2KErkw3tfs0IrpglGLNdk1ipd/R6ezF7NTmPYBiTqKz6NXsdPbKXH5VZrae",
-	"t0o/868k3emH61C68EYJwIUncV2qmqFrk/6T6PXpa0RW5n2zqE5fFfYztth8SrcFhaoWv1hjw7YtmrQJ",
-	"B5tY098SRr+CahWXYu/Lxp7QuBky97583N3ufUT48vR04Os9lihQJ9Kc1/+Kr7Z2S0Kx2IY/V9zLsmZg",
-	"+IRs6+sujl6fvuiLAmsi596HhmbS6/FJ9beRBmdlUWgaNTo2VDNc53mxV6/j5YigBd5YwrXaWhAb4eM1",
-	"2ESwxAWgywu0ISpDqnpw89v5ycsffnSZYYlenp4GhqdkZWytcluIGkg/deFwVT4eHGL3oWoGODUKZn1o",
-	"9K8Td6k6uXzgV7E9G7yxgDt5b11X/wb7C97awSDVz66kegTsxrYWPS/468OnmvL1/BOH9bfO5XT9Ddrm",
-	"83AXVnQf4D8btFkbZkwQzgXgdOse7WE5wzKzGnh6/C9+L91nvk7YT2Uu9ISfjn+6G6f9lf0PmgEjEVVZ",
-	"zQ2WzkMYKl+8Oj6VWsMQfEkAUlkbuwJ/WTgL7tnWDzxkWXdxNHchqex1qJXfrAaiTcYkoFbxXztPQtFH",
-	"SWgCMSqpIvn/xIjlKUiFVkRIFVsethxu1d7goi+MllrG2n7bKEzp4FOSFBDjQLuG9i2R6k1Fe8fOGrP2",
-	"uQSxbayaIS8K2sfBnqbwauaUh692mIvvQmVaz0vdSrp/we6gqGKhFqDxpFajDehpyjZPblIsm7/NoHiQ",
-	"1wCpQasX5EyGwgiiOxaqgWjFBLKvZYxuMiZUUipb16H/S110AELXk9dANSDd7eLyQkeVeCmBKh1scsC6",
-	"EN0Y6MuLOnLQz+ALkWZAVS7qINzriYqmetbDxBHsu5rusB6HhgqtveisPZ9hmrWxL09fPCUF7mr+zDys",
-	"pxBW1rofpD5uy/4P36quW8h1M2JElAxZ9BjZ9AiyzeVGd1xmbobeMnZXcvswybEgK8c4ibAWdKr97XKL",
-	"cqxAIEWSO1AyeOtqFOOwGLv5IZgHG+MphWz7FUDPjStpDPWTX7d+BTWIhbkAJezPJjjD6YvgWr9+HkIY",
-	"UmxXpU//ZjFsdTwi7S8DYZJ3DIKRIMLupQ8F2wwq2+Lfv34z4Vzf+dUf+uJ9B9S4T2sj8lw7N7tMV3/9",
-	"Dp0jObdwG9Ak7/Y60IdmDmjvXs/ZDVRc0ZeBRnJW6lndSzvoBTYZqAyspLlgCUipgVbyuH5V99YSieoW",
-	"2tiY/fZsk2LWD72eWOsL6mlB8+/afo9oPNwOoQsiCI0oe2ZDvj5L1cbqHVlL7IfTV09A1Ps9Etqty+2E",
-	"bnT28baNh+owWbVyHM29VuLxgKArREOElSRNkUkzy9gMtqlptMrx2oeDJhYBTTkjNtXetHbWzZxmv0JC",
-	"fg8WI93Ozg5QLlstxUfDSrejN2STXRmh5i6S9eiH6/Wv0LdyMH1qy0gyJDxZ99C+6by0bCfUthOau855",
-	"U3FB7aKTTpB0ajbtkgxWVSrLVGHeZJiutVw5z039RcNFtzFV8WR7PfSJLU1OgZU6jBEgFRYqmI/1AfD4",
-	"bqanIPfEt6hJCLSkpr0IfJ4ezZ4qeCjPmM2L+lOBoE3TGQNpjRW6vJC2odwYOP1LN+uyrol2HdYMndO2",
-	"xdUP0ZZAbu4/rqSY64yEjZBcbiuc1tr/tOEpUOO2Cv26o3ljmWFsdIsbH67fPlqqphFfUdFihFf3sY+n",
-	"KEXT1dueF/s+hkjk2sitA9LXWOv8ZqjVNm8tXeuwhLr/Zltc5H2ia5H7FKm+bp//hKTfdZhPjyjK9qJa",
-	"jHJLkzkv83w8oNhy0NbB9LHarLGEz2htkhdGdShyiWZCk7w0KqhYsZSKUZuWT83Jlls9cYau2UaijSBK",
-	"AdUPTfu2y0dYTTSBBFMmYe120Frv8teEnqxy/fM57ZlmjiYugzxFkumbtGnbRgmmei15RzjCKGcbEOYA",
-	"ZqcM2+tYwopCE5TqOnMXSVUv8rfmtVNYYdO5eBp3O18KQklRFuZl92dmwlvkpCDK26Je5UVglWNe6Tt9",
-	"2gF8nyNu4oVVhaPnm8XWR621wUhaQ60UkglPs2TWf1U/1+cEiRg3aX6jIDP0i7aFjCNRUvNYm0G2oW2U",
-	"69hOmEy2+U5iYdy2VdO6D79VhrSxnO2ktlNt26reJWVgoS8V4y67x7jsw77MjhSs7be8P3GU1ulyD2Do",
-	"CsQJ446Pf1lgpqPtJVZJhhRjKMdiDY+DZ5lVppJxF3C0rqZ+l9HH293t7t8DAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

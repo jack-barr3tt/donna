@@ -1,4 +1,4 @@
-// Package prompts renders embedded triage templates (spec §8.12).
+// Package prompts renders embedded agent templates (spec §8.12).
 package prompts
 
 import (
@@ -17,12 +17,10 @@ import (
 //go:embed *.tmpl
 var files embed.FS
 
-// TriageData is the typed input for triage.tmpl. Ticket 016 fills Schema,
-// Lookups and Actions from the registry.
+// TriageData is the typed input for triage.tmpl. Ticket 020 replaces this
+// skeleton with agent.tmpl.
 type TriageData struct {
-	Schema  string
-	Lookups string
-	Actions string
+	Schema string
 }
 
 // RepairData is the typed input for repair.tmpl.

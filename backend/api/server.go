@@ -8,9 +8,8 @@ import (
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
 	"github.com/jack-barr3tt/donna/backend/inference"
-	"github.com/jack-barr3tt/donna/backend/integrations"
+	"github.com/jack-barr3tt/donna/backend/plans"
 	syncsvc "github.com/jack-barr3tt/donna/backend/sync"
-	"github.com/jack-barr3tt/donna/backend/triage"
 )
 
 // Pinger is the database ping used by GET /health.
@@ -31,16 +30,15 @@ type deviceStore interface {
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
-	captures     *captures.Service
-	devices      deviceStore
-	sync         *syncsvc.Service
-	attachments  *attachments.Service
-	db           Pinger
-	inference    Availability
-	embedding    Availability
-	runtime      *inference.Runtime
-	integrations *integrations.Registry
-	triage       *triage.Store
+	captures    *captures.Service
+	devices     deviceStore
+	sync        *syncsvc.Service
+	attachments *attachments.Service
+	db          Pinger
+	inference   Availability
+	embedding   Availability
+	runtime     *inference.Runtime
+	plans       *plans.Service
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -64,7 +62,7 @@ func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 	s.runtime = runtime
 }
 
-// SetTriage sets the store used by GET /captures/{id} to include rounds and actions.
-func (s *Server) SetTriage(store *triage.Store) {
-	s.triage = store
+// SetPlans sets the store used by GET /captures/{id} to include rounds, plans and tool calls.
+func (s *Server) SetPlans(store *plans.Service) {
+	s.plans = store
 }

@@ -126,66 +126,48 @@ export interface Capture {
   attachments?: AttachmentMeta[];
 }
 
-export interface ActionDisplay {
-  title: string;
-  subtitle?: string;
-  link?: string;
-  icon?: string;
-}
+export type ToolCallArguments = { [key: string]: unknown };
 
-export type ActionApprovalMode = typeof ActionApprovalMode[keyof typeof ActionApprovalMode];
-
-
-export const ActionApprovalMode = {
-  auto: 'auto',
-  manual: 'manual',
-  blocking: 'blocking',
-} as const;
-
-export type ActionParams = { [key: string]: unknown };
-
-/**
- * @nullable
- */
-export type ActionExternalRef = { [key: string]: unknown } | null;
-
-/**
- * @nullable
- */
-export type ActionUndo = { [key: string]: unknown } | null;
-
-export interface Action {
+export interface ToolCall {
   id: string;
-  triage_run_id: string;
+  plan_id: string;
   capture_id: string;
-  type: string;
-  params: ActionParams;
-  depends_on: string[];
-  display: ActionDisplay;
-  rationale: string;
-  confidence: number;
-  approval_mode: ActionApprovalMode;
+  position: number;
+  server: string;
+  tool: string;
+  arguments: ToolCallArguments;
+  summary: string;
   status: string;
   /** @nullable */
-  external_ref?: ActionExternalRef;
+  decided_by?: string | null;
   /** @nullable */
-  undo?: ActionUndo;
+  reject_reason?: string | null;
+  /** @nullable */
+  result?: string | null;
   /** @nullable */
   error?: string | null;
   /** @nullable */
-  executed_at?: string | null;
+  decided_at?: string | null;
   /** @nullable */
-  undone_at?: string | null;
+  executed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-/**
- * @nullable
- */
-export type TriageRoundPlan = { [key: string]: unknown } | null;
+export interface Plan {
+  id: string;
+  run_id: string;
+  capture_id: string;
+  summary: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  calls: ToolCall[];
+}
 
-export interface TriageRound {
+export type AgentRoundStepsItem = { [key: string]: unknown };
+
+export interface AgentRound {
   id: string;
   capture_id: string;
   round: number;
@@ -199,17 +181,19 @@ export interface TriageRound {
   /** @nullable */
   outcome?: string | null;
   /** @nullable */
-  latency_ms?: number | null;
+  summary?: string | null;
   /** @nullable */
-  plan?: TriageRoundPlan;
+  latency_ms?: number | null;
+  tainted: boolean;
+  steps: AgentRoundStepsItem[];
+  plan?: Plan;
   /** @nullable */
   validation_errors?: string[] | null;
   created_at: string;
-  actions: Action[];
 }
 
 export type CaptureDetail = Capture & {
-  rounds: TriageRound[];
+  rounds: AgentRound[];
 };
 
 export type CaptureCreatePayloadTranscriptSource = typeof CaptureCreatePayloadTranscriptSource[keyof typeof CaptureCreatePayloadTranscriptSource];
@@ -391,19 +375,21 @@ export interface AttachmentSyncRecord {
   deleted_at?: string | null;
 }
 
-export type TriageRunSyncRecordType = typeof TriageRunSyncRecordType[keyof typeof TriageRunSyncRecordType];
+export type AgentRunSyncRecordType = typeof AgentRunSyncRecordType[keyof typeof AgentRunSyncRecordType];
 
 
-export const TriageRunSyncRecordType = {
-  triage_run: 'triage_run',
+export const AgentRunSyncRecordType = {
+  agent_run: 'agent_run',
 } as const;
 
-export interface TriageRunSyncRecord {
-  type: TriageRunSyncRecordType;
+export interface AgentRunSyncRecord {
+  type: AgentRunSyncRecordType;
   id: string;
   capture_id: string;
   round: number;
   trigger: string;
+  /** @nullable */
+  undo_call_id?: string | null;
   /** @nullable */
   model?: string | null;
   /** @nullable */
@@ -413,6 +399,9 @@ export interface TriageRunSyncRecord {
   /** @nullable */
   outcome?: string | null;
   /** @nullable */
+  summary?: string | null;
+  tainted: boolean;
+  /** @nullable */
   latency_ms?: number | null;
   created_at: string;
   seq: number;
@@ -420,48 +409,20 @@ export interface TriageRunSyncRecord {
   deleted_at?: string | null;
 }
 
-export type ActionSyncRecordType = typeof ActionSyncRecordType[keyof typeof ActionSyncRecordType];
+export type PlanSyncRecordType = typeof PlanSyncRecordType[keyof typeof PlanSyncRecordType];
 
 
-export const ActionSyncRecordType = {
-  action: 'action',
+export const PlanSyncRecordType = {
+  plan: 'plan',
 } as const;
 
-export type ActionSyncRecordParams = { [key: string]: unknown };
-
-/**
- * @nullable
- */
-export type ActionSyncRecordExternalRef = { [key: string]: unknown } | null;
-
-/**
- * @nullable
- */
-export type ActionSyncRecordUndo = { [key: string]: unknown } | null;
-
-export interface ActionSyncRecord {
-  type: ActionSyncRecordType;
+export interface PlanSyncRecord {
+  type: PlanSyncRecordType;
   id: string;
-  triage_run_id: string;
+  run_id: string;
   capture_id: string;
-  action_type: string;
-  params: ActionSyncRecordParams;
-  depends_on: string[];
-  display: ActionDisplay;
-  rationale: string;
-  confidence: number;
-  approval_mode: string;
+  summary: string;
   status: string;
-  /** @nullable */
-  external_ref?: ActionSyncRecordExternalRef;
-  /** @nullable */
-  undo?: ActionSyncRecordUndo;
-  /** @nullable */
-  error?: string | null;
-  /** @nullable */
-  executed_at?: string | null;
-  /** @nullable */
-  undone_at?: string | null;
   created_at: string;
   updated_at: string;
   seq: number;
@@ -469,7 +430,46 @@ export interface ActionSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | TriageRunSyncRecord | ActionSyncRecord;
+export type ToolCallSyncRecordType = typeof ToolCallSyncRecordType[keyof typeof ToolCallSyncRecordType];
+
+
+export const ToolCallSyncRecordType = {
+  tool_call: 'tool_call',
+} as const;
+
+export type ToolCallSyncRecordArguments = { [key: string]: unknown };
+
+export interface ToolCallSyncRecord {
+  type: ToolCallSyncRecordType;
+  id: string;
+  plan_id: string;
+  capture_id: string;
+  position: number;
+  server: string;
+  tool: string;
+  arguments: ToolCallSyncRecordArguments;
+  summary: string;
+  status: string;
+  /** @nullable */
+  decided_by?: string | null;
+  /** @nullable */
+  reject_reason?: string | null;
+  /** @nullable */
+  result?: string | null;
+  /** @nullable */
+  error?: string | null;
+  /** @nullable */
+  decided_at?: string | null;
+  /** @nullable */
+  executed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -504,14 +504,6 @@ export interface UpdateInferenceRequest {
 export interface InferenceModels {
   chat: string[];
   embedding: string[];
-}
-
-export interface IntegrationStatus {
-  name: string;
-  enabled: boolean;
-  healthy: boolean;
-  /** Health error when healthy is false */
-  error?: string;
 }
 
 export interface RegisterDeviceRequest {
@@ -845,7 +837,7 @@ export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse
     }
 
 /**
- * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
  * @summary Get a capture
  */
 export const getCapture = (
@@ -894,7 +886,7 @@ export type GetCaptureQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
 
 
 /**
- * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -908,7 +900,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -922,7 +914,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -930,7 +922,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata, triage rounds and actions. Lookups and clarifications are added by later tickets.
+ * Returns the capture, its attachment metadata and its rounds, including each round's plan and tool calls. Questions and answers are added by later tickets.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -1480,7 +1472,7 @@ export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>
 
 
 /**
- * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next triage or embedding job without a restart.
+ * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
  * @summary Update inference settings
  */
 export const putInference = (
@@ -1535,7 +1527,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutInferenceMutationVariables = {data: BodyType<UpdateInferenceRequest>}
 
     /**
- * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next triage or embedding job without a restart.
+ * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
  * @summary Update inference settings
  */
 export const usePutInference = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -1646,113 +1638,6 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
   const queryOptions = getListInferenceModelsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-/**
- * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
- * @summary List integrations
- */
-export const listIntegrations = (
-
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-
-
-      return customInstance<IntegrationStatus[]>(
-      {url: `/integrations`, method: 'GET', signal
-    },
-      options);
-    }
-
-
-
-
-export const getListIntegrationsQueryKey = () => {
-    const queryKey = [
-    `/integrations`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listIntegrations>>, ErrorType<UnauthorizedResponse>>;
-    }
-
-
-export const getListIntegrationsQueryOptions = <TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListIntegrationsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIntegrations>>> = ({ signal }) => listIntegrations(requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
-}
-
-export type ListIntegrationsQueryResult = NonNullable<Awaited<ReturnType<typeof listIntegrations>>>
-export type ListIntegrationsQueryError = ErrorType<UnauthorizedResponse>
-
-
-/**
- * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
- * @summary List integrations
- */
-export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listIntegrations>>,
-          TError,
-          Awaited<ReturnType<typeof listIntegrations>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
-/**
- * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
- * @summary List integrations
- */
-export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listIntegrations>>,
-          TError,
-          Awaited<ReturnType<typeof listIntegrations>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
-/**
- * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
- * @summary List integrations
- */
-export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> }
-/**
- * Returns registered integrations, whether each is enabled, and its health. Integrations are configured in config.yaml.
- * @summary List integrations
- */
-export function useListIntegrations<TData = Awaited<ReturnType<typeof listIntegrations>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> } {
-
-  const queryOptions = getListIntegrationsQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIntegrations>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

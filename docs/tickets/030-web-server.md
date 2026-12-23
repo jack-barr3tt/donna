@@ -11,7 +11,7 @@ The agent can search the web and read pages without being able to leak data or r
 
 ## Scope
 
-- `backend/servers/web/`: pure, untrusted tools `web_search` against the user's SearXNG and `web_fetch` returning readable text capped at `web.fetch_max_bytes`.
+- `backend/servers/web/`: pure, untrusted tools `web_search` against the user's SearXNG and `web_fetch` returning readable text capped at `tools.web.fetch_max_bytes`.
 - `web_fetch` accepts only URLs from the call context (capture and answers) or from `web_search` results for the same capture.
 - SSRF protection: `http` and `https` only; reject private, loopback, link-local and CGNAT (`100.64.0.0/10`) addresses and IPv6 equivalents; re-check on every redirect; connect to the checked IP; size and time limits.
 

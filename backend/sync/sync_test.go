@@ -223,7 +223,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterCaptures(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
-	syncsvc.RegisterTriage(reg)
+	syncsvc.RegisterAgent(reg)
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }
 

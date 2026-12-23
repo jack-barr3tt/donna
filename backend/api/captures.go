@@ -11,7 +11,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/backend/attachments"
 	"github.com/jack-barr3tt/donna/backend/captures"
-	"github.com/jack-barr3tt/donna/backend/triage"
+	"github.com/jack-barr3tt/donna/backend/plans"
 )
 
 // ListCaptures returns captures in [since, until), oldest first.
@@ -145,7 +145,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 		Metadata:         cap.Metadata,
 		ParentCaptureId:  cap.ParentCaptureId,
 		ResolvedAt:       cap.ResolvedAt,
-		Rounds:           []TriageRound{},
+		Rounds:           []AgentRound{},
 		Source:           cap.Source,
 		Status:           cap.Status,
 		StatusReason:     cap.StatusReason,
@@ -153,38 +153,29 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,
 	}
-	if s.triage == nil {
+	if s.plans == nil {
 		return detail, nil
 	}
 	id := uuid.UUID(cap.Id)
-	runs, err := s.triage.RunsByCapture(c.Context(), id)
+	rounds, err := s.plans.RoundsByCapture(c.Context(), id)
 	if err != nil {
 		return CaptureDetail{}, err
 	}
-	actions, err := s.triage.ActionsByCapture(c.Context(), id)
-	if err != nil {
-		return CaptureDetail{}, err
-	}
-	byRun := make(map[uuid.UUID][]Action, len(runs))
-	for _, action := range actions {
-		byRun[action.TriageRunID] = append(byRun[action.TriageRunID], toAPIAction(action))
-	}
-	for _, run := range runs {
-		detail.Rounds = append(detail.Rounds, toAPIRound(run, byRun[run.ID]))
+	for _, round := range rounds {
+		detail.Rounds = append(detail.Rounds, toAPIRound(round))
 	}
 	return detail, nil
 }
 
-func toAPIRound(run triage.Run, actions []Action) TriageRound {
-	if actions == nil {
-		actions = []Action{}
-	}
-	out := TriageRound{
-		Actions:   actions,
+func toAPIRound(round plans.Round) AgentRound {
+	run := round.Run
+	out := AgentRound{
 		CaptureId: openapi_types.UUID(run.CaptureID),
 		CreatedAt: run.CreatedAt,
 		Id:        openapi_types.UUID(run.ID),
 		Round:     run.Round,
+		Steps:     decodeSteps(run.Steps),
+		Tainted:   run.Tainted,
 		Trigger:   run.Trigger,
 	}
 	if run.LatencyMS != 0 {
@@ -199,6 +190,10 @@ func toAPIRound(run triage.Run, actions []Action) TriageRound {
 		outcome := run.Outcome
 		out.Outcome = &outcome
 	}
+	if run.Summary != "" {
+		summary := run.Summary
+		out.Summary = &summary
+	}
 	if run.PromptName != "" {
 		name := run.PromptName
 		out.PromptName = &name
@@ -207,11 +202,9 @@ func toAPIRound(run triage.Run, actions []Action) TriageRound {
 		version := run.PromptVersion
 		out.PromptVersion = &version
 	}
-	if len(run.Plan) > 0 {
-		var plan map[string]any
-		if err := json.Unmarshal(run.Plan, &plan); err == nil {
-			out.Plan = &plan
-		}
+	if round.Plan != nil {
+		plan := toAPIPlan(*round.Plan)
+		out.Plan = &plan
 	}
 	if len(run.ValidationErrors) > 0 {
 		var errs []string
@@ -222,65 +215,58 @@ func toAPIRound(run triage.Run, actions []Action) TriageRound {
 	return out
 }
 
-func toAPIAction(action triage.Action) Action {
-	deps := make([]openapi_types.UUID, 0, len(action.DependsOn))
-	for _, id := range action.DependsOn {
-		deps = append(deps, openapi_types.UUID(id))
+func toAPIPlan(plan plans.Plan) Plan {
+	calls := make([]ToolCall, 0, len(plan.Calls))
+	for _, call := range plan.Calls {
+		calls = append(calls, toAPIToolCall(call))
 	}
-	params := map[string]any{}
-	if len(action.Params) > 0 {
-		_ = json.Unmarshal(action.Params, &params)
+	return Plan{
+		Calls:     calls,
+		CaptureId: openapi_types.UUID(plan.CaptureID),
+		CreatedAt: plan.CreatedAt,
+		Id:        openapi_types.UUID(plan.ID),
+		RunId:     openapi_types.UUID(plan.RunID),
+		Status:    plan.Status,
+		Summary:   plan.Summary,
+		UpdatedAt: plan.UpdatedAt,
 	}
-	out := Action{
-		ApprovalMode: ActionApprovalMode(action.ApprovalMode),
-		CaptureId:    openapi_types.UUID(action.CaptureID),
-		Confidence:   float32(action.Confidence),
-		CreatedAt:    action.CreatedAt,
-		DependsOn:    deps,
-		Display:      toAPIDisplay(action.Display.Title, action.Display.Subtitle, action.Display.Link, action.Display.Icon),
-		Error:        action.Error,
-		ExecutedAt:   action.ExecutedAt,
-		Id:           openapi_types.UUID(action.ID),
-		Params:       params,
-		Rationale:    action.Rationale,
-		Status:       action.Status,
-		TriageRunId:  openapi_types.UUID(action.TriageRunID),
-		Type:         action.Type,
-		UndoneAt:     action.UndoneAt,
-		UpdatedAt:    action.UpdatedAt,
-	}
-	if ref := rawObject(action.ExternalRef); ref != nil {
-		out.ExternalRef = &ref
-	}
-	if undo := rawObject(action.Undo); undo != nil {
-		out.Undo = &undo
-	}
-	return out
 }
 
-func toAPIDisplay(title, subtitle, link, icon string) ActionDisplay {
-	out := ActionDisplay{Title: title}
-	if subtitle != "" {
-		out.Subtitle = &subtitle
+func toAPIToolCall(call plans.Call) ToolCall {
+	args := map[string]any{}
+	if len(call.Arguments) > 0 {
+		_ = json.Unmarshal(call.Arguments, &args)
 	}
-	if link != "" {
-		out.Link = &link
+	return ToolCall{
+		Arguments:    args,
+		CaptureId:    openapi_types.UUID(call.CaptureID),
+		CreatedAt:    call.CreatedAt,
+		DecidedAt:    call.DecidedAt,
+		DecidedBy:    call.DecidedBy,
+		Error:        call.Error,
+		ExecutedAt:   call.ExecutedAt,
+		Id:           openapi_types.UUID(call.ID),
+		PlanId:       openapi_types.UUID(call.PlanID),
+		Position:     call.Position,
+		RejectReason: call.RejectReason,
+		Result:       call.Result,
+		Server:       call.Server,
+		Status:       call.Status,
+		Summary:      call.Summary,
+		Tool:         call.Tool,
+		UpdatedAt:    call.UpdatedAt,
 	}
-	if icon != "" {
-		out.Icon = &icon
-	}
-	return out
 }
 
-func rawObject(raw []byte) map[string]any {
+func decodeSteps(raw json.RawMessage) []map[string]any {
 	if len(raw) == 0 {
-		return nil
+		return []map[string]any{}
 	}
-	var out map[string]any
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil
+	var steps []map[string]any
+	if err := json.Unmarshal(raw, &steps); err != nil || steps == nil {
+		return []map[string]any{}
 	}
-	return out
+	return steps
 }
 
 func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (Capture, error) {

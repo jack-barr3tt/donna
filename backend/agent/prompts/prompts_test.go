@@ -12,22 +12,20 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/backend/triage/prompts"
+	"github.com/jack-barr3tt/donna/backend/agent/prompts"
 )
 
 var update = flag.Bool("update", false, "rewrite golden prompt files")
 
 func TestRenderGolden(t *testing.T) {
 	triageText, _, err := prompts.Render("triage", prompts.TriageData{
-		Schema:  `{"type":"object"}`,
-		Lookups: "(none enabled)",
-		Actions: "none: take no action",
+		Schema: `{"type":"object"}`,
 	})
 	require.NoError(t, err)
 	assertGolden(t, "triage.golden", triageText)
 
 	repairText, _, err := prompts.Render("repair", prompts.RepairData{
-		Errors: "actions[0].type is not enabled",
+		Errors: "output is not valid JSON",
 		Plan:   `{"summary":"example"}`,
 	})
 	require.NoError(t, err)
@@ -35,8 +33,8 @@ func TestRenderGolden(t *testing.T) {
 }
 
 func TestVersionIgnoresDataAndTracksSources(t *testing.T) {
-	dataA := prompts.TriageData{Schema: "a", Lookups: "a", Actions: "a"}
-	dataB := prompts.TriageData{Schema: "b", Lookups: "b", Actions: "b"}
+	dataA := prompts.TriageData{Schema: "a"}
+	dataB := prompts.TriageData{Schema: "b"}
 
 	_, v1, err := prompts.Render("triage", dataA)
 	require.NoError(t, err)
@@ -63,7 +61,7 @@ func TestVersionIgnoresDataAndTracksSources(t *testing.T) {
 }
 
 func TestMissingFieldFails(t *testing.T) {
-	_, _, err := prompts.Render("triage", struct{ Schema string }{Schema: "x"})
+	_, _, err := prompts.Render("triage", struct{ Other string }{Other: "x"})
 	require.Error(t, err)
 
 	_, _, err = prompts.Render("repair", map[string]string{"Errors": "e"})

@@ -20,7 +20,7 @@ func TestCreateRoutingAndIdempotency(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := startService(t, pool)
 
-	t.Run("text enqueues triage", func(t *testing.T) {
+	t.Run("text enqueues the agent", func(t *testing.T) {
 		id := uuid.New()
 		cap, created, err := svc.Create(ctx, captures.CreateInput{
 			ID:         id,

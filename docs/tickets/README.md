@@ -34,7 +34,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 015 | [Prompt templates](015-prompt-templates.md) | 001, 012 | done |
 | 016 | [Triage pipeline](016-triage-pipeline.md) | 003, 011, 014, 015, 013 | done |
 | 017 | [Web capture detail](017-web-capture-detail.md) | 009, 016 | done |
-| 018 | [Component boundaries](018-component-boundaries.md) | 016, 017 | todo |
+| 018 | [Component boundaries](018-component-boundaries.md) | 016, 017 | done |
 | 019 | [Tool catalogue and MCP client](019-tool-catalogue-and-mcp-client.md) | 018 | todo |
 | 020 | [Agent loop](020-agent-loop.md) | 019 | todo |
 | 021 | [Plan approval and execution](021-plan-approval-and-execution.md) | 020 | todo |
