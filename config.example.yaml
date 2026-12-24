@@ -1,6 +1,6 @@
 server:
   listen: ":8080"
-  public_url: http://127.0.0.1:8080   # URL clients and OAuth servers use to reach this API
+  public_url: http://127.0.0.1:5173   # public origin; clients call {public_url}/api
 
 storage:
   endpoint: http://127.0.0.1:9000

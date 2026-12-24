@@ -12,7 +12,7 @@ Typed capture that saves instantly offline, and an inbox showing every capture a
 ## Scope
 
 - Capture screen: opens to a focused text field; "Save" writes the capture (UUID generated on device, `captured_at`, `captured_tz` from the device, `trust: trusted`) and the `capture.create` op in one transaction, then confirms. No network wait. Placeholders for the record and camera buttons (044, 045).
-- Inbox: captures from the local database grouped by status (needs answer, needs approval, paused, waiting, recently actioned, failed), live-updating via GRDB observation; swipe to dismiss (`capture.dismiss`); a "Waiting for inference" hint when `/health` (cached from the last sync) reports inference down.
+- Inbox: captures from the local database grouped by status (needs answer, needs approval, paused, waiting, recently actioned, failed), live-updating via GRDB observation; swipe to dismiss (`capture.dismiss`); a "Waiting for inference" hint when `/api/health` (cached from the last sync) reports inference down.
 - Capture detail placeholder showing body, status and status reason (expanded in 046).
 - Requeue with note from the detail screen, and "Continue" on a paused capture (both `capture.requeue`).
 

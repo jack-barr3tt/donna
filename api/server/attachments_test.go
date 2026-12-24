@@ -51,7 +51,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	syncService := syncsvc.New(pool, reg, 100, 500)
 
 	app := api.NewAppWithBodyLimit(1 << 20)
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, attSvc))
 
 	captureID := uuid.New()
@@ -83,7 +83,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, captures.StatusQueued, cap.Status)
 
-	pull := request(t, app, http.MethodGet, "/sync/pull?since=0&limit=50", "Bearer "+key, nil)
+	pull := request(t, app, http.MethodGet, "/api/sync/pull?since=0&limit=50", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
 
 	var page api.SyncPullResponse
@@ -113,7 +113,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 func putAttachment(t *testing.T, app *fiber.App, id, captureID uuid.UUID, key, contentType string, body []byte) result {
 	t.Helper()
 
-	req := httptest.NewRequest(http.MethodPut, "/attachments/"+id.String(), bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPut, "/api/attachments/"+id.String(), bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("X-Capture-Id", captureID.String())
@@ -124,7 +124,7 @@ func putAttachment(t *testing.T, app *fiber.App, id, captureID uuid.UUID, key, c
 func getAttachment(t *testing.T, app *fiber.App, id uuid.UUID, key string) result {
 	t.Helper()
 
-	req := httptest.NewRequest(http.MethodGet, "/attachments/"+id.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/attachments/"+id.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+key)
 
 	return doReq(t, app, req)

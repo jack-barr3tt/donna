@@ -1,6 +1,6 @@
 # VPS deployment
 
-The api, agent and memory processes, the JavaScript MCP server, Postgres and RustFS run on the VPS. The three Go processes share the `donna` image and start as separate Compose services. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
+The api, agent and memory processes, the web app, the JavaScript MCP server, Postgres and RustFS run on the VPS. The three Go processes share the `donna` image and start as separate Compose services. `donna-web` serves the SPA and proxies `/api` to `donna-api`. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
 
 Local development uses the repository root `compose.yaml` and [`DEV.md`](../DEV.md), not this stack.
 
@@ -21,7 +21,7 @@ On the VPS, install:
 - Tailscale, logged into the same tailnet as the home server
 - A reverse proxy that terminates TLS (Caddy, nginx, or equivalent)
 
-Open only 80 and 443 to the internet. Postgres, RustFS, the JavaScript MCP server and the memory MCP server stay on the Compose network and do not bind host ports.
+Open only 80 and 443 to the internet. Postgres, RustFS, the JavaScript MCP server, the memory MCP server and the api process stay on the Compose network and do not bind host ports.
 
 `deploy_user` must be able to run Docker and write `deploy_path`. `DONNA_PORT` (default `8080`) must be free on localhost for the reverse proxy.
 
@@ -67,7 +67,7 @@ Donna creates the `donna` bucket on startup if it is missing. The RustFS console
 Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`.
 
 - `server.listen`: `:8080`
-- `server.public_url`: the public HTTPS URL of this API, used as the OAuth redirect origin and Client ID Metadata Document
+- `server.public_url`: the public HTTPS origin of this Donna install, used as the OAuth redirect origin and Client ID Metadata Document. Clients call `{public_url}/api`.
 - `storage.endpoint`: `http://127.0.0.1:9000` (Compose overrides this to `http://rustfs:9000`)
 - `js.url`: Compose sets `DONNA_JS_URL=http://js-mcp:8091/mcp`
 - `memory.url`: Compose sets `DONNA_MEMORY_URL=http://donna-memory:8092/mcp`
@@ -100,9 +100,9 @@ donna.example.com {
 }
 ```
 
-If `DONNA_PORT` is not `8080`, proxy to that port instead.
+If `DONNA_PORT` is not `8080`, proxy to that port instead. `donna-web` serves the SPA and proxies `/api` to the api process.
 
-Do not proxy Postgres, RustFS, the JavaScript MCP server or the memory MCP server.
+Do not proxy Postgres, RustFS, the JavaScript MCP server, the memory MCP server or the api process.
 
 ## First deploy
 
@@ -127,9 +127,9 @@ docker login ghcr.io   # if the package is private
 Check:
 
 ```bash
-curl -sS http://127.0.0.1:${DONNA_PORT:-8080}/health
+curl -sS http://127.0.0.1:${DONNA_PORT:-8080}/api/health
 # {"status":"ok","database":"ok"}
-curl -sS https://donna.example.com/health
+curl -sS https://donna.example.com/api/health
 ```
 
 A tag on `main` also deploys: Woodpecker SSHs to `deploy_host` as `deploy_user`, copies the compose file and `deploy.sh` into `deploy_path`, and runs `deploy.sh` with that tag's image.
@@ -166,6 +166,6 @@ Fork pull requests do not receive these secrets.
 
 ```bash
 cd /opt/donna
-docker compose logs -f donna-api donna-agent donna-memory
+docker compose logs -f donna-web donna-api donna-agent donna-memory
 docker compose ps
 ```

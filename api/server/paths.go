@@ -67,30 +67,13 @@ func isPublic(doc *openapi3.T, op *openapi3.Operation) bool {
 	return len(security) == 0
 }
 
-// APIPath reports whether path is an OpenAPI route or the River UI.
-func APIPath(path string) bool {
-	load()
-
-	if path == "/river" || strings.HasPrefix(path, "/river/") {
-		return true
-	}
-
-	for _, op := range ops {
-		if matchPath(op.path, path) {
-			return true
-		}
-	}
-
-	return false
-}
-
 // RequiresAuth reports whether method and path need an access JWT.
 // CORS preflight is handled by the auth middleware. HEAD uses the GET rule
 // when the spec does not define HEAD. Unknown paths require auth.
 func RequiresAuth(method, path string) bool {
 	load()
 
-	if path == "/river" || strings.HasPrefix(path, "/river/") {
+	if path == "/api/river" || strings.HasPrefix(path, "/api/river/") {
 		return true
 	}
 

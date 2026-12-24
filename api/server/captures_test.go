@@ -51,17 +51,17 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
 	srv := api.NewServer(svc, store, nil, nil)
 	srv.SetAuth(store)
 	srv.SetDatabase(pool)
 	api.RegisterHandlers(app, srv)
 
-	assert.Equal(t, http.StatusOK, request(t, app, http.MethodGet, "/health", "", nil).StatusCode)
-	unauth := request(t, app, http.MethodPost, "/captures", "", map[string]any{})
+	assert.Equal(t, http.StatusOK, request(t, app, http.MethodGet, "/api/health", "", nil).StatusCode)
+	unauth := request(t, app, http.MethodPost, "/api/captures", "", map[string]any{})
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 	assertErrorJSON(t, unauth.Body, "unauthorized")
-	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/captures", "Bearer dn_device_api_key", nil).StatusCode)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/api/captures", "Bearer dn_device_api_key", nil).StatusCode)
 
 	id := uuid.New()
 	body := map[string]any{
@@ -71,13 +71,13 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 		"captured_at": time.Now().UTC().Format(time.RFC3339),
 		"captured_tz": "Europe/London",
 	}
-	first := request(t, app, http.MethodPost, "/captures", "Bearer "+key, body)
+	first := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusCreated, first.StatusCode, first.Body)
 
 	var created api.Capture
 	require.NoError(t, json.Unmarshal([]byte(first.Body), &created))
 	assert.Equal(t, "untrusted", created.Trust)
-	second := request(t, app, http.MethodPost, "/captures", "Bearer "+key, body)
+	second := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusOK, second.StatusCode, second.Body)
 
 	var n int
@@ -86,28 +86,28 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE args->>'capture_id' = $1`, id.String()).Scan(&n))
 	assert.Equal(t, 1, n)
 
-	got := request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+key, nil)
+	got := request(t, app, http.MethodGet, "/api/captures/"+id.String(), "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
-	missing := request(t, app, http.MethodGet, "/captures/"+uuid.NewString(), "Bearer "+key, nil)
+	missing := request(t, app, http.MethodGet, "/api/captures/"+uuid.NewString(), "Bearer "+key, nil)
 	assert.Equal(t, http.StatusNotFound, missing.StatusCode, missing.Body)
 	assertErrorJSON(t, missing.Body, "capture not found")
 
-	badID := request(t, app, http.MethodGet, "/captures/not-a-uuid", "Bearer "+key, nil)
+	badID := request(t, app, http.MethodGet, "/api/captures/not-a-uuid", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, badID.StatusCode, badID.Body)
 
 	var badBody api.Error
 	require.NoError(t, json.Unmarshal([]byte(badID.Body), &badBody), badID.Body)
 	assert.NotEmpty(t, badBody.Error)
 
-	login := request(t, app, http.MethodPost, "/auth/login", "", map[string]any{"password": testPassword})
+	login := request(t, app, http.MethodPost, "/api/auth/login", "", map[string]any{"password": testPassword})
 	require.Equal(t, http.StatusOK, login.StatusCode, login.Body)
 
 	var tokens api.TokenResponse
 	require.NoError(t, json.Unmarshal([]byte(login.Body), &tokens))
-	logout := request(t, app, http.MethodPost, "/auth/logout", "", map[string]any{"refresh_token": tokens.RefreshToken})
+	logout := request(t, app, http.MethodPost, "/api/auth/logout", "", map[string]any{"refresh_token": tokens.RefreshToken})
 	assert.Equal(t, http.StatusNoContent, logout.StatusCode, logout.Body)
-	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/captures/"+id.String(), "Bearer "+tokens.AccessToken, nil).StatusCode)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/api/captures/"+id.String(), "Bearer "+tokens.AccessToken, nil).StatusCode)
 }
 
 func TestListCapturesDateFilter(t *testing.T) {
@@ -122,7 +122,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
 	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
 
 	oldID := uuid.New()
@@ -138,7 +138,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 		{oldID, oldAt, "older note"},
 		{newID, newAt, "newer note"},
 	} {
-		created := request(t, app, http.MethodPost, "/captures", "Bearer "+key, map[string]any{
+		created := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, map[string]any{
 			"id":          item.id.String(),
 			"source":      "text",
 			"body":        item.body,
@@ -150,7 +150,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 
 	since := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	until := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC).Format(time.RFC3339)
-	listed := request(t, app, http.MethodGet, "/captures?since="+since+"&until="+until, "Bearer "+key, nil)
+	listed := request(t, app, http.MethodGet, "/api/captures?since="+since+"&until="+until, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 
 	var got []api.Capture
@@ -158,14 +158,14 @@ func TestListCapturesDateFilter(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, newID, uuid.UUID(got[0].Id))
 
-	all := request(t, app, http.MethodGet, "/captures", "Bearer "+key, nil)
+	all := request(t, app, http.MethodGet, "/api/captures", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, all.StatusCode, all.Body)
 	require.NoError(t, json.Unmarshal([]byte(all.Body), &got))
 	require.Len(t, got, 2)
 	assert.Equal(t, oldID, uuid.UUID(got[0].Id))
 	assert.Equal(t, newID, uuid.UUID(got[1].Id))
 
-	bad := request(t, app, http.MethodGet, "/captures?since="+until+"&until="+since, "Bearer "+key, nil)
+	bad := request(t, app, http.MethodGet, "/api/captures?since="+until+"&until="+since, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, bad.StatusCode, bad.Body)
 }
 

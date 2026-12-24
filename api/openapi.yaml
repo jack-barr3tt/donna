@@ -3,7 +3,7 @@ info:
   title: Donna API
   version: 0.1.0
 paths:
-  /health:
+  /api/health:
     get:
       operationId: getHealth
       summary: Service health
@@ -22,7 +22,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
-  /auth/status:
+  /api/auth/status:
     get:
       operationId: getAuthStatus
       summary: Account setup status
@@ -35,7 +35,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthStatus"
-  /auth/setup:
+  /api/auth/setup:
     post:
       operationId: setupAccount
       summary: Create the account
@@ -66,7 +66,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /auth/login:
+  /api/auth/login:
     post:
       operationId: login
       summary: Log in
@@ -93,7 +93,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /auth/refresh:
+  /api/auth/refresh:
     post:
       operationId: refreshTokens
       summary: Refresh tokens
@@ -120,7 +120,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /auth/logout:
+  /api/auth/logout:
     post:
       operationId: logout
       summary: Log out
@@ -143,7 +143,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /captures:
+  /api/captures:
     get:
       operationId: listCaptures
       summary: List captures
@@ -207,7 +207,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /captures/{id}:
+  /api/captures/{id}:
     get:
       operationId: getCapture
       summary: Get a capture
@@ -225,7 +225,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /captures/{id}/retry:
+  /api/captures/{id}/retry:
     post:
       operationId: retryCapture
       summary: Retry a failed capture
@@ -248,7 +248,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /sync/push:
+  /api/sync/push:
     post:
       operationId: syncPush
       summary: Push client ops
@@ -274,7 +274,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /sync/pull:
+  /api/sync/pull:
     get:
       operationId: syncPull
       summary: Pull records since a cursor
@@ -307,7 +307,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /attachments/{id}:
+  /api/attachments/{id}:
     put:
       operationId: putAttachment
       summary: Upload an attachment
@@ -387,7 +387,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /inference:
+  /api/inference:
     get:
       operationId: getInference
       summary: Get inference settings
@@ -426,7 +426,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /inference/models:
+  /api/inference/models:
     get:
       operationId: listInferenceModels
       summary: List inference models
@@ -440,7 +440,7 @@ paths:
                 $ref: "#/components/schemas/InferenceModels"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /memories:
+  /api/memories:
     get:
       operationId: listMemories
       summary: List or search memories
@@ -469,7 +469,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /memories/{id}:
+  /api/memories/{id}:
     get:
       operationId: getMemory
       summary: Get a memory
@@ -487,7 +487,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /plans:
+  /api/plans:
     get:
       operationId: listPlans
       summary: List plans awaiting a decision
@@ -503,7 +503,7 @@ paths:
                   $ref: "#/components/schemas/AwaitingPlan"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /tools:
+  /api/tools:
     get:
       operationId: listTools
       summary: List tool servers
@@ -519,7 +519,7 @@ paths:
                   $ref: "#/components/schemas/ToolServer"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /tools/probe:
+  /api/tools/probe:
     post:
       operationId: probeToolServer
       summary: Probe a candidate MCP server
@@ -545,7 +545,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /tools/servers:
+  /api/tools/servers:
     post:
       operationId: createToolServer
       summary: Add an external MCP server
@@ -577,7 +577,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /tools/servers/{name}:
+  /api/tools/servers/{name}:
     get:
       operationId: getToolServer
       summary: Get an external MCP server
@@ -637,7 +637,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /tools/oauth/start:
+  /api/tools/oauth/start:
     get:
       operationId: startToolOAuth
       summary: Start MCP OAuth
@@ -665,7 +665,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /tools/oauth/callback:
+  /api/tools/oauth/callback:
     get:
       operationId: finishToolOAuth
       summary: Finish MCP OAuth
@@ -697,7 +697,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /oauth/client.json:
+  /api/oauth/client.json:
     get:
       operationId: getOAuthClientMetadata
       summary: OAuth client metadata document
@@ -710,7 +710,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OAuthClientMetadata"
-  /devices:
+  /api/devices:
     post:
       operationId: registerDevice
       summary: Register an APNs token
@@ -732,7 +732,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /robots:
+  /api/robots:
     get:
       operationId: listRobots
       summary: List robots
@@ -773,7 +773,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /robots/token:
+  /api/robots/token:
     post:
       operationId: exchangeRobotToken
       summary: Exchange a robot credential
@@ -800,7 +800,7 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /robots/endpoints:
+  /api/robots/endpoints:
     get:
       operationId: listRobotEndpoints
       summary: List grantable operations
@@ -816,7 +816,7 @@ paths:
                   $ref: "#/components/schemas/RobotEndpoint"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /robots/{id}:
+  /api/robots/{id}:
     put:
       operationId: updateRobot
       summary: Update a robot's operations

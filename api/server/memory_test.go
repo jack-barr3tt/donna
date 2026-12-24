@@ -27,19 +27,19 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	require.NoError(t, err)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
 	srv := api.NewServer(nil, store, nil, nil)
 	srv.SetAuth(store)
 	srv.SetMemory(mem)
 	api.RegisterHandlers(app, srv)
 
-	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/memories", "", nil).StatusCode)
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodGet, "/api/memories", "", nil).StatusCode)
 
 	found, err := mem.Search(ctx, memory.Query{Text: "Priya"})
 	require.NoError(t, err)
 	require.Len(t, found, 1)
 
-	got := request(t, app, http.MethodGet, "/memories?query=Priya", "Bearer "+key, nil)
+	got := request(t, app, http.MethodGet, "/api/memories?query=Priya", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
 	var list api.MemoryList

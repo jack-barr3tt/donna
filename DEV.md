@@ -4,7 +4,7 @@ This file is for working on this repository. Deploying Donna to the VPS is in [`
 
 Run `make` from the repository root to list targets. Copy `.env.example` to `.env` before starting. The api, agent and memory processes and `./migrate-local` read that file, and leave a variable that is already set.
 
-Air and `make api` load `config.example.yaml`. Set `DONNA_CONFIG` to another file, or add a local `config.yaml` at the repository root, to use that instead. `config.yaml` is gitignored. `DONNA_CONFIG` wins over both files. `server.public_url` defaults to `http://127.0.0.1:8080`; OAuth authorization servers redirect to that origin.
+Air and `make api` load `config.example.yaml`. Set `DONNA_CONFIG` to another file, or add a local `config.yaml` at the repository root, to use that instead. `config.yaml` is gitignored. `DONNA_CONFIG` wins over both files. `server.public_url` defaults to `http://127.0.0.1:5173`; OAuth authorization servers redirect to `{public_url}/api/tools/oauth/callback`.
 
 Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://127.0.0.1:9000`. Set `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` in `.env` to the same values Compose uses for local RustFS. Uploads larger than `storage.max_bytes` are rejected.
 
@@ -22,7 +22,7 @@ Air is run with `go run`, so a separate install is not required.
 
 ## Start the stack
 
-`make dev` starts Postgres, RustFS and the JavaScript MCP server, applies migrations, and creates a tmux session named `donna`. The `memory` window runs Air for the memory process on `http://127.0.0.1:8092`. The `api` window runs Air for the api process on `http://127.0.0.1:8080`. The `agent` window runs Air for the agent process. The `web` window runs the Vite dev server on `http://127.0.0.1:5173` and proxies API paths to the api process. If the session already exists, `make dev` attaches to it.
+`make dev` starts Postgres, RustFS and the JavaScript MCP server, applies migrations, and creates a tmux session named `donna`. The `memory` window runs Air for the memory process on `http://127.0.0.1:8092`. The `api` window runs Air for the api process on `http://127.0.0.1:8080`. The `agent` window runs Air for the agent process. The `web` window runs the Vite dev server on `http://127.0.0.1:5173` and proxies `/api` to the api process. If the session already exists, `make dev` attaches to it.
 
 `make dev` fails if tmux is missing, if npm is missing, or if `.env` is missing. The JavaScript MCP server runs in Docker and listens on `http://127.0.0.1:8091`. After changing files in `js-mcp/`, run `make js-mcp` to rebuild it.
 
@@ -32,23 +32,21 @@ In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). The JavaScript MCP server listens on `127.0.0.1:8091`. The memory process listens on `127.0.0.1:8092`. Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
-`GET /health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while the agent job waits:
+`GET /api/health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while the agent job waits:
 
 ```bash
-curl -sS http://127.0.0.1:8080/health
+curl -sS http://127.0.0.1:8080/api/health
 ```
 
 ## Web app
 
-Open `http://127.0.0.1:5173`. `make api` sets `DONNA_DEV_ACCOUNT`, so the local account password is `donna-local-dev`. Log in with that password. The browser talks to Vite, which proxies API calls to the local api process. After login, set chat and embedding URLs, keys, models and vision on Settings.
-
-After `npm run build` in `web/`, the api process serves `web/dist` (or `DONNA_WEB_DIST` if set). Open `http://127.0.0.1:8080` in that case.
+Open `http://127.0.0.1:5173`. `make api` sets `DONNA_DEV_ACCOUNT`, so the local account password is `donna-local-dev`. Log in with that password. The browser talks to Vite, which proxies `/api` to the local api process. After login, set chat and embedding URLs, keys, models and vision on Settings.
 
 ## Account login
 
 Local `make api` creates the account if needed and sets its password to `donna-local-dev`. Production leaves `DONNA_DEV_ACCOUNT` unset: the first visit creates the account, and later visits log in. The browser keeps the refresh token and holds the access JWT in memory.
 
-`GET /auth/status` reports whether setup is still required. `POST /auth/setup` and `POST /auth/login` take `{"password":"..."}` and return `access_token`, `refresh_token` and `expires_in`. Send the access token as `Authorization: Bearer <access_token>` on every route except `/health` and the `/auth` routes. `POST /auth/refresh` with `{"refresh_token":"..."}` returns a new pair and invalidates the previous refresh token. `POST /auth/logout` with the current refresh token revokes it.
+`GET /api/auth/status` reports whether setup is still required. `POST /api/auth/setup` and `POST /api/auth/login` take `{"password":"..."}` and return `access_token`, `refresh_token` and `expires_in`. Send the access token as `Authorization: Bearer <access_token>` on every route except `/api/health` and the `/api/auth` routes. `POST /api/auth/refresh` with `{"refresh_token":"..."}` returns a new pair and invalidates the previous refresh token. `POST /api/auth/logout` with the current refresh token revokes it.
 
 ## Tests
 

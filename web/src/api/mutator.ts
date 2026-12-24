@@ -28,7 +28,7 @@ function requestPath(config: AxiosRequestConfig): string {
 }
 
 function isAuthRequest(config: AxiosRequestConfig): boolean {
-  return requestPath(config).startsWith("/auth/");
+  return requestPath(config).startsWith("/api/auth/");
 }
 
 async function refreshAccessToken(): Promise<void> {
@@ -37,7 +37,7 @@ async function refreshAccessToken(): Promise<void> {
     throw new Error("No refresh token");
   }
 
-  const { data } = await AXIOS_INSTANCE.post<SessionTokens>("/auth/refresh", {
+  const { data } = await AXIOS_INSTANCE.post<SessionTokens>("/api/auth/refresh", {
     refresh_token: refreshToken,
   });
   saveTokens(data);

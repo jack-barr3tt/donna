@@ -8,7 +8,7 @@ import (
 
 func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("server", "listen"), ":8080")
-	v.SetDefault(key("server", "public_url"), "http://127.0.0.1:8080")
+	v.SetDefault(key("server", "public_url"), "http://127.0.0.1:5173")
 	v.SetDefault(key("storage", "endpoint"), "http://127.0.0.1:9000")
 	v.SetDefault(key("storage", "bucket"), "donna")
 	v.SetDefault(key("storage", "region"), "us-east-1")

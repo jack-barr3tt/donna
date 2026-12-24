@@ -16,12 +16,12 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-// Pinger is the database ping used by GET /health.
+// Pinger is the database ping used by GET /api/health.
 type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// Availability is a chat or embedding probe used by GET /health.
+// Availability is a chat or embedding probe used by GET /api/health.
 type Availability interface {
 	Probe(ctx context.Context) error
 }
@@ -71,12 +71,12 @@ func NewServer(svc *captures.Service, devices deviceStore, syncSvc *syncsvc.Serv
 	return &Server{captures: svc, devices: devices, sync: syncSvc, attachments: atts}
 }
 
-// SetDatabase sets the pool used by GET /health to report database reachability.
+// SetDatabase sets the pool used by GET /api/health to report database reachability.
 func (s *Server) SetDatabase(db Pinger) {
 	s.db = db
 }
 
-// SetInference sets the chat and embedding probes used by GET /health.
+// SetInference sets the chat and embedding probes used by GET /api/health.
 func (s *Server) SetInference(chat, embedding Availability) {
 	s.inference = chat
 	s.embedding = embedding

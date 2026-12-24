@@ -1107,7 +1107,7 @@ export const getHealth = (
 
 
       return customInstance<Health>(
-      {url: `/health`, method: 'GET', signal
+      {url: `/api/health`, method: 'GET', signal
     },
       options);
     }
@@ -1117,7 +1117,7 @@ export const getHealth = (
 
 export const getGetHealthQueryKey = () => {
     const queryKey = [
-    `/health`
+    `/api/health`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHealth>>, ErrorType<Health>>;
     }
@@ -1214,7 +1214,7 @@ export const getAuthStatus = (
 
 
       return customInstance<AuthStatus>(
-      {url: `/auth/status`, method: 'GET', signal
+      {url: `/api/auth/status`, method: 'GET', signal
     },
       options);
     }
@@ -1224,7 +1224,7 @@ export const getAuthStatus = (
 
 export const getGetAuthStatusQueryKey = () => {
     const queryKey = [
-    `/auth/status`
+    `/api/auth/status`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAuthStatus>>, ErrorType<unknown>>;
     }
@@ -1321,7 +1321,7 @@ export const setupAccount = (
 
 
       return customInstance<TokenResponse>(
-      {url: `/auth/setup`, method: 'POST',
+      {url: `/api/auth/setup`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: passwordRequest, signal
     },
@@ -1391,7 +1391,7 @@ export const login = (
 
 
       return customInstance<TokenResponse>(
-      {url: `/auth/login`, method: 'POST',
+      {url: `/api/auth/login`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: passwordRequest, signal
     },
@@ -1461,7 +1461,7 @@ export const refreshTokens = (
 
 
       return customInstance<TokenResponse>(
-      {url: `/auth/refresh`, method: 'POST',
+      {url: `/api/auth/refresh`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: refreshRequest, signal
     },
@@ -1531,7 +1531,7 @@ export const logout = (
 
 
       return customInstance<void>(
-      {url: `/auth/logout`, method: 'POST',
+      {url: `/api/auth/logout`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: refreshRequest, signal
     },
@@ -1601,7 +1601,7 @@ export const listCaptures = (
 
 
       return customInstance<Capture[]>(
-      {url: `/captures`, method: 'GET',
+      {url: `/api/captures`, method: 'GET',
         params, signal
     },
       options);
@@ -1612,7 +1612,7 @@ export const listCaptures = (
 
 export const getListCapturesQueryKey = (params?: ListCapturesParams,) => {
     const queryKey = [
-    `/captures`, ...(params ? [params] : [])
+    `/api/captures`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listCaptures>>, ErrorType<Error | UnauthorizedResponse>>;
     }
@@ -1709,7 +1709,7 @@ export const createCapture = (
 
 
       return customInstance<Capture>(
-      {url: `/captures`, method: 'POST',
+      {url: `/api/captures`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createCaptureRequest, signal
     },
@@ -1779,7 +1779,7 @@ export const getCapture = (
 
 
       return customInstance<CaptureDetail>(
-      {url: `/captures/${id}`, method: 'GET', signal
+      {url: `/api/captures/${id}`, method: 'GET', signal
     },
       options);
     }
@@ -1789,7 +1789,7 @@ export const getCapture = (
 
 export const getGetCaptureQueryKey = (id: string,) => {
     const queryKey = [
-    `/captures/${id}`
+    `/api/captures/${id}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCapture>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -1885,7 +1885,7 @@ export const retryCapture = (
 
 
       return customInstance<Capture>(
-      {url: `/captures/${id}/retry`, method: 'POST', signal
+      {url: `/api/captures/${id}/retry`, method: 'POST', signal
     },
       options);
     }
@@ -1950,7 +1950,7 @@ export const syncPush = (
 
 
       return customInstance<SyncPushResponse>(
-      {url: `/sync/push`, method: 'POST',
+      {url: `/api/sync/push`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: syncPushRequest, signal
     },
@@ -2020,7 +2020,7 @@ export const syncPull = (
 
 
       return customInstance<SyncPullResponse>(
-      {url: `/sync/pull`, method: 'GET',
+      {url: `/api/sync/pull`, method: 'GET',
         params, signal
     },
       options);
@@ -2031,7 +2031,7 @@ export const syncPull = (
 
 export const getSyncPullQueryKey = (params?: SyncPullParams,) => {
     const queryKey = [
-    `/sync/pull`, ...(params ? [params] : [])
+    `/api/sync/pull`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof syncPull>>, ErrorType<Error | UnauthorizedResponse>>;
     }
@@ -2129,7 +2129,7 @@ export const putAttachment = (
 
 
       return customInstance<void>(
-      {url: `/attachments/${id}`, method: 'PUT',
+      {url: `/api/attachments/${id}`, method: 'PUT',
       headers: {'Content-Type': 'application/octet-stream', },
       data: putAttachmentBody, signal
     },
@@ -2199,7 +2199,7 @@ export const getAttachment = (
 
 
       return customInstance<Blob>(
-      {url: `/attachments/${id}`, method: 'GET',
+      {url: `/api/attachments/${id}`, method: 'GET',
         responseType: 'blob', signal
     },
       options);
@@ -2210,7 +2210,7 @@ export const getAttachment = (
 
 export const getGetAttachmentQueryKey = (id: string,) => {
     const queryKey = [
-    `/attachments/${id}`
+    `/api/attachments/${id}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAttachment>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -2307,7 +2307,7 @@ export const getInference = (
 
 
       return customInstance<InferenceSettings>(
-      {url: `/inference`, method: 'GET', signal
+      {url: `/api/inference`, method: 'GET', signal
     },
       options);
     }
@@ -2317,7 +2317,7 @@ export const getInference = (
 
 export const getGetInferenceQueryKey = () => {
     const queryKey = [
-    `/inference`
+    `/api/inference`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInference>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2414,7 +2414,7 @@ export const putInference = (
 
 
       return customInstance<InferenceSettings>(
-      {url: `/inference`, method: 'PUT',
+      {url: `/api/inference`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: updateInferenceRequest, signal
     },
@@ -2484,7 +2484,7 @@ export const listInferenceModels = (
 
 
       return customInstance<InferenceModels>(
-      {url: `/inference/models`, method: 'GET', signal
+      {url: `/api/inference/models`, method: 'GET', signal
     },
       options);
     }
@@ -2494,7 +2494,7 @@ export const listInferenceModels = (
 
 export const getListInferenceModelsQueryKey = () => {
     const queryKey = [
-    `/inference/models`
+    `/api/inference/models`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listInferenceModels>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2591,7 +2591,7 @@ export const listMemories = (
 
 
       return customInstance<MemoryList>(
-      {url: `/memories`, method: 'GET',
+      {url: `/api/memories`, method: 'GET',
         params, signal
     },
       options);
@@ -2602,7 +2602,7 @@ export const listMemories = (
 
 export const getListMemoriesQueryKey = (params?: ListMemoriesParams,) => {
     const queryKey = [
-    `/memories`, ...(params ? [params] : [])
+    `/api/memories`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMemories>>, ErrorType<Error | UnauthorizedResponse>>;
     }
@@ -2699,7 +2699,7 @@ export const getMemory = (
 
 
       return customInstance<Memory>(
-      {url: `/memories/${id}`, method: 'GET', signal
+      {url: `/api/memories/${id}`, method: 'GET', signal
     },
       options);
     }
@@ -2709,7 +2709,7 @@ export const getMemory = (
 
 export const getGetMemoryQueryKey = (id: string,) => {
     const queryKey = [
-    `/memories/${id}`
+    `/api/memories/${id}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMemory>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -2806,7 +2806,7 @@ export const listPlans = (
 
 
       return customInstance<AwaitingPlan[]>(
-      {url: `/plans`, method: 'GET', signal
+      {url: `/api/plans`, method: 'GET', signal
     },
       options);
     }
@@ -2816,7 +2816,7 @@ export const listPlans = (
 
 export const getListPlansQueryKey = () => {
     const queryKey = [
-    `/plans`
+    `/api/plans`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listPlans>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2913,7 +2913,7 @@ export const listTools = (
 
 
       return customInstance<ToolServer[]>(
-      {url: `/tools`, method: 'GET', signal
+      {url: `/api/tools`, method: 'GET', signal
     },
       options);
     }
@@ -2923,7 +2923,7 @@ export const listTools = (
 
 export const getListToolsQueryKey = () => {
     const queryKey = [
-    `/tools`
+    `/api/tools`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTools>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -3020,7 +3020,7 @@ export const probeToolServer = (
 
 
       return customInstance<ProbeToolServerResponse>(
-      {url: `/tools/probe`, method: 'POST',
+      {url: `/api/tools/probe`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: probeToolServerRequest, signal
     },
@@ -3090,7 +3090,7 @@ export const createToolServer = (
 
 
       return customInstance<SavedToolServer>(
-      {url: `/tools/servers`, method: 'POST',
+      {url: `/api/tools/servers`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: saveToolServerRequest, signal
     },
@@ -3160,7 +3160,7 @@ export const getToolServer = (
 
 
       return customInstance<SavedToolServer>(
-      {url: `/tools/servers/${name}`, method: 'GET', signal
+      {url: `/api/tools/servers/${name}`, method: 'GET', signal
     },
       options);
     }
@@ -3170,7 +3170,7 @@ export const getToolServer = (
 
 export const getGetToolServerQueryKey = (name: string,) => {
     const queryKey = [
-    `/tools/servers/${name}`
+    `/api/tools/servers/${name}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getToolServer>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -3268,7 +3268,7 @@ export const updateToolServer = (
 
 
       return customInstance<SavedToolServer>(
-      {url: `/tools/servers/${name}`, method: 'PUT',
+      {url: `/api/tools/servers/${name}`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: updateToolServerRequest, signal
     },
@@ -3338,7 +3338,7 @@ export const deleteToolServer = (
 
 
       return customInstance<void>(
-      {url: `/tools/servers/${name}`, method: 'DELETE', signal
+      {url: `/api/tools/servers/${name}`, method: 'DELETE', signal
     },
       options);
     }
@@ -3406,7 +3406,7 @@ export const startToolOAuth = (
 
 
       return customInstance<ToolOAuthStartResponse>(
-      {url: `/tools/oauth/start`, method: 'GET',
+      {url: `/api/tools/oauth/start`, method: 'GET',
         params, signal
     },
       options);
@@ -3417,7 +3417,7 @@ export const startToolOAuth = (
 
 export const getStartToolOAuthQueryKey = (params?: StartToolOAuthParams,) => {
     const queryKey = [
-    `/tools/oauth/start`, ...(params ? [params] : [])
+    `/api/tools/oauth/start`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof startToolOAuth>>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -3514,7 +3514,7 @@ export const finishToolOAuth = (
 
 
       return customInstance<unknown>(
-      {url: `/tools/oauth/callback`, method: 'GET',
+      {url: `/api/tools/oauth/callback`, method: 'GET',
         params, signal
     },
       options);
@@ -3525,7 +3525,7 @@ export const finishToolOAuth = (
 
 export const getFinishToolOAuthQueryKey = (params?: FinishToolOAuthParams,) => {
     const queryKey = [
-    `/tools/oauth/callback`, ...(params ? [params] : [])
+    `/api/tools/oauth/callback`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof finishToolOAuth>>, ErrorType<void | Error>>;
     }
@@ -3622,7 +3622,7 @@ export const getOAuthClientMetadata = (
 
 
       return customInstance<OAuthClientMetadata>(
-      {url: `/oauth/client.json`, method: 'GET', signal
+      {url: `/api/oauth/client.json`, method: 'GET', signal
     },
       options);
     }
@@ -3632,7 +3632,7 @@ export const getOAuthClientMetadata = (
 
 export const getGetOAuthClientMetadataQueryKey = () => {
     const queryKey = [
-    `/oauth/client.json`
+    `/api/oauth/client.json`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, ErrorType<unknown>>;
     }
@@ -3729,7 +3729,7 @@ export const registerDevice = (
 
 
       return customInstance<void>(
-      {url: `/devices`, method: 'POST',
+      {url: `/api/devices`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerDeviceRequest, signal
     },
@@ -3799,7 +3799,7 @@ export const listRobots = (
 
 
       return customInstance<Robot[]>(
-      {url: `/robots`, method: 'GET', signal
+      {url: `/api/robots`, method: 'GET', signal
     },
       options);
     }
@@ -3809,7 +3809,7 @@ export const listRobots = (
 
 export const getListRobotsQueryKey = () => {
     const queryKey = [
-    `/robots`
+    `/api/robots`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listRobots>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -3906,7 +3906,7 @@ export const createRobot = (
 
 
       return customInstance<CreatedRobot>(
-      {url: `/robots`, method: 'POST',
+      {url: `/api/robots`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createRobotRequest, signal
     },
@@ -3976,7 +3976,7 @@ export const exchangeRobotToken = (
 
 
       return customInstance<RobotTokenResponse>(
-      {url: `/robots/token`, method: 'POST',
+      {url: `/api/robots/token`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: robotCredentialRequest, signal
     },
@@ -4046,7 +4046,7 @@ export const listRobotEndpoints = (
 
 
       return customInstance<RobotEndpoint[]>(
-      {url: `/robots/endpoints`, method: 'GET', signal
+      {url: `/api/robots/endpoints`, method: 'GET', signal
     },
       options);
     }
@@ -4056,7 +4056,7 @@ export const listRobotEndpoints = (
 
 export const getListRobotEndpointsQueryKey = () => {
     const queryKey = [
-    `/robots/endpoints`
+    `/api/robots/endpoints`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -4154,7 +4154,7 @@ export const updateRobot = (
 
 
       return customInstance<Robot>(
-      {url: `/robots/${id}`, method: 'PUT',
+      {url: `/api/robots/${id}`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: updateRobotRequest, signal
     },
@@ -4224,7 +4224,7 @@ export const revokeRobot = (
 
 
       return customInstance<void>(
-      {url: `/robots/${id}`, method: 'DELETE', signal
+      {url: `/api/robots/${id}`, method: 'DELETE', signal
     },
       options);
     }

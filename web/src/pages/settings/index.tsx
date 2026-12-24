@@ -35,8 +35,8 @@ export function Settings() {
       <main className="max-w-2xl">
         <h1 className="mb-2 text-[1.6rem]">Settings</h1>
         <p className="mb-4">
-          The browser talks to this origin. In development, Vite proxies API
-          calls to the local backend.
+          The browser talks to this origin. `/api` is proxied to the local
+          backend.
         </p>
         <Button color="light" type="button" onClick={() => void onTest()} disabled={busy}>
           Test connection

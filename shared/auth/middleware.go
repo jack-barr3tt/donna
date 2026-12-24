@@ -13,13 +13,13 @@ const (
 	robotIDKey   = "robot_id"
 )
 
-// Middleware authenticates every request except CORS preflight, public OpenAPI
-// operations, and the web app's static files and client routes. last_seen_at is
-// recorded on the session for authenticated account calls. A robot JWT may call
-// only the operation IDs stored on that robot. River UI requires an account JWT.
-func Middleware(svc *Service, requiresAuth func(method, path string) bool, apiPath func(path string) bool, operationID func(method, path string) string) fiber.Handler {
+// Middleware authenticates every request except CORS preflight and public
+// OpenAPI operations. last_seen_at is recorded on the session for authenticated
+// account calls. A robot JWT may call only the operation IDs stored on that
+// robot. River UI requires an account JWT.
+func Middleware(svc *Service, requiresAuth func(method, path string) bool, operationID func(method, path string) string) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if skipAuth(c, requiresAuth, apiPath) {
+		if skipAuth(c, requiresAuth) {
 			return c.Next()
 		}
 
@@ -70,12 +70,8 @@ func RobotID(c fiber.Ctx) uuid.UUID {
 	return id
 }
 
-func skipAuth(c fiber.Ctx, requiresAuth func(method, path string) bool, apiPath func(path string) bool) bool {
+func skipAuth(c fiber.Ctx, requiresAuth func(method, path string) bool) bool {
 	if c.Method() == http.MethodOptions {
-		return true
-	}
-
-	if (c.Method() == http.MethodGet || c.Method() == http.MethodHead) && !apiPath(c.Path()) {
 		return true
 	}
 

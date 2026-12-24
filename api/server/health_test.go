@@ -67,7 +67,7 @@ func TestGetHealthDatabaseUnreachable(t *testing.T) {
 func getHealth(t *testing.T, app *fiber.App) (api.Health, int) {
 	t.Helper()
 
-	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	t.Cleanup(func() {

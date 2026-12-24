@@ -35,10 +35,10 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	syncService := syncsvc.New(pool, reg, 2, 500)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, nil))
 
-	unauth := request(t, app, http.MethodPost, "/sync/push", "", map[string]any{"ops": []any{}})
+	unauth := request(t, app, http.MethodPost, "/api/sync/push", "", map[string]any{"ops": []any{}})
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 
 	id := uuid.New()
@@ -57,7 +57,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 			},
 		}},
 	}
-	first := request(t, app, http.MethodPost, "/sync/push", "Bearer "+key, body)
+	first := request(t, app, http.MethodPost, "/api/sync/push", "Bearer "+key, body)
 	assert.Equal(t, http.StatusOK, first.StatusCode, first.Body)
 
 	var push api.SyncPushResponse
@@ -65,7 +65,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	require.Len(t, push.Results, 1)
 	assert.Equal(t, api.SyncOpResultStatusApplied, push.Results[0].Status)
 
-	tooBig := request(t, app, http.MethodPost, "/sync/push", "Bearer "+key, map[string]any{
+	tooBig := request(t, app, http.MethodPost, "/api/sync/push", "Bearer "+key, map[string]any{
 		"ops": []map[string]any{
 			{"op_id": uuid.NewString(), "type": "capture.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
 			{"op_id": uuid.NewString(), "type": "capture.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
@@ -74,7 +74,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	})
 	assert.Equal(t, http.StatusBadRequest, tooBig.StatusCode, tooBig.Body)
 
-	pull := request(t, app, http.MethodGet, "/sync/pull?since=0&limit=10", "Bearer "+key, nil)
+	pull := request(t, app, http.MethodGet, "/api/sync/pull?since=0&limit=10", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
 
 	var page api.SyncPullResponse

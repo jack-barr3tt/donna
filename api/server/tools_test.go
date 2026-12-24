@@ -25,10 +25,10 @@ import (
 func TestListToolsHealth(t *testing.T) {
 	app, key, _, httpSrv := startToolsAPI(t, true)
 
-	unauth := request(t, app, http.MethodGet, "/tools", "", nil)
+	unauth := request(t, app, http.MethodGet, "/api/tools", "", nil)
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 
-	got := request(t, app, http.MethodGet, "/tools", "Bearer "+key, nil)
+	got := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
 	var servers []api.ToolServer
@@ -55,7 +55,7 @@ func TestListToolsHealth(t *testing.T) {
 
 	httpSrv.Close()
 	require.Eventually(t, func() bool {
-		listed := request(t, app, http.MethodGet, "/tools", "Bearer "+key, nil)
+		listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 		if listed.StatusCode != http.StatusOK {
 			return false
 		}
@@ -72,7 +72,7 @@ func TestListToolsHealth(t *testing.T) {
 func TestProbeDoesNotPersist(t *testing.T) {
 	app, key, _, httpSrv := startToolsAPI(t, false)
 
-	got := request(t, app, http.MethodPost, "/tools/probe", "Bearer "+key, map[string]any{
+	got := request(t, app, http.MethodPost, "/api/tools/probe", "Bearer "+key, map[string]any{
 		"url": httpSrv.URL,
 	})
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
@@ -90,7 +90,7 @@ func TestProbeDoesNotPersist(t *testing.T) {
 	assert.True(t, names[testserver.ToolAdd])
 	assert.True(t, names[testserver.ToolWhisper])
 
-	listed := request(t, app, http.MethodGet, "/tools", "Bearer "+key, nil)
+	listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 
 	var servers []api.ToolServer
@@ -129,13 +129,13 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 	t.Cleanup(func() { _ = cat.Close() })
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.OperationID))
 	apiServer := api.NewServer(nil, devices, nil, nil)
 	apiServer.SetTools(cat)
 	api.RegisterHandlers(app, apiServer)
 
 	token := "duck-pond-token"
-	created := request(t, app, http.MethodPost, "/tools/servers", "Bearer "+key, map[string]any{
+	created := request(t, app, http.MethodPost, "/api/tools/servers", "Bearer "+key, map[string]any{
 		"name":  testserver.ServerName,
 		"url":   httpSrv.URL,
 		"auth":  "bearer",
@@ -152,11 +152,11 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 	assert.True(t, saved.TokenSet)
 	assert.Equal(t, api.SavedToolServerAuthBearer, saved.Auth)
 
-	got := request(t, app, http.MethodGet, "/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
+	got := request(t, app, http.MethodGet, "/api/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 	assert.NotContains(t, got.Body, token)
 
-	listed := request(t, app, http.MethodGet, "/tools", "Bearer "+key, nil)
+	listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 	assert.NotContains(t, listed.Body, token)
 
@@ -170,7 +170,7 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 		return len(cat.Reader().List()) > 0
 	}, 3*time.Second, 20*time.Millisecond)
 
-	updated := request(t, app, http.MethodPut, "/tools/servers/"+testserver.ServerName, "Bearer "+key, map[string]any{
+	updated := request(t, app, http.MethodPut, "/api/tools/servers/"+testserver.ServerName, "Bearer "+key, map[string]any{
 		"url":   httpSrv.URL,
 		"auth":  "bearer",
 		"trust": "trusted",
@@ -180,7 +180,7 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 	require.Equal(t, http.StatusOK, updated.StatusCode, updated.Body)
 	assert.NotContains(t, updated.Body, token)
 
-	deleted := request(t, app, http.MethodDelete, "/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
+	deleted := request(t, app, http.MethodDelete, "/api/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
 	require.Equal(t, http.StatusNoContent, deleted.StatusCode, deleted.Body)
 	assert.Empty(t, cat.Reader().List())
 }
@@ -221,7 +221,7 @@ func startToolsAPI(t *testing.T, persist bool) (*fiber.App, string, *tools.Catal
 	t.Cleanup(func() { _ = cat.Close() })
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.OperationID))
 	apiServer := api.NewServer(nil, devices, nil, nil)
 	apiServer.SetTools(cat)
 	api.RegisterHandlers(app, apiServer)

@@ -113,7 +113,7 @@ func TestOAuthRefreshAndRevokedToken(t *testing.T) {
 
 func TestOAuthPreregisteredClient(t *testing.T) {
 	ctx := context.Background()
-	redirect := testPublicURL + "/tools/oauth/callback"
+	redirect := testPublicURL + "/api/tools/oauth/callback"
 	auth := testserver.StartAuth(testserver.AuthOptions{
 		Clients: map[string]testserver.ClientReg{
 			"pond-client": {Secret: "pond-secret", RedirectURIs: []string{redirect}},
@@ -181,7 +181,7 @@ func TestOAuthCIMD(t *testing.T) {
 	require.NoError(t, err)
 	parsed, err := url.Parse(authURL)
 	require.NoError(t, err)
-	assert.Equal(t, testPublicURL+"/oauth/client.json", parsed.Query().Get("client_id"))
+	assert.Equal(t, testPublicURL+"/api/oauth/client.json", parsed.Query().Get("client_id"))
 
 	authorizeCatalogue(t, ctx, cat, testserver.ServerName)
 	require.Eventually(t, func() bool {

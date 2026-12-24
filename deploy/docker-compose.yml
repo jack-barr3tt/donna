@@ -1,9 +1,9 @@
 # VPS stack. On the host this file sits next to config.yaml and .env.
 # Keep real host names and secrets off git.
-# Postgres, RustFS, the JavaScript MCP server and the memory MCP server stay on
-# the Compose network and publish no host ports. The api process joins that
-# network, publishes only its HTTP port on localhost, and reaches the tailnet
-# through the VPS Tailscale install.
+# Postgres, RustFS, the JavaScript MCP server, the memory MCP server and the
+# api process stay on the Compose network and publish no host ports. donna-web
+# serves the SPA, proxies /api to donna-api, and publishes HTTP on localhost.
+# The api process reaches the tailnet through the VPS Tailscale install.
 # host.docker.internal reaches services published on the VPS.
 # Integration services (Vikunja, a notes MCP server, a web MCP server, and so on)
 # are hosted separately and added from Settings.
@@ -40,20 +40,17 @@ services:
     environment:
       DONNA_CONFIG: /config/config.yaml
       DONNA_MIGRATIONS_DIR: /app/database/migrations
-      DONNA_WEB_DIST: /app/web/dist
       DONNA_STORAGE_ENDPOINT: http://rustfs:9000
       DONNA_JS_URL: http://js-mcp:8091/mcp
       DONNA_MEMORY_URL: http://donna-memory:8092/mcp
       DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    ports:
-      - "127.0.0.1:${DONNA_PORT:-8080}:8080"
     volumes:
       - ./config.yaml:/config/config.yaml:ro
       - ./.env:/app/.env:ro
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
       interval: 10s
       timeout: 3s
       start_period: 20s
@@ -66,6 +63,24 @@ services:
       js-mcp:
         condition: service_healthy
       donna-memory:
+        condition: service_healthy
+
+  donna-web:
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-web:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DONNA_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+    depends_on:
+      donna-api:
         condition: service_healthy
 
   donna-agent:

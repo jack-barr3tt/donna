@@ -1,15 +1,7 @@
-# Production image: api, agent and memory binaries, goose, migrations and the built web app.
+# Production image: api, agent and memory binaries, goose and migrations.
 # Build from the repository root:
 #   docker build -f deploy/Dockerfile .
 # Compose starts each process with: api | agent | memory
-
-FROM node:22-bookworm AS web
-WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
-COPY web/ ./
-COPY api/openapi.yaml /src/api/openapi.yaml
-RUN npm run build
 
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
@@ -33,7 +25,6 @@ COPY --from=build /out/donna-agent /usr/local/bin/donna-agent
 COPY --from=build /out/donna-memory /usr/local/bin/donna-memory
 COPY --from=build /out/goose /usr/local/bin/goose
 COPY database/migrations /app/database/migrations
-COPY --from=web /src/web/dist /app/web/dist
 COPY deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/donna-api /usr/local/bin/donna-agent /usr/local/bin/donna-memory /usr/local/bin/goose \
 	&& chown -R donna:donna /app
@@ -41,8 +32,7 @@ RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/donna-api /usr/local/b
 USER donna
 WORKDIR /app
 ENV DONNA_CONFIG=/config/config.yaml \
-	DONNA_MIGRATIONS_DIR=/app/database/migrations \
-	DONNA_WEB_DIST=/app/web/dist
+	DONNA_MIGRATIONS_DIR=/app/database/migrations
 EXPOSE 8080 8092
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["api"]

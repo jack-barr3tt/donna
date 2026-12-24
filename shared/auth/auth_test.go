@@ -103,32 +103,25 @@ func TestMiddleware(t *testing.T) {
 	require.NoError(t, err)
 
 	app := fiber.New()
-	app.Use(auth.Middleware(svc, api.RequiresAuth, api.APIPath, api.OperationID))
-	app.Get("/health", func(c fiber.Ctx) error {
+	app.Use(auth.Middleware(svc, api.RequiresAuth, api.OperationID))
+	app.Get("/api/health", func(c fiber.Ctx) error {
 		return c.SendString("ok")
 	})
-	app.Get("/sync/pull", func(c fiber.Ctx) error {
+	app.Get("/api/sync/pull", func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"id": auth.SessionID(c).String()})
 	})
-	app.Get("/settings", func(c fiber.Ctx) error {
-		return c.SendString("settings")
-	})
-	app.Get("/clarifications", func(c fiber.Ctx) error {
-		return c.SendString("clarifications")
-	})
-	app.Post("/auth/login", func(c fiber.Ctx) error {
+	app.Post("/api/auth/login", func(c fiber.Ctx) error {
 		return c.SendString("login")
 	})
 
-	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/health", ""))
-	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/settings", ""))
-	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/clarifications", ""))
-	assert.Equal(t, http.StatusOK, do(t, app, http.MethodPost, "/auth/login", ""))
-	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", ""))
-	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", "Bearer nope"))
-	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", "Bearer dn_device_api_key"))
+	assert.Equal(t, http.StatusOK, do(t, app, http.MethodGet, "/api/health", ""))
+	assert.Equal(t, http.StatusOK, do(t, app, http.MethodPost, "/api/auth/login", ""))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/settings", ""))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/api/sync/pull", ""))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/api/sync/pull", "Bearer nope"))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/api/sync/pull", "Bearer dn_device_api_key"))
 
-	req := httptest.NewRequest(http.MethodGet, "/sync/pull", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/sync/pull", nil)
 	req.Header.Set("Authorization", "Bearer "+tokens.AccessToken)
 	resp, err := app.Test(req)
 	require.NoError(t, err)
@@ -143,7 +136,7 @@ func TestMiddleware(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &payload))
 	assert.NotEqual(t, uuid.Nil.String(), payload["id"])
 
-	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/sync/pull", "Bearer "+expiredAccess(t, tokens.AccessToken)))
+	assert.Equal(t, http.StatusUnauthorized, do(t, app, http.MethodGet, "/api/sync/pull", "Bearer "+expiredAccess(t, tokens.AccessToken)))
 }
 
 func TestApplyDevAccountCreatesAndResets(t *testing.T) {

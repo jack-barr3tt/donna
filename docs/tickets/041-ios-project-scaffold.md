@@ -13,8 +13,8 @@ An iOS project with all targets, a shared local database, a generated API client
 
 - `ios/project.yml` (XcodeGen): app target `Donna` (iOS 26), share extension, widget extension, shared Swift package or framework `DonnaKit` for code used by every target, App Group shared container, Keychain sharing group, Swift Testing test target.
 - `DonnaKit`: GRDB database in the App Group container with a migrator; tables mirroring server records (`captures`, `attachments`; later tickets add more), `sync_state` (cursor), and `outbox` (op_id, type, payload JSON, created_at, attempts, last_error). Tool calls are stored and rendered generically, never per tool.
-- API client generated with Swift OpenAPI Generator from `backend/openapi.yaml` (symlink or copy step in `project.yml`; document which).
-- Login screen: server URL, account password. The phone cannot assume the page origin, so it asks for the server URL. Refresh token in the shared Keychain; access JWT in memory. A "Test connection" button calling an authenticated route.
+- API client generated with Swift OpenAPI Generator from `api/openapi.yaml` (symlink or copy step in `project.yml`; document which). OpenAPI paths are under `/api`.
+- Login screen: server URL, account password. The phone cannot assume the page origin, so it asks for the server URL (the Donna origin; the client calls `{server URL}/api/...`). Refresh token in the shared Keychain; access JWT in memory. A "Test connection" button calling an authenticated route.
 - App shell: tab or sidebar navigation with placeholder screens (Inbox, Approvals, Memory, Settings).
 
 ## Out of scope

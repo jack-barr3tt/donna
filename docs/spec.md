@@ -60,7 +60,7 @@ Non-goals:
 | Embeddings | Default: EmbeddingGemma 300M on the home server's CPU. Optional: OpenAI embeddings with the user's API key and a chosen model | See 9.2 |
 | Prompts | One template file per prompt, Go `text/template`, embedded in the binary, versioned by content hash | See 8.12 |
 | Tracing | OpenTelemetry spans from the Go service; a trace UI (MLflow or Phoenix) is optional | See 8.12 |
-| Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `api/openapi.yaml`; served by the api process in production | Built first. Online-first |
+| Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `api/openapi.yaml`. In development Vite serves the app and proxies `/api` to the local api process. In production the `donna-web` container serves the built files and proxies `/api` to `donna-api` | Built first. Online-first |
 | iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Built after the web app is complete. Background uploads, App Intents and share extension are needed for offline-first capture |
 | Inference | Default: llama.cpp `llama-server` with Bonsai 27B (Q2_0, with its vision projector). Optional: OpenAI with the user's API key; chat and embedding models chosen separately | See 9.1, 9.2 |
 | Inference hardware | A GPU server at home for the default self-hosted path; not required when chat and embeddings both use OpenAI BYOK | See 9.5 |
@@ -92,14 +92,14 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `.env` at the repository root with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the URL clients and OAuth authorization servers use to reach this API; it is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings and the memory MCP listen address and URL. `js` holds the JavaScript MCP server URL and the sandbox limits. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `.env` at the repository root with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the public origin of Donna. Clients call the HTTP API at `{public_url}/api`. It is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings and the memory MCP listen address and URL. `js` holds the JavaScript MCP server URL and the sandbox limits. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes external MCP servers and their tool classification, tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key, a bearer token or an OAuth secret entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults. Adding or changing an external MCP server takes effect without a restart.
 
 ```yaml
 server:
   listen: ":8080"
-  public_url: http://127.0.0.1:8080
+  public_url: http://127.0.0.1:5173
 
 storage:
   endpoint: http://127.0.0.1:9000
@@ -192,7 +192,8 @@ flowchart LR
 VPS:
 
 - `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
-- `donna-api` container: the HTTP API, plan execution and Core workers. `config.yaml` and `.env` are mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432`, RustFS at `http://rustfs:9000`, the JavaScript MCP server at `http://js-mcp:8091/mcp` and the memory MCP server at `http://donna-memory:8092/mcp`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference and embeddings, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna-api` container: the HTTP API under `/api`, plan execution and Core workers. `config.yaml` and `.env` are mounted read-only. It joins the Compose network, publishes no host port, talks to Postgres at `postgres:5432`, RustFS at `http://rustfs:9000`, the JavaScript MCP server at `http://js-mcp:8091/mcp` and the memory MCP server at `http://donna-memory:8092/mcp`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference and embeddings, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna-web` container: the built web app. It serves the SPA, proxies `/api` to `donna-api:8080`, and publishes HTTP on localhost `DONNA_PORT` (default `8080`) for the reverse proxy.
 - `donna-agent` container: the agent loop and the agent-queue worker. It talks to Postgres, the memory MCP server, the JavaScript MCP server, external MCP servers and the chat model. It publishes no host port.
 - `donna-memory` container: the memory MCP server and embedding workers. It talks to Postgres and the embedding model. It stays on the Compose network and publishes no host port.
 - `js-mcp` container: the JavaScript MCP server, `config.yaml` mounted read-only. It stays on the Compose network and publishes no host port.
@@ -209,9 +210,9 @@ Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self
 
 Moving inference only changes the matching `base_url`. Chat and embeddings each have their own URL in Settings (9.1, 9.2), so either can point at OpenAI while the other stays on the home server. If both point at OpenAI, the home GPU server is not required. If embeddings are unreachable, search falls back to full-text.
 
-The production Go image is built from `deploy/Dockerfile` and contains the api, agent and memory binaries, goose, migrations and the built web app. Compose runs that image as `donna-api`, `donna-agent` and `donna-memory`, each with its process name as the command. The JavaScript MCP server is built from `deploy/Dockerfile.js-mcp`. The api container entrypoint applies pending goose migrations, then starts the api process. `scripts/deploy.sh` applies migrations with the new image before replacing the running containers, so a failed migration leaves the previous containers up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
+The production Go image is built from `deploy/Dockerfile` and contains the api, agent and memory binaries, goose and migrations. Compose runs that image as `donna-api`, `donna-agent` and `donna-memory`, each with its process name as the command. The web app is built from `deploy/Dockerfile.web`. The JavaScript MCP server is built from `deploy/Dockerfile.js-mcp`. The api container entrypoint applies pending goose migrations, then starts the api process. `scripts/deploy.sh` applies migrations with the new image before replacing the running containers, so a failed migration leaves the previous containers up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
 
-The web app and the phone talk only to the VPS. When the configured chat URL is unreachable, agent jobs snooze and resume when it is back.
+The web app and the phone talk only to the VPS. The reverse proxy forwards to `donna-web`, which serves the SPA and proxies `/api` to `donna-api`. When the configured chat URL is unreachable, agent jobs snooze and resume when it is back.
 
 Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the api, agent and memory processes, and the web app, in a tmux session. That Compose file is not the VPS deploy file. `make api` sets `DONNA_DEV_ACCOUNT`, and startup then keeps the local account password at the value in `AGENTS.md` when `server.public_url` is loopback. Production leaves `DONNA_DEV_ACCOUNT` unset.
 
@@ -239,7 +240,6 @@ donna/
     openapi.yaml            # source of truth for the HTTP API
     server.cfg.yaml         # oapi-codegen config for the HTTP API
     server/                 # Fiber handlers and generated server
-    webui/                  # production web files
   agent/                    # agent process
     main.go
     loop/                   # agent loop
@@ -410,7 +410,7 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `tool_servers`: one external MCP server added from Settings (8.4). Columns: `name` (pk), `url`, `auth` (`none`, `bearer`, `oauth`), `trust`, `note`, `enabled`, `template` (nullable), `created_at`, `updated_at`. Donna's own servers are not rows here.
 
-`tool_server_tools`: the allow-list and classification for one tool on an external server. Columns: `server`, `tool` (together the primary key), `access` (`pure`, `impure`), `approval` (`auto`, `manual`), `enabled`. A discovered tool the user has not enabled is stored with `enabled = false` and is never offered. `GET /tools` includes those disabled tools so Settings can classify them.
+`tool_server_tools`: the allow-list and classification for one tool on an external server. Columns: `server`, `tool` (together the primary key), `access` (`pure`, `impure`), `approval` (`auto`, `manual`), `enabled`. A discovered tool the user has not enabled is stored with `enabled = false` and is never offered. `GET /api/tools` includes those disabled tools so Settings can classify them.
 
 `tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses its stored default, then `manual`.
 
@@ -470,7 +470,7 @@ The device is the source of truth for what the user did; the server is the sourc
 
 ### 6.1 Push
 
-`POST /sync/push`
+`POST /api/sync/push`
 
 ```json
 {
@@ -489,7 +489,7 @@ Op types:
 
 | Type | Effect |
 | --- | --- |
-| `capture.create` | Insert capture; enqueue the agent, or wait for a transcript or image uploads. Payload matches `POST /captures`, with a client-generated `id`. Optional `trust` defaults to `untrusted`; the apps send `trusted`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
+| `capture.create` | Insert capture; enqueue the agent, or wait for a transcript or image uploads. Payload matches `POST /api/captures`, with a client-generated `id`. Optional `trust` defaults to `untrusted`; the apps send `trusted`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
 | `capture.transcript` | Set the body of a voice capture transcribed after creation and enqueue the agent. Payload: `id`, `body`, optional `transcript_source` (`device`) |
 | `capture.dismiss` | Set status `dismissed`. Payload: `id` |
 | `capture.requeue` | Continue a paused capture, or reopen a resolved or failed one. Payload: `id`, optional `note` |
@@ -507,7 +507,7 @@ Rules:
 
 ### 6.2 Attachments
 
-`PUT /attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The request body is streamed to a temporary file, then stored in RustFS. The S3 client rewinds the body to sign the upload, and the HTTP stream cannot seek. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its agent job is enqueued in the same transaction.
+`PUT /api/attachments/{id}` with the raw bytes, `Content-Type` and `X-Capture-Id`. The request body is streamed to a temporary file, then stored in RustFS. The S3 client rewinds the body to sign the upload, and the HTTP stream cannot seek. Idempotent: a second upload of the same ID with the same SHA-256 returns 200; the same ID with a different hash returns 409. `GET /api/attachments/{id}` streams the object, or 404 once it has been purged. When the last image of a capture in `awaiting_attachments` arrives, its agent job is enqueued in the same transaction.
 
 The device uploads attachments with background `URLSession` upload tasks from files on disk, so they continue while the app is suspended and resume once there is signal. The device deletes its local copy once the upload is confirmed.
 
@@ -515,7 +515,7 @@ Retention: a daily periodic job deletes attachments whose capture has been resol
 
 ### 6.3 Pull
 
-`GET /sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `agent_runs`, `plans`, `tool_calls`, `clarifications`, `clarification_answers`, `followups`, `memories` and `memory_links`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture`, `attachment`, `agent_run`, `plan`, `tool_call` and so on). Attachment records carry metadata only: upload and purge status, not the file bytes.
+`GET /api/sync/pull?since=<seq>&limit=` returns records with `seq > since` from `captures`, `attachments`, `agent_runs`, `plans`, `tool_calls`, `clarifications`, `clarification_answers`, `followups`, `memories` and `memory_links`, including tombstones, ordered by `seq`, plus the `next` cursor and `has_more`. Default and maximum `limit` is `sync.pull_limit` (500). Each record is a typed object with a `type` discriminator (`capture`, `attachment`, `agent_run`, `plan`, `tool_call` and so on). Attachment records carry metadata only: upload and purge status, not the file bytes.
 
 `seq` is assigned from `sync_seq` when the row is written, which can commit out of order. Pull therefore withholds any row whose `xmin` is not older than `pg_snapshot_xmin(pg_current_snapshot())`, so a client cannot advance its cursor past a lower `seq` that has not committed yet. A long-running write transaction delays later rows until it finishes.
 
@@ -530,34 +530,34 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-The HTTP API is defined in `api/openapi.yaml`. Auth is a short-lived JWT. An account JWT may call every authenticated operation. A robot JWT may call only the operation IDs stored on that robot; any other authenticated operation returns 403. The auth middleware reads each operation's `security` from the spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh, logout, `POST /robots/token`, `GET /oauth/client.json` and `GET /tools/oauth/callback` are public. River UI at `/river` is outside the spec and requires an account JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The HTTP API is defined in `api/openapi.yaml` and is served under `/api`. Auth is a short-lived JWT. An account JWT may call every authenticated operation. A robot JWT may call only the operation IDs stored on that robot; any other authenticated operation returns 403. The auth middleware reads each operation's `security` from the spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /api/health`, `GET /api/auth/status`, setup, login, refresh, logout, `POST /api/robots/token`, `GET /api/oauth/client.json` and `GET /api/tools/oauth/callback` are public. River UI at `/api/river` is outside the spec and requires an account JWT. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
 The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT. The user chooses which operations that robot may call, and can change the list later. Local development may set `DONNA_DEV_ACCOUNT`; startup then creates or resets the account to the password in `AGENTS.md`, and refuses to start if `server.public_url` is not loopback.
 
 | Path | Purpose |
 | --- | --- |
-| `POST /sync/push`, `GET /sync/pull` | Section 6 |
-| `PUT /attachments/{id}`, `GET /attachments/{id}` | Section 6.2 |
-| `GET /auth/status` | Whether the one account still needs to be created |
-| `POST /auth/setup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Create the account, log in, refresh, log out |
-| `POST /captures` | Simple capture from the apps and from robots (wraps `capture.create`). Optional `trust` is `trusted` or `untrusted`; omitted trust is `untrusted`. The web app sends `trusted` |
-| `GET/POST /robots`, `PUT/DELETE /robots/{id}`, `GET /robots/endpoints` | List, create, change operations, revoke robot users, and list grantable operations |
-| `POST /robots/token` | Exchange a robot credential for a robot JWT |
-| `GET /captures` | Captures in a `captured_at` window (`since`, `until`), oldest first, with attachment metadata |
-| `GET /captures/{id}` | Capture with attachment metadata and its rounds: pure steps, plan with calls and results, questions and answers |
-| `POST /captures/{id}/retry` | Requeue a failed capture |
-| `GET /plans` | Plans awaiting a decision, with each call and the capture body |
-| `GET /memories`, `GET /memories/{id}` | List or search memories for the Memory screen, with linked memories, unconfirmed labels and pinned token usage |
-| `GET /tools` | Tool servers with health, and each server's tools with `access`, approval mode, where the mode comes from, and approved and rejected counts |
-| `POST /tools/probe` | Connect to a candidate MCP URL, detect auth, and list its tools. Does not save the server |
-| `GET /tools/servers/{name}`, `POST /tools/servers`, `PUT /tools/servers/{name}`, `DELETE /tools/servers/{name}` | Read, add, change or remove an external MCP server from Settings. Responses never include a bearer token |
-| `GET /oauth/client.json` | Donna's OAuth Client ID Metadata Document |
-| `GET /tools/oauth/start`, `GET /tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server. Start requires a JWT and returns the authorization URL. Callback is the public redirect URI and sends the browser back to Settings |
-| `PUT /tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
-| `GET/PUT /inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /inference/models` lists chat and embedding models from the configured URLs |
-| `POST /devices` | Register a device ID, name and APNs token |
-| `GET /dashboard/{device}.png` | E-ink image (phase 7) |
-| `GET /health` | Process status, database reachability, and chat and embedding endpoint status |
+| `POST /api/sync/push`, `GET /api/sync/pull` | Section 6 |
+| `PUT /api/attachments/{id}`, `GET /api/attachments/{id}` | Section 6.2 |
+| `GET /api/auth/status` | Whether the one account still needs to be created |
+| `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` | Create the account, log in, refresh, log out |
+| `POST /api/captures` | Simple capture from the apps and from robots (wraps `capture.create`). Optional `trust` is `trusted` or `untrusted`; omitted trust is `untrusted`. The web app sends `trusted` |
+| `GET/POST /api/robots`, `PUT/DELETE /api/robots/{id}`, `GET /api/robots/endpoints` | List, create, change operations, revoke robot users, and list grantable operations |
+| `POST /api/robots/token` | Exchange a robot credential for a robot JWT |
+| `GET /api/captures` | Captures in a `captured_at` window (`since`, `until`), oldest first, with attachment metadata |
+| `GET /api/captures/{id}` | Capture with attachment metadata and its rounds: pure steps, plan with calls and results, questions and answers |
+| `POST /api/captures/{id}/retry` | Requeue a failed capture |
+| `GET /api/plans` | Plans awaiting a decision, with each call and the capture body |
+| `GET /api/memories`, `GET /api/memories/{id}` | List or search memories for the Memory screen, with linked memories, unconfirmed labels and pinned token usage |
+| `GET /api/tools` | Tool servers with health, and each server's tools with `access`, approval mode, where the mode comes from, and approved and rejected counts |
+| `POST /api/tools/probe` | Connect to a candidate MCP URL, detect auth, and list its tools. Does not save the server |
+| `GET /api/tools/servers/{name}`, `POST /api/tools/servers`, `PUT /api/tools/servers/{name}`, `DELETE /api/tools/servers/{name}` | Read, add, change or remove an external MCP server from Settings. Responses never include a bearer token |
+| `GET /api/oauth/client.json` | Donna's OAuth Client ID Metadata Document |
+| `GET /api/tools/oauth/start`, `GET /api/tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server. Start requires a JWT and returns the authorization URL. Callback is the public redirect URI and sends the browser back to Settings |
+| `PUT /api/tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
+| `GET/PUT /api/inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /api/inference/models` lists chat and embedding models from the configured URLs |
+| `POST /api/devices` | Register a device ID, name and APNs token |
+| `GET /api/dashboard/{device}.png` | E-ink image (phase 7) |
+| `GET /api/health` | Process status, database reachability, and chat and embedding endpoint status |
 
 ## 8. Donna Agent, Tools and Memory
 
@@ -657,8 +657,8 @@ Every tool is an MCP tool. The catalogue in `shared/tools/` uses the official Go
 - **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server. An untrusted result taints the capture (11).
 - **File arguments.** A tool may mark an argument as a file (`x-mcp-file` / `io.modelcontextprotocol/files`). The model sees a host-defined handle, such as a capture attachment ID. After the call is approved, Core sends the bytes the way that extension specifies. The model never sees the file bytes or an upload URL. A handle that is not an attachment of this capture, or whose bytes have been purged, fails the call.
 - **Transport.** External servers and Donna's own servers use streamable HTTP. The Settings wizard adds HTTP servers.
-- **Auth.** An external HTTP server uses no auth, a bearer token, or MCP OAuth 2.1 (authorization code with PKCE, protected-resource metadata, RFC 8414 and OpenID discovery, and a resource indicator). Probe treats a 401 whose protected-resource metadata names an authorization server as OAuth, and any other 401 or 403 as bearer. Client registration uses a stored client ID when one is saved, otherwise a Client ID Metadata Document when the authorization server supports it, otherwise dynamic registration. When none of those work, the user enters the client ID and secret in the wizard. `GET /tools/oauth/start` returns the authorization URL; `GET /tools/oauth/callback` exchanges the code and stores tokens. Access tokens refresh on expiry. A revoked refresh token marks the server unhealthy. Tokens and secrets are stored encrypted and never returned by the API.
-- **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
+- **Auth.** An external HTTP server uses no auth, a bearer token, or MCP OAuth 2.1 (authorization code with PKCE, protected-resource metadata, RFC 8414 and OpenID discovery, and a resource indicator). Probe treats a 401 whose protected-resource metadata names an authorization server as OAuth, and any other 401 or 403 as bearer. Client registration uses a stored client ID when one is saved, otherwise a Client ID Metadata Document when the authorization server supports it, otherwise dynamic registration. When none of those work, the user enters the client ID and secret in the wizard. `GET /api/tools/oauth/start` returns the authorization URL; `GET /api/tools/oauth/callback` exchanges the code and stores tokens. Access tokens refresh on expiry. A revoked refresh token marks the server unhealthy. Tokens and secrets are stored encrypted and never returned by the API.
+- **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /api/tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
 - **Call context.** Calls to Donna's own servers carry MCP `_meta` with the capture ID, call ID, whether the user approved the call, the capture's effective trust, and URLs from the capture and answers. External servers never receive it.
 
 The user adds an external server from Settings with a setup wizard: enter the URL, complete auth, review the discovered tools, set allow-list, pure or impure, trust and `note`, then save. For OAuth the wizard saves the server, starts the browser flow, and returns to Settings; tools discovered after authorization stay disabled until the user classifies them. A template for a known server fills URL, auth, trust, `note` and suggested classification; the user can change every field. Known templates are listed in 8.5.3, 8.5.4, 8.5.5 and 8.5.6. The wizard explains that a read which sends private data elsewhere is impure. Donna's own servers skip the wizard.
@@ -725,7 +725,7 @@ Donna Memory is one service in `shared/memory/` with two entrances: its MCP serv
 
 Agent tools:
 
-- `memory_search` (`query?`) runs hybrid search: Postgres full-text and embedding cosine search, merged with reciprocal rank fusion, top `memory.retrieval_top_k`. `memory.search: fulltext` turns the vector half off. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`. `GET /memories` uses the same search when a query is given.
+- `memory_search` (`query?`) runs hybrid search: Postgres full-text and embedding cosine search, merged with reciprocal rank fusion, top `memory.retrieval_top_k`. `memory.search: fulltext` turns the vector half off. Results include IDs, unconfirmed labels and memories linked one hop through `memory_links`, and update `last_used_at` and `use_count`. `GET /api/memories` uses the same search when a query is given.
 - `memory_create` (`subject`, `content`, `tags?`), `memory_update` (`memory_id`, changed fields), `memory_link` (`from`, `to`, `relation`) and `memory_delete` (`memory_id`). The first three default to `auto`; `memory_delete` defaults to `manual`.
 
 A memory is `confirmed` when the user approved the call that wrote it or confirms it on the Memory screen. One written by an `auto` rule is unconfirmed.
@@ -937,9 +937,9 @@ Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$
 
 Memory is `/memory`. It searches, lists unconfirmed memories with Confirm and Delete, and lets the user edit subject, content and tags, pin a memory, and see memories linked one hop. It warns when pinned memories exceed `memory.pinned_token_budget`. Creating memories by hand is out of scope.
 
-The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
+The inbox is a chronological thread: oldest loaded captures at the top, newest at the bottom, composer fixed at the bottom. The composer has a paperclip for files, a text field, and a microphone that becomes Send when the text is non-empty or files are attached. Voice recording stays on iOS; the web microphone is present and inactive. The inbox loads `GET /api/captures` for the last 24 hours by default, with a filter for a longer window. When any capture is older than that window, a control at the top of the list loads the previous day.
 
-The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies API paths to the local backend. In production, the Go binary serves the built files from `web/dist`, or from `DONNA_WEB_DIST` when that is set. Browser routes must not reuse an API path such as `/captures/{id}`. The web app always calls the page origin. The iOS app cannot assume that and asks for the server URL.
+The UI uses Flowbite React with a plain serif theme, sharp corners and TanStack Query hooks generated by Orval. Pages live in `web/src/pages/`, each in its own directory with `index.tsx` and any page-only components. Components shared by more than one page live in `web/src/components/`. Each file holds one React component. Lint is oxlint. There is no automated web test suite; web changes are checked in the browser. In development, Vite serves the app and proxies `/api` to the local api process. In production, `donna-web` serves the built files and proxies `/api` to `donna-api`. The web app always calls the page origin. The iOS app cannot assume that and asks for the server URL.
 
 ### 12.2 iOS app
 
@@ -969,7 +969,7 @@ Screens:
 - **Memory**: search, view, edit, pin, confirm and delete memories.
 - **Settings**: server URL, tool servers and approval rules, chat base URL and model, embedding base URL and model, sync status. The phone cannot assume the page origin, so login and Settings keep the server URL. The refresh token is kept in the Keychain. Adding an external MCP server is a web Settings flow; the phone lists the servers Core already has.
 
-Tool calls render generically and tools are listed from `GET /tools`, so servers can be added or removed without an app release.
+Tool calls render generically and tools are listed from `GET /api/tools`, so servers can be added or removed without an app release.
 
 Badge: the app icon badge shows open clarification rounds plus plans awaiting approval plus paused captures. The server sends a badge-only APNs push (no alert or sound) when the count changes, combined with `content-available` so the app pulls; the app also sets the badge itself after each pull. No banner notifications at this stage.
 
@@ -983,7 +983,7 @@ The server renders a 1-bit or greyscale PNG sized for the panel. Panels are list
 
 ### 13.2 Robots
 
-Captures can be created via the API. A robot user has a long-lived credential, exchanges it at `POST /robots/token`, and calls the main HTTP API. Settings stores the operation IDs that robot may call. Capture `trust` comes from the request body and defaults to `untrusted`. Donna does not take in or send email; a robot can post whatever text an automation collected.
+Captures can be created via the API. A robot user has a long-lived credential, exchanges it at `POST /api/robots/token`, and calls the main HTTP API. Settings stores the operation IDs that robot may call. Capture `trust` comes from the request body and defaults to `untrusted`. Donna does not take in or send email; a robot can post whatever text an automation collected.
 
 ### 13.3 Watch app (stretch)
 

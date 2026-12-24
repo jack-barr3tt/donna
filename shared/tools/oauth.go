@@ -22,8 +22,8 @@ const (
 	oauthTokensCredential = "oauth_tokens"
 	oauthPendingTTL       = 10 * time.Minute
 	oauthRefreshSkew      = 30 * time.Second
-	oauthClientPath       = "/oauth/client.json"
-	oauthCallbackPath     = "/tools/oauth/callback"
+	oauthClientPath       = "/api/oauth/client.json"
+	oauthCallbackPath     = "/api/tools/oauth/callback"
 	oauthSettingsPath     = "/settings"
 )
 

@@ -11,11 +11,12 @@ Donna running on the VPS, deployed by the release workflow, reachable over TLS, 
 
 ## Scope
 
-- `deploy/Dockerfile`: multi-stage build of the Go binary, goose binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running). The image also builds the web app (`npm ci && npm run build` in `web/`) and copies `web/dist` into the image. Set `DONNA_WEB_DIST` to that directory, or place the files at `web/dist` relative to the process working directory, so the Go binary serves the production UI.
-- `deploy/docker-compose.yml`: `postgres` (pgvector, data volume, Compose network only), `donna` (`config.yaml` and `backend/.env` mounted read-only, HTTP published on localhost) and `rustfs` (S3 API for attachments, data volume, access keys from the host environment, API and console not published on the host or through the reverse proxy). Do not deploy integration services.
+- `deploy/Dockerfile`: multi-stage build of the Go binary, goose binary and migrations included, non-root user. Entrypoint applies pending migrations then starts the service (a failed migration must leave the old container running).
+- `deploy/Dockerfile.web`: builds the web app (`npm ci && npm run build` in `web/`) and serves it from nginx, proxying `/api` to `donna-api`.
+- `deploy/docker-compose.yml`: `postgres` (pgvector, data volume, Compose network only), `donna-api` (`config.yaml` and `.env` mounted read-only, HTTP on the Compose network only), `donna-web` (SPA and `/api` proxy, HTTP published on localhost) and `rustfs` (S3 API for attachments, data volume, access keys from the host environment, API and console not published on the host or through the reverse proxy). Do not deploy integration services.
 - `scripts/ci-deploy.sh` and `scripts/deploy.sh` completing the tag pipeline from 007: pull `${REGISTRY}/donna:${IMAGE_TAG}` on the host over SSH and restart. Host, user, path and domains come from Woodpecker secrets or the host's own files.
 - `deploy/README.md` runbook: host prerequisites (Docker, Tailscale, reverse proxy with TLS for `donna`), Compose Postgres and RustFS, creating the RustFS bucket and access keys, first deploy, creating a device API key, and opening the web app.
-- `/health` reports database reachability.
+- `/api/health` reports database reachability.
 
 ## Out of scope
 
@@ -31,13 +32,14 @@ Home server inference (040). Integration services, including Vikunja, a notes MC
 
 - Deploying to the real VPS needs the user's secrets and access. The image, compose file, scripts and runbook are ready. Pending manual steps: DNS, TLS proxy, Postgres password, RustFS keys, Woodpecker secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path`, first deploy, device key, and the web inbox exit test.
 - Ticket 009 is done. The phase 1 exit test is pending until the stack is running on the VPS.
-- Local check: `docker compose -f deploy/docker-compose.yml build donna` produced `donna:local`. Compose Postgres applied goose migrations 1–4 on an empty database. `GET /health` returned `{"status":"ok","database":"ok"}`, and `/` served the web app. A failed `DONNA_MIGRATE_ONLY=1` run left a separate running container up.
-- Postgres and RustFS publish no host ports. Donna publishes `127.0.0.1:${DONNA_PORT:-8080}:8080` for the reverse proxy.
+- Local check: Compose Postgres applied goose migrations on an empty database. `GET /api/health` reports API status. `donna-web` serves the SPA. A failed `DONNA_MIGRATE_ONLY=1` run left a separate running container up.
+- nginx in `donna-web` resolves `donna-api` at request time through Docker DNS, so the web container can start before the api container is reachable.
+- Postgres, RustFS and `donna-api` publish no host ports. `donna-web` publishes `127.0.0.1:${DONNA_PORT:-8080}:8080` for the reverse proxy, serves the SPA, and proxies `/api` to `donna-api`. `GET /api/health` is the API health check.
 - Donna reaches Postgres as `postgres` and RustFS as `rustfs`. Compose sets `DATABASE_URL` and `DONNA_STORAGE_ENDPOINT` to those names. Tailnet traffic uses the VPS Tailscale install.
 - `scripts/deploy.sh` pulls the new image, runs `DONNA_MIGRATE_ONLY=1` with that image, then `docker compose up -d`. The entrypoint also migrates on normal start.
 - Production Compose expects `config.yaml`, `.env` and `backend/.env` next to `docker-compose.yml` in `deploy_path`. CI copies `docker-compose.yml`, `.env.example` and `deploy.sh` there and does not overwrite the host secrets.
 - Donna's Compose stack is Postgres, Donna and RustFS. Integration services are hosted separately so Donna is not tied to a preferred task, note or search backend.
 - Ticket 006 stores attachment bytes in RustFS. Local Compose already runs `rustfs/rustfs:1.0.5`. Production keys must not reuse the local `donna` / `donna-local-secret` values.
 - Ticket 007 added `.woodpecker/release.yaml`. Image publish uses the existing `registry_user` and `registry_token` secrets. Tag-only Woodpecker secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path` still need to be added in Woodpecker.
-- Ticket 008 serves the built web app from the Go process when `web/dist` or `DONNA_WEB_DIST` is present. The production image builds `web/` and sets `DONNA_WEB_DIST=/app/web/dist`.
+- The `donna-web` image builds `web/` and proxies `/api` to `donna-api`. The Go image contains the api, agent and memory binaries, goose and migrations.
 - Capture create validates `captured_tz` with `time.LoadLocation`. The Go binary imports `time/tzdata`, and the Alpine image installs `tzdata`, so IANA zones such as `Europe/London` load in the container.

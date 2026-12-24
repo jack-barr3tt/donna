@@ -1,7 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useState } from "react";
-import { useListPlans, useSyncPush } from "../../api/generated";
+import {
+  getListCapturesQueryKey,
+  getListPlansQueryKey,
+  useListPlans,
+  useSyncPush,
+} from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
@@ -42,8 +47,8 @@ export function Approvals() {
         throw new Error(rejectionMessage(rejected.reason));
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["/plans"] }),
-        queryClient.invalidateQueries({ queryKey: ["/captures"] }),
+        queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
         plansQuery.refetch(),
       ]);
     } catch (err) {

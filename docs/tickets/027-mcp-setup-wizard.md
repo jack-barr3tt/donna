@@ -30,8 +30,8 @@ Stdio servers. iOS wizard (the phone lists servers from `GET /tools`). Templates
 
 ## Notes
 
-- `GET /tools` includes disabled discovered tools (`enabled: false`). `GET /tools/servers/{name}` returns the stored URL, auth, classification and `token_set`. The bearer token is never returned.
-- OAuth: save the server (and client ID and secret when the authorization server needs a pre-registered client), call `GET /tools/oauth/start?server=`, then send the browser to `authorization_url`. The callback stores tokens and redirects to `/settings?oauth=ok` or `/settings?oauth=error`. `GET /oauth/client.json` is Donna's Client ID Metadata Document.
+- `GET /api/tools` includes disabled discovered tools (`enabled: false`). `GET /api/tools/servers/{name}` returns the stored URL, auth, classification and `token_set`. The bearer token is never returned.
+- OAuth: save the server (and client ID and secret when the authorization server needs a pre-registered client), call `GET /api/tools/oauth/start?server=`, then send the browser to `authorization_url`. The callback stores tokens and redirects to `/settings?oauth=ok` or `/settings?oauth=error`. `GET /api/oauth/client.json` is Donna's Client ID Metadata Document.
 - After OAuth, discovered tools are stored disabled. Re-open the server to classify them. Saving a connected OAuth server keeps the stored tokens; Connect starts the browser flow again.
 - An empty bearer token on update keeps the stored token. The edit form shows that a token is stored and leaves the field blank.
 - Donna's own servers are identified by a missing `url`. They appear in the tool list with no Edit or Remove. None are registered yet; later tickets add them.

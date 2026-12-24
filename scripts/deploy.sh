@@ -59,7 +59,7 @@ compose() {
 	docker compose -f docker-compose.yml "$@"
 }
 
-compose pull donna-api donna-agent donna-memory js-mcp rustfs postgres
+compose pull donna-web donna-api donna-agent donna-memory js-mcp rustfs postgres
 
 # Postgres and RustFS must be up before migrations. The previous containers
 # stay up until migrations succeed.

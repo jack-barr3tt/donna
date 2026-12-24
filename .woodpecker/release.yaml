@@ -53,6 +53,15 @@ steps:
         docker build \
           --provenance=false \
           --sbom=false \
+          -f deploy/Dockerfile.web \
+          -t "$REGISTRY/donna-web:$VERSION" \
+          -t "$REGISTRY/donna-web:latest" \
+          .
+        docker push "$REGISTRY/donna-web:$VERSION"
+        docker push "$REGISTRY/donna-web:latest"
+        docker build \
+          --provenance=false \
+          --sbom=false \
           -f deploy/Dockerfile.js-mcp \
           -t "$REGISTRY/donna-js-mcp:$VERSION" \
           -t "$REGISTRY/donna-js-mcp:latest" \

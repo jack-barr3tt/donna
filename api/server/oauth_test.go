@@ -29,7 +29,7 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 
 	authSrv := testserver.StartAuth(testserver.AuthOptions{
 		Clients: map[string]testserver.ClientReg{
-			"pond-client": {Secret: "pond-secret", RedirectURIs: []string{"http://127.0.0.1:8080/tools/oauth/callback"}},
+			"pond-client": {Secret: "pond-secret", RedirectURIs: []string{"http://127.0.0.1:8080/api/tools/oauth/callback"}},
 		},
 	})
 	t.Cleanup(authSrv.Close)
@@ -53,16 +53,16 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	t.Cleanup(func() { _ = cat.Close() })
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.OperationID))
 	apiServer := api.NewServer(nil, devices, nil, nil)
 	apiServer.SetTools(cat)
 	api.RegisterHandlers(app, apiServer)
 
-	meta := request(t, app, http.MethodGet, "/oauth/client.json", "", nil)
+	meta := request(t, app, http.MethodGet, "/api/oauth/client.json", "", nil)
 	require.Equal(t, http.StatusOK, meta.StatusCode, meta.Body)
-	assert.Contains(t, meta.Body, "http://127.0.0.1:8080/oauth/client.json")
+	assert.Contains(t, meta.Body, "http://127.0.0.1:8080/api/oauth/client.json")
 
-	probe := request(t, app, http.MethodPost, "/tools/probe", "Bearer "+key, map[string]any{
+	probe := request(t, app, http.MethodPost, "/api/tools/probe", "Bearer "+key, map[string]any{
 		"url": httpSrv.URL,
 	})
 	require.Equal(t, http.StatusOK, probe.StatusCode, probe.Body)
@@ -71,7 +71,7 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(probe.Body), &probed))
 	assert.Equal(t, api.ProbeToolServerResponseAuthOauth, probed.Auth)
 
-	created := request(t, app, http.MethodPost, "/tools/servers", "Bearer "+key, map[string]any{
+	created := request(t, app, http.MethodPost, "/api/tools/servers", "Bearer "+key, map[string]any{
 		"name":          testserver.ServerName,
 		"url":           httpSrv.URL,
 		"auth":          "oauth",
@@ -83,7 +83,7 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 	assert.NotContains(t, created.Body, "pond-secret")
 
-	start := request(t, app, http.MethodGet, "/tools/oauth/start?server="+testserver.ServerName, "Bearer "+key, nil)
+	start := request(t, app, http.MethodGet, "/api/tools/oauth/start?server="+testserver.ServerName, "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, start.StatusCode, start.Body)
 	assert.NotContains(t, start.Body, "pond-secret")
 
@@ -105,20 +105,20 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	loc, err := resp.Location()
 	require.NoError(t, err)
 
-	callback := request(t, app, http.MethodGet, "/tools/oauth/callback?"+url.Values{
+	callback := request(t, app, http.MethodGet, "/api/tools/oauth/callback?"+url.Values{
 		"code":  {loc.Query().Get("code")},
 		"state": {loc.Query().Get("state")},
 		"iss":   {loc.Query().Get("iss")},
 	}.Encode(), "", nil)
 	require.Equal(t, http.StatusFound, callback.StatusCode, callback.Body)
 
-	got := request(t, app, http.MethodGet, "/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
+	got := request(t, app, http.MethodGet, "/api/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 	assert.NotContains(t, got.Body, "pond-secret")
 	assert.NotContains(t, got.Body, "access_token")
 	assert.NotContains(t, got.Body, "refresh_token")
 
-	listed := request(t, app, http.MethodGet, "/tools", "Bearer "+key, nil)
+	listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 	assert.NotContains(t, listed.Body, "pond-secret")
 

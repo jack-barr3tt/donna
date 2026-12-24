@@ -32,17 +32,17 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	runtime := startAPIRuntime(t, pool, chatSrv.URL+"/v1", embedSrv.URL+"/v1")
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(devices, api.RequiresAuth, api.APIPath, api.OperationID))
+	app.Use(auth.Middleware(devices, api.RequiresAuth, api.OperationID))
 	srv := api.NewServer(nil, devices, nil, nil)
 	srv.SetDatabase(pool)
 	srv.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	srv.SetInferenceRuntime(runtime)
 	api.RegisterHandlers(app, srv)
 
-	unauth := request(t, app, http.MethodGet, "/inference", "", nil)
+	unauth := request(t, app, http.MethodGet, "/api/inference", "", nil)
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
 
-	got := request(t, app, http.MethodGet, "/inference", "Bearer "+key, nil)
+	got := request(t, app, http.MethodGet, "/api/inference", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
 	var settings api.InferenceSettings
@@ -55,7 +55,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 
 	chatPlain := "chat-from-settings"
 	embedPlain := "embed-from-settings"
-	put := request(t, app, http.MethodPut, "/inference", "Bearer "+key, map[string]any{
+	put := request(t, app, http.MethodPut, "/api/inference", "Bearer "+key, map[string]any{
 		"chat_base_url":      chatSrv.URL + "/v1",
 		"chat_model":         "chat-b",
 		"vision":             false,
@@ -73,7 +73,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	assert.True(t, settings.ChatKeySet)
 	assert.True(t, settings.EmbeddingKeySet)
 
-	again := request(t, app, http.MethodGet, "/inference", "Bearer "+key, nil)
+	again := request(t, app, http.MethodGet, "/api/inference", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, again.StatusCode, again.Body)
 	assert.NotContains(t, again.Body, chatPlain)
 	assert.NotContains(t, again.Body, embedPlain)
@@ -86,7 +86,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	assert.False(t, bytes.Contains(chatCipher, []byte(chatPlain)))
 	assert.False(t, bytes.Contains(embedCipher, []byte(embedPlain)))
 
-	models := request(t, app, http.MethodGet, "/inference/models", "Bearer "+key, nil)
+	models := request(t, app, http.MethodGet, "/api/inference/models", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, models.StatusCode, models.Body)
 
 	var listed api.InferenceModels
@@ -94,7 +94,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	assert.Equal(t, []string{"chat-a"}, listed.Chat)
 	assert.Equal(t, []string{"embed-a"}, listed.Embedding)
 
-	independent := request(t, app, http.MethodPut, "/inference", "Bearer "+key, map[string]any{
+	independent := request(t, app, http.MethodPut, "/api/inference", "Bearer "+key, map[string]any{
 		"chat_base_url":      chatSrv.URL + "/v1",
 		"chat_model":         "chat-b",
 		"vision":             false,
