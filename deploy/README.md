@@ -1,6 +1,6 @@
 # VPS deployment
 
-The api, agent and memory processes, the JavaScript MCP server, Postgres and RustFS run on the VPS. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
+The api, agent and memory processes, the JavaScript MCP server, Postgres and RustFS run on the VPS. The three Go processes share the `donna` image and start as separate Compose services. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
 
 Local development uses the repository root `compose.yaml` and [`DEV.md`](../DEV.md), not this stack.
 
@@ -122,7 +122,7 @@ docker login ghcr.io   # if the package is private
 ./deploy.sh
 ```
 
-`deploy.sh` pulls the images, starts Postgres and RustFS, runs migrations with the new api image, then starts the stack. If a migration fails, the previous containers stay up.
+`deploy.sh` pulls the images, starts Postgres and RustFS, runs migrations with the new `donna` image, then starts the stack. If a migration fails, the previous containers stay up.
 
 Check:
 

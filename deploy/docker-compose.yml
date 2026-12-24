@@ -7,6 +7,8 @@
 # host.docker.internal reaches services published on the VPS.
 # Integration services (Vikunja, a notes MCP server, a web MCP server, and so on)
 # are hosted separately and added from Settings.
+# donna-api, donna-agent and donna-memory share the donna image and start with
+# the matching process name.
 
 name: donna
 
@@ -27,10 +29,11 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
   donna-api:
-    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-api:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna:${IMAGE_TAG:-latest}
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.api
+      dockerfile: deploy/Dockerfile
+    command: ["api"]
     restart: unless-stopped
     env_file:
       - ./.env
@@ -49,6 +52,12 @@ services:
     volumes:
       - ./config.yaml:/config/config.yaml:ro
       - ./.env:/app/.env:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,10 +69,11 @@ services:
         condition: service_healthy
 
   donna-agent:
-    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-agent:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna:${IMAGE_TAG:-latest}
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.agent
+      dockerfile: deploy/Dockerfile
+    command: ["agent"]
     restart: unless-stopped
     env_file:
       - ./.env
@@ -89,10 +99,11 @@ services:
         condition: service_healthy
 
   donna-memory:
-    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-memory:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna:${IMAGE_TAG:-latest}
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.memory
+      dockerfile: deploy/Dockerfile
+    command: ["memory"]
     restart: unless-stopped
     env_file:
       - ./.env
@@ -105,6 +116,12 @@ services:
     volumes:
       - ./config.yaml:/config/config.yaml:ro
       - ./.env:/app/.env:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8092/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
     depends_on:
       postgres:
         condition: service_healthy
