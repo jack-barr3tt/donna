@@ -9,8 +9,10 @@ web/node_modules
 js-mcp/node_modules
 js-mcp/dist
 web/dist
-backend/tmp
-backend/bin
+api/tmp
+agent/tmp
+memory/tmp
+bin
 **/.env
 config.yaml
 **/.DS_Store

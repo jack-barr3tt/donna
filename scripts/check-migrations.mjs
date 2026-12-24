@@ -78,7 +78,7 @@ function psql(url, sql) {
 
 function runGoose(dir, url) {
   execFileSync("go", ["tool", "goose", "-dir", dir, "postgres", url, "up"], {
-    cwd: path.join(root, "backend"),
+    cwd: root,
     stdio: "inherit",
   });
 }

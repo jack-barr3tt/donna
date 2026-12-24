@@ -1,14 +1,14 @@
 #!/bin/sh
-# Apply pending goose migrations, then start Donna.
+# Apply pending goose migrations, then start the api process.
 # DONNA_MIGRATE_ONLY=1 applies migrations and exits, so a deploy can migrate
-# with the new image while the previous container is still running.
+# with the new image while the previous containers are still running.
 set -eu
 
-if [ -z "${DATABASE_URL:-}" ] && [ -f /app/backend/.env ]; then
+if [ -z "${DATABASE_URL:-}" ] && [ -f /app/.env ]; then
 	# Load DATABASE_URL and the other secrets when Compose did not inject them.
 	set -a
 	# shellcheck disable=SC1091
-	. /app/backend/.env
+	. /app/.env
 	set +a
 fi
 
@@ -25,4 +25,4 @@ if [ "${DONNA_MIGRATE_ONLY:-}" = "1" ]; then
 fi
 
 config="${DONNA_CONFIG:-/config/config.yaml}"
-exec /usr/local/bin/donna --config "$config"
+exec /usr/local/bin/donna-api --config "$config"

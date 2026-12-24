@@ -1,7 +1,0 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
-package: robotapi
-generate:
-  fiber-v3-server: true
-  models: true
-  embedded-spec: true
-output: robotapi/gen.go

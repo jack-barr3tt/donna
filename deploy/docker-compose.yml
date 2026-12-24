@@ -1,8 +1,9 @@
-# VPS stack. On the host this file sits next to config.yaml, .env and
-# backend/.env. Keep real host names and secrets off git.
-# Postgres, RustFS and the JavaScript MCP server stay on the Compose network and
-# publish no host ports. Donna joins that network, publishes only its HTTP port
-# on localhost, and reaches the tailnet through the VPS Tailscale install.
+# VPS stack. On the host this file sits next to config.yaml and .env.
+# Keep real host names and secrets off git.
+# Postgres, RustFS, the JavaScript MCP server and the memory MCP server stay on
+# the Compose network and publish no host ports. The api process joins that
+# network, publishes only its HTTP port on localhost, and reaches the tailnet
+# through the VPS Tailscale install.
 # host.docker.internal reaches services published on the VPS.
 # Integration services (Vikunja, a notes MCP server, a web MCP server, and so on)
 # are hosted separately and added from Settings.
@@ -25,20 +26,21 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
-  donna:
-    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna:${IMAGE_TAG:-latest}
+  donna-api:
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-api:${IMAGE_TAG:-latest}
     build:
       context: ..
-      dockerfile: deploy/Dockerfile
+      dockerfile: deploy/Dockerfile.api
     restart: unless-stopped
     env_file:
-      - ./backend/.env
+      - ./.env
     environment:
       DONNA_CONFIG: /config/config.yaml
       DONNA_MIGRATIONS_DIR: /app/database/migrations
       DONNA_WEB_DIST: /app/web/dist
       DONNA_STORAGE_ENDPOINT: http://rustfs:9000
       DONNA_JS_URL: http://js-mcp:8091/mcp
+      DONNA_MEMORY_URL: http://donna-memory:8092/mcp
       DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -46,13 +48,65 @@ services:
       - "127.0.0.1:${DONNA_PORT:-8080}:8080"
     volumes:
       - ./config.yaml:/config/config.yaml:ro
-      - ./backend/.env:/app/backend/.env:ro
+      - ./.env:/app/.env:ro
     depends_on:
       postgres:
         condition: service_healthy
       rustfs:
         condition: service_healthy
       js-mcp:
+        condition: service_healthy
+      donna-memory:
+        condition: service_healthy
+
+  donna-agent:
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-agent:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.agent
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      DONNA_CONFIG: /config/config.yaml
+      DONNA_STORAGE_ENDPOINT: http://rustfs:9000
+      DONNA_JS_URL: http://js-mcp:8091/mcp
+      DONNA_MEMORY_URL: http://donna-memory:8092/mcp
+      DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - ./.env:/app/.env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      js-mcp:
+        condition: service_healthy
+      donna-memory:
+        condition: service_healthy
+
+  donna-memory:
+    image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-memory:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.memory
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      DONNA_CONFIG: /config/config.yaml
+      DONNA_MEMORY_LISTEN: ":8092"
+      DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - ./.env:/app/.env:ro
+    depends_on:
+      postgres:
         condition: service_healthy
 
   js-mcp:

@@ -1,15 +1,17 @@
 # Local configuration and secrets (spec §2.4)
 config.yaml
-backend/.env
+.env
 deploy/.env
 deploy/config.yaml
-deploy/backend/.env
+deploy/donna.env
 
 # Air live reload
-backend/tmp/
+api/tmp/
+agent/tmp/
+memory/tmp/
 
 # Go
-backend/bin/
+bin/
 *.exe
 *.test
 *.out

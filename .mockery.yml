@@ -1,0 +1,14 @@
+all: false
+dir: '{{.InterfaceDir}}/mocks'
+filename: '{{.InterfaceName | snakecase}}.go'
+pkgname: mocks
+structname: '{{.InterfaceName}}'
+template: testify
+packages:
+  github.com/jack-barr3tt/donna/api/server:
+    interfaces:
+      Pinger:
+  github.com/jack-barr3tt/donna/shared/tools:
+    interfaces:
+      Reader:
+      Executor:

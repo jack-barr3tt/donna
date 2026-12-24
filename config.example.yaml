@@ -32,6 +32,8 @@ memory:
   search: hybrid              # hybrid or fulltext
   retrieval_top_k: 15
   pinned_token_budget: 1500
+  listen: "127.0.0.1:8092"
+  url: http://127.0.0.1:8092/mcp
 
 js:
   url: http://127.0.0.1:8091/mcp

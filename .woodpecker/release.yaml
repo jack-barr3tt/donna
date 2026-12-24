@@ -44,12 +44,30 @@ steps:
         docker build \
           --provenance=false \
           --sbom=false \
-          -f deploy/Dockerfile \
-          -t "$REGISTRY/donna:$VERSION" \
-          -t "$REGISTRY/donna:latest" \
+          -f deploy/Dockerfile.api \
+          -t "$REGISTRY/donna-api:$VERSION" \
+          -t "$REGISTRY/donna-api:latest" \
           .
-        docker push "$REGISTRY/donna:$VERSION"
-        docker push "$REGISTRY/donna:latest"
+        docker push "$REGISTRY/donna-api:$VERSION"
+        docker push "$REGISTRY/donna-api:latest"
+        docker build \
+          --provenance=false \
+          --sbom=false \
+          -f deploy/Dockerfile.agent \
+          -t "$REGISTRY/donna-agent:$VERSION" \
+          -t "$REGISTRY/donna-agent:latest" \
+          .
+        docker push "$REGISTRY/donna-agent:$VERSION"
+        docker push "$REGISTRY/donna-agent:latest"
+        docker build \
+          --provenance=false \
+          --sbom=false \
+          -f deploy/Dockerfile.memory \
+          -t "$REGISTRY/donna-memory:$VERSION" \
+          -t "$REGISTRY/donna-memory:latest" \
+          .
+        docker push "$REGISTRY/donna-memory:$VERSION"
+        docker push "$REGISTRY/donna-memory:latest"
         docker build \
           --provenance=false \
           --sbom=false \

@@ -38,13 +38,9 @@ steps:
           sleep 1
         done
         pg_isready -h postgres -U donna -d donna
-      - cd backend
       - go run -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
-      - cd ..
       - bash scripts/check-generate.sh
-      - cd backend
       - go test -p 1 ./...
-      - cd ..
       - node scripts/check-migrations.mjs
 
   - name: js-mcp

@@ -6,7 +6,7 @@ The web app is the first client and is finished before any iOS ticket starts. Ch
 
 Tickets 011 to 017 were built before the components in spec §3.2 were defined. Ticket 018 reshapes that code, and later tickets build on 018 rather than on their descriptions.
 
-Tickets 023 and 024 replace device API keys with account login. Tickets 025 to 027 move external MCP servers from config to a Settings wizard. Ticket 028 adds the robot API. Later tickets that add one of Donna's own servers follow spec §8.4.
+Tickets 023 and 024 replace device API keys with account login. Tickets 025 to 027 move external MCP servers from config to a Settings wizard. Ticket 028 adds the robot API. Tickets 055 to 058 split the backend into api, agent and memory processes and put SQL in `shared/store`. Later tickets that add one of Donna's own servers follow spec §8.4.
 
 Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 
@@ -66,7 +66,11 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | --- | --- | --- | --- |
 | 031 | [JavaScript MCP server](031-javascript-mcp-server.md) | 022 | done |
 | 032 | [Vision input](032-vision-input.md) | 006, 020 | done |
-| 033 | [Approval rules, activity and undo](033-approval-rules-activity-and-undo.md) | 022, 028, 029, 032 | todo |
+| 055 | [Store package](055-store-package.md) | 032 | done |
+| 056 | [Process layout](056-process-layout.md) | 055 | done |
+| 057 | [Memory HTTP MCP](057-memory-http-mcp.md) | 056 | done |
+| 058 | [Process runtime](058-process-runtime.md) | 057 | done |
+| 033 | [Approval rules, activity and undo](033-approval-rules-activity-and-undo.md) | 022, 028, 029, 032, 058 | todo |
 | 034 | [Follow-ups](034-followups.md) | 033 | todo |
 | 035 | [MCP file arguments](035-mcp-file-arguments.md) | 006, 021, 027 | todo |
 

@@ -2,7 +2,7 @@
 
 - **Phase:** 5, JavaScript, images, file arguments, approval rules and follow-ups
 - **Status:** todo
-- **Depends on:** 022, 028, 029, 032
+- **Depends on:** 022, 028, 029, 032, 058
 - **Spec:** §8.6, §5.1 (`tool_rules`), §7, §11, §12.1
 
 ## Goal

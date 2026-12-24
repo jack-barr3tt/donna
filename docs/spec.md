@@ -39,8 +39,9 @@ Non-goals:
 
 | Area | Decision | Reason |
 | --- | --- | --- |
-| Components | One Go binary; Core, Agent, Tools and Memory are separate packages that meet through narrow interfaces, enforced by lint | One deploy, and a capture and its agent job commit in one transaction. A component can be split out later because its interface is already defined. See 3.2 |
-| Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the web and iOS clients; simple single-binary deploy. Fiber v2 is deprecated. |
+| Components | Three Go processes: `api`, `agent` and `memory`. Core, Agent, Tools and Memory meet through shared packages, Postgres and HTTP MCP, with import rules enforced by lint | Each process has its own directory. A capture and its agent job still commit in one transaction because every process shares Postgres. See 3.2 |
+| Backend | Go, Fiber v3, `oapi-codegen` (OpenAPI-first), pgx | Typed API shared with the web and iOS clients. Fiber v2 is deprecated. |
+| Store | One `shared/store` package runs every SQL operation against Donna tables | Call sites use methods such as `store.ListCaptures()`. Where a row matches an HTTP schema, store uses the OpenAPI model from `shared/apitypes`. |
 | Configuration | `config.yaml` loaded with Viper into a typed struct; secrets from the environment | See 2.3 |
 | Database | PostgreSQL with pgvector in the VPS Compose stack, goose migrations | One database for data, jobs and search; pgvector for memory and note search. goose is MIT-licensed and manages extensions, sequences and triggers without a paid tier |
 | Attachment storage | Self-hosted RustFS on the VPS, S3 API | Apache-2.0 object storage for voice, images and files; Donna talks to it with the AWS SDK for Go. Access keys come from the environment |
@@ -48,7 +49,7 @@ Non-goals:
 | LLM client | `openai-go` with a custom base URL | Self-hosted OpenAI-compatible servers and OpenAI itself; this is the model abstraction (2.2). Each URL's API key is entered in Settings. The HTTP client adds that key, because `openai-go` v4 will not attach credentials to remote HTTP |
 | Agent shape | A loop of turns. Each turn is exactly one of: pure calls, a plan of impure calls, questions, or done | Reads never interrupt the user; everything needing approval arrives together. See 8.1 |
 | Plans | All calls in a plan are independent and run together. Sequential work takes several rounds | No dependency tracking between calls, and the agent sees real results before its next step |
-| Tools | Every tool is an MCP tool, seen by the agent under the server's own name and schema. Config allow-lists each tool and marks it pure or impure. The catalogue uses the official Go MCP SDK (`github.com/modelcontextprotocol/go-sdk`), which supports streamable HTTP, stdio and in-process transports | No mapping layer to maintain. See 8.4 |
+| Tools | Every tool is an MCP tool, seen by the agent under the server's own name and schema. Config allow-lists each tool and marks it pure or impure. The catalogue uses the official Go MCP SDK (`github.com/modelcontextprotocol/go-sdk`) over streamable HTTP | No mapping layer to maintain. See 8.4 |
 | Approval | Each impure tool is `manual` or `auto` | See 8.6 |
 | Undo | The user asks for a reversal and the agent plans it, with approval | MCP has no undo; the agent already has the tools and the call's result. See 8.6 |
 | Tasks | Whatever tasks service the user configures; the default example is Vikunja through its own MCP server. Viewed on iOS with mDone | Native offline iOS client, local reminders, no subscription |
@@ -59,7 +60,7 @@ Non-goals:
 | Embeddings | Default: EmbeddingGemma 300M on the home server's CPU. Optional: OpenAI embeddings with the user's API key and a chosen model | See 9.2 |
 | Prompts | One template file per prompt, Go `text/template`, embedded in the binary, versioned by content hash | See 8.12 |
 | Tracing | OpenTelemetry spans from the Go service; a trace UI (MLflow or Phoenix) is optional | See 8.12 |
-| Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `backend/openapi.yaml`; served by the Go binary in production | Built first. Online-first |
+| Web client | TypeScript 7, Vite, React, TanStack Router and Query, Flowbite React, Orval query hooks from `api/openapi.yaml`; served by the api process in production | Built first. Online-first |
 | iOS client | Native SwiftUI, GRDB, project generated with XcodeGen, API client generated with Swift OpenAPI Generator | Built after the web app is complete. Background uploads, App Intents and share extension are needed for offline-first capture |
 | Inference | Default: llama.cpp `llama-server` with Bonsai 27B (Q2_0, with its vision projector). Optional: OpenAI with the user's API key; chat and embedding models chosen separately | See 9.1, 9.2 |
 | Inference hardware | A GPU server at home for the default self-hosted path; not required when chat and embeddings both use OpenAI BYOK | See 9.5 |
@@ -76,11 +77,11 @@ River is a job queue library for Go that stores jobs in the Postgres database Do
 River is open core. The open-source edition is MPL-2.0 on GitHub; released versions cannot be withdrawn and can be forked. River Pro ($125/month) adds workflows, sequences, concurrency limits, durable periodic jobs, encrypted jobs and a few others. Donna does not need them:
 
 - Approval waits live in Donna's own `plans` and `tool_calls` tables, not in River workflows.
-- One inference job at a time is a dedicated queue with `MaxWorkers: 1`.
+- One inference job at a time is a dedicated queue with `MaxWorkers: 1`. Agent jobs use the `agent` queue, embedding jobs use the `embed` queue, and Core workers use River's default queue.
 - Follow-ups (8.9) are rows in Donna's tables plus an ordinary scheduled River job; periodic jobs (retention purge) are idempotent, so the non-durable open-source scheduler is enough.
 - Job args never carry secrets.
 
-All River usage sits behind `backend/jobs/`, so replacing it would touch one package. River's tables live in a separate Postgres schema (`river`), managed by `rivermigrate` at startup. Goose does not manage that schema.
+All River usage sits behind `shared/jobs/`, so replacing it would touch one package. River's tables live in a separate Postgres schema (`river`), managed by `rivermigrate` at startup. Goose does not manage that schema.
 
 ### 2.2 Model and tool independence
 
@@ -91,7 +92,7 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `backend/.env` with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the URL clients and OAuth authorization servers use to reach this API; it is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings for Donna Memory. `js` holds the JavaScript MCP server URL and the sandbox limits. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `.env` at the repository root with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the URL clients and OAuth authorization servers use to reach this API; it is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings and the memory MCP listen address and URL. `js` holds the JavaScript MCP server URL and the sandbox limits. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes external MCP servers and their tool classification, tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key, a bearer token or an OAuth secret entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults. Adding or changing an external MCP server takes effect without a restart.
 
@@ -130,6 +131,8 @@ memory:
   search: hybrid              # hybrid or fulltext
   retrieval_top_k: 15
   pinned_token_budget: 1500
+  listen: "127.0.0.1:8092"
+  url: http://127.0.0.1:8092/mcp
 
 js:
   url: http://127.0.0.1:8091/mcp
@@ -152,7 +155,7 @@ Donna is open source under Apache-2.0 from the first commit and developed in a p
 
 Nothing personal goes into the repository:
 
-- `config.yaml`, `backend/.env`, deploy host names, domains and paths stay on the hosts or in Woodpecker secrets. The repository has `config.example.yaml`, `.env.example` and generic deploy templates with placeholders.
+- `config.yaml`, `.env`, deploy host names, domains and paths stay on the hosts or in Woodpecker secrets. The repository has `config.example.yaml`, `.env.example` and generic deploy templates with placeholders.
 - Eval cases built from the user's real brain dumps live in a private directory outside the repository, set with `DONNA_EVALS_PRIVATE_DIR`; the eval runner (10) reads both. Public cases are synthetic.
 - Examples in docs, tests and fixtures use invented people, places and data.
 - Woodpecker never exposes secrets to pull request pipelines from forks, and fork pipelines need maintainer approval. Only tag pipelines on the main repository can publish images or deploy.
@@ -163,25 +166,23 @@ Nothing personal goes into the repository:
 
 ```mermaid
 flowchart LR
-  WEB[Web app] <-->|HTTP API| CORE
-  IOS[iOS app] <-->|push ops, pull changes| CORE
-  ROBOT[Robot API] -->|create capture| CORE
-  subgraph VPS["Donna binary"]
-    CORE[Core: state, API, approvals, plan execution]
-    AGENT[Agent: model loop]
-    CAT[Tools: catalogue and MCP client]
-    MEM[Memory service]
-    CORE -->|capture or answer to work on| AGENT
-    AGENT -->|plan, questions or done| CORE
-    AGENT -->|pure calls only| CAT
-    CORE -->|approved impure calls| CAT
-    CORE -->|memory screen and sync| MEM
-    CAT -->|memory MCP| MEM
-  end
-  CAT --> OWN[Donna's servers: js, followups]
-  CAT --> EXT[External servers: Vikunja, Google Calendar, notes, web]
-  CORE --> PG[(Postgres + pgvector)]
-  MEM --> PG
+  WEB[Web app] <-->|HTTP API| API[api process]
+  IOS[iOS app] <-->|push ops, pull changes| API
+  ROBOT[Robot API] -->|create capture| API
+  API --> PG[(Postgres + pgvector)]
+  AGENT[agent process] --> PG
+  MEM[memory process] --> PG
+  API -->|River jobs| PG
+  AGENT -->|agent queue| PG
+  MEM -->|embed queue| PG
+  AGENT -->|pure MCP| CAT_A[tools catalogue]
+  API -->|impure MCP| CAT_C[tools catalogue]
+  CAT_A --> MEM
+  CAT_C --> MEM
+  CAT_A --> JS[js-mcp]
+  CAT_C --> JS
+  CAT_A --> EXT[External servers]
+  CAT_C --> EXT
   AGENT -->|Tailscale or HTTPS| LLM[Chat model]
   MEM --> EMB[Embedding model]
 ```
@@ -191,13 +192,15 @@ flowchart LR
 VPS:
 
 - `postgres` container: pgvector Postgres, data on a volume, reachable only on the Compose network as `postgres:5432`.
-- `donna` container: API and workers in one Go binary, `config.yaml` and `backend/.env` mounted read-only. The same binary hosts Donna's own MCP servers in-process and calls the JavaScript MCP server over streamable HTTP. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432`, RustFS at `http://rustfs:9000` and the JavaScript MCP server at `http://js-mcp:8091/mcp`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference and embeddings, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna-api` container: the HTTP API, plan execution and Core workers. `config.yaml` and `.env` are mounted read-only. It joins the Compose network, publishes HTTP on localhost `DONNA_PORT` (default `8080`), talks to Postgres at `postgres:5432`, RustFS at `http://rustfs:9000`, the JavaScript MCP server at `http://js-mcp:8091/mcp` and the memory MCP server at `http://donna-memory:8092/mcp`, and calls out to the URLs Settings and `config.yaml` name: public HTTPS such as Google Calendar, APNs and OpenAI, tailnet services such as self-hosted inference and embeddings, and other services the user hosts. Tailnet traffic uses the VPS Tailscale install. A service published on the VPS is reached as `host.docker.internal`.
+- `donna-agent` container: the agent loop and the agent-queue worker. It talks to Postgres, the memory MCP server, the JavaScript MCP server, external MCP servers and the chat model. It publishes no host port.
+- `donna-memory` container: the memory MCP server and embedding workers. It talks to Postgres and the embedding model. It stays on the Compose network and publishes no host port.
 - `js-mcp` container: the JavaScript MCP server, `config.yaml` mounted read-only. It stays on the Compose network and publishes no host port.
 - RustFS container: S3 API for attachment objects, data on a volume. Access keys come from the host environment. The API and console stay on the Compose network, not the host or the public reverse proxy.
 - Tailscale on the host, logged into the same tailnet as the home server.
 - Reverse proxy terminates TLS for `donna`.
 
-Donna's deploy stack runs Donna, the JavaScript MCP server, Postgres and RustFS. External services (Vikunja, Google Calendar, a notes MCP server, a web MCP server, mail) are hosted separately. MCP servers the user adds are reached through Settings. Donna does not ship Compose files or runbooks for those services.
+Donna's deploy stack runs the api, agent and memory processes, the JavaScript MCP server, Postgres and RustFS. External services (Vikunja, Google Calendar, a notes MCP server, a web MCP server, mail) are hosted separately. MCP servers the user adds are reached through Settings. Donna does not ship Compose files or runbooks for those services.
 
 Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self-hosted chat model and for self-hosted embeddings:
 
@@ -206,41 +209,51 @@ Home server (a Linux machine with an NVIDIA GPU; 9.5), used for the default self
 
 Moving inference only changes the matching `base_url`. Chat and embeddings each have their own URL in Settings (9.1, 9.2), so either can point at OpenAI while the other stays on the home server. If both point at OpenAI, the home GPU server is not required. If embeddings are unreachable, search falls back to full-text.
 
-The production image is built from `deploy/Dockerfile` and run with `deploy/docker-compose.yml`. The container entrypoint applies pending goose migrations, then starts the binary. `scripts/deploy.sh` applies migrations with the new image before replacing the running container, so a failed migration leaves the previous container up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
+The production images are built from `deploy/Dockerfile.api`, `deploy/Dockerfile.agent` and `deploy/Dockerfile.memory` and run with `deploy/docker-compose.yml`. The api container entrypoint applies pending goose migrations, then starts the api process. `scripts/deploy.sh` applies migrations with the new api image before replacing the running containers, so a failed migration leaves the previous containers up. The compose file and [`deploy/README.md`](../deploy/README.md) use placeholders; host names, domains and secrets stay on the VPS or in Woodpecker.
 
 The web app and the phone talk only to the VPS. When the configured chat URL is unreachable, agent jobs snooze and resume when it is back.
 
-Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the backend, and later the web app, in a tmux session. Ticket 004 adds that setup and `DEV.md`. That Compose file is not the VPS deploy file. `make server` sets `DONNA_DEV_ACCOUNT`, and startup then keeps the local account password at the value in `AGENTS.md` when `server.public_url` is loopback. Production leaves `DONNA_DEV_ACCOUNT` unset.
+Local development uses a separate Compose file (`compose.yaml`) and `make dev`: pgvector Postgres on host port 5433, RustFS on host port 9000, the api, agent and memory processes, and the web app, in a tmux session. That Compose file is not the VPS deploy file. `make api` sets `DONNA_DEV_ACCOUNT`, and startup then keeps the local account password at the value in `AGENTS.md` when `server.public_url` is loopback. Production leaves `DONNA_DEV_ACCOUNT` unset.
 
 ### 3.2 Component boundaries
 
 | Component | Owns | May use | Must not |
 | --- | --- | --- | --- |
-| Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution | Tools (`Executor`), Memory (service) | Call the chat model, or contain knowledge of a particular tool |
-| Agent | The loop, prompts, turn format, turn validation | The chat model, Tools (`Reader`), Core through the contract in `agentcontract` | Execute an impure tool, write to the database directly, or import Core, Memory or a server |
-| Tools | The catalogue, MCP client connections, server credentials | MCP servers | Decide whether a call is approved |
-| Memory | Memories, links, their search and embeddings | The embedding model, `search`, jobs | Know about captures beyond an opaque source ID |
+| Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution. Runs in the `api` process | Tools (`Executor`), Memory (service), `store` | Call the chat model, or contain knowledge of a particular tool |
+| Agent | The loop, prompts, turn format, turn validation. Runs in the `agent` process | The chat model, Tools (`Reader`), Core through the contract in `agentcontract`, `store` for thread load and round store | Execute an impure tool, or import Memory or a server |
+| Tools | The catalogue, MCP client connections, server credentials. Each of `api` and `agent` runs a catalogue | MCP servers over streamable HTTP | Decide whether a call is approved |
+| Memory | Memories, links, their search and embeddings. The MCP server and embedding workers run in the `memory` process | The embedding model, `search`, jobs, `store` | Know about captures beyond an opaque source ID |
 | Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
 
-The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. `main.go` gives the Agent only a `Reader`, so the agent has no path to a side effect that bypasses Core.
+The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. The agent process is given only a `Reader`, so the agent has no path to a side effect that bypasses Core.
 
-Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. The robot API creates captures through the same Core service as the app API.
+Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. The robot API creates captures through the same Core service as the app API. Every SQL operation against Donna tables goes through `shared/store`.
 
 ## 4. Repository layout
 
 ```text
 donna/
-  backend/
+  go.mod                    # one module for api, agent, memory and shared
+  api/                      # HTTP API process
+    main.go
     openapi.yaml            # source of truth for the app HTTP API
     openapi-robot.yaml      # source of truth for the robot API
     server.cfg.yaml         # oapi-codegen config for the app API
     robot.cfg.yaml          # oapi-codegen config for the robot API
-    main.go                 # wires the components together
-    config/                 # Config struct, Viper loading, validation
-
-    # Core
-    api/                    # generated gen.go, handlers, auth and API path lookup
+    server/                 # Fiber handlers and generated server
     robotapi/               # generated robot API
+    webui/                  # production web files
+  agent/                    # agent process
+    main.go
+    loop/                   # agent loop
+      prompts/              # *.tmpl prompt templates (8.12)
+    cmd/eval/               # eval runner
+  memory/                   # memory MCP process
+    main.go
+  shared/
+    store/                  # every SQL operation against Donna tables
+    apitypes/               # OpenAPI models generated from api/openapi.yaml
+    config/                 # Config struct, Viper loading, validation
     auth/                   # account login, JWTs, robot credentials and bearer middleware
     captures/               # capture creation and status transitions
     attachments/            # upload, download, RustFS objects and retention
@@ -250,30 +263,20 @@ donna/
     sync/                   # push/pull implementation, op and pull registries
     notifications/          # APNs
     dashboard/              # e-ink renderer (phase 7)
-
-    # Agent
-    agent/                  # loop, turn format, validation, thread rendering
-      prompts/              # *.tmpl prompt templates (8.12)
-
-    # Tools
     tools/                  # catalogue, MCP client, Reader and Executor, credentials
-    servers/                # MCP servers Donna ships
-      js/                   # catalogue registration for the JavaScript MCP server
+    servers/                # catalogue registration for Donna's HTTP MCP servers
+      js/
       followups/
-
-    # Memory
-    memory/                 # store, search, and its MCP server
-
-    # Shared
-    agentcontract/              # Agent/Core contract: thread load and round store
+    memory/                 # memory domain rules, search and embeddings
+    agentcontract/          # Agent/Core contract: thread load and round store
     inference/              # LLM and embedding clients, availability probe
     search/                 # hybrid full-text + vector search library
     media/                  # image resizing for vision input
     jobs/                   # River job definitions and workers
-    crypto/  secrets/  db/  telemetry/  webui/
-    internal/testdb/        # Postgres test helper (testcontainers, or TEST_DATABASE_URL in CI)
-    cmd/eval/               # eval runner
+    crypto/  secrets/  db/  telemetry/
+    testdb/                 # Postgres test helper (testcontainers, or TEST_DATABASE_URL in CI)
   config.example.yaml
+  .env.example
   database/
     schema.sql
     migrations/
@@ -430,7 +433,7 @@ A server Donna ships that needs its own tables keeps them in a Postgres schema n
 
 `inference_settings`: singleton row of the chat base URL, chat model, vision flag, embedding base URL and embedding model, set in Settings. A missing row means the built-in self-hosted defaults. Changing a value takes effect on the next agent or embedding job without a restart.
 
-`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. `app_secrets` and `tool_credentials` stay separate tables; both stores load the key and encrypt or decrypt through `backend/crypto`.
+`app_secrets`: named secrets encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. The chat and embedding API keys entered in Settings are stored here as `chat_api_key` and `embedding_api_key`. The ciphertext is never returned by the API. `app_secrets` and `tool_credentials` stay separate tables; both stores load the key and encrypt or decrypt through `shared/crypto`.
 
 ### 5.2 Capture lifecycle
 
@@ -530,7 +533,7 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-The app API is defined in `backend/openapi.yaml`. The robot API is defined in `backend/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh, logout, `GET /oauth/client.json` and `GET /tools/oauth/callback` are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The app API is defined in `api/openapi.yaml`. The robot API is defined in `api/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh, logout, `GET /oauth/client.json` and `GET /tools/oauth/callback` are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
 The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT. Local development may set `DONNA_DEV_ACCOUNT`; startup then creates or resets the account to the password in `AGENTS.md`, and refuses to start if `server.public_url` is not loopback.
 
@@ -650,20 +653,20 @@ A plan whose calls are all rejected goes straight to step 5. In the next round t
 
 ### 8.4 Tools
 
-Every tool is an MCP tool. The catalogue in `backend/tools/` uses the official Go MCP SDK, connects to each enabled external server stored in the database and to Donna's own servers, lists tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note`.
+Every tool is an MCP tool. The catalogue in `shared/tools/` uses the official Go MCP SDK, connects to each enabled external server stored in the database and to Donna's own servers, lists tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note`.
 
 - **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from the stored classification for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive. A template may suggest a classification; the user can change it.
 - **Allow-list.** A tool that is not enabled is never offered. A listed tool the server does not have marks that server unhealthy with a clear message. When a connected server later publishes a new tool, that tool stays disabled until the user classifies it in Settings.
 - **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server. An untrusted result taints the capture (11).
 - **File arguments.** A tool may mark an argument as a file (`x-mcp-file` / `io.modelcontextprotocol/files`). The model sees a host-defined handle, such as a capture attachment ID. After the call is approved, Core sends the bytes the way that extension specifies. The model never sees the file bytes or an upload URL. A handle that is not an attachment of this capture, or whose bytes have been purged, fails the call.
-- **Transport.** External servers use streamable HTTP. Donna's own servers run in-process, except `js`, which is a Node streamable HTTP server. The Settings wizard does not add stdio servers.
+- **Transport.** External servers and Donna's own servers use streamable HTTP. The Settings wizard adds HTTP servers.
 - **Auth.** An external HTTP server uses no auth, a bearer token, or MCP OAuth 2.1 (authorization code with PKCE, protected-resource metadata, RFC 8414 and OpenID discovery, and a resource indicator). Probe treats a 401 whose protected-resource metadata names an authorization server as OAuth, and any other 401 or 403 as bearer. Client registration uses a stored client ID when one is saved, otherwise a Client ID Metadata Document when the authorization server supports it, otherwise dynamic registration. When none of those work, the user enters the client ID and secret in the wizard. `GET /tools/oauth/start` returns the authorization URL; `GET /tools/oauth/callback` exchanges the code and stores tokens. Access tokens refresh on expiry. A revoked refresh token marks the server unhealthy. Tokens and secrets are stored encrypted and never returned by the API.
 - **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
 - **Call context.** Calls to Donna's own servers carry MCP `_meta` with the capture ID, call ID, whether the user approved the call, the capture's effective trust, and URLs from the capture and answers. External servers never receive it.
 
 The user adds an external server from Settings with a setup wizard: enter the URL, complete auth, review the discovered tools, set allow-list, pure or impure, trust and `note`, then save. For OAuth the wizard saves the server, starts the browser flow, and returns to Settings; tools discovered after authorization stay disabled until the user classifies them. A template for a known server fills URL, auth, trust, `note` and suggested classification; the user can change every field. Known templates are listed in 8.5.3, 8.5.4, 8.5.5 and 8.5.6. The wizard explains that a read which sends private data elsewhere is impure. Donna's own servers skip the wizard.
 
-Write one of Donna's own servers in `backend/servers/<name>/` when the service has no MCP server that does what Donna needs, the tool must see call context, or the tool needs Donna's tables or a sandbox the host must not expose. Classification and default approval live in code. Register from `main.go` with `Catalogue.RegisterOwn`, or `Catalogue.RegisterHTTP` for the JavaScript MCP server. A server that needs tables keeps them in a Postgres schema named after it. Publish a normal MCP input schema. Return tool errors as results the agent can act on. Do not add the server's tools to Core, Agent or the clients.
+Write one of Donna's own servers when the service has no MCP server that does what Donna needs, the tool must see call context, or the tool needs Donna's tables or a sandbox the host must not expose. Classification and default approval live in code. Register from the api and agent processes with `Catalogue.RegisterHTTP`. A server that needs tables keeps them in a Postgres schema named after it. Publish a normal MCP input schema. Return tool errors as results the agent can act on. Do not add the server's tools to Core, Agent or the clients.
 
 ### 8.5 Tool servers
 
@@ -675,7 +678,7 @@ Two pure tools: `packages` lists the packages a script can import, and `run` (`s
 
 #### 8.5.2 Memory (always on)
 
-Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`; `memory_delete`, default `manual`. See 8.7.
+Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`; `memory_delete`, default `manual`. The server lives in the `memory` process and is reached at `memory.url` over streamable HTTP. See 8.7.
 
 #### 8.5.3 Vikunja (external)
 
@@ -721,7 +724,7 @@ The user approves or rejects each call, with an optional reason for a rejection,
 
 ### 8.7 Memory
 
-Donna Memory is one service in `backend/memory/` with two entrances: its MCP server for the agent, and Core's API and sync ops for the user. Both use the same store and rules. Memories are structured rows (5.1).
+Donna Memory is one service in `shared/memory/` with two entrances: its MCP server in the `memory` process for the agent, and Core's API and sync ops in the `api` process for the user. Both use the same `store` methods and rules. Memories are structured rows (5.1).
 
 Agent tools:
 
@@ -732,7 +735,7 @@ A memory is `confirmed` when the user approved the call that wrote it or confirm
 
 Pinned memories (for example "I live in Manchester") are included in every prompt, capped at `memory.pinned_token_budget`. Core adds them to the thread (8.11). The Memory screen warns when pinned memories exceed the budget.
 
-**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The search code is a library in `backend/search/`; Memory runs it over its tables.
+**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The search code is a library in `shared/search/`; Memory runs it over its tables.
 
 Storage alternatives considered:
 
@@ -789,7 +792,7 @@ The system prompt covers the role and goal, the four turn kinds, the available t
 
 ### 8.12 Prompt management and tracing
 
-Prompts are files in `backend/agent/prompts/`, one per prompt (`agent.tmpl`, `repair.tmpl`, `thread.tmpl`, `results.tmpl`, and the shared partials `capture.tmpl` and `round.tmpl`), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources used for that round, including the thread and result templates, before data is filled in).
+Prompts are files in `agent/prompts/`, one per prompt (`agent.tmpl`, `repair.tmpl`, `thread.tmpl`, `results.tmpl`, and the shared partials `capture.tmpl` and `round.tmpl`), rendered with Go `text/template` and embedded with `go:embed`. Each run stores `prompt_name` and `prompt_version` (SHA-256 of the template sources used for that round, including the thread and result templates, before data is filled in).
 
 Why this rather than the alternatives:
 
