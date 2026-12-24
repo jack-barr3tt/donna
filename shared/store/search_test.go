@@ -1,4 +1,4 @@
-package search_test
+package store_test
 
 import (
 	"context"
@@ -9,12 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/search"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
-func TestFindFullTextOnly(t *testing.T) {
+func TestSearchIDsFullTextOnly(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 
@@ -23,7 +22,7 @@ func TestFindFullTextOnly(t *testing.T) {
 	alpha := insertDoc(t, pool, "alpha uniquealpha", unit(0), true)
 	insertDoc(t, pool, "bravo uniquebravo", unit(1), true)
 
-	ids, err := search.Find(ctx, store.New(pool), search.Query{
+	ids, err := store.New(pool).SearchIDs(ctx, store.SearchQuery{
 		Table: docsTable(),
 		Text:  "uniquealpha",
 		Limit: 10,
@@ -32,7 +31,7 @@ func TestFindFullTextOnly(t *testing.T) {
 	require.Equal(t, []uuid.UUID{alpha}, ids)
 }
 
-func TestFindRankFusionOrder(t *testing.T) {
+func TestSearchIDsRankFusionOrder(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 
@@ -43,7 +42,7 @@ func TestFindRankFusionOrder(t *testing.T) {
 	b := insertDoc(t, pool, "bravo uniquebravo", unit(0), true)
 	c := insertDoc(t, pool, "charlie uniquecharlie", mix(0.7, 0.7), true)
 
-	ids, err := search.Find(ctx, store.New(pool), search.Query{
+	ids, err := store.New(pool).SearchIDs(ctx, store.SearchQuery{
 		Table:  docsTable(),
 		Text:   "uniquealpha OR uniquebravo",
 		Vector: unit(0),
@@ -54,7 +53,7 @@ func TestFindRankFusionOrder(t *testing.T) {
 	require.Equal(t, []uuid.UUID{b, a, c}, ids)
 }
 
-func TestFindMissingEmbeddingStillMatchesFullText(t *testing.T) {
+func TestSearchIDsMissingEmbeddingStillMatchesFullText(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 
@@ -63,7 +62,7 @@ func TestFindMissingEmbeddingStillMatchesFullText(t *testing.T) {
 	plain := insertDoc(t, pool, "dentist appointment Thursday", nil, false)
 	insertDoc(t, pool, "unrelated grocery list", unit(0), true)
 
-	ids, err := search.Find(ctx, store.New(pool), search.Query{
+	ids, err := store.New(pool).SearchIDs(ctx, store.SearchQuery{
 		Table:  docsTable(),
 		Text:   "dentist",
 		Vector: unit(0),
@@ -75,7 +74,7 @@ func TestFindMissingEmbeddingStillMatchesFullText(t *testing.T) {
 	assert.Equal(t, plain, ids[0])
 }
 
-func TestFindIgnoresOtherEmbeddingModel(t *testing.T) {
+func TestSearchIDsIgnoresOtherEmbeddingModel(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 
@@ -85,7 +84,7 @@ func TestFindIgnoresOtherEmbeddingModel(t *testing.T) {
 	_, err := pool.Exec(ctx, `UPDATE docs SET embedding_model = 'old-model' WHERE id = $1`, stale)
 	require.NoError(t, err)
 
-	ids, err := search.Find(ctx, store.New(pool), search.Query{
+	ids, err := store.New(pool).SearchIDs(ctx, store.SearchQuery{
 		Table:  docsTable(),
 		Text:   "no-such-token",
 		Vector: unit(0),
@@ -96,8 +95,8 @@ func TestFindIgnoresOtherEmbeddingModel(t *testing.T) {
 	assert.Empty(t, ids)
 }
 
-func docsTable() search.Table {
-	return search.Table{
+func docsTable() store.SearchTable {
+	return store.SearchTable{
 		Name:         "docs",
 		IDColumn:     "id",
 		TextColumn:   "search",
@@ -132,7 +131,7 @@ func insertDoc(t *testing.T, pool *pgxpool.Pool, body string, vec []float32, emb
 	)
 
 	if embedded {
-		embedding = search.EncodeVector(pad(vec))
+		embedding = store.EncodeVector(pad(vec))
 		model = "test-model"
 	}
 

@@ -2,6 +2,8 @@ package memory
 
 import (
 	"context"
+
+	"github.com/jack-barr3tt/donna/shared/inference"
 )
 
 // PinnedUsage is the token count of every pinned memory and the configured budget.
@@ -24,7 +26,7 @@ func (s *Service) Pinned(ctx context.Context) ([]Memory, error) {
 	)
 
 	for _, m := range all {
-		cost := tokenCount(memoryText(m))
+		cost := inference.TokenCount(memoryText(m))
 		if !first && used+cost > s.budget {
 			break
 		}
@@ -58,7 +60,7 @@ func (s *Service) Usage(ctx context.Context) (PinnedUsage, error) {
 
 	tokens := 0
 	for _, m := range all {
-		tokens += tokenCount(memoryText(m))
+		tokens += inference.TokenCount(memoryText(m))
 	}
 
 	return PinnedUsage{Tokens: tokens, Budget: s.budget}, nil

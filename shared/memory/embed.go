@@ -10,7 +10,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
-	"github.com/jack-barr3tt/donna/shared/search"
+	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 const reembedBatch = 32
@@ -101,7 +101,7 @@ func (s *Service) EmbedMemory(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("embed memory: got %d vectors", len(vecs))
 	}
 
-	return s.db.StoreMemoryEmbedding(ctx, id, search.EncodeVector(vecs[0]), model)
+	return s.db.StoreMemoryEmbedding(ctx, id, store.EncodeVector(vecs[0]), model)
 }
 
 // Reembed writes vectors for live memories that lack the current model, in batches.
@@ -137,7 +137,7 @@ func (s *Service) Reembed(ctx context.Context) error {
 		}
 
 		for i, id := range ids {
-			if err := s.db.StoreMemoryEmbedding(ctx, id, search.EncodeVector(vecs[i]), model); err != nil {
+			if err := s.db.StoreMemoryEmbedding(ctx, id, store.EncodeVector(vecs[i]), model); err != nil {
 				return err
 			}
 		}

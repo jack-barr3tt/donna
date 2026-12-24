@@ -196,32 +196,14 @@ func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list robots: %w", err)
 	}
-	defer rows.Close()
 
-	var out []Robot
-
-	for rows.Next() {
-		var robot Robot
-		if err := rows.Scan(&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt); err != nil {
-			return nil, fmt.Errorf("scan robot: %w", err)
-		}
-
+	return collectScan(rows, "list robots", func(robot *Robot) []any {
+		return []any{&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt}
+	}, func(robot *Robot) {
 		if robot.Endpoints == nil {
 			robot.Endpoints = []string{}
 		}
-
-		out = append(out, robot)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list robots: %w", err)
-	}
-
-	if out == nil {
-		out = []Robot{}
-	}
-
-	return out, nil
+	})
 }
 
 // InsertRobot stores a named robot and returns created_at.

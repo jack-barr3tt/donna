@@ -35,22 +35,6 @@ type CaptureSync struct {
 	DeletedAt        *time.Time
 }
 
-// AttachmentSync is attachment metadata as returned by pull.
-type AttachmentSync struct {
-	ID          uuid.UUID
-	CaptureID   uuid.UUID
-	Kind        string
-	ContentType string
-	Bytes       *int64
-	SHA256      *string
-	Width       *int
-	Height      *int
-	UploadedAt  *time.Time
-	PurgedAt    *time.Time
-	Seq         int64
-	DeletedAt   *time.Time
-}
-
 // AgentRunSync is an agent run summary as returned by pull.
 type AgentRunSync struct {
 	ID            uuid.UUID
@@ -68,102 +52,6 @@ type AgentRunSync struct {
 	CreatedAt     time.Time
 	Seq           int64
 	DeletedAt     *time.Time
-}
-
-// PlanSync is a plan row as returned by pull, including tombstones.
-type PlanSync struct {
-	ID        uuid.UUID
-	RunID     uuid.UUID
-	CaptureID uuid.UUID
-	Summary   string
-	Status    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Seq       int64
-	DeletedAt *time.Time
-}
-
-// ToolCallSync is a tool call row as returned by pull, including tombstones.
-type ToolCallSync struct {
-	ID           uuid.UUID
-	PlanID       uuid.UUID
-	CaptureID    uuid.UUID
-	Position     int
-	Server       string
-	Tool         string
-	Arguments    json.RawMessage
-	Summary      string
-	Status       string
-	DecidedBy    *string
-	RejectReason *string
-	Result       *string
-	Error        *string
-	DecidedAt    *time.Time
-	ExecutedAt   *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	Seq          int64
-	DeletedAt    *time.Time
-}
-
-// ClarificationSync is a clarification row as returned by pull.
-type ClarificationSync struct {
-	ID        uuid.UUID
-	RunID     *uuid.UUID
-	CaptureID uuid.UUID
-	Position  int
-	Prompt    string
-	Kind      string
-	Options   json.RawMessage
-	Status    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Seq       int64
-	DeletedAt *time.Time
-}
-
-// ClarificationAnswerSync is an answer row as returned by pull.
-type ClarificationAnswerSync struct {
-	ID              uuid.UUID
-	ClarificationID uuid.UUID
-	OptionIDs       []string
-	Value           *string
-	Text            *string
-	Skipped         bool
-	AnsweredAt      time.Time
-	ReceivedAt      time.Time
-	Seq             int64
-	DeletedAt       *time.Time
-}
-
-// MemorySync is a memory row as returned by pull.
-type MemorySync struct {
-	ID              uuid.UUID
-	Subject         string
-	Content         string
-	Tags            []string
-	Pinned          bool
-	Confirmed       bool
-	SourceCaptureID *uuid.UUID
-	LastUsedAt      *time.Time
-	UseCount        int
-	ClientTime      time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Seq             int64
-	DeletedAt       *time.Time
-}
-
-// MemoryLinkSync is a memory link row as returned by pull.
-type MemoryLinkSync struct {
-	ID        uuid.UUID
-	FromID    uuid.UUID
-	ToID      uuid.UUID
-	Relation  string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Seq       int64
-	DeletedAt *time.Time
 }
 
 // BeginRepeatableRead starts a read-only repeatable-read transaction.
@@ -221,45 +109,12 @@ func (s *Store) PullCaptures(ctx context.Context, since int64, limit int) ([]Cap
 	if err != nil {
 		return nil, fmt.Errorf("pull captures: %w", err)
 	}
-	defer rows.Close()
 
-	var out []CaptureSync
-
-	for rows.Next() {
-		var (
-			rec  CaptureSync
-			meta []byte
-		)
-		if err := rows.Scan(
-			&rec.ID, &rec.Source, &rec.Body, &rec.TranscriptSource, &rec.CapturedAt, &rec.CapturedTZ, &meta,
-			&rec.Trust, &rec.ParentCaptureID, &rec.Status, &rec.StatusReason, &rec.ResolvedAt,
-			&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan capture: %w", err)
-		}
-
-		if len(meta) > 0 {
-			if err := json.Unmarshal(meta, &rec.Metadata); err != nil {
-				return nil, fmt.Errorf("decode capture metadata: %w", err)
-			}
-		}
-
-		if rec.Metadata == nil {
-			rec.Metadata = map[string]any{}
-		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull captures: %w", err)
-	}
-
-	return out, nil
+	return collect(rows, "pull captures", scanCaptureSync)
 }
 
 // PullAttachments returns attachment rows with seq > since.
-func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]AttachmentSync, error) {
+func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]Attachment, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, capture_id, kind, content_type, bytes, sha256, width, height,
 		       uploaded_at, purged_at, seq, deleted_at
@@ -271,27 +126,13 @@ func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]
 	if err != nil {
 		return nil, fmt.Errorf("pull attachments: %w", err)
 	}
-	defer rows.Close()
 
-	var out []AttachmentSync
-
-	for rows.Next() {
-		var rec AttachmentSync
-		if err := rows.Scan(
+	return collectScan(rows, "pull attachments", func(rec *Attachment) []any {
+		return []any{
 			&rec.ID, &rec.CaptureID, &rec.Kind, &rec.ContentType, &rec.Bytes, &rec.SHA256,
 			&rec.Width, &rec.Height, &rec.UploadedAt, &rec.PurgedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan attachment: %w", err)
 		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull attachments: %w", err)
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // PullAgentRuns returns agent run rows with seq > since.
@@ -307,31 +148,17 @@ func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]Ag
 	if err != nil {
 		return nil, fmt.Errorf("pull agent runs: %w", err)
 	}
-	defer rows.Close()
 
-	var out []AgentRunSync
-
-	for rows.Next() {
-		var rec AgentRunSync
-		if err := rows.Scan(
+	return collectScan(rows, "pull agent runs", func(rec *AgentRunSync) []any {
+		return []any{
 			&rec.ID, &rec.CaptureID, &rec.Round, &rec.Trigger, &rec.UndoCallID, &rec.Model, &rec.PromptName,
 			&rec.PromptVersion, &rec.Outcome, &rec.Summary, &rec.Tainted, &rec.LatencyMS, &rec.CreatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan agent run: %w", err)
 		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull agent runs: %w", err)
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // PullPlans returns plan rows with seq > since.
-func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]PlanSync, error) {
+func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, run_id, capture_id, summary, status, created_at, updated_at, seq, deleted_at
 		FROM plans
@@ -342,31 +169,17 @@ func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]PlanSy
 	if err != nil {
 		return nil, fmt.Errorf("pull plans: %w", err)
 	}
-	defer rows.Close()
 
-	var out []PlanSync
-
-	for rows.Next() {
-		var rec PlanSync
-		if err := rows.Scan(
+	return collectScan(rows, "pull plans", func(rec *Plan) []any {
+		return []any{
 			&rec.ID, &rec.RunID, &rec.CaptureID, &rec.Summary, &rec.Status,
 			&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan plan: %w", err)
 		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull plans: %w", err)
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // PullToolCalls returns tool call rows with seq > since.
-func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]ToolCallSync, error) {
+func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, plan_id, capture_id, position, server, tool, arguments, summary, status,
 		       decided_by, reject_reason, result, error, decided_at, executed_at,
@@ -379,32 +192,18 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 	if err != nil {
 		return nil, fmt.Errorf("pull tool calls: %w", err)
 	}
-	defer rows.Close()
 
-	var out []ToolCallSync
-
-	for rows.Next() {
-		var rec ToolCallSync
-		if err := rows.Scan(
+	return collectScan(rows, "pull tool calls", func(rec *ToolCall) []any {
+		return []any{
 			&rec.ID, &rec.PlanID, &rec.CaptureID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
 			&rec.Summary, &rec.Status, &rec.DecidedBy, &rec.RejectReason, &rec.Result, &rec.Error,
 			&rec.DecidedAt, &rec.ExecutedAt, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan tool call: %w", err)
 		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull tool calls: %w", err)
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // PullClarifications returns clarification rows with seq > since.
-func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) ([]ClarificationSync, error) {
+func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) ([]Clarification, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, run_id, capture_id, position, prompt, kind, options, status,
 		       created_at, updated_at, seq, deleted_at
@@ -416,31 +215,17 @@ func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) 
 	if err != nil {
 		return nil, fmt.Errorf("pull clarifications: %w", err)
 	}
-	defer rows.Close()
 
-	var out []ClarificationSync
-
-	for rows.Next() {
-		var rec ClarificationSync
-		if err := rows.Scan(
+	return collectScan(rows, "pull clarifications", func(rec *Clarification) []any {
+		return []any{
 			&rec.ID, &rec.RunID, &rec.CaptureID, &rec.Position, &rec.Prompt, &rec.Kind, &rec.Options,
 			&rec.Status, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan clarification: %w", err)
 		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull clarifications: %w", err)
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // PullClarificationAnswers returns answer rows with seq > since.
-func (s *Store) PullClarificationAnswers(ctx context.Context, since int64, limit int) ([]ClarificationAnswerSync, error) {
+func (s *Store) PullClarificationAnswers(ctx context.Context, since int64, limit int) ([]ClarificationAnswer, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, clarification_id, option_ids, value, text, skipped, answered_at, received_at, seq, deleted_at
 		FROM clarification_answers
@@ -451,38 +236,23 @@ func (s *Store) PullClarificationAnswers(ctx context.Context, since int64, limit
 	if err != nil {
 		return nil, fmt.Errorf("pull clarification answers: %w", err)
 	}
-	defer rows.Close()
 
-	var out []ClarificationAnswerSync
-
-	for rows.Next() {
-		var rec ClarificationAnswerSync
-		if err := rows.Scan(
+	return collectScan(rows, "pull clarification answers", func(rec *ClarificationAnswer) []any {
+		return []any{
 			&rec.ID, &rec.ClarificationID, &rec.OptionIDs, &rec.Value, &rec.Text, &rec.Skipped,
 			&rec.AnsweredAt, &rec.ReceivedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan clarification answer: %w", err)
 		}
-
+	}, func(rec *ClarificationAnswer) {
 		if rec.OptionIDs == nil {
 			rec.OptionIDs = []string{}
 		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull clarification answers: %w", err)
-	}
-
-	return out, nil
+	})
 }
 
 // PullMemories returns memory rows with seq > since.
-func (s *Store) PullMemories(ctx context.Context, since int64, limit int) ([]MemorySync, error) {
+func (s *Store) PullMemories(ctx context.Context, since int64, limit int) ([]Memory, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, subject, content, tags, pinned, confirmed, source_capture_id,
-		       last_used_at, use_count, client_time, created_at, updated_at, seq, deleted_at
+		SELECT `+memoryColumns+`
 		FROM memories
 		WHERE `+VisibleSeqSQL+`
 		ORDER BY seq
@@ -491,35 +261,12 @@ func (s *Store) PullMemories(ctx context.Context, since int64, limit int) ([]Mem
 	if err != nil {
 		return nil, fmt.Errorf("pull memories: %w", err)
 	}
-	defer rows.Close()
 
-	var out []MemorySync
-
-	for rows.Next() {
-		var rec MemorySync
-		if err := rows.Scan(
-			&rec.ID, &rec.Subject, &rec.Content, &rec.Tags, &rec.Pinned, &rec.Confirmed, &rec.SourceCaptureID,
-			&rec.LastUsedAt, &rec.UseCount, &rec.ClientTime, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan memory: %w", err)
-		}
-
-		if rec.Tags == nil {
-			rec.Tags = []string{}
-		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull memories: %w", err)
-	}
-
-	return out, nil
+	return scanMemories(rows, "pull memories")
 }
 
 // PullMemoryLinks returns memory link rows with seq > since.
-func (s *Store) PullMemoryLinks(ctx context.Context, since int64, limit int) ([]MemoryLinkSync, error) {
+func (s *Store) PullMemoryLinks(ctx context.Context, since int64, limit int) ([]MemoryLink, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, from_id, to_id, relation, created_at, updated_at, seq, deleted_at
 		FROM memory_links
@@ -530,24 +277,34 @@ func (s *Store) PullMemoryLinks(ctx context.Context, since int64, limit int) ([]
 	if err != nil {
 		return nil, fmt.Errorf("pull memory links: %w", err)
 	}
-	defer rows.Close()
 
-	var out []MemoryLinkSync
+	return collectScan(rows, "pull memory links", func(rec *MemoryLink) []any {
+		return []any{&rec.ID, &rec.FromID, &rec.ToID, &rec.Relation, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt}
+	}, nil)
+}
 
-	for rows.Next() {
-		var rec MemoryLinkSync
-		if err := rows.Scan(
-			&rec.ID, &rec.FromID, &rec.ToID, &rec.Relation, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan memory link: %w", err)
+func scanCaptureSync(row rowScanner) (CaptureSync, error) {
+	var (
+		rec  CaptureSync
+		meta []byte
+	)
+	if err := row.Scan(
+		&rec.ID, &rec.Source, &rec.Body, &rec.TranscriptSource, &rec.CapturedAt, &rec.CapturedTZ, &meta,
+		&rec.Trust, &rec.ParentCaptureID, &rec.Status, &rec.StatusReason, &rec.ResolvedAt,
+		&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
+	); err != nil {
+		return CaptureSync{}, err
+	}
+
+	if len(meta) > 0 {
+		if err := json.Unmarshal(meta, &rec.Metadata); err != nil {
+			return CaptureSync{}, fmt.Errorf("decode capture metadata: %w", err)
 		}
-
-		out = append(out, rec)
 	}
 
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("pull memory links: %w", err)
+	if rec.Metadata == nil {
+		rec.Metadata = map[string]any{}
 	}
 
-	return out, nil
+	return rec, nil
 }

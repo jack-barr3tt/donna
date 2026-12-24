@@ -167,7 +167,7 @@ func getCall(ctx context.Context, st *store.Store, id uuid.UUID) (Call, error) {
 		return Call{}, err
 	}
 
-	return fromStoreCall(call), nil
+	return call, nil
 }
 
 func lockCall(ctx context.Context, st *store.Store, id uuid.UUID) (Call, error) {
@@ -180,7 +180,7 @@ func lockCall(ctx context.Context, st *store.Store, id uuid.UUID) (Call, error) 
 		return Call{}, err
 	}
 
-	return fromStoreCall(call), nil
+	return call, nil
 }
 
 func lockPlan(ctx context.Context, st *store.Store, id uuid.UUID) (Plan, error) {

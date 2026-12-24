@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jack-barr3tt/donna/shared/inference"
 )
 
 const truncatedNote = "\n\n[cut to the tool result token limit]"
@@ -49,7 +50,7 @@ func cutTokens(text string, maxTokens int) string {
 		return text
 	}
 
-	if tokenCount(text) <= maxTokens {
+	if inference.TokenCount(text) <= maxTokens {
 		return text
 	}
 
@@ -61,15 +62,6 @@ func cutTokens(text string, maxTokens int) string {
 	}
 
 	return string(runes[:keep]) + truncatedNote
-}
-
-func tokenCount(s string) int {
-	n := utf8.RuneCountInString(s)
-	if n == 0 {
-		return 0
-	}
-
-	return (n + 3) / 4
 }
 
 func lowerTrust(server, result string) string {

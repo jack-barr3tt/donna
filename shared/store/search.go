@@ -186,28 +186,8 @@ func (s *Store) scanSearchIDs(ctx context.Context, sql string, args []any) ([]uu
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
-	defer rows.Close()
 
-	var out []uuid.UUID
-
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("search: %w", err)
-		}
-
-		out = append(out, id)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("search: %w", err)
-	}
-
-	if out == nil {
-		out = []uuid.UUID{}
-	}
-
-	return out, nil
+	return collectUUIDs(rows, "search")
 }
 
 // EncodeVector formats v as a pgvector literal.

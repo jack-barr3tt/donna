@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,57 +48,16 @@ const (
 )
 
 // Run is one stored agent round.
-type Run struct {
-	ID               uuid.UUID
-	CaptureID        uuid.UUID
-	Round            int
-	Trigger          string
-	UndoCallID       *uuid.UUID
-	Model            string
-	PromptName       string
-	PromptVersion    string
-	Steps            json.RawMessage
-	Tainted          bool
-	RawOutput        string
-	Outcome          string
-	Summary          string
-	ValidationErrors json.RawMessage
-	LatencyMS        int
-	CreatedAt        time.Time
-}
+type Run = store.AgentRun
 
 // Plan is the impure calls proposed by one run.
 type Plan struct {
-	ID        uuid.UUID
-	RunID     uuid.UUID
-	CaptureID uuid.UUID
-	Summary   string
-	Status    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Calls     []Call
+	store.Plan
+	Calls []Call
 }
 
 // Call is one impure tool call in a plan.
-type Call struct {
-	ID           uuid.UUID
-	PlanID       uuid.UUID
-	CaptureID    uuid.UUID
-	Position     int
-	Server       string
-	Tool         string
-	Arguments    json.RawMessage
-	Summary      string
-	Status       string
-	DecidedBy    *string
-	RejectReason *string
-	Result       *string
-	Error        *string
-	DecidedAt    *time.Time
-	ExecutedAt   *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
+type Call = store.ToolCall
 
 // Round is a run with its optional plan and questions, as shown on capture detail.
 type Round struct {
@@ -588,12 +546,7 @@ func (s *Service) runsByCapture(ctx context.Context, captureID uuid.UUID) ([]Run
 		return nil, err
 	}
 
-	out := make([]Run, len(rows))
-	for i, run := range rows {
-		out[i] = fromStoreRun(run)
-	}
-
-	return out, nil
+	return rows, nil
 }
 
 func (s *Service) plansByCapture(ctx context.Context, captureID uuid.UUID) (map[uuid.UUID]Plan, error) {
@@ -643,21 +596,14 @@ func (s *Service) callsByPlanIDs(ctx context.Context, planIDs []uuid.UUID) (map[
 	out := make(map[uuid.UUID][]Call)
 
 	for _, row := range rows {
-		call := fromStoreCall(row)
-		out[call.PlanID] = append(out[call.PlanID], call)
+		out[row.PlanID] = append(out[row.PlanID], row)
 	}
 
 	return out, nil
 }
 
 func insertRun(ctx context.Context, st *store.Store, run Run) error {
-	return st.InsertAgentRun(ctx, store.AgentRun{
-		ID: run.ID, CaptureID: run.CaptureID, Round: run.Round, Trigger: run.Trigger,
-		UndoCallID: run.UndoCallID, Model: run.Model, PromptName: run.PromptName,
-		PromptVersion: run.PromptVersion, Steps: run.Steps, Tainted: run.Tainted,
-		RawOutput: run.RawOutput, Outcome: run.Outcome, Summary: run.Summary,
-		ValidationErrors: run.ValidationErrors, LatencyMS: run.LatencyMS,
-	})
+	return st.InsertAgentRun(ctx, run)
 }
 
 func threadRound(round Round) agentcontract.Round {
@@ -814,31 +760,8 @@ func (s *Service) captureChanged(ctx context.Context, st *store.Store, captureID
 	return n > 0, nil
 }
 
-func fromStoreRun(run store.AgentRun) Run {
-	return Run{
-		ID: run.ID, CaptureID: run.CaptureID, Round: run.Round, Trigger: run.Trigger,
-		UndoCallID: run.UndoCallID, Model: run.Model, PromptName: run.PromptName,
-		PromptVersion: run.PromptVersion, Steps: run.Steps, Tainted: run.Tainted,
-		RawOutput: run.RawOutput, Outcome: run.Outcome, Summary: run.Summary,
-		ValidationErrors: run.ValidationErrors, LatencyMS: run.LatencyMS, CreatedAt: run.CreatedAt,
-	}
-}
-
 func fromStorePlan(plan store.Plan) Plan {
-	return Plan{
-		ID: plan.ID, RunID: plan.RunID, CaptureID: plan.CaptureID, Summary: plan.Summary,
-		Status: plan.Status, CreatedAt: plan.CreatedAt, UpdatedAt: plan.UpdatedAt,
-	}
-}
-
-func fromStoreCall(call store.ToolCall) Call {
-	return Call{
-		ID: call.ID, PlanID: call.PlanID, CaptureID: call.CaptureID, Position: call.Position,
-		Server: call.Server, Tool: call.Tool, Arguments: call.Arguments, Summary: call.Summary,
-		Status: call.Status, DecidedBy: call.DecidedBy, RejectReason: call.RejectReason,
-		Result: call.Result, Error: call.Error, DecidedAt: call.DecidedAt, ExecutedAt: call.ExecutedAt,
-		CreatedAt: call.CreatedAt, UpdatedAt: call.UpdatedAt,
-	}
+	return Plan{Plan: plan}
 }
 
 func decodeSteps(raw json.RawMessage) []agentcontract.PureTurn {

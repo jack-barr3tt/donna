@@ -29,6 +29,8 @@ type AgentRun struct {
 	ValidationErrors json.RawMessage
 	LatencyMS        int
 	CreatedAt        time.Time
+	Seq              int64
+	DeletedAt        *time.Time
 }
 
 // Plan is one stored plan row.
@@ -40,6 +42,8 @@ type Plan struct {
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Seq       int64
+	DeletedAt *time.Time
 }
 
 // ToolCall is one stored impure tool call.
@@ -61,6 +65,8 @@ type ToolCall struct {
 	ExecutedAt   *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	Seq          int64
+	DeletedAt    *time.Time
 }
 
 // AwaitingPlan is a plan waiting for a decision, with its capture text.
@@ -91,32 +97,14 @@ func (s *Store) ListAgentRuns(ctx context.Context, captureID uuid.UUID) ([]Agent
 	if err != nil {
 		return nil, fmt.Errorf("list agent runs: %w", err)
 	}
-	defer rows.Close()
 
-	var out []AgentRun
-
-	for rows.Next() {
-		var run AgentRun
-		if err := rows.Scan(
+	return collectScan(rows, "list agent runs", func(run *AgentRun) []any {
+		return []any{
 			&run.ID, &run.CaptureID, &run.Round, &run.Trigger, &run.UndoCallID, &run.Model,
 			&run.PromptName, &run.PromptVersion, &run.Steps, &run.Tainted, &run.RawOutput,
 			&run.Outcome, &run.Summary, &run.ValidationErrors, &run.LatencyMS, &run.CreatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan agent run: %w", err)
 		}
-
-		out = append(out, run)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list agent runs: %w", err)
-	}
-
-	if out == nil {
-		out = []AgentRun{}
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // NextAgentRound returns the next round number for a capture.
@@ -180,24 +168,10 @@ func (s *Store) ListPlansByCapture(ctx context.Context, captureID uuid.UUID) ([]
 	if err != nil {
 		return nil, fmt.Errorf("list plans: %w", err)
 	}
-	defer rows.Close()
 
-	var out []Plan
-
-	for rows.Next() {
-		var plan Plan
-		if err := rows.Scan(&plan.ID, &plan.RunID, &plan.CaptureID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan plan: %w", err)
-		}
-
-		out = append(out, plan)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list plans: %w", err)
-	}
-
-	return out, nil
+	return collectScan(rows, "list plans", func(plan *Plan) []any {
+		return []any{&plan.ID, &plan.RunID, &plan.CaptureID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt}
+	}, nil)
 }
 
 // ListAwaitingPlans returns plans that still need a decision, oldest first.
@@ -213,27 +187,13 @@ func (s *Store) ListAwaitingPlans(ctx context.Context, status string) ([]Awaitin
 	if err != nil {
 		return nil, fmt.Errorf("list awaiting plans: %w", err)
 	}
-	defer rows.Close()
 
-	var out []AwaitingPlan
-
-	for rows.Next() {
-		var item AwaitingPlan
-		if err := rows.Scan(
+	return collectScan(rows, "list awaiting plans", func(item *AwaitingPlan) []any {
+		return []any{
 			&item.ID, &item.RunID, &item.CaptureID, &item.Summary, &item.Status, &item.CreatedAt, &item.UpdatedAt,
 			&item.CaptureBody, &item.CaptureStatus, &item.CaptureCreatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan awaiting plan: %w", err)
 		}
-
-		out = append(out, item)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list awaiting plans: %w", err)
-	}
-
-	return out, nil
+	}, nil)
 }
 
 // InsertPlan inserts a plan awaiting approval.
@@ -322,24 +282,8 @@ func (s *Store) ListToolCallsByPlanIDs(ctx context.Context, planIDs []uuid.UUID)
 	if err != nil {
 		return nil, fmt.Errorf("list tool calls: %w", err)
 	}
-	defer rows.Close()
 
-	var out []ToolCall
-
-	for rows.Next() {
-		call, err := scanToolCall(rows)
-		if err != nil {
-			return nil, err
-		}
-
-		out = append(out, call)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list tool calls: %w", err)
-	}
-
-	return out, nil
+	return collect(rows, "list tool calls", scanToolCall)
 }
 
 // GetToolCall returns a live tool call.
@@ -442,24 +386,8 @@ func (s *Store) ListApprovedCallIDs(ctx context.Context, planID uuid.UUID) ([]uu
 	if err != nil {
 		return nil, fmt.Errorf("list approved calls: %w", err)
 	}
-	defer rows.Close()
 
-	var ids []uuid.UUID
-
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan approved call: %w", err)
-		}
-
-		ids = append(ids, id)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list approved calls: %w", err)
-	}
-
-	return ids, nil
+	return collectUUIDs(rows, "list approved calls")
 }
 
 // MarkCallExecuting marks an approved call as executing.

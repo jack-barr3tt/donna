@@ -23,6 +23,8 @@ type Clarification struct {
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Seq       int64
+	DeletedAt *time.Time
 }
 
 // ClarificationAnswer is one stored answer.
@@ -35,6 +37,8 @@ type ClarificationAnswer struct {
 	Skipped         bool
 	AnsweredAt      time.Time
 	ReceivedAt      time.Time
+	Seq             int64
+	DeletedAt       *time.Time
 }
 
 const clarificationSelect = `
@@ -52,7 +56,7 @@ func (s *Store) ListClarificationsByCapture(ctx context.Context, captureID uuid.
 		return nil, fmt.Errorf("list capture questions: %w", err)
 	}
 
-	return scanClarifications(rows, "list capture questions")
+	return collect(rows, "list capture questions", scanClarification)
 }
 
 // ListClarificationsByRun returns live questions stored on one run.
@@ -65,7 +69,7 @@ func (s *Store) ListClarificationsByRun(ctx context.Context, runID uuid.UUID) ([
 		return nil, fmt.Errorf("list run questions: %w", err)
 	}
 
-	return scanClarifications(rows, "list run questions")
+	return collect(rows, "list run questions", scanClarification)
 }
 
 // ListCaptureNotes returns requeue notes that are not attached to a run.
@@ -78,7 +82,7 @@ func (s *Store) ListCaptureNotes(ctx context.Context, captureID uuid.UUID) ([]Cl
 		return nil, fmt.Errorf("list capture notes: %w", err)
 	}
 
-	return scanClarifications(rows, "list capture notes")
+	return collect(rows, "list capture notes", scanClarification)
 }
 
 // GetClarificationForUpdate locks a live question.
@@ -187,31 +191,17 @@ func (s *Store) ListWinningAnswers(ctx context.Context, ids []uuid.UUID) ([]Clar
 	if err != nil {
 		return nil, fmt.Errorf("list answers: %w", err)
 	}
-	defer rows.Close()
 
-	var out []ClarificationAnswer
-
-	for rows.Next() {
-		var answer ClarificationAnswer
-		if err := rows.Scan(
+	return collectScan(rows, "list answers", func(answer *ClarificationAnswer) []any {
+		return []any{
 			&answer.ID, &answer.ClarificationID, &answer.OptionIDs, &answer.Value, &answer.Text,
 			&answer.Skipped, &answer.AnsweredAt, &answer.ReceivedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan answer: %w", err)
 		}
-
+	}, func(answer *ClarificationAnswer) {
 		if answer.OptionIDs == nil {
 			answer.OptionIDs = []string{}
 		}
-
-		out = append(out, answer)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list answers: %w", err)
-	}
-
-	return out, nil
+	})
 }
 
 // InsertClarificationAnswer inserts an answer.
@@ -274,27 +264,3 @@ func scanClarification(row rowScanner) (Clarification, error) {
 	return q, err
 }
 
-func scanClarifications(rows pgx.Rows, op string) ([]Clarification, error) {
-	defer rows.Close()
-
-	var out []Clarification
-
-	for rows.Next() {
-		q, err := scanClarification(rows)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", op, err)
-		}
-
-		out = append(out, q)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", op, err)
-	}
-
-	if out == nil {
-		out = []Clarification{}
-	}
-
-	return out, nil
-}

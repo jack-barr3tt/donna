@@ -84,12 +84,10 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/
-              desc: memory may import only memory, search, inference, jobs and store
+              desc: memory may import only memory, inference, jobs and store
           allow:
             - github.com/jack-barr3tt/donna/shared/memory$
             - github.com/jack-barr3tt/donna/shared/memory/
-            - github.com/jack-barr3tt/donna/shared/search$
-            - github.com/jack-barr3tt/donna/shared/search/
             - github.com/jack-barr3tt/donna/shared/inference$
             - github.com/jack-barr3tt/donna/shared/inference/
             - github.com/jack-barr3tt/donna/shared/jobs$

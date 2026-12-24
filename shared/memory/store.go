@@ -334,7 +334,7 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 	}
 
 	if ok {
-		return fromStoreLink(existing), nil
+		return existing, nil
 	}
 
 	id := uuid.New()
@@ -347,7 +347,7 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 		return Link{}, err
 	}
 
-	return fromStoreLink(link), nil
+	return link, nil
 }
 
 func (s *Service) touch(ctx context.Context, ids []uuid.UUID) error {

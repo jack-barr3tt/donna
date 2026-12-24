@@ -37,24 +37,8 @@ func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list tool servers: %w", err)
 	}
-	defer rows.Close()
 
-	var out []ToolServer
-
-	for rows.Next() {
-		rec, err := scanToolServer(rows)
-		if err != nil {
-			return nil, err
-		}
-
-		out = append(out, rec)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list tool servers: %w", err)
-	}
-
-	return out, nil
+	return collect(rows, "list tool servers", scanToolServer)
 }
 
 // GetToolServer returns one stored server. ok is false when no row exists.
@@ -123,24 +107,10 @@ func (s *Store) ListToolServerTools(ctx context.Context, server string) ([]ToolS
 	if err != nil {
 		return nil, fmt.Errorf("list tools for %s: %w", server, err)
 	}
-	defer rows.Close()
 
-	var out []ToolServerTool
-
-	for rows.Next() {
-		var tool ToolServerTool
-		if err := rows.Scan(&tool.Name, &tool.Access, &tool.Approval, &tool.Enabled); err != nil {
-			return nil, fmt.Errorf("scan tool for %s: %w", server, err)
-		}
-
-		out = append(out, tool)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list tools for %s: %w", server, err)
-	}
-
-	return out, nil
+	return collectScan(rows, "list tools for "+server, func(tool *ToolServerTool) []any {
+		return []any{&tool.Name, &tool.Access, &tool.Approval, &tool.Enabled}
+	}, nil)
 }
 
 // ReplaceToolServerTools replaces the stored tools for a server.

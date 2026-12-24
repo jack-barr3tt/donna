@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jack-barr3tt/donna/agent/loop/prompts"
 	"github.com/jack-barr3tt/donna/shared/agentcontract"
@@ -270,11 +269,3 @@ func compactJSON(raw json.RawMessage) string {
 	return string(raw)
 }
 
-func tokenCount(s string) int {
-	n := utf8.RuneCountInString(s)
-	if n == 0 {
-		return 0
-	}
-
-	return (n + 3) / 4
-}

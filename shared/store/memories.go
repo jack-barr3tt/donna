@@ -277,32 +277,8 @@ func (s *Store) ListMemoryLinks(ctx context.Context, ids []uuid.UUID) ([]MemoryL
 	if err != nil {
 		return nil, fmt.Errorf("list memory links: %w", err)
 	}
-	defer rows.Close()
 
-	var out []MemoryLinkRow
-
-	for rows.Next() {
-		var row MemoryLinkRow
-		if err := rows.Scan(
-			&row.FromID, &row.ToID, &row.Relation,
-			&row.Linked.ID, &row.Linked.Subject, &row.Linked.Content, &row.Linked.Tags, &row.Linked.Pinned, &row.Linked.Confirmed, &row.Linked.SourceCaptureID,
-			&row.Linked.LastUsedAt, &row.Linked.UseCount, &row.Linked.ClientTime, &row.Linked.CreatedAt, &row.Linked.UpdatedAt, &row.Linked.Seq, &row.Linked.DeletedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan memory link: %w", err)
-		}
-
-		if row.Linked.Tags == nil {
-			row.Linked.Tags = []string{}
-		}
-
-		out = append(out, row)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list memory links: %w", err)
-	}
-
-	return out, nil
+	return collect(rows, "list memory links", scanMemoryLinkRow)
 }
 
 // GetMemoryLink returns a live link for a pair and relation. ok is false when none exists.
@@ -430,24 +406,10 @@ func (s *Store) ListMemoriesToEmbed(ctx context.Context, model string, limit int
 	if err != nil {
 		return nil, fmt.Errorf("list memories to embed: %w", err)
 	}
-	defer rows.Close()
 
-	var out []MemoryEmbedText
-
-	for rows.Next() {
-		var row MemoryEmbedText
-		if err := rows.Scan(&row.ID, &row.Subject, &row.Content, &row.Tags); err != nil {
-			return nil, fmt.Errorf("scan memory to embed: %w", err)
-		}
-
-		out = append(out, row)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list memories to embed: %w", err)
-	}
-
-	return out, nil
+	return collectScan(rows, "list memories to embed", func(row *MemoryEmbedText) []any {
+		return []any{&row.ID, &row.Subject, &row.Content, &row.Tags}
+	}, nil)
 }
 
 // CountMemoriesToEmbed counts live memories that lack the current model.
@@ -485,29 +447,27 @@ func scanMemory(row rowScanner) (Memory, error) {
 	return m, nil
 }
 
+func scanMemoryLinkRow(row rowScanner) (MemoryLinkRow, error) {
+	var rec MemoryLinkRow
+
+	err := row.Scan(
+		&rec.FromID, &rec.ToID, &rec.Relation,
+		&rec.Linked.ID, &rec.Linked.Subject, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.Pinned, &rec.Linked.Confirmed, &rec.Linked.SourceCaptureID,
+		&rec.Linked.LastUsedAt, &rec.Linked.UseCount, &rec.Linked.ClientTime, &rec.Linked.CreatedAt, &rec.Linked.UpdatedAt, &rec.Linked.Seq, &rec.Linked.DeletedAt,
+	)
+	if err != nil {
+		return MemoryLinkRow{}, err
+	}
+
+	if rec.Linked.Tags == nil {
+		rec.Linked.Tags = []string{}
+	}
+
+	return rec, nil
+}
+
 func scanMemories(rows pgx.Rows, op string) ([]Memory, error) {
-	defer rows.Close()
-
-	var out []Memory
-
-	for rows.Next() {
-		m, err := scanMemory(rows)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", op, err)
-		}
-
-		out = append(out, m)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%s: %w", op, err)
-	}
-
-	if out == nil {
-		out = []Memory{}
-	}
-
-	return out, nil
+	return collect(rows, op, scanMemory)
 }
 
 func qualify(columns, alias string) string {

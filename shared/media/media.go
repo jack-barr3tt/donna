@@ -10,19 +10,21 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
-	"sync"
 
+	"github.com/disintegration/imaging"
 	"github.com/gen2brain/h265/heic"
-	"golang.org/x/image/draw"
+	lru "github.com/hashicorp/golang-lru/v2"
 )
 
-const jpegQuality = 85
+const (
+	jpegQuality = 85
+	cacheSize   = 64
+)
 
 // Cache stores resized JPEGs keyed by content hash and max edge.
 type Cache struct {
 	maxEdge int
-	mu      sync.Mutex
-	items   map[string][]byte
+	items   *lru.Cache[string, []byte]
 }
 
 // NewCache returns a cache that resizes to maxEdge on the long side.
@@ -31,7 +33,12 @@ func NewCache(maxEdge int) *Cache {
 		maxEdge = 1024
 	}
 
-	return &Cache{maxEdge: maxEdge, items: map[string][]byte{}}
+	items, err := lru.New[string, []byte](cacheSize)
+	if err != nil {
+		panic(err)
+	}
+
+	return &Cache{maxEdge: maxEdge, items: items}
 }
 
 // MaxEdge is the long-edge size this cache writes.
@@ -50,23 +57,16 @@ func (c *Cache) Prepare(r io.Reader) ([]byte, error) {
 	sum := sha256.Sum256(raw)
 	key := hex.EncodeToString(sum[:]) + ":" + fmt.Sprintf("%d", c.maxEdge)
 
-	c.mu.Lock()
-	if cached, ok := c.items[key]; ok {
-		out := append([]byte(nil), cached...)
-		c.mu.Unlock()
-
-		return out, nil
+	if cached, ok := c.items.Get(key); ok {
+		return append([]byte(nil), cached...), nil
 	}
-	c.mu.Unlock()
 
 	jpegBytes, err := prepare(raw, c.maxEdge)
 	if err != nil {
 		return nil, err
 	}
 
-	c.mu.Lock()
-	c.items[key] = jpegBytes
-	c.mu.Unlock()
+	c.items.Add(key, jpegBytes)
 
 	return append([]byte(nil), jpegBytes...), nil
 }
@@ -113,59 +113,12 @@ func decodeHEIC(raw []byte) (image.Image, error) {
 
 	img := upright
 
-	exif, err := heic.DecodeExif(bytes.NewReader(raw))
-	if err == nil && exif.Orientation > 1 && sameImage(plain, upright) {
-		img = applyOrientation(upright, exif.Orientation)
+	exifData, err := heic.DecodeExif(bytes.NewReader(raw))
+	if err == nil && exifData.Orientation > 1 && sameImage(plain, upright) {
+		img = applyOrientation(upright, exifData.Orientation)
 	}
 
 	return img, nil
-}
-
-func resize(img image.Image, maxEdge int) image.Image {
-	b := img.Bounds()
-
-	w, h := b.Dx(), b.Dy()
-	if w <= 0 || h <= 0 {
-		return img
-	}
-
-	long := w
-	if h > long {
-		long = h
-	}
-
-	if maxEdge <= 0 || long <= maxEdge {
-		return img
-	}
-
-	nw, nh := maxEdge, max(1, h*maxEdge/w)
-	if h > w {
-		nh = maxEdge
-		nw = max(1, w*maxEdge/h)
-	}
-
-	dst := image.NewRGBA(image.Rect(0, 0, nw, nh))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Over, nil)
-
-	return dst
-}
-
-func isHEIC(raw []byte) bool {
-	if len(raw) < 12 {
-		return false
-	}
-
-	if string(raw[4:8]) != "ftyp" {
-		return false
-	}
-
-	brand := string(raw[8:12])
-	switch brand {
-	case "heic", "heix", "heif", "hevc", "hevx", "mif1", "msf1", "heim", "heis":
-		return true
-	}
-
-	return false
 }
 
 func sameImage(a, b image.Image) bool {
@@ -186,4 +139,30 @@ func sameImage(a, b image.Image) bool {
 	}
 
 	return true
+}
+
+func resize(img image.Image, maxEdge int) image.Image {
+	if maxEdge <= 0 {
+		return img
+	}
+
+	return imaging.Fit(img, maxEdge, maxEdge, imaging.CatmullRom)
+}
+
+func isHEIC(raw []byte) bool {
+	if len(raw) < 12 {
+		return false
+	}
+
+	if string(raw[4:8]) != "ftyp" {
+		return false
+	}
+
+	brand := string(raw[8:12])
+	switch brand {
+	case "heic", "heix", "heif", "hevc", "hevx", "mif1", "msf1", "heim", "heis":
+		return true
+	}
+
+	return false
 }

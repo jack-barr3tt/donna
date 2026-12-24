@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -361,21 +360,12 @@ func (d oauthDiscovery) scopes() []string {
 
 func fetchProtectedResource(ctx context.Context, httpClient *http.Client, resourceURL string, challenges []oauthex.Challenge) (*oauthex.ProtectedResourceMetadata, string, error) {
 	for _, candidate := range protectedResourceMetadataURLs(resourceMetadataURL(challenges), resourceURL) {
-		prm, err := getJSON[oauthex.ProtectedResourceMetadata](ctx, httpClient, candidate.URL)
+		prm, err := oauthex.GetProtectedResourceMetadata(ctx, candidate.URL, candidate.Resource, httpClient)
 		if err != nil || prm == nil {
 			continue
 		}
 
-		if prm.Resource != "" && prm.Resource != candidate.Resource && prm.Resource != resourceURL {
-			continue
-		}
-
-		resource := prm.Resource
-		if resource == "" {
-			resource = candidate.Resource
-		}
-
-		return prm, resource, nil
+		return prm, prm.Resource, nil
 	}
 
 	return nil, "", fmt.Errorf("%w: protected resource metadata not found", ErrOAuth)
@@ -383,21 +373,13 @@ func fetchProtectedResource(ctx context.Context, httpClient *http.Client, resour
 
 func fetchAuthServerMeta(ctx context.Context, httpClient *http.Client, issuer string) (*oauthex.AuthServerMeta, error) {
 	for _, metadataURL := range authorizationServerMetadataURLs(issuer) {
-		asm, err := getJSON[oauthex.AuthServerMeta](ctx, httpClient, metadataURL)
+		asm, err := oauthex.GetAuthServerMeta(ctx, metadataURL, issuer, httpClient)
 		if err != nil || asm == nil {
-			continue
-		}
-
-		if asm.Issuer != "" && strings.TrimRight(asm.Issuer, "/") != strings.TrimRight(issuer, "/") {
 			continue
 		}
 
 		if asm.AuthorizationEndpoint == "" || asm.TokenEndpoint == "" {
 			continue
-		}
-
-		if asm.Issuer == "" {
-			asm.Issuer = issuer
 		}
 
 		return asm, nil
@@ -489,30 +471,6 @@ func resourceMetadataURL(challenges []oauthex.Challenge) string {
 	}
 
 	return fallback
-}
-
-func getJSON[T any](ctx context.Context, httpClient *http.Client, rawURL string) (*T, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status %d", resp.StatusCode)
-	}
-
-	var value T
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&value); err != nil {
-		return nil, err
-	}
-
-	return &value, nil
 }
 
 func oauth2Config(client oauthClient, style string, asm *oauthex.AuthServerMeta, redirectURI string, scopes []string) *oauth2.Config {

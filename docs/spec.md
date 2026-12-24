@@ -223,7 +223,7 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 | Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution. Runs in the `api` process | Tools (`Executor`), Memory (service), `store` | Call the chat model, or contain knowledge of a particular tool |
 | Agent | The loop, prompts, turn format, turn validation. Runs in the `agent` process | The chat model, Tools (`Reader`), Core through the contract in `agentcontract`, `store` for thread load and round store | Execute an impure tool, or import Memory or a server |
 | Tools | The catalogue, MCP client connections, server credentials. Each of `api` and `agent` runs a catalogue | MCP servers over streamable HTTP | Decide whether a call is approved |
-| Memory | Memories, links, their search and embeddings. The MCP server and embedding workers run in the `memory` process | The embedding model, `search`, jobs, `store` | Know about captures beyond an opaque source ID |
+| Memory | Memories, links, their search and embeddings. The MCP server and embedding workers run in the `memory` process | The embedding model, jobs, `store` | Know about captures beyond an opaque source ID |
 | Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
 
 The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. The agent process is given only a `Reader`, so the agent has no path to a side effect that bypasses Core.
@@ -268,7 +268,6 @@ donna/
     memory/                 # memory domain rules, search and embeddings
     agentcontract/          # Agent/Core contract: thread load and round store
     inference/              # LLM and embedding clients, availability probe
-    search/                 # hybrid full-text + vector search library
     media/                  # image resizing for vision input
     jobs/                   # River job definitions and workers
     crypto/  secrets/  db/  telemetry/
@@ -733,7 +732,7 @@ A memory is `confirmed` when the user approved the call that wrote it or confirm
 
 Pinned memories (for example "I live in Manchester") are included in every prompt, capped at `memory.pinned_token_budget`. Core adds them to the thread (8.11). The Memory screen warns when pinned memories exceed the budget.
 
-**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. The search code is a library in `shared/search/`; Memory runs it over its tables.
+**Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. Hybrid search is `store.SearchIDs`; Memory runs it over its tables.
 
 Storage alternatives considered:
 

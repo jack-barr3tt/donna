@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,21 +30,8 @@ var (
 
 // Memory is one stored fact.
 type Memory struct {
-	ID              uuid.UUID
-	Subject         string
-	Content         string
-	Tags            []string
-	Pinned          bool
-	Confirmed       bool
-	SourceCaptureID *uuid.UUID
-	LastUsedAt      *time.Time
-	UseCount        int
-	ClientTime      time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Seq             int64
-	DeletedAt       *time.Time
-	Linked          []Linked
+	store.Memory
+	Linked []Linked
 }
 
 // Linked is a memory reached one hop through memory_links.
@@ -57,16 +43,7 @@ type Linked struct {
 }
 
 // Link is one typed relation between memories.
-type Link struct {
-	ID        uuid.UUID
-	FromID    uuid.UUID
-	ToID      uuid.UUID
-	Relation  string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Seq       int64
-	DeletedAt *time.Time
-}
+type Link = store.MemoryLink
 
 // Hit is one search result, with memories linked one hop.
 type Hit struct {
@@ -152,12 +129,7 @@ func (s *Service) TopK() int { return s.topK }
 func (s *Service) PinnedTokenBudget() int { return s.budget }
 
 func fromStore(m store.Memory) Memory {
-	return Memory{
-		ID: m.ID, Subject: m.Subject, Content: m.Content, Tags: m.Tags,
-		Pinned: m.Pinned, Confirmed: m.Confirmed, SourceCaptureID: m.SourceCaptureID,
-		LastUsedAt: m.LastUsedAt, UseCount: m.UseCount, ClientTime: m.ClientTime,
-		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt, Seq: m.Seq, DeletedAt: m.DeletedAt,
-	}
+	return Memory{Memory: m}
 }
 
 func fromStoreList(rows []store.Memory) []Memory {
@@ -167,13 +139,6 @@ func fromStoreList(rows []store.Memory) []Memory {
 	}
 
 	return out
-}
-
-func fromStoreLink(link store.MemoryLink) Link {
-	return Link{
-		ID: link.ID, FromID: link.FromID, ToID: link.ToID, Relation: link.Relation,
-		CreatedAt: link.CreatedAt, UpdatedAt: link.UpdatedAt, Seq: link.Seq, DeletedAt: link.DeletedAt,
-	}
 }
 
 func cleanTags(tags []string) []string {
@@ -195,15 +160,6 @@ func cleanTags(tags []string) []string {
 	}
 
 	return out
-}
-
-func tokenCount(s string) int {
-	n := utf8.RuneCountInString(s)
-	if n == 0 {
-		return 0
-	}
-
-	return (n + 3) / 4
 }
 
 func memoryText(m Memory) string {

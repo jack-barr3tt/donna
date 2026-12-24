@@ -14,7 +14,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/memory"
-	"github.com/jack-barr3tt/donna/shared/search"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
@@ -235,7 +235,7 @@ func setEmbedding(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, vec []float32,
 
 	_, err := pool.Exec(context.Background(), `
 		UPDATE memories SET embedding = $2::vector, embedding_model = $3 WHERE id = $1
-	`, id, search.EncodeVector(vec), model)
+	`, id, store.EncodeVector(vec), model)
 	require.NoError(t, err)
 }
 

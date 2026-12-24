@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/jack-barr3tt/donna/shared/inference"
-	"github.com/jack-barr3tt/donna/shared/search"
+	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-var memoriesTable = search.Table{
+var memoriesTable = store.SearchTable{
 	Name:         "memories",
 	IDColumn:     "id",
 	TextColumn:   "search",
@@ -36,7 +36,7 @@ func (s *Service) searchMemories(ctx context.Context, q Query) ([]Memory, error)
 		q.Limit = s.topK
 	}
 
-	ids, err := search.Find(ctx, s.db, search.Query{
+	ids, err := s.db.SearchIDs(ctx, store.SearchQuery{
 		Table:      memoriesTable,
 		Text:       text,
 		Vector:     vec,
@@ -72,7 +72,7 @@ func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Memory, error)
 		return fromStoreList(rows), nil
 	}
 
-	ids, err := search.Find(ctx, s.db, search.Query{
+	ids, err := s.db.SearchIDs(ctx, store.SearchQuery{
 		Table:      memoriesTable,
 		Text:       text,
 		Limit:      q.Limit,

@@ -16,10 +16,9 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gofiber/fiber/v3"
+	externalRef0 "github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
-
-	externalRef0 "github.com/jack-barr3tt/donna/shared/apitypes"
 )
 
 // AttachmentId defines model for AttachmentId.

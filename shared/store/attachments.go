@@ -23,6 +23,8 @@ type Attachment struct {
 	StoragePath *string
 	UploadedAt  *time.Time
 	PurgedAt    *time.Time
+	Seq         int64
+	DeletedAt   *time.Time
 }
 
 // ExpiredAttachment is an attachment past retention.
@@ -98,24 +100,10 @@ func (s *Store) ListExpiredAttachments(ctx context.Context, kind string, cutoff 
 	if err != nil {
 		return nil, fmt.Errorf("list expired %s: %w", kind, err)
 	}
-	defer rows.Close()
 
-	var items []ExpiredAttachment
-
-	for rows.Next() {
-		var it ExpiredAttachment
-		if err := rows.Scan(&it.ID, &it.Path); err != nil {
-			return nil, fmt.Errorf("scan expired attachment: %w", err)
-		}
-
-		items = append(items, it)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list expired %s: %w", kind, err)
-	}
-
-	return items, nil
+	return collectScan(rows, "list expired "+kind, func(it *ExpiredAttachment) []any {
+		return []any{&it.ID, &it.Path}
+	}, nil)
 }
 
 // MarkAttachmentPurged sets purged_at.
@@ -135,28 +123,8 @@ func (s *Store) listAttachments(ctx context.Context, sql string, args ...any) ([
 	if err != nil {
 		return nil, fmt.Errorf("list attachments: %w", err)
 	}
-	defer rows.Close()
 
-	var out []Attachment
-
-	for rows.Next() {
-		att, err := scanAttachment(rows)
-		if err != nil {
-			return nil, err
-		}
-
-		out = append(out, att)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list attachments: %w", err)
-	}
-
-	if out == nil {
-		out = []Attachment{}
-	}
-
-	return out, nil
+	return collect(rows, "list attachments", scanAttachment)
 }
 
 func scanAttachment(row rowScanner) (Attachment, error) {

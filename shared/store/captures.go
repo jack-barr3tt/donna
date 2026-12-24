@@ -67,28 +67,8 @@ func (s *Store) ListCaptures(ctx context.Context, since, until *time.Time) ([]ap
 	if err != nil {
 		return nil, fmt.Errorf("list captures: %w", err)
 	}
-	defer rows.Close()
 
-	var out []apitypes.Capture
-
-	for rows.Next() {
-		cap, err := scanCapture(rows)
-		if err != nil {
-			return nil, err
-		}
-
-		out = append(out, cap)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list captures: %w", err)
-	}
-
-	if out == nil {
-		out = []apitypes.Capture{}
-	}
-
-	return out, nil
+	return collect(rows, "list captures", scanCapture)
 }
 
 // InsertCapture inserts a capture row.

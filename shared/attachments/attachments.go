@@ -41,19 +41,7 @@ var (
 )
 
 // Attachment is a stored attachment row.
-type Attachment struct {
-	ID          uuid.UUID
-	CaptureID   uuid.UUID
-	Kind        string
-	ContentType string
-	Bytes       *int64
-	SHA256      *string
-	Width       *int
-	Height      *int
-	StoragePath *string
-	UploadedAt  *time.Time
-	PurgedAt    *time.Time
-}
+type Attachment = store.Attachment
 
 // ListImages returns a capture's image attachments in insertion order.
 func (s *Service) ListImages(ctx context.Context, captureID uuid.UUID) ([]Attachment, error) {
@@ -62,7 +50,7 @@ func (s *Service) ListImages(ctx context.Context, captureID uuid.UUID) ([]Attach
 		return nil, err
 	}
 
-	return fromStoreAttachments(rows), nil
+	return rows, nil
 }
 
 // ListByCaptureIDs returns attachment metadata for the given captures.
@@ -71,12 +59,7 @@ func (s *Service) ListByCaptureIDs(ctx context.Context, ids []uuid.UUID) ([]Atta
 		return []Attachment{}, nil
 	}
 
-	rows, err := s.db.ListAttachmentsByCaptureIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-
-	return fromStoreAttachments(rows), nil
+	return s.db.ListAttachmentsByCaptureIDs(ctx, ids)
 }
 
 // Service stores attachment bytes in a BlobStore and updates rows.
@@ -359,7 +342,7 @@ func (s *Service) get(ctx context.Context, st *store.Store, id uuid.UUID) (Attac
 		return Attachment{}, err
 	}
 
-	return fromStoreAttachment(att), nil
+	return att, nil
 }
 
 func (s *Service) getForUpdate(ctx context.Context, st *store.Store, id uuid.UUID) (Attachment, error) {
@@ -372,32 +355,7 @@ func (s *Service) getForUpdate(ctx context.Context, st *store.Store, id uuid.UUI
 		return Attachment{}, err
 	}
 
-	return fromStoreAttachment(att), nil
-}
-
-func fromStoreAttachments(rows []store.Attachment) []Attachment {
-	out := make([]Attachment, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, fromStoreAttachment(row))
-	}
-
-	return out
-}
-
-func fromStoreAttachment(att store.Attachment) Attachment {
-	return Attachment{
-		ID:          att.ID,
-		CaptureID:   att.CaptureID,
-		Kind:        att.Kind,
-		ContentType: att.ContentType,
-		Bytes:       att.Bytes,
-		SHA256:      att.SHA256,
-		Width:       att.Width,
-		Height:      att.Height,
-		StoragePath: att.StoragePath,
-		UploadedAt:  att.UploadedAt,
-		PurgedAt:    att.PurgedAt,
-	}
+	return att, nil
 }
 
 func mediaType(raw string) string {

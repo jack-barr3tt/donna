@@ -130,7 +130,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 		promptVersion = version
 
 		turnMessages := append([]inference.Message{{Role: "system", Text: system}}, messages...)
-		if tokenCount(system)+tokenCount(joinMessages(messages)) >= r.limits.ContextMaxTokens {
+		if inference.TokenCount(system)+inference.TokenCount(joinMessages(messages)) >= r.limits.ContextMaxTokens {
 			allowCalls = false
 			schema = turnSchema(schemaOpts{
 				allowCalls:   false,
