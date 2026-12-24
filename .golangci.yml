@@ -20,7 +20,7 @@ linters:
       rules:
         # Agent may use the standard library, third-party modules, and the
         # packages named here. Any other Donna package is denied, including
-        # Core packages added later.
+        # Memory, servers, and Core packages added later.
         agent-boundary:
           list-mode: lax
           files:
@@ -29,12 +29,20 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/
-              desc: agent may import only agent, agentcontract, inference, jobs, tools and store
+              desc: agent may import only agent, captures, clarifications, plans, attachments, media, inference, jobs, tools and store
           allow:
             - github.com/jack-barr3tt/donna/agent/loop$
             - github.com/jack-barr3tt/donna/agent/loop/
-            - github.com/jack-barr3tt/donna/shared/agentcontract$
-            - github.com/jack-barr3tt/donna/shared/agentcontract/
+            - github.com/jack-barr3tt/donna/shared/captures$
+            - github.com/jack-barr3tt/donna/shared/captures/
+            - github.com/jack-barr3tt/donna/shared/clarifications$
+            - github.com/jack-barr3tt/donna/shared/clarifications/
+            - github.com/jack-barr3tt/donna/shared/plans$
+            - github.com/jack-barr3tt/donna/shared/plans/
+            - github.com/jack-barr3tt/donna/shared/attachments$
+            - github.com/jack-barr3tt/donna/shared/attachments/
+            - github.com/jack-barr3tt/donna/shared/media$
+            - github.com/jack-barr3tt/donna/shared/media/
             - github.com/jack-barr3tt/donna/shared/inference$
             - github.com/jack-barr3tt/donna/shared/inference/
             - github.com/jack-barr3tt/donna/shared/jobs$
@@ -43,18 +51,6 @@ linters:
             - github.com/jack-barr3tt/donna/shared/tools/
             - github.com/jack-barr3tt/donna/shared/store$
             - github.com/jack-barr3tt/donna/shared/store/
-        # The Agent/Core contract holds types only. It must not import either side.
-        agentcontract-boundary:
-          list-mode: lax
-          files:
-            - "**/agentcontract/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/jack-barr3tt/donna/shared/
-              desc: agentcontract may import only agentcontract
-          allow:
-            - github.com/jack-barr3tt/donna/shared/agentcontract$
-            - github.com/jack-barr3tt/donna/shared/agentcontract/
         # Only main.go wires the agent. A new package cannot import it unless
         # this rule is given an explicit exception.
         agent-import:

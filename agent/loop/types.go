@@ -1,22 +1,13 @@
-// Package agentcontract is the contract between Donna Agent and Donna Core
-// (spec §3.2). Agent and Core both import it; neither imports the other.
-package agentcontract
+package agent
 
 import (
-	"context"
 	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// Core is what the agent needs from Donna Core.
-type Core interface {
-	LoadThread(ctx context.Context, captureID uuid.UUID, trigger string) (Thread, error)
-	StoreRound(ctx context.Context, captureID uuid.UUID, outcome RoundOutcome) error
-}
-
-// Thread is the capture and earlier rounds Core assembled for this job.
+// Thread is the capture and earlier rounds assembled for this job.
 type Thread struct {
 	CaptureID  uuid.UUID
 	Source     string
@@ -46,7 +37,7 @@ type Image struct {
 	JPEG      []byte
 }
 
-// PinnedMemory is one pinned memory Core added to the thread.
+// PinnedMemory is one pinned memory added to the thread.
 type PinnedMemory struct {
 	ID        uuid.UUID
 	Subject   string
@@ -127,7 +118,7 @@ type Call struct {
 	RejectReason string
 }
 
-// RoundOutcome is one finished round handed back to Core.
+// RoundOutcome is one finished round to store.
 type RoundOutcome struct {
 	Trigger          string
 	UndoCallID       *uuid.UUID
@@ -145,7 +136,7 @@ type RoundOutcome struct {
 	Questions        []ProposedQuestion
 }
 
-// ProposedQuestion is one question the agent wants Core to store.
+// ProposedQuestion is one question to store with the round.
 type ProposedQuestion struct {
 	ID      string
 	Prompt  string
@@ -153,7 +144,7 @@ type ProposedQuestion struct {
 	Options []QuestionOption
 }
 
-// ProposedPlan is a plan the agent wants Core to store.
+// ProposedPlan is a plan to store with the round.
 type ProposedPlan struct {
 	Summary string
 	Calls   []ProposedCall

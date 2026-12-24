@@ -7,15 +7,14 @@ import (
 	"time"
 
 	"github.com/jack-barr3tt/donna/agent/loop/prompts"
-	"github.com/jack-barr3tt/donna/shared/agentcontract"
 )
 
-func renderThread(thread agentcontract.Thread) (string, error) {
+func renderThread(thread Thread) (string, error) {
 	text, _, err := prompts.Render("thread", threadData(thread))
 	return text, err
 }
 
-func renderResults(calls []agentcontract.PureCall) (string, error) {
+func renderResults(calls []PureCall) (string, error) {
 	data := prompts.ResultsData{Calls: make([]prompts.ResultData, 0, len(calls))}
 	for _, call := range calls {
 		text := call.Result
@@ -36,7 +35,7 @@ func renderResults(calls []agentcontract.PureCall) (string, error) {
 	return out, err
 }
 
-func threadData(thread agentcontract.Thread) prompts.ThreadData {
+func threadData(thread Thread) prompts.ThreadData {
 	data := prompts.ThreadData{
 		Capture: captureData(thread, false),
 		Trigger: thread.Trigger,
@@ -52,7 +51,7 @@ func threadData(thread agentcontract.Thread) prompts.ThreadData {
 	return data
 }
 
-func pinnedData(pinned []agentcontract.PinnedMemory) []prompts.PinnedData {
+func pinnedData(pinned []PinnedMemory) []prompts.PinnedData {
 	out := make([]prompts.PinnedData, 0, len(pinned))
 	for _, item := range pinned {
 		out = append(out, prompts.PinnedData{
@@ -65,7 +64,7 @@ func pinnedData(pinned []agentcontract.PinnedMemory) []prompts.PinnedData {
 	return out
 }
 
-func captureData(thread agentcontract.Thread, parent bool) prompts.CaptureData {
+func captureData(thread Thread, parent bool) prompts.CaptureData {
 	body := thread.Body
 	if body == "" {
 		body = "(no text)"
@@ -92,7 +91,7 @@ func captureData(thread agentcontract.Thread, parent bool) prompts.CaptureData {
 	return data
 }
 
-func roundData(rounds []agentcontract.Round) []prompts.RoundData {
+func roundData(rounds []Round) []prompts.RoundData {
 	out := make([]prompts.RoundData, 0, len(rounds))
 	for _, round := range rounds {
 		item := prompts.RoundData{
@@ -136,7 +135,7 @@ func roundData(rounds []agentcontract.Round) []prompts.RoundData {
 	return out
 }
 
-func questionData(questions []agentcontract.Question) []prompts.QuestionData {
+func questionData(questions []Question) []prompts.QuestionData {
 	out := make([]prompts.QuestionData, 0, len(questions))
 	for _, question := range questions {
 		item := prompts.QuestionData{
@@ -154,7 +153,7 @@ func questionData(questions []agentcontract.Question) []prompts.QuestionData {
 	return out
 }
 
-func formatAnswer(answer agentcontract.QuestionAnswer, options []agentcontract.QuestionOption) string {
+func formatAnswer(answer QuestionAnswer, options []QuestionOption) string {
 	if answer.Skipped {
 		return "skipped"
 	}
@@ -246,7 +245,7 @@ func metadataWithoutNotes(meta map[string]any) map[string]any {
 	return out
 }
 
-func imageData(images []agentcontract.Image) []prompts.ImageData {
+func imageData(images []Image) []prompts.ImageData {
 	out := make([]prompts.ImageData, 0, len(images))
 	for i, img := range images {
 		out = append(out, prompts.ImageData{
@@ -268,4 +267,3 @@ func compactJSON(raw json.RawMessage) string {
 
 	return string(raw)
 }
-

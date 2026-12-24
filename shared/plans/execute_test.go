@@ -233,7 +233,7 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
-	planSvc := plans.New(pool, svc, 10)
+	planSvc := plans.New(pool, svc)
 	planSvc.SetClarifications(clarifications.New(pool, svc))
 
 	workers := jobs.NewWorkers()

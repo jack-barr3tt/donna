@@ -11,8 +11,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/agentcontract"
+	"github.com/jack-barr3tt/donna/shared/attachments"
+	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
+	"github.com/jack-barr3tt/donna/shared/media"
+	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -34,20 +39,36 @@ type Limits struct {
 
 // Runner works through one capture in turns.
 type Runner struct {
-	core   agentcontract.Core
-	reader tools.Reader
-	chat   ChatFunc
-	model  func() string
-	limits Limits
+	captures       *captures.Service
+	plans          *plans.Service
+	clarifications *clarifications.Service
+	attachments    *attachments.Service
+	images         *media.Cache
+	vision         func() bool
+	db             *store.Store
+	reader         tools.Reader
+	chat           ChatFunc
+	model          func() string
+	limits         Limits
+	maxRounds      int
+	pinnedBudget   int
 }
 
 // Options configures a Runner.
 type Options struct {
-	Core   agentcontract.Core
-	Reader tools.Reader
-	Chat   ChatFunc
-	Model  func() string
-	Limits Limits
+	Captures          *captures.Service
+	Plans             *plans.Service
+	Clarifications    *clarifications.Service
+	Attachments       *attachments.Service
+	Images            *media.Cache
+	Vision            func() bool
+	Store             *store.Store
+	Reader            tools.Reader
+	Chat              ChatFunc
+	Model             func() string
+	Limits            Limits
+	MaxRounds         int
+	PinnedTokenBudget int
 }
 
 // New returns a runner.
@@ -73,12 +94,36 @@ func New(opt Options) *Runner {
 		limits.ContextMaxTokens = 24000
 	}
 
-	return &Runner{core: opt.Core, reader: opt.Reader, chat: opt.Chat, model: opt.Model, limits: limits}
+	maxRounds := opt.MaxRounds
+	if maxRounds <= 0 {
+		maxRounds = 10
+	}
+
+	pinnedBudget := opt.PinnedTokenBudget
+	if pinnedBudget <= 0 {
+		pinnedBudget = 1500
+	}
+
+	return &Runner{
+		captures:       opt.Captures,
+		plans:          opt.Plans,
+		clarifications: opt.Clarifications,
+		attachments:    opt.Attachments,
+		images:         opt.Images,
+		vision:         opt.Vision,
+		db:             opt.Store,
+		reader:         opt.Reader,
+		chat:           opt.Chat,
+		model:          opt.Model,
+		limits:         limits,
+		maxRounds:      maxRounds,
+		pinnedBudget:   pinnedBudget,
+	}
 }
 
 // Run loads the thread and works through turns until the round ends.
 func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) error {
-	thread, err := r.core.LoadThread(ctx, captureID, trigger)
+	thread, err := r.LoadThread(ctx, captureID, trigger)
 	if err != nil {
 		return err
 	}
@@ -102,7 +147,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 
 	messages := []inference.Message{threadMessage(threadText, thread)}
 
-	var steps []agentcontract.PureTurn
+	var steps []PureTurn
 
 	pureTurns := 0
 	tainted := false
@@ -191,7 +236,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 			}
 
 			if len(valErrs) > 0 {
-				return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+				return r.store(ctx, captureID, thread, RoundOutcome{
 					Trigger:          triggerOr(thread, trigger),
 					Model:            r.modelName(),
 					PromptName:       promptName,
@@ -213,7 +258,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				tainted = true
 			}
 
-			steps = append(steps, agentcontract.PureTurn{Calls: results})
+			steps = append(steps, PureTurn{Calls: results})
 			pureTurns++
 
 			resultText, err := renderResults(results)
@@ -226,17 +271,12 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				inference.Message{Role: "user", Text: resultText},
 			)
 		case kindPlan:
-			plan := &agentcontract.ProposedPlan{Summary: parsed.Summary}
+			plan := &ProposedPlan{Summary: parsed.Summary}
 			for _, call := range parsed.Calls {
-				plan.Calls = append(plan.Calls, agentcontract.ProposedCall{
-					Server:    call.Server,
-					Tool:      call.Tool,
-					Arguments: call.Arguments,
-					Summary:   call.Summary,
-				})
+				plan.Calls = append(plan.Calls, ProposedCall(call))
 			}
 
-			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+			return r.store(ctx, captureID, thread, RoundOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -250,25 +290,21 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				Plan:          plan,
 			})
 		case kindQuestions:
-			questions := make([]agentcontract.ProposedQuestion, 0, len(parsed.Questions))
+			questions := make([]ProposedQuestion, 0, len(parsed.Questions))
 			for _, question := range parsed.Questions {
-				item := agentcontract.ProposedQuestion{
+				item := ProposedQuestion{
 					ID:     question.ID,
 					Prompt: question.Prompt,
 					Kind:   question.Kind,
 				}
 				for _, option := range question.Options {
-					item.Options = append(item.Options, agentcontract.QuestionOption{
-						ID:    option.ID,
-						Label: option.Label,
-						URL:   option.URL,
-					})
+					item.Options = append(item.Options, QuestionOption(option))
 				}
 
 				questions = append(questions, item)
 			}
 
-			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+			return r.store(ctx, captureID, thread, RoundOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -281,7 +317,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				Questions:     questions,
 			})
 		case kindDone:
-			return r.store(ctx, captureID, thread, agentcontract.RoundOutcome{
+			return r.store(ctx, captureID, thread, RoundOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -299,16 +335,16 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 	}
 }
 
-func (r *Runner) store(ctx context.Context, captureID uuid.UUID, thread agentcontract.Thread, out agentcontract.RoundOutcome) error {
+func (r *Runner) store(ctx context.Context, captureID uuid.UUID, thread Thread, out RoundOutcome) error {
 	if out.Trigger == "" {
 		out.Trigger = thread.Trigger
 	}
 
-	return r.core.StoreRound(ctx, captureID, out)
+	return r.StoreRound(ctx, captureID, out)
 }
 
-func (r *Runner) runPure(ctx context.Context, thread agentcontract.Thread, calls []turnCall) ([]agentcontract.PureCall, bool) {
-	out := make([]agentcontract.PureCall, len(calls))
+func (r *Runner) runPure(ctx context.Context, thread Thread, calls []turnCall) ([]PureCall, bool) {
+	out := make([]PureCall, len(calls))
 
 	var wg sync.WaitGroup
 
@@ -322,7 +358,7 @@ func (r *Runner) runPure(ctx context.Context, thread agentcontract.Thread, calls
 		go func(i int, call turnCall) {
 			defer wg.Done()
 
-			item := agentcontract.PureCall{
+			item := PureCall{
 				Server:    call.Server,
 				Tool:      call.Tool,
 				Arguments: call.Arguments,
@@ -400,9 +436,9 @@ func (r *Runner) modelName() string {
 	return r.model()
 }
 
-func encodeSteps(steps []agentcontract.PureTurn) json.RawMessage {
+func encodeSteps(steps []PureTurn) json.RawMessage {
 	if steps == nil {
-		steps = []agentcontract.PureTurn{}
+		steps = []PureTurn{}
 	}
 
 	b, err := json.Marshal(steps)
@@ -413,10 +449,10 @@ func encodeSteps(steps []agentcontract.PureTurn) json.RawMessage {
 	return b
 }
 
-func doneCallsFrom(thread agentcontract.Thread) []agentcontract.Call {
-	var out []agentcontract.Call
+func doneCallsFrom(thread Thread) []Call {
+	var out []Call
 
-	collect := func(rounds []agentcontract.Round) {
+	collect := func(rounds []Round) {
 		for _, round := range rounds {
 			if round.Plan == nil {
 				continue
@@ -466,7 +502,7 @@ func messageText(msg inference.Message) string {
 	return out
 }
 
-func threadMessage(text string, thread agentcontract.Thread) inference.Message {
+func threadMessage(text string, thread Thread) inference.Message {
 	urls := imageURLs(thread)
 	if len(urls) == 0 {
 		return inference.Message{Role: "user", Text: text}
@@ -482,7 +518,7 @@ func threadMessage(text string, thread agentcontract.Thread) inference.Message {
 	return inference.Message{Role: "user", Parts: parts}
 }
 
-func imageURLs(thread agentcontract.Thread) []string {
+func imageURLs(thread Thread) []string {
 	var out []string
 	if thread.Parent != nil {
 		out = append(out, imageURLs(*thread.Parent)...)
@@ -499,7 +535,7 @@ func imageURLs(thread agentcontract.Thread) []string {
 	return out
 }
 
-func triggerOr(thread agentcontract.Thread, trigger string) string {
+func triggerOr(thread Thread, trigger string) string {
 	if trigger != "" {
 		return trigger
 	}

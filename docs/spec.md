@@ -6,8 +6,8 @@ Donna has four components and its clients:
 
 | Name | What it is |
 | --- | --- |
-| **Donna Core** | Owns all state (captures, questions, plans, approvals), the HTTP API, and the execution of approved plans |
-| **Donna Agent** | A language model in a loop with one goal per capture: work out the right action. It reads through pure tools and hands plans and questions to Core |
+| **Donna Core** | The HTTP API, user decisions, approvals, and the execution of approved plans. Runs in the `api` process |
+| **Donna Agent** | A language model in a loop with one goal per capture: work out the right action. It reads through pure tools, loads the thread, and stores the round, including any plan or questions |
 | **Donna Tools** | The MCP servers the agent can use, and the catalogue that marks each tool pure or impure |
 | **Donna Memory** | What Donna knows about the user. The agent reaches it over MCP; the user reaches it through Core's API |
 | **Clients** | The web app first, then the iOS app. They talk only to Core |
@@ -220,15 +220,15 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 
 | Component | Owns | May use | Must not |
 | --- | --- | --- | --- |
-| Core | Captures, attachments, questions, plans, tool calls, rules, follow-ups, sync, the HTTP API, plan execution. Runs in the `api` process | Tools (`Executor`), Memory (service), `store` | Call the chat model, or contain knowledge of a particular tool |
-| Agent | The loop, prompts, turn format, turn validation. Runs in the `agent` process | The chat model, Tools (`Reader`), Core through the contract in `agentcontract`, `store` for thread load and round store | Execute an impure tool, or import Memory or a server |
+| Core | The HTTP API, user decisions, approvals, plan execution, rules, follow-ups and sync. Runs in the `api` process | Tools (`Executor`), Memory (service), `store`, and the shared capture, clarification and plan packages | Call the chat model, or contain knowledge of a particular tool |
+| Agent | The loop, prompts, turn format, turn validation, thread load and round store. Runs in the `agent` process | The chat model, Tools (`Reader`), `store`, and the shared capture, clarification, plan, attachment and media packages | Execute an impure tool, decide approval, or import Memory or a server |
 | Tools | The catalogue, MCP client connections, server credentials. Each of `api` and `agent` runs a catalogue | MCP servers over streamable HTTP | Decide whether a call is approved |
 | Memory | Memories, links, their search and embeddings. The MCP server and embedding workers run in the `memory` process | The embedding model, jobs, `store` | Know about captures beyond an opaque source ID |
 | Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
 
 The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. The agent process is given only a `Reader`, so the agent has no path to a side effect that bypasses Core.
 
-Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. A robot creates captures through the same Core service as the apps, on the main HTTP API. Every SQL operation against Donna tables goes through `shared/store`.
+Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. Core enqueues an `agent` job in the same transaction as that write. The agent process loads the thread and stores the round through `store` and the shared capture, clarification and plan packages. Core reads those rows for the HTTP API, approval and execution. A robot creates captures through the same Core service as the apps, on the main HTTP API. Every SQL operation against Donna tables goes through `shared/store`.
 
 ## 4. Repository layout
 
@@ -266,7 +266,6 @@ donna/
       js/
       followups/
     memory/                 # memory domain rules, search and embeddings
-    agentcontract/          # Agent/Core contract: thread load and round store
     inference/              # LLM and embedding clients, availability probe
     media/                  # image resizing for vision input
     jobs/                   # River job definitions and workers
@@ -730,7 +729,7 @@ Agent tools:
 
 A memory is `confirmed` when the user approved the call that wrote it or confirms it on the Memory screen. One written by an `auto` rule is unconfirmed.
 
-Pinned memories (for example "I live in Manchester") are included in every prompt, capped at `memory.pinned_token_budget`. Core adds them to the thread (8.11). The Memory screen warns when pinned memories exceed the budget.
+Pinned memories (for example "I live in Manchester") are included in every prompt, capped at `memory.pinned_token_budget`. The agent adds them to the thread (8.11). The Memory screen warns when pinned memories exceed the budget.
 
 **Why hybrid rather than full-text only.** Full-text search matches words (after stemming), so it finds "dentist" from "dentist moved to Thursday" but not "GP" from "book a doctor's appointment", and it misses when voice transcription mangles a word. Embedding search matches meaning and handles both, but is weak on exact names, numbers and rare words, which full-text handles well. Combining them with reciprocal rank fusion is a short SQL query, and the extra cost is one small embedding model, either on the home server's CPU or through OpenAI BYOK. Captures are short and phrased casually, which is where pure keyword search does worst. `memory.search: fulltext` turns embeddings off, and the eval suite includes retrieval cases so the two can be compared. Embeddings are also a soft dependency: a memory written while the embedding server is unreachable is stored without one, filled in by a background job, and found by full-text search until then. Hybrid search is `store.SearchIDs`; Memory runs it over its tables.
 
@@ -776,7 +775,7 @@ Limits: `run_at` is at most `followups.max_delay` ahead; a follow-up can schedul
 
 ### 8.11 Thread and prompt contents
 
-Every round starts from the **thread**, which Core assembles from its tables:
+Every round starts from the **thread**, which the agent assembles from the tables:
 
 - The capture body, metadata, images and clock, and for a follow-up its parent's thread.
 - Pinned memories.

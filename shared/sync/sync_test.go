@@ -242,7 +242,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	client, err := jobs.New(pool, workers)
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
-	planSvc := plans.New(pool, capSvc, 10)
+	planSvc := plans.New(pool, capSvc)
 	planSvc.SetJobs(client)
 
 	clarifySvc := clarifications.New(pool, capSvc)

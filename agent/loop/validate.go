@@ -8,7 +8,6 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/jack-barr3tt/donna/shared/agentcontract"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -59,7 +58,7 @@ type validateOpts struct {
 	maxPlanCalls int
 	maxQuestions int
 	tools        []tools.Tool
-	doneCalls    []agentcontract.Call
+	doneCalls    []Call
 }
 
 func parseTurn(raw string) (turn, []string) {
@@ -390,7 +389,7 @@ func validateCalls(calls []turnCall, want tools.Access, listed []tools.Tool, nee
 	return errs
 }
 
-func validateRepeats(calls []turnCall, previous []agentcontract.Call) []string {
+func validateRepeats(calls []turnCall, previous []Call) []string {
 	var errs []string
 
 	for i, call := range calls {

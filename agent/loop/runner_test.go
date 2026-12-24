@@ -25,11 +25,50 @@ import (
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/media"
+	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 	"github.com/jack-barr3tt/donna/shared/tools"
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
+
+func TestLoadThreadIncludesPinnedMemoriesWithinBudget(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.runner = agent.New(agent.Options{
+		Captures:          env.captures,
+		Plans:             env.plans,
+		Clarifications:    env.clarifications,
+		Attachments:       env.attachments,
+		Store:             store.New(env.pool),
+		MaxRounds:         10,
+		PinnedTokenBudget: 20,
+	})
+
+	mem := memory.New(env.pool, memory.Options{TopK: 15, PinnedTokenBudget: 20})
+	ctx := context.Background()
+
+	first, err := mem.Create(ctx, memory.CreateInput{
+		Subject: "Home", Content: "Lives in Manchester.", Confirmed: true,
+	})
+	require.NoError(t, err)
+	_, err = mem.Pin(ctx, first.ID, true, time.Now().UTC())
+	require.NoError(t, err)
+
+	second, err := mem.Create(ctx, memory.CreateInput{
+		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.", Confirmed: true,
+	})
+	require.NoError(t, err)
+	_, err = mem.Pin(ctx, second.ID, true, time.Now().UTC())
+	require.NoError(t, err)
+
+	id := env.createCapture(t, "what is on today")
+	thread, err := env.runner.LoadThread(ctx, id, "capture")
+	require.NoError(t, err)
+	require.Len(t, thread.Pinned, 1)
+	assert.Equal(t, first.ID, thread.Pinned[0].ID)
+	assert.Equal(t, "Home", thread.Pinned[0].Subject)
+}
 
 func TestVisionOffImageCaptureStillHandled(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
@@ -462,6 +501,7 @@ type agentEnv struct {
 	attachments    *attachments.Service
 	chat           *inference.FakeChat
 	pond           *testserver.Server
+	runner         *agent.Runner
 	vision         bool
 }
 
@@ -481,7 +521,7 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
-	planSvc := plans.New(pool, svc, maxRounds)
+	planSvc := plans.New(pool, svc)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
 
@@ -511,14 +551,20 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 		pool: pool, captures: svc, plans: planSvc, clarifications: clarifySvc,
 		attachments: attSvc, chat: chat, pond: pond,
 	}
-	planSvc.SetImages(attSvc, media.NewCache(1024), func() bool { return env.vision })
-
 	runner := agent.New(agent.Options{
-		Core:   planSvc,
-		Reader: cat.Reader(),
-		Chat:   func() inference.Chat { return chat },
-		Model:  func() string { return "fake-model" },
-		Limits: limits,
+		Captures:          svc,
+		Plans:             planSvc,
+		Clarifications:    clarifySvc,
+		Attachments:       attSvc,
+		Images:            media.NewCache(1024),
+		Vision:            func() bool { return env.vision },
+		Store:             store.New(pool),
+		Reader:            cat.Reader(),
+		Chat:              func() inference.Chat { return chat },
+		Model:             func() string { return "fake-model" },
+		Limits:            limits,
+		MaxRounds:         maxRounds,
+		PinnedTokenBudget: 1500,
 	})
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
@@ -537,6 +583,7 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	})
 
 	env.pond = pond
+	env.runner = runner
 
 	return env
 }

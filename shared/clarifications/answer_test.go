@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/agentcontract"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -181,9 +180,9 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 	`, runID, id)
 	require.NoError(t, err)
 
-	question := agentcontract.ProposedQuestion{ID: "q1", Prompt: "When?", Kind: kind}
+	question := clarifications.ProposedQuestion{ID: "q1", Prompt: "When?", Kind: kind}
 	if kind == "single_choice" || kind == "multi_choice" {
-		question.Options = []agentcontract.QuestionOption{
+		question.Options = []clarifications.Option{
 			{ID: "this", Label: "This weekend"},
 			{ID: "next", Label: "Next weekend"},
 		}
@@ -191,7 +190,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 
 	tx, err := e.pool.Begin(ctx)
 	require.NoError(t, err)
-	require.NoError(t, e.svc.StoreQuestionsTx(ctx, tx, runID, id, []agentcontract.ProposedQuestion{question}))
+	require.NoError(t, e.svc.StoreQuestionsTx(ctx, tx, runID, id, []clarifications.ProposedQuestion{question}))
 	require.NoError(t, e.captures.TransitionTx(ctx, tx, id, captures.StatusClarifying, nil))
 	require.NoError(t, tx.Commit(ctx))
 

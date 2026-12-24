@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/agentcontract"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -89,6 +88,14 @@ type AnswerInput struct {
 	AnsweredAt      time.Time
 }
 
+// ProposedQuestion is one question to store with a round.
+type ProposedQuestion struct {
+	ID      string
+	Prompt  string
+	Kind    string
+	Options []Option
+}
+
 // Service reads and writes clarifications and answers.
 type Service struct {
 	pool     *pgxpool.Pool
@@ -103,7 +110,7 @@ func New(pool *pgxpool.Pool, svc *captures.Service) *Service {
 
 // StoreQuestionsTx inserts the agent's questions, then a synthetic "Anything else?"
 // question, on tx.
-func (s *Service) StoreQuestionsTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, questions []agentcontract.ProposedQuestion) error {
+func (s *Service) StoreQuestionsTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, questions []ProposedQuestion) error {
 	for i, question := range questions {
 		if err := insertQuestion(ctx, s.db.Using(tx), Question{
 			ID:        uuid.New(),
@@ -112,7 +119,7 @@ func (s *Service) StoreQuestionsTx(ctx context.Context, tx pgx.Tx, runID, captur
 			Position:  i,
 			Prompt:    question.Prompt,
 			Kind:      question.Kind,
-			Options:   toOptions(question.Options),
+			Options:   question.Options,
 			Status:    statusOpen,
 		}); err != nil {
 			return err
@@ -347,17 +354,4 @@ func insertAnswer(ctx context.Context, st *store.Store, answer Answer) error {
 		Value: answer.Value, Text: answer.Text, Skipped: answer.Skipped,
 		AnsweredAt: answer.AnsweredAt, ReceivedAt: answer.ReceivedAt,
 	})
-}
-
-func toOptions(in []agentcontract.QuestionOption) []Option {
-	if len(in) == 0 {
-		return nil
-	}
-
-	out := make([]Option, 0, len(in))
-	for _, option := range in {
-		out = append(out, Option{ID: option.ID, Label: option.Label, URL: option.URL})
-	}
-
-	return out
 }

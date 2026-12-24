@@ -25,6 +25,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/plans"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/servers/js"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -105,12 +106,6 @@ func run() error {
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})
 
-	memSvc := memory.New(pool, memory.Options{
-		TopK:              cfg.Memory.RetrievalTopK,
-		PinnedTokenBudget: cfg.Memory.PinnedTokenBudget,
-		Search:            cfg.Memory.Search,
-	})
-
 	if err := registerOwnHTTP(catalogue, cfg); err != nil {
 		return err
 	}
@@ -134,18 +129,24 @@ func run() error {
 		return err
 	}
 
-	planSvc := plans.New(pool, svc, cfg.Agent.MaxRounds)
+	planSvc := plans.New(pool, svc)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
-	planSvc.SetMemory(memSvc)
-	planSvc.SetImages(attSvc, media.NewCache(cfg.Agent.ImageMaxEdgePx), runtime.ChatVision)
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
-		Core:   planSvc,
-		Reader: catalogue.Reader(),
-		Chat:   func() inference.Chat { return runtime.Chat() },
-		Model:  runtime.ChatModel,
+		Captures:          svc,
+		Plans:             planSvc,
+		Clarifications:    clarifySvc,
+		Attachments:       attSvc,
+		Images:            media.NewCache(cfg.Agent.ImageMaxEdgePx),
+		Vision:            runtime.ChatVision,
+		Store:             store.New(pool),
+		Reader:            catalogue.Reader(),
+		Chat:              func() inference.Chat { return runtime.Chat() },
+		Model:             runtime.ChatModel,
+		MaxRounds:         cfg.Agent.MaxRounds,
+		PinnedTokenBudget: cfg.Memory.PinnedTokenBudget,
 		Limits: agent.Limits{
 			MaxCallsPerPlan:      cfg.Agent.MaxCallsPerPlan,
 			MaxQuestionsPerRound: cfg.Agent.MaxQuestionsPerRound,
@@ -165,7 +166,6 @@ func run() error {
 
 	svc.SetJobs(jobClient)
 	planSvc.SetJobs(jobClient)
-	memSvc.SetJobs(jobClient)
 
 	if err := jobClient.Start(ctx); err != nil {
 		return err

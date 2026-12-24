@@ -25,7 +25,6 @@ import (
 	"github.com/jack-barr3tt/donna/shared/db"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
-	"github.com/jack-barr3tt/donna/shared/media"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
@@ -140,11 +139,9 @@ func run() error {
 		return err
 	}
 
-	planSvc := plans.New(pool, svc, cfg.Agent.MaxRounds)
+	planSvc := plans.New(pool, svc)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
-	planSvc.SetMemory(memSvc)
-	planSvc.SetImages(attSvc, media.NewCache(cfg.Agent.ImageMaxEdgePx), runtime.ChatVision)
 
 	workers := jobs.NewWorkers()
 	plans.AddWorker(workers, planSvc)
