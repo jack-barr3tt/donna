@@ -2,4 +2,7 @@
 package: apitypes
 generate:
   models: true
+  embedded-spec: true
 output: shared/apitypes/types.go
+output-options:
+  skip-prune: true

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
@@ -36,7 +37,7 @@ func (s *Server) ListCaptures(c fiber.Ctx, params ListCapturesParams) error {
 		return err
 	}
 
-	out := make([]Capture, 0, len(caps))
+	out := make([]apitypes.Capture, 0, len(caps))
 	for _, cap := range caps {
 		out = append(out, toAPICapture(cap, byCapture[cap.ID]))
 	}
@@ -46,7 +47,7 @@ func (s *Server) ListCaptures(c fiber.Ctx, params ListCapturesParams) error {
 
 // CreateCapture inserts a capture or returns the existing one for the same ID.
 func (s *Server) CreateCapture(c fiber.Ctx) error {
-	var req CreateCaptureRequest
+	var req apitypes.CreateCaptureRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -159,8 +160,8 @@ func (s *Server) RetryCapture(c fiber.Ctx, id CaptureId) error {
 	return c.Status(http.StatusOK).JSON(listed)
 }
 
-func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) {
-	detail := CaptureDetail{
+func (s *Server) captureDetail(c fiber.Ctx, cap apitypes.Capture) (apitypes.CaptureDetail, error) {
+	detail := apitypes.CaptureDetail{
 		Attachments:      cap.Attachments,
 		Body:             cap.Body,
 		CapturedAt:       cap.CapturedAt,
@@ -170,7 +171,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 		Metadata:         cap.Metadata,
 		ParentCaptureId:  cap.ParentCaptureId,
 		ResolvedAt:       cap.ResolvedAt,
-		Rounds:           []AgentRound{},
+		Rounds:           []apitypes.AgentRound{},
 		Source:           cap.Source,
 		Status:           cap.Status,
 		StatusReason:     cap.StatusReason,
@@ -178,7 +179,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 		TranscriptSource: cap.TranscriptSource,
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,
-		Notes:            []Clarification{},
+		Notes:            []apitypes.Clarification{},
 	}
 	if s.plans == nil {
 		return detail, nil
@@ -188,7 +189,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 
 	rounds, err := s.plans.RoundsByCapture(c.Context(), id)
 	if err != nil {
-		return CaptureDetail{}, err
+		return apitypes.CaptureDetail{}, err
 	}
 
 	for _, round := range rounds {
@@ -197,7 +198,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 
 	tainted, err := s.plans.EffectiveTaint(c.Context(), id)
 	if err != nil {
-		return CaptureDetail{}, err
+		return apitypes.CaptureDetail{}, err
 	}
 
 	detail.Tainted = tainted
@@ -205,7 +206,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 	if s.clarifications != nil {
 		notes, err := s.clarifications.CaptureNotes(c.Context(), id)
 		if err != nil {
-			return CaptureDetail{}, err
+			return apitypes.CaptureDetail{}, err
 		}
 
 		for _, note := range notes {
@@ -216,10 +217,10 @@ func (s *Server) captureDetail(c fiber.Ctx, cap Capture) (CaptureDetail, error) 
 	return detail, nil
 }
 
-func toAPIRound(round plans.Round) AgentRound {
+func toAPIRound(round plans.Round) apitypes.AgentRound {
 	run := round.Run
 
-	out := AgentRound{
+	out := apitypes.AgentRound{
 		CaptureId: openapi_types.UUID(run.CaptureID),
 		CreatedAt: run.CreatedAt,
 		Id:        openapi_types.UUID(run.ID),
@@ -263,7 +264,7 @@ func toAPIRound(round plans.Round) AgentRound {
 		out.Plan = &plan
 	}
 
-	out.Questions = make([]Clarification, 0, len(round.Questions))
+	out.Questions = make([]apitypes.Clarification, 0, len(round.Questions))
 	for _, question := range round.Questions {
 		out.Questions = append(out.Questions, toAPIClarification(question))
 	}
@@ -278,13 +279,13 @@ func toAPIRound(round plans.Round) AgentRound {
 	return out
 }
 
-func toAPIPlan(plan plans.Plan) Plan {
-	calls := make([]ToolCall, 0, len(plan.Calls))
+func toAPIPlan(plan plans.Plan) apitypes.Plan {
+	calls := make([]apitypes.ToolCall, 0, len(plan.Calls))
 	for _, call := range plan.Calls {
 		calls = append(calls, toAPIToolCall(call))
 	}
 
-	return Plan{
+	return apitypes.Plan{
 		Calls:     calls,
 		CaptureId: openapi_types.UUID(plan.CaptureID),
 		CreatedAt: plan.CreatedAt,
@@ -296,13 +297,13 @@ func toAPIPlan(plan plans.Plan) Plan {
 	}
 }
 
-func toAPIToolCall(call plans.Call) ToolCall {
+func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 	args := map[string]any{}
 	if len(call.Arguments) > 0 {
 		_ = json.Unmarshal(call.Arguments, &args)
 	}
 
-	return ToolCall{
+	return apitypes.ToolCall{
 		Arguments:    args,
 		CaptureId:    openapi_types.UUID(call.CaptureID),
 		CreatedAt:    call.CreatedAt,
@@ -323,8 +324,8 @@ func toAPIToolCall(call plans.Call) ToolCall {
 	}
 }
 
-func toAPIClarification(question clarifications.Question) Clarification {
-	out := Clarification{
+func toAPIClarification(question clarifications.Question) apitypes.Clarification {
+	out := apitypes.Clarification{
 		CaptureId: openapi_types.UUID(question.CaptureID),
 		CreatedAt: question.CreatedAt,
 		Id:        openapi_types.UUID(question.ID),
@@ -340,9 +341,9 @@ func toAPIClarification(question clarifications.Question) Clarification {
 	}
 
 	if len(question.Options) > 0 {
-		options := make([]ClarificationOption, 0, len(question.Options))
+		options := make([]apitypes.ClarificationOption, 0, len(question.Options))
 		for _, option := range question.Options {
-			item := ClarificationOption{Id: option.ID, Label: option.Label}
+			item := apitypes.ClarificationOption{Id: option.ID, Label: option.Label}
 			if option.URL != "" {
 				url := option.URL
 				item.Url = &url
@@ -355,7 +356,7 @@ func toAPIClarification(question clarifications.Question) Clarification {
 	}
 
 	if question.Answer != nil {
-		answer := ClarificationAnswer{
+		answer := apitypes.ClarificationAnswer{
 			AnsweredAt:      question.Answer.AnsweredAt,
 			ClarificationId: openapi_types.UUID(question.Answer.ClarificationID),
 			Id:              openapi_types.UUID(question.Answer.ID),
@@ -388,17 +389,17 @@ func decodeSteps(raw json.RawMessage) []map[string]any {
 	return steps
 }
 
-func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (Capture, error) {
+func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (apitypes.Capture, error) {
 	byCapture, err := s.attachmentsByCapture(c, []uuid.UUID{cap.ID})
 	if err != nil {
-		return Capture{}, err
+		return apitypes.Capture{}, err
 	}
 
 	return toAPICapture(cap, byCapture[cap.ID]), nil
 }
 
-func (s *Server) attachmentsByCapture(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UUID][]AttachmentMeta, error) {
-	out := make(map[uuid.UUID][]AttachmentMeta, len(ids))
+func (s *Server) attachmentsByCapture(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
+	out := make(map[uuid.UUID][]apitypes.AttachmentMeta, len(ids))
 	if s.attachments == nil || len(ids) == 0 {
 		return out, nil
 	}
@@ -415,8 +416,8 @@ func (s *Server) attachmentsByCapture(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UU
 	return out, nil
 }
 
-func toAPICapture(cap captures.Capture, atts []AttachmentMeta) Capture {
-	out := Capture{
+func toAPICapture(cap captures.Capture, atts []apitypes.AttachmentMeta) apitypes.Capture {
+	out := apitypes.Capture{
 		Body:             cap.Body,
 		CapturedAt:       cap.CapturedAt,
 		CapturedTz:       cap.CapturedTZ,
@@ -441,7 +442,7 @@ func toAPICapture(cap captures.Capture, atts []AttachmentMeta) Capture {
 	}
 
 	if atts == nil {
-		atts = []AttachmentMeta{}
+		atts = []apitypes.AttachmentMeta{}
 	}
 
 	out.Attachments = &atts
@@ -449,14 +450,14 @@ func toAPICapture(cap captures.Capture, atts []AttachmentMeta) Capture {
 	return out
 }
 
-func toAPIAttachment(att attachments.Attachment) AttachmentMeta {
-	return AttachmentMeta{
+func toAPIAttachment(att attachments.Attachment) apitypes.AttachmentMeta {
+	return apitypes.AttachmentMeta{
 		Bytes:       att.Bytes,
 		CaptureId:   openapi_types.UUID(att.CaptureID),
 		ContentType: att.ContentType,
 		Height:      att.Height,
 		Id:          openapi_types.UUID(att.ID),
-		Kind:        AttachmentMetaKind(att.Kind),
+		Kind:        apitypes.AttachmentMetaKind(att.Kind),
 		PurgedAt:    att.PurgedAt,
 		Sha256:      att.SHA256,
 		UploadedAt:  att.UploadedAt,

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/memory"
 )
 
@@ -15,8 +16,8 @@ import (
 // search as memory_search; otherwise every live memory is listed.
 func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 	if s.memory == nil {
-		return c.Status(http.StatusOK).JSON(MemoryList{
-			Memories:          []Memory{},
+		return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
+			Memories:          []apitypes.Memory{},
 			PinnedTokens:      0,
 			PinnedTokenBudget: 0,
 		})
@@ -54,12 +55,12 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 		return err
 	}
 
-	out := make([]Memory, 0, len(items))
+	out := make([]apitypes.Memory, 0, len(items))
 	for _, item := range items {
 		out = append(out, toAPIMemory(item))
 	}
 
-	return c.Status(http.StatusOK).JSON(MemoryList{
+	return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
 		Memories:          out,
 		PinnedTokens:      usage.Tokens,
 		PinnedTokenBudget: usage.Budget,
@@ -84,15 +85,15 @@ func (s *Server) GetMemory(c fiber.Ctx, id openapi_types.UUID) error {
 	return c.Status(http.StatusOK).JSON(toAPIMemory(item))
 }
 
-func toAPIMemory(item memory.Memory) Memory {
-	linked := make([]LinkedMemory, 0, len(item.Linked))
+func toAPIMemory(item memory.Memory) apitypes.Memory {
+	linked := make([]apitypes.LinkedMemory, 0, len(item.Linked))
 	for _, link := range item.Linked {
 		tags := link.Tags
 		if tags == nil {
 			tags = []string{}
 		}
 
-		linked = append(linked, LinkedMemory{
+		linked = append(linked, apitypes.LinkedMemory{
 			Id:          openapi_types.UUID(link.ID),
 			Subject:     link.Subject,
 			Content:     link.Content,
@@ -109,7 +110,7 @@ func toAPIMemory(item memory.Memory) Memory {
 		tags = []string{}
 	}
 
-	out := Memory{
+	out := apitypes.Memory{
 		Id:          openapi_types.UUID(item.ID),
 		Subject:     item.Subject,
 		Content:     item.Content,

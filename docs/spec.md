@@ -238,6 +238,7 @@ donna/
   api/                      # HTTP API process
     main.go
     openapi.yaml            # source of truth for the HTTP API
+    schemas.yaml            # OpenAPI schemas referenced by openapi.yaml
     server.cfg.yaml         # oapi-codegen config for the HTTP API
     server/                 # Fiber handlers and generated server
   agent/                    # agent process
@@ -249,7 +250,7 @@ donna/
     main.go
   shared/
     store/                  # every SQL operation against Donna tables
-    apitypes/               # OpenAPI models generated from api/openapi.yaml
+    apitypes/               # OpenAPI models generated from api/schemas.yaml
     config/                 # Config struct, Viper loading, validation
     auth/                   # account login, JWTs, robot credentials and bearer middleware
     captures/               # capture creation and status transitions
@@ -530,7 +531,7 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-The HTTP API is defined in `api/openapi.yaml` and is served under `/api`. Auth is a short-lived JWT. An account JWT may call every authenticated operation. A robot JWT may call only the operation IDs stored on that robot; any other authenticated operation returns 403. The auth middleware reads each operation's `security` from the spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /api/health`, `GET /api/auth/status`, setup, login, refresh, logout, `POST /api/robots/token`, `GET /api/oauth/client.json` and `GET /api/tools/oauth/callback` are public. River UI at `/api/river` is outside the spec and requires an account JWT. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The HTTP API is defined in `api/openapi.yaml`, with schemas in `api/schemas.yaml`, and is served under `/api`. Auth is a short-lived JWT. An account JWT may call every authenticated operation. A robot JWT may call only the operation IDs stored on that robot; any other authenticated operation returns 403. The auth middleware reads each operation's `security` from the spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /api/health`, `GET /api/auth/status`, setup, login, refresh, logout, `POST /api/robots/token`, `GET /api/oauth/client.json` and `GET /api/tools/oauth/callback` are public. River UI at `/api/river` is outside the spec and requires an account JWT. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
 The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT. The user chooses which operations that robot may call, and can change the list later. Local development may set `DONNA_DEV_ACCOUNT`; startup then creates or resets the account to the password in `AGENTS.md`, and refuses to start if `server.public_url` is not loopback.
 

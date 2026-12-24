@@ -12,6 +12,7 @@ linters:
   exclusions:
     paths:
       - api/server/gen.go
+      - shared/apitypes/types.go
       - api/server/mocks/
       - shared/tools/mocks/
   settings:

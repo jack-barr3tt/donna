@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/secrets"
 )
@@ -31,7 +32,7 @@ func (s *Server) PutInference(c fiber.Ctx) error {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
 	}
 
-	var req UpdateInferenceRequest
+	var req apitypes.UpdateInferenceRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -84,11 +85,11 @@ func (s *Server) ListInferenceModels(c fiber.Ctx) error {
 		embedding = []string{}
 	}
 
-	return c.Status(http.StatusOK).JSON(InferenceModels{Chat: chat, Embedding: embedding})
+	return c.Status(http.StatusOK).JSON(apitypes.InferenceModels{Chat: chat, Embedding: embedding})
 }
 
-func toAPIInference(got inference.PublicSettings) InferenceSettings {
-	return InferenceSettings{
+func toAPIInference(got inference.PublicSettings) apitypes.InferenceSettings {
+	return apitypes.InferenceSettings{
 		ChatBaseUrl:      got.ChatBaseURL,
 		ChatModel:        got.ChatModel,
 		Vision:           got.Vision,

@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 )
 
@@ -16,12 +17,12 @@ func (s *Server) GetAuthStatus(c fiber.Ctx) error {
 		return err
 	}
 
-	return c.JSON(AuthStatus{SetupRequired: required})
+	return c.JSON(apitypes.AuthStatus{SetupRequired: required})
 }
 
 // SetupAccount creates the one account and returns the first token pair.
 func (s *Server) SetupAccount(c fiber.Ctx) error {
-	var req PasswordRequest
+	var req apitypes.PasswordRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -36,7 +37,7 @@ func (s *Server) SetupAccount(c fiber.Ctx) error {
 
 // Login checks the password and returns a token pair.
 func (s *Server) Login(c fiber.Ctx) error {
-	var req PasswordRequest
+	var req apitypes.PasswordRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -51,7 +52,7 @@ func (s *Server) Login(c fiber.Ctx) error {
 
 // RefreshTokens rotates the refresh token and returns a new pair.
 func (s *Server) RefreshTokens(c fiber.Ctx) error {
-	var req RefreshRequest
+	var req apitypes.RefreshRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -66,7 +67,7 @@ func (s *Server) RefreshTokens(c fiber.Ctx) error {
 
 // Logout revokes the refresh token.
 func (s *Server) Logout(c fiber.Ctx) error {
-	var req RefreshRequest
+	var req apitypes.RefreshRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -78,8 +79,8 @@ func (s *Server) Logout(c fiber.Ctx) error {
 	return c.SendStatus(http.StatusNoContent)
 }
 
-func tokenResponse(tokens auth.Tokens) TokenResponse {
-	return TokenResponse{
+func tokenResponse(tokens auth.Tokens) apitypes.TokenResponse {
+	return apitypes.TokenResponse{
 		AccessToken:  tokens.AccessToken,
 		RefreshToken: tokens.RefreshToken,
 		ExpiresIn:    tokens.ExpiresIn,

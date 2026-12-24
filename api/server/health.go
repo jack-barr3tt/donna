@@ -8,13 +8,15 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 )
 
 const healthPingTimeout = 2 * time.Second
 
 // GetHealth reports that the process is up and whether Postgres is reachable.
 func (s *Server) GetHealth(c fiber.Ctx) error {
-	health := Health{Status: "ok", Database: "ok", Inference: "ok", Embedding: "ok"}
+	health := apitypes.Health{Status: "ok", Database: "ok", Inference: "ok", Embedding: "ok"}
 
 	if s.db != nil {
 		ctx, cancel := context.WithTimeout(c.Context(), healthPingTimeout)

@@ -10,7 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -43,7 +44,7 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 
-	var robot api.CreatedRobot
+	var robot apitypes.CreatedRobot
 	require.NoError(t, json.Unmarshal([]byte(created.Body), &robot))
 	assert.Equal(t, "n8n", robot.Name)
 	assert.Equal(t, []string{"CreateCapture", "GetCapture"}, robot.Endpoints)
@@ -52,7 +53,7 @@ func TestRobotAPI(t *testing.T) {
 	listed := request(t, app, http.MethodGet, "/api/robots", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 
-	var robots []api.Robot
+	var robots []apitypes.Robot
 	require.NoError(t, json.Unmarshal([]byte(listed.Body), &robots))
 	require.Len(t, robots, 1)
 	assert.Equal(t, robot.Id, robots[0].Id)
@@ -62,7 +63,7 @@ func TestRobotAPI(t *testing.T) {
 	tokenRes := request(t, app, http.MethodPost, "/api/robots/token", "", map[string]any{"credential": robot.Credential})
 	require.Equal(t, http.StatusOK, tokenRes.StatusCode, tokenRes.Body)
 
-	var token api.RobotTokenResponse
+	var token apitypes.RobotTokenResponse
 	require.NoError(t, json.Unmarshal([]byte(tokenRes.Body), &token))
 	assert.NotEmpty(t, token.AccessToken)
 
@@ -79,7 +80,7 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, captureRes.StatusCode, captureRes.Body)
 
-	var robotCap api.Capture
+	var robotCap apitypes.Capture
 	require.NoError(t, json.Unmarshal([]byte(captureRes.Body), &robotCap))
 	assert.Equal(t, "api", robotCap.Source)
 	assert.Equal(t, "untrusted", robotCap.Trust)
@@ -98,7 +99,7 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, trusted.StatusCode, trusted.Body)
 
-	var trustedCap api.Capture
+	var trustedCap apitypes.Capture
 	require.NoError(t, json.Unmarshal([]byte(trusted.Body), &trustedCap))
 	assert.Equal(t, "trusted", trustedCap.Trust)
 
@@ -111,7 +112,7 @@ func TestRobotAPI(t *testing.T) {
 	inbox := request(t, app, http.MethodGet, "/api/captures", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, inbox.StatusCode, inbox.Body)
 
-	var capturesOut []api.Capture
+	var capturesOut []apitypes.Capture
 	require.NoError(t, json.Unmarshal([]byte(inbox.Body), &capturesOut))
 	require.Len(t, capturesOut, 2)
 
@@ -124,7 +125,7 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, userCap.StatusCode, userCap.Body)
 
-	var user api.Capture
+	var user apitypes.Capture
 	require.NoError(t, json.Unmarshal([]byte(userCap.Body), &user))
 	assert.Equal(t, "trusted", user.Trust)
 

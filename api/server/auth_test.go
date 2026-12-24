@@ -8,7 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
@@ -27,7 +28,7 @@ func TestAccountAuthAPI(t *testing.T) {
 	status := request(t, app, http.MethodGet, "/api/auth/status", "", nil)
 	require.Equal(t, http.StatusOK, status.StatusCode, status.Body)
 
-	var authStatus api.AuthStatus
+	var authStatus apitypes.AuthStatus
 	require.NoError(t, json.Unmarshal([]byte(status.Body), &authStatus))
 	assert.True(t, authStatus.SetupRequired)
 
@@ -39,7 +40,7 @@ func TestAccountAuthAPI(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(status.Body), &authStatus))
 	assert.False(t, authStatus.SetupRequired)
 
-	var tokens api.TokenResponse
+	var tokens apitypes.TokenResponse
 	require.NoError(t, json.Unmarshal([]byte(setup.Body), &tokens))
 	assert.NotEmpty(t, tokens.AccessToken)
 	assert.NotEmpty(t, tokens.RefreshToken)
@@ -57,7 +58,7 @@ func TestAccountAuthAPI(t *testing.T) {
 	refresh := request(t, app, http.MethodPost, "/api/auth/refresh", "", map[string]any{"refresh_token": tokens.RefreshToken})
 	require.Equal(t, http.StatusOK, refresh.StatusCode, refresh.Body)
 
-	var next api.TokenResponse
+	var next apitypes.TokenResponse
 	require.NoError(t, json.Unmarshal([]byte(refresh.Body), &next))
 	assert.NotEqual(t, tokens.RefreshToken, next.RefreshToken)
 	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodPost, "/api/auth/refresh", "", map[string]any{"refresh_token": tokens.RefreshToken}).StatusCode)

@@ -14,7 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/crypto"
 	"github.com/jack-barr3tt/donna/shared/testdb"
@@ -67,9 +68,9 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, probe.StatusCode, probe.Body)
 
-	var probed api.ProbeToolServerResponse
+	var probed apitypes.ProbeToolServerResponse
 	require.NoError(t, json.Unmarshal([]byte(probe.Body), &probed))
-	assert.Equal(t, api.ProbeToolServerResponseAuthOauth, probed.Auth)
+	assert.Equal(t, apitypes.ProbeToolServerResponseAuthOauth, probed.Auth)
 
 	created := request(t, app, http.MethodPost, "/api/tools/servers", "Bearer "+key, map[string]any{
 		"name":          testserver.ServerName,
@@ -87,7 +88,7 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	require.Equal(t, http.StatusOK, start.StatusCode, start.Body)
 	assert.NotContains(t, start.Body, "pond-secret")
 
-	var started api.ToolOAuthStartResponse
+	var started apitypes.ToolOAuthStartResponse
 	require.NoError(t, json.Unmarshal([]byte(start.Body), &started))
 	require.NotEmpty(t, started.AuthorizationUrl)
 
@@ -122,7 +123,7 @@ func TestOAuthAPIHidesSecrets(t *testing.T) {
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 	assert.NotContains(t, listed.Body, "pond-secret")
 
-	var saved api.SavedToolServer
+	var saved apitypes.SavedToolServer
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &saved))
 	assert.True(t, saved.TokenSet)
 

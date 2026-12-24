@@ -9,12 +9,13 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 )
 
 // SyncPush applies a batch of client ops.
 func (s *Server) SyncPush(c fiber.Ctx) error {
-	var req SyncPushRequest
+	var req apitypes.SyncPushRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -43,7 +44,7 @@ func (s *Server) SyncPush(c fiber.Ctx) error {
 		return err
 	}
 
-	out := SyncPushResponse{Results: make([]SyncOpResult, 0, len(results))}
+	out := apitypes.SyncPushResponse{Results: make([]apitypes.SyncOpResult, 0, len(results))}
 	for _, res := range results {
 		out.Results = append(out.Results, toAPIOpResult(res))
 	}
@@ -68,9 +69,9 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 		return err
 	}
 
-	records := make([]SyncRecord, 0, len(page.Records))
+	records := make([]apitypes.SyncRecord, 0, len(page.Records))
 	for _, raw := range page.Records {
-		var item SyncRecord
+		var item apitypes.SyncRecord
 
 		switch rec := raw.(type) {
 		case syncsvc.CaptureRecord:
@@ -100,27 +101,27 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 		records = append(records, item)
 	}
 
-	return c.Status(http.StatusOK).JSON(SyncPullResponse{
+	return c.Status(http.StatusOK).JSON(apitypes.SyncPullResponse{
 		HasMore: page.HasMore,
 		Next:    page.Next,
 		Records: records,
 	})
 }
 
-func toAPIOpResult(res syncsvc.OpResult) SyncOpResult {
-	out := SyncOpResult{
+func toAPIOpResult(res syncsvc.OpResult) apitypes.SyncOpResult {
+	out := apitypes.SyncOpResult{
 		OpId:   openapi_types.UUID(res.OpID),
-		Status: SyncOpResultStatus(res.Status),
+		Status: apitypes.SyncOpResultStatus(res.Status),
 	}
 	if res.Reason != "" {
-		reason := SyncOpResultReason(res.Reason)
+		reason := apitypes.SyncOpResultReason(res.Reason)
 		out.Reason = &reason
 	}
 
 	if res.Original != nil {
-		stored := SyncStoredResult{Status: SyncStoredResultStatus(res.Original.Status)}
+		stored := apitypes.SyncStoredResult{Status: apitypes.SyncStoredResultStatus(res.Original.Status)}
 		if res.Original.Reason != "" {
-			reason := SyncStoredResultReason(res.Original.Reason)
+			reason := apitypes.SyncStoredResultReason(res.Original.Reason)
 			stored.Reason = &reason
 		}
 
@@ -130,8 +131,8 @@ func toAPIOpResult(res syncsvc.OpResult) SyncOpResult {
 	return out
 }
 
-func toAPICaptureSync(rec syncsvc.CaptureRecord) CaptureSyncRecord {
-	out := CaptureSyncRecord{
+func toAPICaptureSync(rec syncsvc.CaptureRecord) apitypes.CaptureSyncRecord {
+	out := apitypes.CaptureSyncRecord{
 		Body:             rec.Body,
 		CapturedAt:       rec.CapturedAt,
 		CapturedTz:       rec.CapturedTZ,
@@ -146,7 +147,7 @@ func toAPICaptureSync(rec syncsvc.CaptureRecord) CaptureSyncRecord {
 		StatusReason:     rec.StatusReason,
 		TranscriptSource: rec.TranscriptSource,
 		Trust:            rec.Trust,
-		Type:             CaptureSyncRecordTypeCapture,
+		Type:             apitypes.CaptureSyncRecordTypeCapture,
 		UpdatedAt:        rec.UpdatedAt,
 	}
 	if rec.ParentCaptureID != nil {
@@ -161,26 +162,26 @@ func toAPICaptureSync(rec syncsvc.CaptureRecord) CaptureSyncRecord {
 	return out
 }
 
-func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) AttachmentSyncRecord {
-	return AttachmentSyncRecord{
+func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRecord {
+	return apitypes.AttachmentSyncRecord{
 		Bytes:       rec.Bytes,
 		CaptureId:   openapi_types.UUID(rec.CaptureID),
 		ContentType: rec.ContentType,
 		DeletedAt:   rec.DeletedAt,
 		Height:      rec.Height,
 		Id:          openapi_types.UUID(rec.ID),
-		Kind:        AttachmentSyncRecordKind(rec.Kind),
+		Kind:        apitypes.AttachmentSyncRecordKind(rec.Kind),
 		PurgedAt:    rec.PurgedAt,
 		Seq:         rec.Seq,
 		Sha256:      rec.SHA256,
-		Type:        Attachment,
+		Type:        apitypes.Attachment,
 		UploadedAt:  rec.UploadedAt,
 		Width:       rec.Width,
 	}
 }
 
-func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) AgentRunSyncRecord {
-	out := AgentRunSyncRecord{
+func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
+	out := apitypes.AgentRunSyncRecord{
 		CaptureId:     openapi_types.UUID(rec.CaptureID),
 		CreatedAt:     rec.CreatedAt,
 		DeletedAt:     rec.DeletedAt,
@@ -195,7 +196,7 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) AgentRunSyncRecord {
 		Summary:       rec.Summary,
 		Tainted:       rec.Tainted,
 		Trigger:       rec.Trigger,
-		Type:          AgentRun,
+		Type:          apitypes.AgentRun,
 	}
 	if rec.UndoCallID != nil {
 		id := openapi_types.UUID(*rec.UndoCallID)
@@ -205,8 +206,8 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) AgentRunSyncRecord {
 	return out
 }
 
-func toAPIPlanSync(rec syncsvc.PlanRecord) PlanSyncRecord {
-	return PlanSyncRecord{
+func toAPIPlanSync(rec syncsvc.PlanRecord) apitypes.PlanSyncRecord {
+	return apitypes.PlanSyncRecord{
 		CaptureId: openapi_types.UUID(rec.CaptureID),
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
@@ -215,18 +216,18 @@ func toAPIPlanSync(rec syncsvc.PlanRecord) PlanSyncRecord {
 		Seq:       rec.Seq,
 		Status:    rec.Status,
 		Summary:   rec.Summary,
-		Type:      PlanSyncRecordTypePlan,
+		Type:      apitypes.PlanSyncRecordTypePlan,
 		UpdatedAt: rec.UpdatedAt,
 	}
 }
 
-func toAPIToolCallSync(rec syncsvc.ToolCallRecord) ToolCallSyncRecord {
+func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 	args := rec.Arguments
 	if args == nil {
 		args = map[string]any{}
 	}
 
-	return ToolCallSyncRecord{
+	return apitypes.ToolCallSyncRecord{
 		Arguments:    args,
 		CaptureId:    openapi_types.UUID(rec.CaptureID),
 		CreatedAt:    rec.CreatedAt,
@@ -245,7 +246,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) ToolCallSyncRecord {
 		Status:       rec.Status,
 		Summary:      rec.Summary,
 		Tool:         rec.Tool,
-		Type:         ToolCallSyncRecordTypeToolCall,
+		Type:         apitypes.ToolCallSyncRecordTypeToolCall,
 		UpdatedAt:    rec.UpdatedAt,
 	}
 }

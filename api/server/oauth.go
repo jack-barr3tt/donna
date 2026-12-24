@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 )
 
 // GetOAuthClientMetadata returns Donna's Client ID Metadata Document.
@@ -17,7 +19,7 @@ func (s *Server) GetOAuthClientMetadata(c fiber.Ctx) error {
 		return toolServerError(err)
 	}
 
-	return c.Status(http.StatusOK).JSON(OAuthClientMetadata{
+	return c.Status(http.StatusOK).JSON(apitypes.OAuthClientMetadata{
 		ClientId:                doc.ClientID,
 		ClientName:              doc.ClientName,
 		RedirectUris:            doc.RedirectURIs,
@@ -38,7 +40,7 @@ func (s *Server) StartToolOAuth(c fiber.Ctx, params StartToolOAuthParams) error 
 		return toolServerError(err)
 	}
 
-	return c.Status(http.StatusOK).JSON(ToolOAuthStartResponse{AuthorizationUrl: authURL})
+	return c.Status(http.StatusOK).JSON(apitypes.ToolOAuthStartResponse{AuthorizationUrl: authURL})
 }
 
 // FinishToolOAuth exchanges the authorization code and redirects to Settings.

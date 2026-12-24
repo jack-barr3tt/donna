@@ -14,7 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/crypto"
 	"github.com/jack-barr3tt/donna/shared/inference"
@@ -45,7 +46,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	got := request(t, app, http.MethodGet, "/api/inference", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
-	var settings api.InferenceSettings
+	var settings apitypes.InferenceSettings
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &settings))
 	assert.Equal(t, chatSrv.URL+"/v1", settings.ChatBaseUrl)
 	assert.Equal(t, embedSrv.URL+"/v1", settings.EmbeddingBaseUrl)
@@ -89,7 +90,7 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	models := request(t, app, http.MethodGet, "/api/inference/models", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, models.StatusCode, models.Body)
 
-	var listed api.InferenceModels
+	var listed apitypes.InferenceModels
 	require.NoError(t, json.Unmarshal([]byte(models.Body), &listed))
 	assert.Equal(t, []string{"chat-a"}, listed.Chat)
 	assert.Equal(t, []string{"embed-a"}, listed.Embedding)

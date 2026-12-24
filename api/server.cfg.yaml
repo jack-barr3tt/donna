@@ -5,3 +5,5 @@ generate:
   models: true
   embedded-spec: true
 output: api/server/gen.go
+import-mapping:
+  schemas.yaml: github.com/jack-barr3tt/donna/shared/apitypes

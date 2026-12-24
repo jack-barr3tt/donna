@@ -13,8 +13,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/api/server/mocks"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/inference"
 )
 
@@ -64,7 +65,7 @@ func TestGetHealthDatabaseUnreachable(t *testing.T) {
 	assert.Equal(t, "unreachable", health.Database)
 }
 
-func getHealth(t *testing.T, app *fiber.App) (api.Health, int) {
+func getHealth(t *testing.T, app *fiber.App) (apitypes.Health, int) {
 	t.Helper()
 
 	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
@@ -77,7 +78,7 @@ func getHealth(t *testing.T, app *fiber.App) (api.Health, int) {
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 
-	var health api.Health
+	var health apitypes.Health
 	require.NoError(t, json.Unmarshal(body, &health))
 
 	return health, resp.StatusCode

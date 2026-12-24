@@ -1,0 +1,1774 @@
+openapi: 3.0.3
+info:
+  title: Donna API schemas
+  version: 0.1.0
+paths: {}
+components:
+  schemas:
+    Health:
+      type: object
+      required:
+        - status
+        - database
+        - inference
+        - embedding
+      properties:
+        status:
+          type: string
+          example: ok
+        database:
+          type: string
+          description: ok when Postgres answers a ping, otherwise unreachable
+          example: ok
+        inference:
+          type: string
+          description: ok when the chat URL answers a probe, otherwise unavailable
+          example: ok
+        embedding:
+          type: string
+          description: ok when the embedding URL answers a probe, otherwise unavailable
+          example: ok
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+    CreateCaptureRequest:
+      type: object
+      required:
+        - source
+        - captured_at
+        - captured_tz
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        source:
+          type: string
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        transcript_source:
+          type: string
+          enum: [device]
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+          description: Defaults to untrusted when omitted. The web app sends trusted.
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAttachment"
+    CreateAttachment:
+      type: object
+      required:
+        - kind
+        - content_type
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [audio, image, file]
+        content_type:
+          type: string
+    Capture:
+      type: object
+      required:
+        - id
+        - source
+        - body
+        - captured_at
+        - captured_tz
+        - metadata
+        - trust
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        transcript_source:
+          type: string
+          nullable: true
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        trust:
+          type: string
+        parent_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        status_reason:
+          type: string
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentMeta"
+    CaptureDetail:
+      allOf:
+        - $ref: "#/components/schemas/Capture"
+        - type: object
+          required:
+            - rounds
+            - tainted
+            - notes
+          properties:
+            tainted:
+              type: boolean
+            rounds:
+              type: array
+              items:
+                $ref: "#/components/schemas/AgentRound"
+            notes:
+              type: array
+              items:
+                $ref: "#/components/schemas/Clarification"
+    AgentRound:
+      type: object
+      required:
+        - id
+        - capture_id
+        - round
+        - trigger
+        - created_at
+        - steps
+        - tainted
+        - questions
+      properties:
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        round:
+          type: integer
+        trigger:
+          type: string
+        model:
+          type: string
+          nullable: true
+        prompt_name:
+          type: string
+          nullable: true
+        prompt_version:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+        latency_ms:
+          type: integer
+          nullable: true
+        tainted:
+          type: boolean
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        plan:
+          $ref: "#/components/schemas/Plan"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Clarification"
+        validation_errors:
+          type: array
+          items:
+            type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    Plan:
+      type: object
+      required:
+        - id
+        - run_id
+        - capture_id
+        - summary
+        - status
+        - created_at
+        - updated_at
+        - calls
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolCall"
+    AwaitingPlan:
+      allOf:
+        - $ref: "#/components/schemas/Plan"
+        - type: object
+          required:
+            - capture_body
+            - capture_status
+          properties:
+            capture_body:
+              type: string
+            capture_status:
+              type: string
+    ToolCall:
+      type: object
+      required:
+        - id
+        - plan_id
+        - capture_id
+        - position
+        - server
+        - tool
+        - arguments
+        - summary
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        server:
+          type: string
+        tool:
+          type: string
+        arguments:
+          type: object
+          additionalProperties: true
+        summary:
+          type: string
+        status:
+          type: string
+        decided_by:
+          type: string
+          nullable: true
+        reject_reason:
+          type: string
+          nullable: true
+        result:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        executed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ClarificationOption:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        url:
+          type: string
+          nullable: true
+    ClarificationAnswer:
+      type: object
+      required:
+        - id
+        - clarification_id
+        - option_ids
+        - skipped
+        - answered_at
+        - received_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        clarification_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        skipped:
+          type: boolean
+        answered_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+    Clarification:
+      type: object
+      required:
+        - id
+        - capture_id
+        - position
+        - prompt
+        - kind
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        prompt:
+          type: string
+        kind:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClarificationOption"
+        status:
+          type: string
+        answer:
+          $ref: "#/components/schemas/ClarificationAnswer"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AttachmentMeta:
+      type: object
+      required:
+        - id
+        - capture_id
+        - kind
+        - content_type
+      properties:
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [audio, image, file]
+        content_type:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+          nullable: true
+        sha256:
+          type: string
+          nullable: true
+        width:
+          type: integer
+          nullable: true
+        height:
+          type: integer
+          nullable: true
+        uploaded_at:
+          type: string
+          format: date-time
+          nullable: true
+        purged_at:
+          type: string
+          format: date-time
+          nullable: true
+    SyncPushRequest:
+      type: object
+      required:
+        - ops
+      properties:
+        ops:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncOp"
+    SyncOp:
+      type: object
+      required:
+        - op_id
+        - type
+        - client_time
+        - payload
+      properties:
+        op_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, memory.update, memory.pin and memory.delete.
+        client_time:
+          type: string
+          format: date-time
+        payload:
+          description: Op payload. Shape depends on type.
+          oneOf:
+            - $ref: "#/components/schemas/CaptureCreatePayload"
+            - $ref: "#/components/schemas/CaptureTranscriptPayload"
+            - $ref: "#/components/schemas/CaptureDismissPayload"
+            - $ref: "#/components/schemas/CaptureRequeuePayload"
+            - $ref: "#/components/schemas/CallApprovePayload"
+            - $ref: "#/components/schemas/CallRejectPayload"
+            - $ref: "#/components/schemas/ClarificationAnswerPayload"
+            - $ref: "#/components/schemas/MemoryUpdatePayload"
+            - $ref: "#/components/schemas/MemoryPinPayload"
+            - $ref: "#/components/schemas/MemoryDeletePayload"
+    CaptureCreatePayload:
+      type: object
+      required:
+        - id
+        - source
+        - captured_at
+        - captured_tz
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        transcript_source:
+          type: string
+          enum: [device]
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAttachment"
+    CaptureTranscriptPayload:
+      type: object
+      required:
+        - id
+        - body
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        transcript_source:
+          type: string
+          enum: [device]
+    CaptureDismissPayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    CaptureRequeuePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+    CallApprovePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    CallRejectPayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+    ClarificationAnswerPayload:
+      type: object
+      required:
+        - id
+        - clarification_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        clarification_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+        text:
+          type: string
+        skipped:
+          type: boolean
+        answered_at:
+          type: string
+          format: date-time
+    SyncPushResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncOpResult"
+    SyncOpResult:
+      type: object
+      required:
+        - op_id
+        - status
+      properties:
+        op_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [applied, duplicate, rejected]
+        reason:
+          type: string
+          enum: [unknown_reference, invalid_state, validation]
+        result:
+          $ref: "#/components/schemas/SyncStoredResult"
+    SyncStoredResult:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [applied, rejected]
+        reason:
+          type: string
+          enum: [unknown_reference, invalid_state, validation]
+    SyncPullResponse:
+      type: object
+      required:
+        - records
+        - next
+        - has_more
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncRecord"
+        next:
+          type: integer
+          format: int64
+        has_more:
+          type: boolean
+    SyncRecord:
+      oneOf:
+        - $ref: "#/components/schemas/CaptureSyncRecord"
+        - $ref: "#/components/schemas/AttachmentSyncRecord"
+        - $ref: "#/components/schemas/AgentRunSyncRecord"
+        - $ref: "#/components/schemas/PlanSyncRecord"
+        - $ref: "#/components/schemas/ToolCallSyncRecord"
+        - $ref: "#/components/schemas/ClarificationSyncRecord"
+        - $ref: "#/components/schemas/ClarificationAnswerSyncRecord"
+        - $ref: "#/components/schemas/MemorySyncRecord"
+        - $ref: "#/components/schemas/MemoryLinkSyncRecord"
+      discriminator:
+        propertyName: type
+        mapping:
+          capture: "#/components/schemas/CaptureSyncRecord"
+          attachment: "#/components/schemas/AttachmentSyncRecord"
+          agent_run: "#/components/schemas/AgentRunSyncRecord"
+          plan: "#/components/schemas/PlanSyncRecord"
+          tool_call: "#/components/schemas/ToolCallSyncRecord"
+          clarification: "#/components/schemas/ClarificationSyncRecord"
+          clarification_answer: "#/components/schemas/ClarificationAnswerSyncRecord"
+          memory: "#/components/schemas/MemorySyncRecord"
+          memory_link: "#/components/schemas/MemoryLinkSyncRecord"
+    CaptureSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - source
+        - body
+        - captured_at
+        - captured_tz
+        - metadata
+        - trust
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [capture]
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+        body:
+          type: string
+        transcript_source:
+          type: string
+          nullable: true
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        trust:
+          type: string
+        parent_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+        status_reason:
+          type: string
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    AttachmentSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - capture_id
+        - kind
+        - content_type
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [attachment]
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [audio, image, file]
+        content_type:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+          nullable: true
+        sha256:
+          type: string
+          nullable: true
+        width:
+          type: integer
+          nullable: true
+        height:
+          type: integer
+          nullable: true
+        uploaded_at:
+          type: string
+          format: date-time
+          nullable: true
+        purged_at:
+          type: string
+          format: date-time
+          nullable: true
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    AgentRunSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - capture_id
+        - round
+        - trigger
+        - tainted
+        - created_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [agent_run]
+        id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        round:
+          type: integer
+        trigger:
+          type: string
+        undo_call_id:
+          type: string
+          format: uuid
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        prompt_name:
+          type: string
+          nullable: true
+        prompt_version:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+        tainted:
+          type: boolean
+        latency_ms:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    PlanSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - run_id
+        - capture_id
+        - summary
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [plan]
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ToolCallSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - plan_id
+        - capture_id
+        - position
+        - server
+        - tool
+        - arguments
+        - summary
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [tool_call]
+        id:
+          type: string
+          format: uuid
+        plan_id:
+          type: string
+          format: uuid
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        server:
+          type: string
+        tool:
+          type: string
+        arguments:
+          type: object
+          additionalProperties: true
+        summary:
+          type: string
+        status:
+          type: string
+        decided_by:
+          type: string
+          nullable: true
+        reject_reason:
+          type: string
+          nullable: true
+        result:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        executed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ClarificationSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - capture_id
+        - position
+        - prompt
+        - kind
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [clarification]
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+          nullable: true
+        capture_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        prompt:
+          type: string
+        kind:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClarificationOption"
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ClarificationAnswerSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - clarification_id
+        - option_ids
+        - skipped
+        - answered_at
+        - received_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [clarification_answer]
+        id:
+          type: string
+          format: uuid
+        clarification_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+        value:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        skipped:
+          type: boolean
+        answered_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    InferenceSettings:
+      type: object
+      required:
+        - chat_base_url
+        - chat_model
+        - vision
+        - embedding_base_url
+        - embedding_model
+        - chat_key_set
+        - embedding_key_set
+      properties:
+        chat_base_url:
+          type: string
+        chat_model:
+          type: string
+        vision:
+          type: boolean
+        embedding_base_url:
+          type: string
+        embedding_model:
+          type: string
+        chat_key_set:
+          type: boolean
+          description: True when a chat API key is stored from Settings. The key is never returned.
+        embedding_key_set:
+          type: boolean
+          description: True when an embedding API key is stored from Settings. The key is never returned.
+    UpdateInferenceRequest:
+      type: object
+      required:
+        - chat_base_url
+        - chat_model
+        - vision
+        - embedding_base_url
+        - embedding_model
+      properties:
+        chat_base_url:
+          type: string
+        chat_model:
+          type: string
+        vision:
+          type: boolean
+        embedding_base_url:
+          type: string
+        embedding_model:
+          type: string
+        chat_api_key:
+          type: string
+          description: When non-empty, replaces the stored chat API key. Omit or leave empty to keep the current key.
+        embedding_api_key:
+          type: string
+          description: When non-empty, replaces the stored embedding API key. Omit or leave empty to keep the current key.
+    InferenceModels:
+      type: object
+      required:
+        - chat
+        - embedding
+      properties:
+        chat:
+          type: array
+          items:
+            type: string
+        embedding:
+          type: array
+          items:
+            type: string
+    ToolServer:
+      type: object
+      required:
+        - name
+        - enabled
+        - healthy
+        - trust
+        - tools
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+        healthy:
+          type: boolean
+        error:
+          type: string
+          nullable: true
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        token_set:
+          type: boolean
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolInfo"
+    ToolInfo:
+      type: object
+      required:
+        - name
+        - access
+        - enabled
+        - approved_count
+        - rejected_count
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        access:
+          type: string
+          enum: [pure, impure]
+        enabled:
+          type: boolean
+        approval:
+          type: string
+          enum: [auto, manual]
+          nullable: true
+        approval_source:
+          type: string
+          enum: [rule, stored, code, default]
+          nullable: true
+        approved_count:
+          type: integer
+        rejected_count:
+          type: integer
+    ProbeToolServerRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+        token:
+          type: string
+          description: Optional bearer token used only for this probe. Never stored.
+    ProbeToolServerResponse:
+      type: object
+      required:
+        - auth
+        - tools
+      properties:
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProbeTool"
+    ProbeTool:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        input_schema:
+          type: object
+          additionalProperties: true
+    SaveToolServerRequest:
+      type: object
+      required:
+        - name
+        - url
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        token:
+          type: string
+          description: Bearer token. Required when auth is bearer. Never returned.
+        client_id:
+          type: string
+          description: Pre-registered OAuth client ID. Used when the authorization server supports neither a Client ID Metadata Document nor dynamic registration.
+        client_secret:
+          type: string
+          description: Pre-registered OAuth client secret. Never returned.
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        enabled:
+          type: boolean
+        template:
+          type: string
+          nullable: true
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaveToolClassification"
+    UpdateToolServerRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        token:
+          type: string
+          description: When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token.
+        client_id:
+          type: string
+          description: When non-empty, replaces the stored OAuth client ID.
+        client_secret:
+          type: string
+          description: When non-empty, replaces the stored OAuth client secret. Omit or leave empty to keep the current secret.
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        enabled:
+          type: boolean
+        template:
+          type: string
+          nullable: true
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaveToolClassification"
+    SaveToolClassification:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        access:
+          type: string
+          enum: [pure, impure]
+        approval:
+          type: string
+          enum: [auto, manual]
+        enabled:
+          type: boolean
+    SavedToolServer:
+      type: object
+      required:
+        - name
+        - url
+        - auth
+        - trust
+        - enabled
+        - token_set
+        - tools
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        auth:
+          type: string
+          enum: [none, bearer, oauth]
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+        note:
+          type: string
+        enabled:
+          type: boolean
+        template:
+          type: string
+          nullable: true
+        token_set:
+          type: boolean
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/SaveToolClassification"
+    ToolOAuthStartResponse:
+      type: object
+      required:
+        - authorization_url
+      properties:
+        authorization_url:
+          type: string
+    OAuthClientMetadata:
+      type: object
+      required:
+        - client_id
+        - client_name
+        - redirect_uris
+        - grant_types
+        - response_types
+        - token_endpoint_auth_method
+      properties:
+        client_id:
+          type: string
+        client_name:
+          type: string
+        redirect_uris:
+          type: array
+          items:
+            type: string
+        grant_types:
+          type: array
+          items:
+            type: string
+        response_types:
+          type: array
+          items:
+            type: string
+        token_endpoint_auth_method:
+          type: string
+    AuthStatus:
+      type: object
+      required:
+        - setup_required
+      properties:
+        setup_required:
+          type: boolean
+          description: True when no account exists yet.
+    PasswordRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+    RefreshRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - refresh_token
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+    RegisterDeviceRequest:
+      type: object
+      required:
+        - id
+        - name
+        - apns_token
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        apns_token:
+          type: string
+    Robot:
+      type: object
+      required:
+        - id
+        - name
+        - endpoints
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        endpoints:
+          type: array
+          items:
+            type: string
+          description: Operation IDs this robot's JWT may call.
+        created_at:
+          type: string
+          format: date-time
+    CreateRobotRequest:
+      type: object
+      required:
+        - name
+        - endpoints
+      properties:
+        name:
+          type: string
+        endpoints:
+          type: array
+          items:
+            type: string
+    UpdateRobotRequest:
+      type: object
+      required:
+        - endpoints
+      properties:
+        endpoints:
+          type: array
+          items:
+            type: string
+    CreatedRobot:
+      type: object
+      required:
+        - id
+        - name
+        - endpoints
+        - created_at
+        - credential
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        endpoints:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        credential:
+          type: string
+          description: Long-lived credential shown once. Exchange it at POST /robots/token.
+    RobotCredentialRequest:
+      type: object
+      required:
+        - credential
+      properties:
+        credential:
+          type: string
+    RobotTokenResponse:
+      type: object
+      required:
+        - access_token
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+    RobotEndpoint:
+      type: object
+      required:
+        - id
+        - method
+        - path
+        - summary
+      properties:
+        id:
+          type: string
+          description: OpenAPI operation ID.
+        method:
+          type: string
+        path:
+          type: string
+        summary:
+          type: string
+    LinkedMemory:
+      type: object
+      required:
+        - id
+        - subject
+        - content
+        - tags
+        - pinned
+        - confirmed
+        - unconfirmed
+        - relation
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        pinned:
+          type: boolean
+        confirmed:
+          type: boolean
+        unconfirmed:
+          type: boolean
+        relation:
+          type: string
+    Memory:
+      type: object
+      required:
+        - id
+        - subject
+        - content
+        - tags
+        - pinned
+        - confirmed
+        - unconfirmed
+        - linked
+        - use_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        pinned:
+          type: boolean
+        confirmed:
+          type: boolean
+        unconfirmed:
+          type: boolean
+        source_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        use_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        linked:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkedMemory"
+    MemoryList:
+      type: object
+      required:
+        - memories
+        - pinned_tokens
+        - pinned_token_budget
+      properties:
+        memories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Memory"
+        pinned_tokens:
+          type: integer
+        pinned_token_budget:
+          type: integer
+    MemoryUpdatePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        confirmed:
+          type: boolean
+    MemoryPinPayload:
+      type: object
+      required:
+        - id
+        - pinned
+      properties:
+        id:
+          type: string
+          format: uuid
+        pinned:
+          type: boolean
+    MemoryDeletePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    MemorySyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - subject
+        - content
+        - tags
+        - pinned
+        - confirmed
+        - use_count
+        - client_time
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [memory]
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        pinned:
+          type: boolean
+        confirmed:
+          type: boolean
+        source_capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        use_count:
+          type: integer
+        client_time:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    MemoryLinkSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - from_id
+        - to_id
+        - relation
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [memory_link]
+        id:
+          type: string
+          format: uuid
+        from_id:
+          type: string
+          format: uuid
+        to_id:
+          type: string
+          format: uuid
+        relation:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true

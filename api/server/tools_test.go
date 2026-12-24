@@ -14,7 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/crypto"
 	"github.com/jack-barr3tt/donna/shared/testdb"
@@ -31,7 +32,7 @@ func TestListToolsHealth(t *testing.T) {
 	got := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
-	var servers []api.ToolServer
+	var servers []apitypes.ToolServer
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &servers))
 	require.Len(t, servers, 1)
 	assert.Equal(t, testserver.ServerName, servers[0].Name)
@@ -39,17 +40,17 @@ func TestListToolsHealth(t *testing.T) {
 	require.NotNil(t, servers[0].Note)
 	assert.Equal(t, testserver.ServerNote, *servers[0].Note)
 
-	names := map[string]api.ToolInfo{}
+	names := map[string]apitypes.ToolInfo{}
 	for _, tool := range servers[0].Tools {
 		names[tool.Name] = tool
 	}
 
 	require.Contains(t, names, testserver.ToolSearch)
-	assert.Equal(t, api.ToolInfoAccessPure, names[testserver.ToolSearch].Access)
+	assert.Equal(t, apitypes.ToolInfoAccessPure, names[testserver.ToolSearch].Access)
 	assert.True(t, names[testserver.ToolSearch].Enabled)
-	assert.Equal(t, api.ToolInfoAccessImpure, names[testserver.ToolAdd].Access)
+	assert.Equal(t, apitypes.ToolInfoAccessImpure, names[testserver.ToolAdd].Access)
 	require.NotNil(t, names[testserver.ToolAdd].Approval)
-	assert.Equal(t, api.ToolInfoApprovalManual, *names[testserver.ToolAdd].Approval)
+	assert.Equal(t, apitypes.ToolInfoApprovalManual, *names[testserver.ToolAdd].Approval)
 	require.Contains(t, names, testserver.ToolWhisper)
 	assert.False(t, names[testserver.ToolWhisper].Enabled)
 
@@ -60,7 +61,7 @@ func TestListToolsHealth(t *testing.T) {
 			return false
 		}
 
-		var body []api.ToolServer
+		var body []apitypes.ToolServer
 		if err := json.Unmarshal([]byte(listed.Body), &body); err != nil || len(body) != 1 {
 			return false
 		}
@@ -77,9 +78,9 @@ func TestProbeDoesNotPersist(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 
-	var probe api.ProbeToolServerResponse
+	var probe apitypes.ProbeToolServerResponse
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &probe))
-	assert.Equal(t, api.ProbeToolServerResponseAuthNone, probe.Auth)
+	assert.Equal(t, apitypes.ProbeToolServerResponseAuthNone, probe.Auth)
 
 	names := map[string]bool{}
 	for _, tool := range probe.Tools {
@@ -93,7 +94,7 @@ func TestProbeDoesNotPersist(t *testing.T) {
 	listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 
-	var servers []api.ToolServer
+	var servers []apitypes.ToolServer
 	require.NoError(t, json.Unmarshal([]byte(listed.Body), &servers))
 	assert.Empty(t, servers)
 }
@@ -147,10 +148,10 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 	assert.NotContains(t, created.Body, token)
 
-	var saved api.SavedToolServer
+	var saved apitypes.SavedToolServer
 	require.NoError(t, json.Unmarshal([]byte(created.Body), &saved))
 	assert.True(t, saved.TokenSet)
-	assert.Equal(t, api.SavedToolServerAuthBearer, saved.Auth)
+	assert.Equal(t, apitypes.SavedToolServerAuthBearer, saved.Auth)
 
 	got := request(t, app, http.MethodGet, "/api/tools/servers/"+testserver.ServerName, "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)

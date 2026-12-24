@@ -17,7 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
@@ -86,14 +87,14 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	pull := request(t, app, http.MethodGet, "/api/sync/pull?since=0&limit=50", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
 
-	var page api.SyncPullResponse
+	var page apitypes.SyncPullResponse
 	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
 
 	var sawAttachment bool
 
 	for _, rec := range page.Records {
 		att, err := rec.AsAttachmentSyncRecord()
-		if err != nil || att.Type != api.Attachment {
+		if err != nil || att.Type != apitypes.Attachment {
 			continue
 		}
 

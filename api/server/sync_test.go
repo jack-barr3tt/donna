@@ -10,7 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -60,10 +61,10 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	first := request(t, app, http.MethodPost, "/api/sync/push", "Bearer "+key, body)
 	assert.Equal(t, http.StatusOK, first.StatusCode, first.Body)
 
-	var push api.SyncPushResponse
+	var push apitypes.SyncPushResponse
 	require.NoError(t, json.Unmarshal([]byte(first.Body), &push))
 	require.Len(t, push.Results, 1)
-	assert.Equal(t, api.SyncOpResultStatusApplied, push.Results[0].Status)
+	assert.Equal(t, apitypes.SyncOpResultStatusApplied, push.Results[0].Status)
 
 	tooBig := request(t, app, http.MethodPost, "/api/sync/push", "Bearer "+key, map[string]any{
 		"ops": []map[string]any{
@@ -77,11 +78,11 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	pull := request(t, app, http.MethodGet, "/api/sync/pull?since=0&limit=10", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
 
-	var page api.SyncPullResponse
+	var page apitypes.SyncPullResponse
 	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
 	require.NotEmpty(t, page.Records)
 	rec, err := page.Records[0].AsCaptureSyncRecord()
 	require.NoError(t, err)
-	assert.Equal(t, api.CaptureSyncRecordTypeCapture, rec.Type)
+	assert.Equal(t, apitypes.CaptureSyncRecordTypeCapture, rec.Type)
 	assert.Equal(t, id, uuid.UUID(rec.Id))
 }

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 )
 
 const defaultBodyLimit = 50 << 20
@@ -47,5 +49,5 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		slog.Error("request failed", "err", err, "method", c.Method(), "path", c.Path())
 	}
 
-	return c.Status(code).JSON(Error{Error: msg})
+	return c.Status(code).JSON(apitypes.Error{Error: msg})
 }

@@ -8,12 +8,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 )
 
 // RegisterDevice stores the APNs token for a device.
 func (s *Server) RegisterDevice(c fiber.Ctx) error {
-	var req RegisterDeviceRequest
+	var req apitypes.RegisterDeviceRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}

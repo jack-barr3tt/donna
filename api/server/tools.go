@@ -8,19 +8,20 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
 // ListTools returns tool servers with health and each stored tool.
 func (s *Server) ListTools(c fiber.Ctx) error {
 	if s.tools == nil {
-		return c.Status(http.StatusOK).JSON([]ToolServer{})
+		return c.Status(http.StatusOK).JSON([]apitypes.ToolServer{})
 	}
 
 	status := s.tools.Status()
 	sort.Slice(status, func(i, j int) bool { return status[i].Name < status[j].Name })
 
-	out := make([]ToolServer, 0, len(status))
+	out := make([]apitypes.ToolServer, 0, len(status))
 	for _, srv := range status {
 		out = append(out, toAPIToolServer(srv))
 	}
@@ -34,7 +35,7 @@ func (s *Server) ProbeToolServer(c fiber.Ctx) error {
 		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
 	}
 
-	var req ProbeToolServerRequest
+	var req apitypes.ProbeToolServerRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -49,12 +50,12 @@ func (s *Server) ProbeToolServer(c fiber.Ctx) error {
 		return toolServerError(err)
 	}
 
-	out := ProbeToolServerResponse{
-		Auth:  ProbeToolServerResponseAuth(got.Auth),
-		Tools: make([]ProbeTool, 0, len(got.Tools)),
+	out := apitypes.ProbeToolServerResponse{
+		Auth:  apitypes.ProbeToolServerResponseAuth(got.Auth),
+		Tools: make([]apitypes.ProbeTool, 0, len(got.Tools)),
 	}
 	for _, tool := range got.Tools {
-		item := ProbeTool{Name: tool.Name}
+		item := apitypes.ProbeTool{Name: tool.Name}
 		if tool.Description != "" {
 			desc := tool.Description
 			item.Description = &desc
@@ -79,7 +80,7 @@ func (s *Server) CreateToolServer(c fiber.Ctx) error {
 		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
 	}
 
-	var req SaveToolServerRequest
+	var req apitypes.SaveToolServerRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -112,7 +113,7 @@ func (s *Server) UpdateToolServer(c fiber.Ctx, name string) error {
 		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
 	}
 
-	var req UpdateToolServerRequest
+	var req apitypes.UpdateToolServerRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
@@ -138,7 +139,7 @@ func (s *Server) DeleteToolServer(c fiber.Ctx, name string) error {
 	return c.SendStatus(http.StatusNoContent)
 }
 
-func saveFromCreate(req SaveToolServerRequest) tools.SaveServer {
+func saveFromCreate(req apitypes.SaveToolServerRequest) tools.SaveServer {
 	in := tools.SaveServer{
 		Name:    req.Name,
 		URL:     req.Url,
@@ -176,7 +177,7 @@ func saveFromCreate(req SaveToolServerRequest) tools.SaveServer {
 	return in
 }
 
-func saveFromUpdate(req UpdateToolServerRequest) tools.SaveServer {
+func saveFromUpdate(req apitypes.UpdateToolServerRequest) tools.SaveServer {
 	in := tools.SaveServer{
 		URL:     req.Url,
 		Note:    deref(req.Note),
@@ -213,7 +214,7 @@ func saveFromUpdate(req UpdateToolServerRequest) tools.SaveServer {
 	return in
 }
 
-func classificationsFromAPI(in []SaveToolClassification) []tools.ToolRecord {
+func classificationsFromAPI(in []apitypes.SaveToolClassification) []tools.ToolRecord {
 	out := make([]tools.ToolRecord, 0, len(in))
 	for _, tool := range in {
 		rec := tools.ToolRecord{Name: tool.Name}
@@ -235,15 +236,15 @@ func classificationsFromAPI(in []SaveToolClassification) []tools.ToolRecord {
 	return out
 }
 
-func toAPISavedToolServer(srv tools.SavedServer) SavedToolServer {
-	item := SavedToolServer{
+func toAPISavedToolServer(srv tools.SavedServer) apitypes.SavedToolServer {
+	item := apitypes.SavedToolServer{
 		Name:     srv.Name,
 		Url:      srv.URL,
-		Auth:     SavedToolServerAuth(srv.Auth),
-		Trust:    SavedToolServerTrust(srv.Trust),
+		Auth:     apitypes.SavedToolServerAuth(srv.Auth),
+		Trust:    apitypes.SavedToolServerTrust(srv.Trust),
 		Enabled:  srv.Enabled,
 		TokenSet: srv.TokenSet,
-		Tools:    make([]SaveToolClassification, 0, len(srv.Tools)),
+		Tools:    make([]apitypes.SaveToolClassification, 0, len(srv.Tools)),
 	}
 	if srv.Note != "" {
 		note := srv.Note
@@ -255,10 +256,10 @@ func toAPISavedToolServer(srv tools.SavedServer) SavedToolServer {
 	}
 
 	for _, tool := range srv.Tools {
-		access := SaveToolClassificationAccess(tool.Access)
-		approval := SaveToolClassificationApproval(tool.Approval)
+		access := apitypes.SaveToolClassificationAccess(tool.Access)
+		approval := apitypes.SaveToolClassificationApproval(tool.Approval)
 		enabled := tool.Enabled
-		item.Tools = append(item.Tools, SaveToolClassification{
+		item.Tools = append(item.Tools, apitypes.SaveToolClassification{
 			Name:     tool.Name,
 			Access:   &access,
 			Approval: &approval,
@@ -269,13 +270,13 @@ func toAPISavedToolServer(srv tools.SavedServer) SavedToolServer {
 	return item
 }
 
-func toAPIToolServer(srv tools.ServerStatus) ToolServer {
-	item := ToolServer{
+func toAPIToolServer(srv tools.ServerStatus) apitypes.ToolServer {
+	item := apitypes.ToolServer{
 		Name:    srv.Name,
 		Enabled: srv.Enabled,
 		Healthy: srv.Healthy,
-		Trust:   ToolServerTrust(srv.Trust),
-		Tools:   make([]ToolInfo, 0, len(srv.Tools)),
+		Trust:   apitypes.ToolServerTrust(srv.Trust),
+		Tools:   make([]apitypes.ToolInfo, 0, len(srv.Tools)),
 	}
 	if srv.Note != "" {
 		note := srv.Note
@@ -293,7 +294,7 @@ func toAPIToolServer(srv tools.ServerStatus) ToolServer {
 	}
 
 	if srv.Auth != "" {
-		auth := ToolServerAuth(srv.Auth)
+		auth := apitypes.ToolServerAuth(srv.Auth)
 		item.Auth = &auth
 	}
 
@@ -305,9 +306,9 @@ func toAPIToolServer(srv tools.ServerStatus) ToolServer {
 	sort.Slice(srv.Tools, func(i, j int) bool { return srv.Tools[i].Name < srv.Tools[j].Name })
 
 	for _, tool := range srv.Tools {
-		info := ToolInfo{
+		info := apitypes.ToolInfo{
 			Name:          tool.Name,
-			Access:        ToolInfoAccess(tool.Access),
+			Access:        apitypes.ToolInfoAccess(tool.Access),
 			Enabled:       tool.Enabled,
 			ApprovedCount: tool.ApprovedCount,
 			RejectedCount: tool.RejectedCount,
@@ -318,12 +319,12 @@ func toAPIToolServer(srv tools.ServerStatus) ToolServer {
 		}
 
 		if tool.Approval != "" {
-			mode := ToolInfoApproval(tool.Approval)
+			mode := apitypes.ToolInfoApproval(tool.Approval)
 			info.Approval = &mode
 		}
 
 		if tool.ApprovalSource != "" {
-			src := ToolInfoApprovalSource(tool.ApprovalSource)
+			src := apitypes.ToolInfoApprovalSource(tool.ApprovalSource)
 			info.ApprovalSource = &src
 		}
 

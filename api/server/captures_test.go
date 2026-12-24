@@ -17,7 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
+	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -74,7 +75,7 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	first := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusCreated, first.StatusCode, first.Body)
 
-	var created api.Capture
+	var created apitypes.Capture
 	require.NoError(t, json.Unmarshal([]byte(first.Body), &created))
 	assert.Equal(t, "untrusted", created.Trust)
 	second := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, body)
@@ -96,14 +97,14 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	badID := request(t, app, http.MethodGet, "/api/captures/not-a-uuid", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, badID.StatusCode, badID.Body)
 
-	var badBody api.Error
+	var badBody apitypes.Error
 	require.NoError(t, json.Unmarshal([]byte(badID.Body), &badBody), badID.Body)
 	assert.NotEmpty(t, badBody.Error)
 
 	login := request(t, app, http.MethodPost, "/api/auth/login", "", map[string]any{"password": testPassword})
 	require.Equal(t, http.StatusOK, login.StatusCode, login.Body)
 
-	var tokens api.TokenResponse
+	var tokens apitypes.TokenResponse
 	require.NoError(t, json.Unmarshal([]byte(login.Body), &tokens))
 	logout := request(t, app, http.MethodPost, "/api/auth/logout", "", map[string]any{"refresh_token": tokens.RefreshToken})
 	assert.Equal(t, http.StatusNoContent, logout.StatusCode, logout.Body)
@@ -153,7 +154,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	listed := request(t, app, http.MethodGet, "/api/captures?since="+since+"&until="+until, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 
-	var got []api.Capture
+	var got []apitypes.Capture
 	require.NoError(t, json.Unmarshal([]byte(listed.Body), &got))
 	require.Len(t, got, 1)
 	assert.Equal(t, newID, uuid.UUID(got[0].Id))
@@ -210,7 +211,7 @@ func request(t *testing.T, app *fiber.App, method, path, authz string, payload a
 func assertErrorJSON(t *testing.T, body, want string) {
 	t.Helper()
 
-	var payload api.Error
+	var payload apitypes.Error
 	require.NoError(t, json.Unmarshal([]byte(body), &payload), body)
 	assert.Equal(t, want, payload.Error)
 }
