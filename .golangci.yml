@@ -12,7 +12,6 @@ linters:
   exclusions:
     paths:
       - api/server/gen.go
-      - api/robotapi/gen.go
       - api/server/mocks/
       - shared/tools/mocks/
   settings:

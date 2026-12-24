@@ -118,7 +118,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	}
 
 	if in.Trust == "" {
-		in.Trust = "trusted"
+		in.Trust = "untrusted"
 	}
 
 	if in.Metadata == nil {

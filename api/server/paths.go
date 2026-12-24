@@ -3,19 +3,27 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/jack-barr3tt/donna/api/robotapi"
 )
 
 type operation struct {
-	method string
-	path   string
-	public bool
-	robot  bool
+	method  string
+	path    string
+	id      string
+	summary string
+	public  bool
+}
+
+// GrantableOperation is an authenticated operation a robot JWT may be allowed to call.
+type GrantableOperation struct {
+	ID      string
+	Method  string
+	Path    string
+	Summary string
 }
 
 var (
@@ -26,38 +34,27 @@ var (
 
 func load() {
 	loadOnce.Do(func() {
-		appDoc, err := GetSpec()
+		doc, err := GetSpec()
 		if err != nil {
 			loadErr = fmt.Errorf("load openapi spec: %w", err)
 			return
 		}
 
-		appendOps(appDoc, false)
-
-		robotDoc, err := robotapi.GetSpec()
-		if err != nil {
-			loadErr = fmt.Errorf("load robot openapi spec: %w", err)
-			return
+		for path, item := range doc.Paths.Map() {
+			for method, op := range item.Operations() {
+				ops = append(ops, operation{
+					method:  method,
+					path:    path,
+					id:      op.OperationID,
+					summary: op.Summary,
+					public:  isPublic(doc, op),
+				})
+			}
 		}
-
-		appendOps(robotDoc, true)
 	})
 
 	if loadErr != nil {
 		panic(loadErr)
-	}
-}
-
-func appendOps(doc *openapi3.T, robot bool) {
-	for path, item := range doc.Paths.Map() {
-		for method, op := range item.Operations() {
-			ops = append(ops, operation{
-				method: method,
-				path:   path,
-				public: isPublic(doc, op),
-				robot:  robot,
-			})
-		}
 	}
 }
 
@@ -80,19 +77,6 @@ func APIPath(path string) bool {
 
 	for _, op := range ops {
 		if matchPath(op.path, path) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// RobotAPIPath reports whether path is a robot API route.
-func RobotAPIPath(path string) bool {
-	load()
-
-	for _, op := range ops {
-		if op.robot && matchPath(op.path, path) {
 			return true
 		}
 	}
@@ -123,6 +107,66 @@ func RequiresAuth(method, path string) bool {
 	}
 
 	return true
+}
+
+// OperationID returns the OpenAPI operation ID for method and path.
+// HEAD uses the GET operation when the spec does not define HEAD.
+func OperationID(method, path string) string {
+	load()
+
+	if method == http.MethodHead {
+		if op, ok := find(http.MethodHead, path); ok {
+			return op.id
+		}
+
+		method = http.MethodGet
+	}
+
+	if op, ok := find(method, path); ok {
+		return op.id
+	}
+
+	return ""
+}
+
+// GrantableOperations returns authenticated operations a robot may be allowed to call.
+func GrantableOperations() []GrantableOperation {
+	load()
+
+	out := make([]GrantableOperation, 0, len(ops))
+	for _, op := range ops {
+		if op.public || op.id == "" {
+			continue
+		}
+
+		out = append(out, GrantableOperation{
+			ID:      op.id,
+			Method:  op.method,
+			Path:    op.path,
+			Summary: op.summary,
+		})
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Path != out[j].Path {
+			return out[i].Path < out[j].Path
+		}
+
+		return out[i].Method < out[j].Method
+	})
+
+	return out
+}
+
+// GrantableOperationID reports whether id is an authenticated operation ID.
+func GrantableOperationID(id string) bool {
+	for _, op := range GrantableOperations() {
+		if op.ID == id {
+			return true
+		}
+	}
+
+	return false
 }
 
 func find(method, path string) (operation, bool) {

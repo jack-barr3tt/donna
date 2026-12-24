@@ -44,6 +44,8 @@ var (
 	ErrSecret = errors.New("DONNA_JWT_SECRET must be at least 32 bytes")
 	// ErrRobotName is returned when a robot name is blank.
 	ErrRobotName = errors.New("robot name is required")
+	// ErrRobotEndpoint is returned when an operation ID is blank.
+	ErrRobotEndpoint = errors.New("robot endpoint is required")
 	// ErrRobotNotFound is returned when the robot does not exist or is already revoked.
 	ErrRobotNotFound = errors.New("robot not found")
 	// ErrInvalidCredential is returned when a robot credential is unknown or revoked.
@@ -54,6 +56,7 @@ var (
 type Robot struct {
 	ID        uuid.UUID
 	Name      string
+	Endpoints []string
 	CreatedAt time.Time
 }
 
@@ -63,7 +66,7 @@ type CreatedRobot struct {
 	Credential string
 }
 
-// RobotToken is a short-lived JWT for the robot API.
+// RobotToken is a short-lived JWT for the main API.
 type RobotToken struct {
 	AccessToken string
 	ExpiresIn   int

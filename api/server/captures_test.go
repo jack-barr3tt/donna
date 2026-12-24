@@ -51,7 +51,7 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
 	srv := api.NewServer(svc, store, nil, nil)
 	srv.SetAuth(store)
 	srv.SetDatabase(pool)
@@ -73,6 +73,10 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	}
 	first := request(t, app, http.MethodPost, "/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusCreated, first.StatusCode, first.Body)
+
+	var created api.Capture
+	require.NoError(t, json.Unmarshal([]byte(first.Body), &created))
+	assert.Equal(t, "untrusted", created.Trust)
 	second := request(t, app, http.MethodPost, "/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusOK, second.StatusCode, second.Body)
 
@@ -118,7 +122,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	svc.SetJobs(client)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
 	api.RegisterHandlers(app, api.NewServer(svc, store, nil, nil))
 
 	oldID := uuid.New()

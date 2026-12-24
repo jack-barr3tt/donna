@@ -5,7 +5,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/api/robotapi"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
@@ -27,10 +26,7 @@ type Availability interface {
 	Probe(ctx context.Context) error
 }
 
-var (
-	_ ServerInterface          = (*Server)(nil)
-	_ robotapi.ServerInterface = (*Server)(nil)
-)
+var _ ServerInterface = (*Server)(nil)
 
 type deviceStore interface {
 	RegisterDevice(ctx context.Context, id uuid.UUID, name, token string) error
@@ -46,7 +42,8 @@ type accountAuth interface {
 
 type robotAuth interface {
 	ListRobots(ctx context.Context) ([]auth.Robot, error)
-	CreateRobot(ctx context.Context, name string) (auth.CreatedRobot, error)
+	CreateRobot(ctx context.Context, name string, endpoints []string) (auth.CreatedRobot, error)
+	UpdateRobot(ctx context.Context, id uuid.UUID, endpoints []string) (auth.Robot, error)
 	RevokeRobot(ctx context.Context, id uuid.UUID) error
 	ExchangeRobotCredential(ctx context.Context, credential string) (auth.RobotToken, error)
 }
@@ -115,7 +112,7 @@ func (s *Server) SetAuth(account accountAuth) {
 	s.account = account
 }
 
-// SetRobots sets the robot store used by Settings and the robot API.
+// SetRobots sets the robot store used by Settings and robot token exchange.
 func (s *Server) SetRobots(robots robotAuth) {
 	s.robots = robots
 }

@@ -33,9 +33,13 @@ func (s *Server) CreateRobot(c fiber.Ctx) error {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
 
-	created, err := s.robots.CreateRobot(c.Context(), req.Name)
+	if err := validateRobotEndpoints(req.Endpoints); err != nil {
+		return err
+	}
+
+	created, err := s.robots.CreateRobot(c.Context(), req.Name, req.Endpoints)
 	if err != nil {
-		if errors.Is(err, auth.ErrRobotName) {
+		if errors.Is(err, auth.ErrRobotName) || errors.Is(err, auth.ErrRobotEndpoint) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
 
@@ -45,9 +49,37 @@ func (s *Server) CreateRobot(c fiber.Ctx) error {
 	return c.Status(http.StatusCreated).JSON(CreatedRobot{
 		Id:         openapi_types.UUID(created.ID),
 		Name:       created.Name,
+		Endpoints:  created.Endpoints,
 		CreatedAt:  created.CreatedAt,
 		Credential: created.Credential,
 	})
+}
+
+// UpdateRobot replaces the operation IDs a robot JWT may call.
+func (s *Server) UpdateRobot(c fiber.Ctx, id RobotId) error {
+	var req UpdateRobotRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	if err := validateRobotEndpoints(req.Endpoints); err != nil {
+		return err
+	}
+
+	robot, err := s.robots.UpdateRobot(c.Context(), uuid.UUID(id), req.Endpoints)
+	if err != nil {
+		if errors.Is(err, auth.ErrRobotEndpoint) {
+			return fiber.NewError(http.StatusBadRequest, err.Error())
+		}
+
+		if errors.Is(err, auth.ErrRobotNotFound) {
+			return fiber.NewError(http.StatusNotFound, "robot not found")
+		}
+
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(toAPIRobot(robot))
 }
 
 // RevokeRobot revokes a robot so it cannot get a new JWT.
@@ -63,10 +95,65 @@ func (s *Server) RevokeRobot(c fiber.Ctx, id RobotId) error {
 	return c.SendStatus(http.StatusNoContent)
 }
 
+// ListRobotEndpoints returns authenticated operations a robot may be allowed to call.
+func (s *Server) ListRobotEndpoints(c fiber.Ctx) error {
+	ops := GrantableOperations()
+	out := make([]RobotEndpoint, 0, len(ops))
+
+	for _, op := range ops {
+		out = append(out, RobotEndpoint{
+			Id:      op.ID,
+			Method:  op.Method,
+			Path:    op.Path,
+			Summary: op.Summary,
+		})
+	}
+
+	return c.Status(http.StatusOK).JSON(out)
+}
+
+// ExchangeRobotToken checks a robot credential and returns a robot JWT.
+func (s *Server) ExchangeRobotToken(c fiber.Ctx) error {
+	var req RobotCredentialRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	token, err := s.robots.ExchangeRobotCredential(c.Context(), req.Credential)
+	if err != nil {
+		if errors.Is(err, auth.ErrInvalidCredential) {
+			return fiber.NewError(http.StatusUnauthorized, "unauthorized")
+		}
+
+		return err
+	}
+
+	return c.JSON(RobotTokenResponse{
+		AccessToken: token.AccessToken,
+		ExpiresIn:   token.ExpiresIn,
+	})
+}
+
 func toAPIRobot(robot auth.Robot) Robot {
+	endpoints := robot.Endpoints
+	if endpoints == nil {
+		endpoints = []string{}
+	}
+
 	return Robot{
 		Id:        openapi_types.UUID(robot.ID),
 		Name:      robot.Name,
+		Endpoints: endpoints,
 		CreatedAt: robot.CreatedAt,
 	}
+}
+
+func validateRobotEndpoints(endpoints []string) error {
+	for _, id := range endpoints {
+		if !GrantableOperationID(id) {
+			return fiber.NewError(http.StatusBadRequest, "unknown endpoint")
+		}
+	}
+
+	return nil
 }

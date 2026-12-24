@@ -15,6 +15,7 @@ import (
 type Robot struct {
 	ID        uuid.UUID
 	Name      string
+	Endpoints []string
 	CreatedAt time.Time
 }
 
@@ -187,7 +188,7 @@ func (s *Store) UpsertDevice(ctx context.Context, id uuid.UUID, name, token stri
 // ListRobots returns robots that have not been revoked, oldest first.
 func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, name, created_at
+		SELECT id, name, endpoints, created_at
 		FROM robots
 		WHERE revoked_at IS NULL
 		ORDER BY created_at ASC, id ASC
@@ -201,8 +202,12 @@ func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 
 	for rows.Next() {
 		var robot Robot
-		if err := rows.Scan(&robot.ID, &robot.Name, &robot.CreatedAt); err != nil {
+		if err := rows.Scan(&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan robot: %w", err)
+		}
+
+		if robot.Endpoints == nil {
+			robot.Endpoints = []string{}
 		}
 
 		out = append(out, robot)
@@ -220,19 +225,65 @@ func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 }
 
 // InsertRobot stores a named robot and returns created_at.
-func (s *Store) InsertRobot(ctx context.Context, id uuid.UUID, name, credentialHash string) (time.Time, error) {
+func (s *Store) InsertRobot(ctx context.Context, id uuid.UUID, name, credentialHash string, endpoints []string) (time.Time, error) {
 	var created time.Time
 
+	if endpoints == nil {
+		endpoints = []string{}
+	}
+
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO robots (id, name, credential_hash)
-		VALUES ($1, $2, $3)
+		INSERT INTO robots (id, name, credential_hash, endpoints)
+		VALUES ($1, $2, $3, $4)
 		RETURNING created_at
-	`, id, name, credentialHash).Scan(&created)
+	`, id, name, credentialHash, endpoints).Scan(&created)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("insert robot: %w", err)
 	}
 
 	return created, nil
+}
+
+// UpdateRobotEndpoints replaces the operation IDs a robot may call. n is the number of rows updated.
+func (s *Store) UpdateRobotEndpoints(ctx context.Context, id uuid.UUID, endpoints []string) (int64, error) {
+	if endpoints == nil {
+		endpoints = []string{}
+	}
+
+	tag, err := s.db.Exec(ctx, `
+		UPDATE robots
+		SET endpoints = $2
+		WHERE id = $1 AND revoked_at IS NULL
+	`, id, endpoints)
+	if err != nil {
+		return 0, fmt.Errorf("update robot endpoints: %w", err)
+	}
+
+	return tag.RowsAffected(), nil
+}
+
+// GetRobot returns a robot that has not been revoked.
+func (s *Store) GetRobot(ctx context.Context, id uuid.UUID) (Robot, error) {
+	var robot Robot
+
+	err := s.db.QueryRow(ctx, `
+		SELECT id, name, endpoints, created_at
+		FROM robots
+		WHERE id = $1 AND revoked_at IS NULL
+	`, id).Scan(&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Robot{}, ErrNotFound
+		}
+
+		return Robot{}, fmt.Errorf("get robot: %w", err)
+	}
+
+	if robot.Endpoints == nil {
+		robot.Endpoints = []string{}
+	}
+
+	return robot, nil
 }
 
 // RevokeRobot marks a robot revoked. n is the number of rows updated.
@@ -270,22 +321,29 @@ func (s *Store) GetRobotByCredentialHash(ctx context.Context, credentialHash str
 	return id, revokedAt, nil
 }
 
-// GetRobotRevokedAt returns revoked_at for a robot.
-func (s *Store) GetRobotRevokedAt(ctx context.Context, id uuid.UUID) (*time.Time, error) {
-	var revokedAt *time.Time
+// GetRobotAuth returns revoked_at and endpoints for a robot.
+func (s *Store) GetRobotAuth(ctx context.Context, id uuid.UUID) (*time.Time, []string, error) {
+	var (
+		revokedAt *time.Time
+		endpoints []string
+	)
 
 	err := s.db.QueryRow(ctx, `
-		SELECT revoked_at FROM robots WHERE id = $1
-	`, id).Scan(&revokedAt)
+		SELECT revoked_at, endpoints FROM robots WHERE id = $1
+	`, id).Scan(&revokedAt, &endpoints)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
+			return nil, nil, ErrNotFound
 		}
 
-		return nil, fmt.Errorf("lookup robot: %w", err)
+		return nil, nil, fmt.Errorf("lookup robot: %w", err)
 	}
 
-	return revokedAt, nil
+	if endpoints == nil {
+		endpoints = []string{}
+	}
+
+	return revokedAt, endpoints, nil
 }
 
 // IsUniqueViolation reports a Postgres unique constraint error.

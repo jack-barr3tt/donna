@@ -15,9 +15,9 @@ const (
 
 // Middleware authenticates every request except CORS preflight, public OpenAPI
 // operations, and the web app's static files and client routes. last_seen_at is
-// recorded on the session for authenticated app API calls. Robot routes accept
-// only a robot JWT.
-func Middleware(svc *Service, requiresAuth func(method, path string) bool, apiPath func(path string) bool, robotPath func(path string) bool) fiber.Handler {
+// recorded on the session for authenticated account calls. A robot JWT may call
+// only the operation IDs stored on that robot. River UI requires an account JWT.
+func Middleware(svc *Service, requiresAuth func(method, path string) bool, apiPath func(path string) bool, operationID func(method, path string) string) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if skipAuth(c, requiresAuth, apiPath) {
 			return c.Next()
@@ -28,22 +28,17 @@ func Middleware(svc *Service, requiresAuth func(method, path string) bool, apiPa
 			return fiber.NewError(http.StatusUnauthorized, "unauthorized")
 		}
 
-		if robotPath(c.Path()) {
-			id, err := svc.AuthenticateRobot(c.Context(), token)
-			if err != nil {
-				if errors.Is(err, ErrInvalidToken) {
-					return fiber.NewError(http.StatusUnauthorized, "unauthorized")
-				}
-
-				return err
-			}
-
-			c.Locals(robotIDKey, id)
-
+		sessionID, err := svc.Authenticate(c.Context(), token)
+		if err == nil {
+			c.Locals(sessionIDKey, sessionID)
 			return c.Next()
 		}
 
-		id, err := svc.Authenticate(c.Context(), token)
+		if !errors.Is(err, ErrInvalidToken) {
+			return err
+		}
+
+		robotID, endpoints, err := svc.AuthenticateRobot(c.Context(), token)
 		if err != nil {
 			if errors.Is(err, ErrInvalidToken) {
 				return fiber.NewError(http.StatusUnauthorized, "unauthorized")
@@ -52,7 +47,12 @@ func Middleware(svc *Service, requiresAuth func(method, path string) bool, apiPa
 			return err
 		}
 
-		c.Locals(sessionIDKey, id)
+		id := operationID(c.Method(), c.Path())
+		if id == "" || !contains(endpoints, id) {
+			return fiber.NewError(http.StatusForbidden, "forbidden")
+		}
+
+		c.Locals(robotIDKey, robotID)
 
 		return c.Next()
 	}
@@ -80,4 +80,14 @@ func skipAuth(c fiber.Ctx, requiresAuth func(method, path string) bool, apiPath 
 	}
 
 	return !requiresAuth(c.Method(), c.Path())
+}
+
+func contains(items []string, want string) bool {
+	for _, item := range items {
+		if item == want {
+			return true
+		}
+	}
+
+	return false
 }

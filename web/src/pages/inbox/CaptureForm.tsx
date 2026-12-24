@@ -64,6 +64,7 @@ export function CaptureForm() {
           body: text,
           captured_at: new Date().toISOString(),
           captured_tz: capturedTimeZone(),
+          trust: "trusted",
           attachments: attachments.map(({ id, kind, content_type }) => ({
             id,
             kind,

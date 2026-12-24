@@ -48,6 +48,17 @@ export const CreateCaptureRequestTranscriptSource = {
   device: 'device',
 } as const;
 
+/**
+ * Defaults to untrusted when omitted. The web app sends trusted.
+ */
+export type CreateCaptureRequestTrust = typeof CreateCaptureRequestTrust[keyof typeof CreateCaptureRequestTrust];
+
+
+export const CreateCaptureRequestTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
 export type CreateAttachmentKind = typeof CreateAttachmentKind[keyof typeof CreateAttachmentKind];
 
 
@@ -71,6 +82,8 @@ export interface CreateCaptureRequest {
   captured_tz: string;
   metadata?: CreateCaptureRequestMetadata;
   transcript_source?: CreateCaptureRequestTranscriptSource;
+  /** Defaults to untrusted when omitted. The web app sends trusted. */
+  trust?: CreateCaptureRequestTrust;
   attachments?: CreateAttachment[];
 }
 
@@ -950,19 +963,45 @@ export interface RegisterDeviceRequest {
 export interface Robot {
   id: string;
   name: string;
+  /** Operation IDs this robot's JWT may call. */
+  endpoints: string[];
   created_at: string;
 }
 
 export interface CreateRobotRequest {
   name: string;
+  endpoints: string[];
+}
+
+export interface UpdateRobotRequest {
+  endpoints: string[];
 }
 
 export interface CreatedRobot {
   id: string;
   name: string;
+  endpoints: string[];
   created_at: string;
-  /** Long-lived credential shown once. Exchange it at POST /robot/v1/token. */
+  /** Long-lived credential shown once. Exchange it at POST /robots/token. */
   credential: string;
+}
+
+export interface RobotCredentialRequest {
+  credential: string;
+}
+
+export interface RobotTokenResponse {
+  access_token: string;
+  /** Access token lifetime in seconds. */
+  expires_in: number;
+}
+
+export interface RobotEndpoint {
+  /** OpenAPI operation ID. */
+  id: string;
+  method: string;
+  path: string;
+  summary: string;
 }
 
 export interface LinkedMemory {
@@ -1660,7 +1699,7 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
 
 
 /**
- * Simple capture for scripts, Shortcuts and n8n. The server generates the ID if absent. Repeating the same ID returns the existing capture.
+ * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a capture
  */
 export const createCapture = (
@@ -1715,7 +1754,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateCaptureMutationVariables = {data: BodyType<CreateCaptureRequest>}
 
     /**
- * Simple capture for scripts, Shortcuts and n8n. The server generates the ID if absent. Repeating the same ID returns the existing capture.
+ * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a capture
  */
 export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -3857,7 +3896,7 @@ export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TE
 
 
 /**
- * Creates a named robot and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+ * Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
  * @summary Create a robot
  */
 export const createRobot = (
@@ -3912,7 +3951,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateRobotMutationVariables = {data: BodyType<CreateRobotRequest>}
 
     /**
- * Creates a named robot and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+ * Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
  * @summary Create a robot
  */
 export const useCreateRobot = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -3924,6 +3963,254 @@ export const useCreateRobot = <TError = ErrorType<Error | UnauthorizedResponse>,
         TContext
       > => {
       return useMutation(getCreateRobotMutationOptions(options), queryClient);
+    }
+
+/**
+ * Checks a long-lived robot credential and returns a short-lived JWT for the main API.
+ * @summary Exchange a robot credential
+ */
+export const exchangeRobotToken = (
+    robotCredentialRequest: BodyType<RobotCredentialRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RobotTokenResponse>(
+      {url: `/robots/token`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: robotCredentialRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getExchangeRobotTokenMutationKey = () => ['exchangeRobotToken'] as const;
+
+export const getExchangeRobotTokenMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext> => {
+
+const mutationKey = getExchangeRobotTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exchangeRobotToken>>, ExchangeRobotTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exchangeRobotToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExchangeRobotTokenMutationResult = NonNullable<Awaited<ReturnType<typeof exchangeRobotToken>>>
+    export type ExchangeRobotTokenMutationBody = BodyType<RobotCredentialRequest>
+    export type ExchangeRobotTokenMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type ExchangeRobotTokenMutationVariables = {data: BodyType<RobotCredentialRequest>}
+
+    /**
+ * Checks a long-lived robot credential and returns a short-lived JWT for the main API.
+ * @summary Exchange a robot credential
+ */
+export const useExchangeRobotToken = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exchangeRobotToken>>,
+        TError,
+        ExchangeRobotTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExchangeRobotTokenMutationOptions(options), queryClient);
+    }
+
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export const listRobotEndpoints = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RobotEndpoint[]>(
+      {url: `/robots/endpoints`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListRobotEndpointsQueryKey = () => {
+    const queryKey = [
+    `/robots/endpoints`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListRobotEndpointsQueryOptions = <TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRobotEndpointsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRobotEndpoints>>> = ({ signal }) => listRobotEndpoints(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+}
+
+export type ListRobotEndpointsQueryResult = NonNullable<Awaited<ReturnType<typeof listRobotEndpoints>>>
+export type ListRobotEndpointsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRobotEndpoints>>,
+          TError,
+          Awaited<ReturnType<typeof listRobotEndpoints>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRobotEndpoints>>,
+          TError,
+          Awaited<ReturnType<typeof listRobotEndpoints>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> } {
+
+  const queryOptions = getListRobotEndpointsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Replaces the operation IDs the robot JWT may call.
+ * @summary Update a robot's operations
+ */
+export const updateRobot = (
+    id: string,
+    updateRobotRequest: BodyType<UpdateRobotRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<Robot>(
+      {url: `/robots/${id}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateRobotRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateRobotMutationKey = () => ['updateRobot'] as const;
+
+export const getUpdateRobotMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRobotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRobot>>, UpdateRobotMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRobot(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRobotMutationResult = NonNullable<Awaited<ReturnType<typeof updateRobot>>>
+    export type UpdateRobotMutationBody = BodyType<UpdateRobotRequest>
+    export type UpdateRobotMutationError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+    export type UpdateRobotMutationVariables = {id: string;data: BodyType<UpdateRobotRequest>}
+
+    /**
+ * Replaces the operation IDs the robot JWT may call.
+ * @summary Update a robot's operations
+ */
+export const useUpdateRobot = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRobot>>,
+        TError,
+        UpdateRobotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRobotMutationOptions(options), queryClient);
     }
 
 /**

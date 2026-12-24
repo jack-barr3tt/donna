@@ -27,7 +27,7 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	require.NoError(t, err)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
 	srv := api.NewServer(nil, store, nil, nil)
 	srv.SetAuth(store)
 	srv.SetMemory(mem)

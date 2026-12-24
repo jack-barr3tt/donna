@@ -16,7 +16,6 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/api/robotapi"
 	"github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/api/webui"
 	"github.com/jack-barr3tt/donna/shared/attachments"
@@ -205,7 +204,7 @@ func run() error {
 	app.Use(cors.New(cors.Config{
 		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
 	}))
-	app.Use(auth.Middleware(accounts, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
+	app.Use(auth.Middleware(accounts, api.RequiresAuth, api.APIPath, api.OperationID))
 	apiServer := api.NewServer(svc, accounts, syncService, attSvc)
 	apiServer.SetAuth(accounts)
 	apiServer.SetRobots(accounts)
@@ -217,7 +216,6 @@ func run() error {
 	apiServer.SetTools(catalogue)
 	apiServer.SetMemory(memSvc)
 	api.RegisterHandlers(app, apiServer)
-	robotapi.RegisterHandlers(app, apiServer)
 	app.All("/river", adaptor.HTTPHandler(ui))
 	app.All("/river/*", adaptor.HTTPHandler(ui))
 	webui.Mount(app, webui.FindDist())

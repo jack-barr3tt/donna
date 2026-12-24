@@ -42,6 +42,7 @@ type createPayload struct {
 	CapturedAt       time.Time           `json:"captured_at"`
 	CapturedTZ       string              `json:"captured_tz"`
 	Metadata         map[string]any      `json:"metadata"`
+	Trust            string              `json:"trust"`
 	Attachments      []attachmentPayload `json:"attachments"`
 	AttachmentIDs    []attachmentPayload `json:"attachment_ids"`
 }
@@ -124,7 +125,7 @@ func createHandler(svc *captures.Service) Handler {
 			CapturedAt:       p.CapturedAt,
 			CapturedTZ:       p.CapturedTZ,
 			Metadata:         p.Metadata,
-			Trust:            "trusted",
+			Trust:            p.Trust,
 		}
 
 		for _, att := range atts {

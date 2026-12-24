@@ -227,7 +227,7 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 
 The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. The agent process is given only a `Reader`, so the agent has no path to a side effect that bypasses Core.
 
-Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. The robot API creates captures through the same Core service as the app API. Every SQL operation against Donna tables goes through `shared/store`.
+Data reaches the agent only when Core creates work for it: a capture, an answer, a finished plan, a requeue or an undo request. A robot creates captures through the same Core service as the apps, on the main HTTP API. Every SQL operation against Donna tables goes through `shared/store`.
 
 ## 4. Repository layout
 
@@ -236,12 +236,9 @@ donna/
   go.mod                    # one module for api, agent, memory and shared
   api/                      # HTTP API process
     main.go
-    openapi.yaml            # source of truth for the app HTTP API
-    openapi-robot.yaml      # source of truth for the robot API
-    server.cfg.yaml         # oapi-codegen config for the app API
-    robot.cfg.yaml          # oapi-codegen config for the robot API
+    openapi.yaml            # source of truth for the HTTP API
+    server.cfg.yaml         # oapi-codegen config for the HTTP API
     server/                 # Fiber handlers and generated server
-    robotapi/               # generated robot API
     webui/                  # production web files
   agent/                    # agent process
     main.go
@@ -427,7 +424,7 @@ A server Donna ships that needs its own tables keeps them in a Postgres schema n
 
 `sessions`: one login. Columns: `id`, `refresh_token_hash`, `expires_at`, `revoked_at`, `created_at`, `last_seen_at`.
 
-`robots`: one automation client. Columns: `id`, `name`, `credential_hash`, `created_at`, `revoked_at`.
+`robots`: one automation client. Columns: `id`, `name`, `credential_hash`, `endpoints` (text array of OpenAPI operation IDs the robot JWT may call), `created_at`, `revoked_at`.
 
 `devices`: one row per device: name, APNs token, last seen.
 
@@ -492,7 +489,7 @@ Op types:
 
 | Type | Effect |
 | --- | --- |
-| `capture.create` | Insert capture; enqueue the agent, or wait for a transcript or image uploads. Payload matches `POST /captures`, with a client-generated `id`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
+| `capture.create` | Insert capture; enqueue the agent, or wait for a transcript or image uploads. Payload matches `POST /captures`, with a client-generated `id`. Optional `trust` defaults to `untrusted`; the apps send `trusted`. `attachments` lists `id`, `kind` and `content_type` so rows exist before bytes arrive |
 | `capture.transcript` | Set the body of a voice capture transcribed after creation and enqueue the agent. Payload: `id`, `body`, optional `transcript_source` (`device`) |
 | `capture.dismiss` | Set status `dismissed`. Payload: `id` |
 | `capture.requeue` | Continue a paused capture, or reopen a resolved or failed one. Payload: `id`, optional `note` |
@@ -533,9 +530,9 @@ The device pulls on launch, on foreground, after a successful push, on silent pu
 
 ## 7. HTTP API
 
-The app API is defined in `api/openapi.yaml`. The robot API is defined in `api/openapi-robot.yaml` and served under `/robot/v1`. Auth is a short-lived JWT. The app and a robot each get tokens that work only on their own API. The auth middleware reads each operation's `security` from the matching spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh, logout, `GET /oauth/client.json` and `GET /tools/oauth/callback` are public. River UI at `/river` is outside the spec and requires an app JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
+The HTTP API is defined in `api/openapi.yaml`. Auth is a short-lived JWT. An account JWT may call every authenticated operation. A robot JWT may call only the operation IDs stored on that robot; any other authenticated operation returns 403. The auth middleware reads each operation's `security` from the spec: the default is the bearer JWT, and an operation with `security: []` is public. `GET /health`, `GET /auth/status`, setup, login, refresh, logout, `POST /robots/token`, `GET /oauth/client.json` and `GET /tools/oauth/callback` are public. River UI at `/river` is outside the spec and requires an account JWT. `GET`/`HEAD` paths that are not API routes are public web app files and client routes, so a new screen does not need a second path list. Failed requests return JSON `{"error": "..."}` as in the OpenAPI `Error` schema. Handlers and auth middleware return Fiber errors; a custom Fiber `ErrorHandler` writes that body.
 
-The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT. Local development may set `DONNA_DEV_ACCOUNT`; startup then creates or resets the account to the password in `AGENTS.md`, and refuses to start if `server.public_url` is not loopback.
+The first visit creates the one account. Login returns an access JWT (about 15 minutes) and a refresh token that lasts 30 days. Refresh rotates the refresh token. Logout revokes it. The JWT signing secret is `DONNA_JWT_SECRET`. Settings lists robots; creating one shows a long-lived credential once, which the robot exchanges for a robot JWT. The user chooses which operations that robot may call, and can change the list later. Local development may set `DONNA_DEV_ACCOUNT`; startup then creates or resets the account to the password in `AGENTS.md`, and refuses to start if `server.public_url` is not loopback.
 
 | Path | Purpose |
 | --- | --- |
@@ -543,9 +540,9 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | `PUT /attachments/{id}`, `GET /attachments/{id}` | Section 6.2 |
 | `GET /auth/status` | Whether the one account still needs to be created |
 | `POST /auth/setup`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | Create the account, log in, refresh, log out |
-| `POST /captures` | Simple capture from the apps (wraps `capture.create`) |
-| `GET/POST /robots`, `DELETE /robots/{id}` | List, create and revoke robot users |
-| `POST /robot/v1/token`, `POST /robot/v1/captures`, `GET /robot/v1/captures/{id}` | Robot credential exchange, create a capture, read its status |
+| `POST /captures` | Simple capture from the apps and from robots (wraps `capture.create`). Optional `trust` is `trusted` or `untrusted`; omitted trust is `untrusted`. The web app sends `trusted` |
+| `GET/POST /robots`, `PUT/DELETE /robots/{id}`, `GET /robots/endpoints` | List, create, change operations, revoke robot users, and list grantable operations |
+| `POST /robots/token` | Exchange a robot credential for a robot JWT |
 | `GET /captures` | Captures in a `captured_at` window (`since`, `until`), oldest first, with attachment metadata |
 | `GET /captures/{id}` | Capture with attachment metadata and its rounds: pure steps, plan with calls and results, questions and answers |
 | `POST /captures/{id}/retry` | Requeue a failed capture |
@@ -917,7 +914,7 @@ Start with about 30 cases drawn from real brain dumps, kept in the private direc
 - When the chat URL is OpenAI, capture content, images, memories and tool results leave the user's hardware and are sent to OpenAI for that run.
 - When the embedding URL is OpenAI, memories and search queries are sent to OpenAI to be embedded.
 - **The agent cannot act on its own.** It holds only a `Reader` (3.2). Every impure call is a stored row that Core executes after the user or a rule approves it.
-- **Prompt injection.** Robot captures, shared web pages, search results, fetched pages and any other third-party text are untrusted, and are passed to the model in a clearly delimited block. A capture is **tainted** when it is itself untrusted or any of its rounds read an untrusted result; its parent's taint carries into a follow-up. Every call in a tainted capture's plans needs the user's approval, whatever the rules say.
+- **Prompt injection.** A capture whose request omitted `trust` or set it to `untrusted`, shared web pages, search results, fetched pages and any other third-party text are untrusted, and are passed to the model in a clearly delimited block. The web app sends `trust: trusted` for captures the user types. A capture is **tainted** when it is itself untrusted or any of its rounds read an untrusted result; its parent's taint carries into a follow-up. Every call in a tainted capture's plans needs the user's approval, whatever the rules say.
 - **Pure tools can still leak.** A read that sends data to a third party can carry private information in its arguments. A tool that sends free text or a URL to an untrusted party should be marked impure.
 - The JavaScript MCP server runs untrusted scripts in an `isolated-vm` isolate inside a child process with no network, filesystem, credentials, environment or host APIs, and stops a script that exceeds its time or memory limit.
 - Audio is deleted 7 days after its capture is resolved (6.2); everything else is kept.
@@ -984,9 +981,9 @@ Widgets: count of open clarifications and approvals; tap opens the relevant scre
 
 The server renders a 1-bit or greyscale PNG sized for the panel. Panels are listed in `config.yaml` in order. A tool panel names a server, a pure tool, its arguments, a title and which result fields to show, for example today's events or tasks due today. A core panel shows what needs attention. Target a TRMNL device with its bring-your-own-server firmware, or an Inkplate polling the same endpoint. Rendering stays server-side so the device only fetches an image.
 
-### 13.2 Robot API
+### 13.2 Robots
 
-Captures can be created via the API. A robot user has a long-lived credential and a capture-only API under `/robot/v1`, with its own OpenAPI schema. The robot API calls the same capture service as the apps. Robot captures are untrusted. Donna does not take in or send email; a robot can post whatever text an automation collected.
+Captures can be created via the API. A robot user has a long-lived credential, exchanges it at `POST /robots/token`, and calls the main HTTP API. Settings stores the operation IDs that robot may call. Capture `trust` comes from the request body and defaults to `untrusted`. Donna does not take in or send email; a robot can post whatever text an automation collected.
 
 ### 13.3 Watch app (stretch)
 
@@ -998,7 +995,7 @@ A watchOS app with its own capture and clarification answering. Until then, the 
 | --- | --- | --- |
 | 1. Foundations | Repo, CI, deploy, config loading, local `make dev`; API with sync, attachments, retention and captures; web scaffold, capture and inbox | A capture made in the web app appears in the web inbox |
 | 2. Agent loop | Split the backend into Core, Agent, Tools and Memory; tool catalogue and MCP client; the agent loop; plan approval and execution; clarifications | A real capture is looked up, planned, approved in the web app, executed and finished with `done` |
-| 3. Account, tools and intake | Account login; Settings wizard for external MCP servers; robot API | The user logs in, adds a tool server from Settings, and a robot can create an untrusted capture |
+| 3. Account, tools and intake | Account login; Settings wizard for external MCP servers; robot users on the main API | The user logs in, adds a tool server from Settings, and a robot can create a capture on the operations the user allowed |
 | 4. Memory | Memory service, MCP server and screen; embeddings and hybrid search | Donna recalls a memory by paraphrase |
 | 5. JavaScript, images, file arguments, approval rules and follow-ups | JavaScript MCP server; vision input; MCP file arguments; `auto` rules, activity log and undo; follow-ups | The gift-idea photo ends up appended to the right note after at most one question, using notes and web MCP servers the user added; an `auto` tool runs unprompted on a trusted capture and never on a tainted one; an undo request produces a reversal plan; a follow-up fires and checks current state |
 | Templates, evals and tracing | After the web client is complete and before iOS: known MCP templates; eval runner and about 30 cases; OpenTelemetry tracing and MLflow | Eval pass^4 at least 80% on unambiguous cases; a round appears as one trace |

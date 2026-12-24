@@ -55,8 +55,11 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 		Source:     req.Source,
 		CapturedAt: req.CapturedAt,
 		CapturedTZ: req.CapturedTz,
-		Trust:      "trusted",
 	}
+	if req.Trust != nil {
+		in.Trust = string(*req.Trust)
+	}
+
 	if req.Id != nil {
 		in.ID = uuid.UUID(*req.Id)
 	}

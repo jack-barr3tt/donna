@@ -35,7 +35,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	syncService := syncsvc.New(pool, reg, 2, 500)
 
 	app := api.NewApp()
-	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.RobotAPIPath))
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.APIPath, api.OperationID))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, nil))
 
 	unauth := request(t, app, http.MethodPost, "/sync/push", "", map[string]any{"ops": []any{}})

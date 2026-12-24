@@ -179,7 +179,7 @@ paths:
     post:
       operationId: createCapture
       summary: Create a capture
-      description: Simple capture for scripts, Shortcuts and n8n. The server generates the ID if absent. Repeating the same ID returns the existing capture.
+      description: Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
       requestBody:
         required: true
         content:
@@ -751,7 +751,7 @@ paths:
     post:
       operationId: createRobot
       summary: Create a robot
-      description: Creates a named robot and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+      description: Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
       requestBody:
         required: true
         content:
@@ -773,7 +773,79 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /robots/token:
+    post:
+      operationId: exchangeRobotToken
+      summary: Exchange a robot credential
+      description: Checks a long-lived robot credential and returns a short-lived JWT for the main API.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RobotCredentialRequest"
+      responses:
+        "200":
+          description: Robot JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RobotTokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /robots/endpoints:
+    get:
+      operationId: listRobotEndpoints
+      summary: List grantable operations
+      description: Returns authenticated operations a robot JWT may be allowed to call.
+      responses:
+        "200":
+          description: Grantable operations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RobotEndpoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /robots/{id}:
+    put:
+      operationId: updateRobot
+      summary: Update a robot's operations
+      description: Replaces the operation IDs the robot JWT may call.
+      parameters:
+        - $ref: "#/components/parameters/RobotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRobotRequest"
+      responses:
+        "200":
+          description: Robot updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Robot"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       operationId: revokeRobot
       summary: Revoke a robot
@@ -899,6 +971,10 @@ components:
         transcript_source:
           type: string
           enum: [device]
+        trust:
+          type: string
+          enum: [trusted, untrusted]
+          description: Defaults to untrusted when omitted. The web app sends trusted.
         attachments:
           type: array
           items:
@@ -2277,6 +2353,7 @@ components:
       required:
         - id
         - name
+        - endpoints
         - created_at
       properties:
         id:
@@ -2284,6 +2361,11 @@ components:
           format: uuid
         name:
           type: string
+        endpoints:
+          type: array
+          items:
+            type: string
+          description: Operation IDs this robot's JWT may call.
         created_at:
           type: string
           format: date-time
@@ -2291,14 +2373,29 @@ components:
       type: object
       required:
         - name
+        - endpoints
       properties:
         name:
           type: string
+        endpoints:
+          type: array
+          items:
+            type: string
+    UpdateRobotRequest:
+      type: object
+      required:
+        - endpoints
+      properties:
+        endpoints:
+          type: array
+          items:
+            type: string
     CreatedRobot:
       type: object
       required:
         - id
         - name
+        - endpoints
         - created_at
         - credential
       properties:
@@ -2307,12 +2404,51 @@ components:
           format: uuid
         name:
           type: string
+        endpoints:
+          type: array
+          items:
+            type: string
         created_at:
           type: string
           format: date-time
         credential:
           type: string
-          description: Long-lived credential shown once. Exchange it at POST /robot/v1/token.
+          description: Long-lived credential shown once. Exchange it at POST /robots/token.
+    RobotCredentialRequest:
+      type: object
+      required:
+        - credential
+      properties:
+        credential:
+          type: string
+    RobotTokenResponse:
+      type: object
+      required:
+        - access_token
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds.
+    RobotEndpoint:
+      type: object
+      required:
+        - id
+        - method
+        - path
+        - summary
+      properties:
+        id:
+          type: string
+          description: OpenAPI operation ID.
+        method:
+          type: string
+        path:
+          type: string
+        summary:
+          type: string
     LinkedMemory:
       type: object
       required:

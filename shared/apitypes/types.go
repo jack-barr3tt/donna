@@ -195,6 +195,24 @@ func (e CreateCaptureRequestTranscriptSource) Valid() bool {
 	}
 }
 
+// Defines values for CreateCaptureRequestTrust.
+const (
+	CreateCaptureRequestTrustTrusted   CreateCaptureRequestTrust = "trusted"
+	CreateCaptureRequestTrustUntrusted CreateCaptureRequestTrust = "untrusted"
+)
+
+// Valid indicates whether the value is a known member of the CreateCaptureRequestTrust enum.
+func (e CreateCaptureRequestTrust) Valid() bool {
+	switch e {
+	case CreateCaptureRequestTrustTrusted:
+		return true
+	case CreateCaptureRequestTrustUntrusted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemoryLinkSyncRecordType.
 const (
 	MemoryLink MemoryLinkSyncRecordType = "memory_link"
@@ -927,22 +945,30 @@ type CreateCaptureRequest struct {
 	Metadata         *map[string]any                       `json:"metadata,omitempty"`
 	Source           string                                `json:"source"`
 	TranscriptSource *CreateCaptureRequestTranscriptSource `json:"transcript_source,omitempty"`
+
+	// Trust Defaults to untrusted when omitted. The web app sends trusted.
+	Trust *CreateCaptureRequestTrust `json:"trust,omitempty"`
 }
 
 // CreateCaptureRequestTranscriptSource defines model for CreateCaptureRequest.TranscriptSource.
 type CreateCaptureRequestTranscriptSource string
 
+// CreateCaptureRequestTrust Defaults to untrusted when omitted. The web app sends trusted.
+type CreateCaptureRequestTrust string
+
 // CreateRobotRequest defines model for CreateRobotRequest.
 type CreateRobotRequest struct {
-	Name string `json:"name"`
+	Endpoints []string `json:"endpoints"`
+	Name      string   `json:"name"`
 }
 
 // CreatedRobot defines model for CreatedRobot.
 type CreatedRobot struct {
 	CreatedAt time.Time `json:"created_at"`
 
-	// Credential Long-lived credential shown once. Exchange it at POST /robot/v1/token.
+	// Credential Long-lived credential shown once. Exchange it at POST /robots/token.
 	Credential string             `json:"credential"`
+	Endpoints  []string           `json:"endpoints"`
 	Id         openapi_types.UUID `json:"id"`
 	Name       string             `json:"name"`
 }
@@ -1169,9 +1195,34 @@ type RegisterDeviceRequest struct {
 
 // Robot defines model for Robot.
 type Robot struct {
-	CreatedAt time.Time          `json:"created_at"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Endpoints Operation IDs this robot's JWT may call.
+	Endpoints []string           `json:"endpoints"`
 	Id        openapi_types.UUID `json:"id"`
 	Name      string             `json:"name"`
+}
+
+// RobotCredentialRequest defines model for RobotCredentialRequest.
+type RobotCredentialRequest struct {
+	Credential string `json:"credential"`
+}
+
+// RobotEndpoint defines model for RobotEndpoint.
+type RobotEndpoint struct {
+	// Id OpenAPI operation ID.
+	Id      string `json:"id"`
+	Method  string `json:"method"`
+	Path    string `json:"path"`
+	Summary string `json:"summary"`
+}
+
+// RobotTokenResponse defines model for RobotTokenResponse.
+type RobotTokenResponse struct {
+	AccessToken string `json:"access_token"`
+
+	// ExpiresIn Access token lifetime in seconds.
+	ExpiresIn int `json:"expires_in"`
 }
 
 // SaveToolClassification defines model for SaveToolClassification.
@@ -1416,6 +1467,11 @@ type UpdateInferenceRequest struct {
 	Vision           bool    `json:"vision"`
 }
 
+// UpdateRobotRequest defines model for UpdateRobotRequest.
+type UpdateRobotRequest struct {
+	Endpoints []string `json:"endpoints"`
+}
+
 // UpdateToolServerRequest defines model for UpdateToolServerRequest.
 type UpdateToolServerRequest struct {
 	Auth *UpdateToolServerRequestAuth `json:"auth,omitempty"`
@@ -1523,6 +1579,12 @@ type PutInferenceJSONRequestBody = UpdateInferenceRequest
 
 // CreateRobotJSONRequestBody defines body for CreateRobot for application/json ContentType.
 type CreateRobotJSONRequestBody = CreateRobotRequest
+
+// ExchangeRobotTokenJSONRequestBody defines body for ExchangeRobotToken for application/json ContentType.
+type ExchangeRobotTokenJSONRequestBody = RobotCredentialRequest
+
+// UpdateRobotJSONRequestBody defines body for UpdateRobot for application/json ContentType.
+type UpdateRobotJSONRequestBody = UpdateRobotRequest
 
 // SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
 type SyncPushJSONRequestBody = SyncPushRequest
