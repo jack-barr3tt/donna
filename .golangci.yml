@@ -70,9 +70,11 @@ linters:
             - "!$test"
             - "!**/main.go"
             - "!**/tools/**"
+            - "!**/shared/memory/**"
+            - "!**/shared/servers/**"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/servers/
-              desc: only main.go and tools wiring may import servers
+              desc: only main.go, tools wiring, memory MCP and servers may import servers
         memory-boundary:
           list-mode: lax
           files:
@@ -80,7 +82,7 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/
-              desc: memory may import only memory, inference, jobs and store
+              desc: memory may import only memory, inference, jobs, store and servers/memory
           allow:
             - github.com/jack-barr3tt/donna/shared/memory$
             - github.com/jack-barr3tt/donna/shared/memory/
@@ -90,3 +92,5 @@ linters:
             - github.com/jack-barr3tt/donna/shared/jobs/
             - github.com/jack-barr3tt/donna/shared/store$
             - github.com/jack-barr3tt/donna/shared/store/
+            - github.com/jack-barr3tt/donna/shared/servers/memory$
+            - github.com/jack-barr3tt/donna/shared/servers/memory/

@@ -9,29 +9,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	memserver "github.com/jack-barr3tt/donna/shared/servers/memory"
 )
 
 const (
 	metaCaptureID = "donna/capture_id"
 	metaApproved  = "donna/approved"
-
-	ToolSearch = "memory_search"
-	ToolCreate = "memory_create"
-	ToolUpdate = "memory_update"
-	ToolLink   = "memory_link"
-	ToolDelete = "memory_delete"
 )
-
-// Allow is the catalogue classification of the memory tools.
-func Allow() map[string]struct{ Access, Approval string } {
-	return map[string]struct{ Access, Approval string }{
-		ToolSearch: {Access: "pure", Approval: "auto"},
-		ToolCreate: {Access: "impure", Approval: "auto"},
-		ToolUpdate: {Access: "impure", Approval: "auto"},
-		ToolLink:   {Access: "impure", Approval: "auto"},
-		ToolDelete: {Access: "impure", Approval: "manual"},
-	}
-}
 
 // Handler serves the memory tools over streamable HTTP.
 func (s *Service) Handler() http.Handler {
@@ -44,26 +29,26 @@ func (s *Service) Handler() http.Handler {
 
 // MCP returns the memory MCP server.
 func (s *Service) MCP() *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: ServerName, Version: "v0.0.1"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: memserver.ServerName, Version: "v0.0.1"}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        ToolSearch,
+		Name:        memserver.ToolSearch,
 		Description: "Search memories by words and meaning. Results include IDs, unconfirmed labels and memories linked one hop. Search before asking who someone is.",
 	}, s.mcpSearch)
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        ToolCreate,
+		Name:        memserver.ToolCreate,
 		Description: "Store a new memory. Prefer memory_update when the subject already exists.",
 	}, s.mcpCreate)
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        ToolUpdate,
+		Name:        memserver.ToolUpdate,
 		Description: "Change an existing memory. Use this rather than creating a duplicate.",
 	}, s.mcpUpdate)
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        ToolLink,
+		Name:        memserver.ToolLink,
 		Description: "Link two memories with a relation, for example a person and their home.",
 	}, s.mcpLink)
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        ToolDelete,
+		Name:        memserver.ToolDelete,
 		Description: "Delete a memory.",
 	}, s.mcpDelete)
 

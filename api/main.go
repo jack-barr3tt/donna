@@ -28,7 +28,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
-	"github.com/jack-barr3tt/donna/shared/servers/js"
+	"github.com/jack-barr3tt/donna/shared/servers"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
@@ -116,7 +116,7 @@ func run() error {
 		Search:            cfg.Memory.Search,
 	})
 
-	if err := registerOwnHTTP(catalogue, cfg); err != nil {
+	if err := servers.RegisterOwn(catalogue, cfg); err != nil {
 		return err
 	}
 
@@ -227,36 +227,6 @@ func run() error {
 	slog.Info("shutdown complete")
 
 	return nil
-}
-
-func registerOwnHTTP(catalogue *tools.Catalogue, cfg *config.Config) error {
-	allow := map[string]tools.Allow{}
-	for name, item := range memory.Allow() {
-		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
-	}
-
-	if err := catalogue.RegisterHTTP(tools.OwnHTTPServer{
-		Name:  memory.ServerName,
-		URL:   cfg.Memory.URL,
-		Trust: string(tools.TrustTrusted),
-		Note:  memory.ServerNote,
-		Tools: allow,
-	}); err != nil {
-		return err
-	}
-
-	jsAllow := map[string]tools.Allow{}
-	for name, item := range js.Allow() {
-		jsAllow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
-	}
-
-	return catalogue.RegisterHTTP(tools.OwnHTTPServer{
-		Name:  js.ServerName,
-		URL:   cfg.JS.URL,
-		Trust: string(tools.TrustTrusted),
-		Note:  js.ServerNote,
-		Tools: jsAllow,
-	})
 }
 
 func prepareDB(ctx context.Context, databaseURL string, pool *pgxpool.Pool) error {

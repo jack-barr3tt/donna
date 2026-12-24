@@ -16,11 +16,6 @@ import (
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-const (
-	ServerName = "memory"
-	ServerNote = "Facts Donna keeps about the user. Search before asking who someone is. Update an existing memory rather than creating a duplicate."
-)
-
 var (
 	// ErrNotFound is returned when the memory does not exist or is deleted.
 	ErrNotFound = errors.New("memory not found")

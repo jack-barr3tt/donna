@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/memory"
+	memserver "github.com/jack-barr3tt/donna/shared/servers/memory"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
@@ -55,17 +56,17 @@ func TestApprovedCreateIsConfirmed(t *testing.T) {
 	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
 	allow := map[string]tools.Allow{}
 
-	for name, item := range memory.Allow() {
+	for name, item := range memserver.Allow() {
 		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
 	}
 
 	httpSrv := httptest.NewServer(svc.Handler())
 	t.Cleanup(httpSrv.Close)
 	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
-		Name:  memory.ServerName,
+		Name:  memserver.ServerName,
 		URL:   httpSrv.URL,
 		Trust: "trusted",
-		Note:  memory.ServerNote,
+		Note:  memserver.ServerNote,
 		Tools: allow,
 	}))
 	require.NoError(t, cat.Start(ctx))
@@ -73,8 +74,8 @@ func TestApprovedCreateIsConfirmed(t *testing.T) {
 
 	captureID := uuid.New()
 	res, err := cat.Executor().Call(ctx, tools.Call{
-		Server:    memory.ServerName,
-		Tool:      memory.ToolCreate,
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
 		Arguments: json.RawMessage(`{"subject":"Priya","content":"Friend from university."}`),
 		Context: tools.CallContext{
 			CaptureID: captureID.String(),
@@ -100,8 +101,8 @@ func TestApprovedCreateIsConfirmed(t *testing.T) {
 	assert.Equal(t, captureID, *got.SourceCaptureID)
 
 	unapproved, err := cat.Executor().Call(ctx, tools.Call{
-		Server:    memory.ServerName,
-		Tool:      memory.ToolCreate,
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
 		Arguments: json.RawMessage(`{"subject":"Tea","content":"Drinks tea in the morning."}`),
 		Context: tools.CallContext{
 			CaptureID: captureID.String(),
@@ -135,25 +136,25 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
 	allow := map[string]tools.Allow{}
 
-	for name, item := range memory.Allow() {
+	for name, item := range memserver.Allow() {
 		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
 	}
 
 	httpSrv := httptest.NewServer(svc.Handler())
 	t.Cleanup(httpSrv.Close)
 	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
-		Name:  memory.ServerName,
+		Name:  memserver.ServerName,
 		URL:   httpSrv.URL,
 		Trust: "trusted",
-		Note:  memory.ServerNote,
+		Note:  memserver.ServerNote,
 		Tools: allow,
 	}))
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 
 	res, err := cat.Reader().Call(ctx, tools.Call{
-		Server:    memory.ServerName,
-		Tool:      memory.ToolSearch,
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolSearch,
 		Arguments: json.RawMessage(`{"query":"Priya"}`),
 	})
 	require.NoError(t, err)

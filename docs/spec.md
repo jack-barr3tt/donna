@@ -223,7 +223,7 @@ Local development uses a separate Compose file (`compose.yaml`) and `make dev`: 
 | Core | The HTTP API, user decisions, approvals, plan execution, rules, follow-ups and sync. Runs in the `api` process | Tools (`Executor`), Memory (service), `store`, and the shared capture, clarification and plan packages | Call the chat model, or contain knowledge of a particular tool |
 | Agent | The loop, prompts, turn format, turn validation, thread load and round store. Runs in the `agent` process | The chat model, Tools (`Reader`), `store`, and the shared capture, clarification, plan, attachment and media packages | Execute an impure tool, decide approval, or import Memory or a server |
 | Tools | The catalogue, MCP client connections, server credentials. Each of `api` and `agent` runs a catalogue | MCP servers over streamable HTTP | Decide whether a call is approved |
-| Memory | Memories, links, their search and embeddings. The MCP server and embedding workers run in the `memory` process | The embedding model, jobs, `store` | Know about captures beyond an opaque source ID |
+| Memory | Memories, links, their search and embeddings. The MCP server and embedding workers run in the `memory` process | The embedding model, jobs, `store`, and the memory catalogue constants in `shared/servers/memory` | Know about captures beyond an opaque source ID |
 | Clients | Presentation, and on iOS the offline store | Core's HTTP API | Contain code for a particular tool |
 
 The Tools package exposes two interfaces. `Reader` lists tools and runs pure ones, and refuses an impure tool. `Executor` runs impure ones. The agent process is given only a `Reader`, so the agent has no path to a side effect that bypasses Core.
@@ -264,6 +264,7 @@ donna/
     tools/                  # catalogue, MCP client, Reader and Executor, credentials
     servers/                # catalogue registration for Donna's HTTP MCP servers
       js/
+      memory/
       followups/
     memory/                 # memory domain rules, search and embeddings
     inference/              # LLM and embedding clients, availability probe
@@ -662,7 +663,7 @@ Every tool is an MCP tool. The catalogue in `shared/tools/` uses the official Go
 
 The user adds an external server from Settings with a setup wizard: enter the URL, complete auth, review the discovered tools, set allow-list, pure or impure, trust and `note`, then save. For OAuth the wizard saves the server, starts the browser flow, and returns to Settings; tools discovered after authorization stay disabled until the user classifies them. A template for a known server fills URL, auth, trust, `note` and suggested classification; the user can change every field. Known templates are listed in 8.5.3, 8.5.4, 8.5.5 and 8.5.6. The wizard explains that a read which sends private data elsewhere is impure. Donna's own servers skip the wizard.
 
-Write one of Donna's own servers when the service has no MCP server that does what Donna needs, the tool must see call context, or the tool needs Donna's tables or a sandbox the host must not expose. Classification and default approval live in code. Register from the api and agent processes with `Catalogue.RegisterHTTP`. A server that needs tables keeps them in a Postgres schema named after it. Publish a normal MCP input schema. Return tool errors as results the agent can act on. Do not add the server's tools to Core, Agent or the clients.
+Write one of Donna's own servers when the service has no MCP server that does what Donna needs, the tool must see call context, or the tool needs Donna's tables or a sandbox the host must not expose. Classification and default approval live in code under `shared/servers/`. The api and agent processes register every always-on server with `servers.RegisterOwn`. A server that needs tables keeps them in a Postgres schema named after it. Publish a normal MCP input schema. Return tool errors as results the agent can act on. Do not add the server's tools to Core, Agent or the clients.
 
 ### 8.5 Tool servers
 
@@ -670,11 +671,11 @@ Donna requires none of the external servers. `js`, `memory` and `followups` are 
 
 #### 8.5.1 JavaScript (always on)
 
-Two pure tools: `packages` lists the packages a script can import, and `run` (`script`) evaluates a script. The server lives in `js-mcp/` and is reached at `js.url` over streamable HTTP. Local and production Compose both run it in the `donna-js-mcp` image. Each script is bundled with esbuild, then runs in a fresh `isolated-vm` isolate with no network, filesystem, credentials, environment or host APIs. Scripts may import only the packages `packages` lists, currently `date-fns` and `@date-fns/tz`. `js.timeout`, `js.memory_bytes` and `js.max_output_bytes` bound a script. A script error is returned as a tool result. The agent puts any values it needs in the script. Both tools are pure: a script can compute, format and reshape data, and it cannot make a mutation. The `donna-js-mcp` image and `npm test` in `js-mcp/` need Node 24 or later.
+Two pure tools: `packages` lists the packages a script can import, and `run` (`script`) evaluates a script. Catalogue registration is in `shared/servers/js/`. The server lives in `js-mcp/` and is reached at `js.url` over streamable HTTP. Local and production Compose both run it in the `donna-js-mcp` image. Each script is bundled with esbuild, then runs in a fresh `isolated-vm` isolate with no network, filesystem, credentials, environment or host APIs. Scripts may import only the packages `packages` lists, currently `date-fns` and `@date-fns/tz`. `js.timeout`, `js.memory_bytes` and `js.max_output_bytes` bound a script. A script error is returned as a tool result. The agent puts any values it needs in the script. Both tools are pure: a script can compute, format and reshape data, and it cannot make a mutation. The `donna-js-mcp` image and `npm test` in `js-mcp/` need Node 24 or later.
 
 #### 8.5.2 Memory (always on)
 
-Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`; `memory_delete`, default `manual`. The server lives in the `memory` process and is reached at `memory.url` over streamable HTTP. See 8.7.
+Pure: `memory_search`. Impure: `memory_create`, `memory_update`, `memory_link`, default `auto`; `memory_delete`, default `manual`. Catalogue registration is in `shared/servers/memory/`. The server lives in the `memory` process and is reached at `memory.url` over streamable HTTP. See 8.7.
 
 #### 8.5.3 Vikunja (external)
 
@@ -700,7 +701,7 @@ The web template marks the server untrusted, search as pure, and fetch as impure
 
 #### 8.5.7 Follow-ups (always on)
 
-One impure tool, `followup_schedule`, default `auto`, backed by Core. See 8.9.
+One impure tool, `followup_schedule`, default `auto`, backed by Core. Catalogue registration is in `shared/servers/followups/`. See 8.9.
 
 ### 8.6 Approval
 
