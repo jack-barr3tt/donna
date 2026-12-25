@@ -3,7 +3,7 @@ package config
 
 import "time"
 
-// Config is the typed form of config.yaml (spec §2.3). Secrets are not part of this struct.
+// Config is the typed form of config.yaml. Secrets are not part of this struct.
 type Config struct {
 	Server    Server    `mapstructure:"server"`
 	Storage   Storage   `mapstructure:"storage"`

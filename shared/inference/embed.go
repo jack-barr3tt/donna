@@ -10,18 +10,6 @@ import (
 	"github.com/openai/openai-go/v4"
 )
 
-// prefixes holds the query and document prefixes for an embedding model.
-// Changing models is one edit here. Models missing from the table are unprefixed.
-var prefixes = map[string]struct {
-	query    string
-	document string
-}{
-	"embeddinggemma-300m": {
-		query:    "task: search result | query: ",
-		document: "title: none | text: ",
-	},
-}
-
 // EmbeddingClient embeds texts at one base URL.
 type EmbeddingClient struct {
 	model      string
@@ -55,7 +43,7 @@ func NewEmbedding(cfg EmbedConfig, apiKey string) (*EmbeddingClient, error) {
 	}, nil
 }
 
-// Embed returns one vector per text. kind selects the model's query or document prefix.
+// Embed returns one vector per text.
 func (c *EmbeddingClient) Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error) {
 	if len(texts) == 0 {
 		return [][]float32{}, nil
@@ -65,11 +53,9 @@ func (c *EmbeddingClient) Embed(ctx context.Context, texts []string, kind Kind) 
 		return nil, fmt.Errorf("embedding kind must be query or document")
 	}
 
-	input := applyPrefixes(c.model, texts, kind)
-
 	params := openai.EmbeddingNewParams{
 		Model: c.model,
-		Input: openai.EmbeddingNewParamsInputUnion{OfArrayOfStrings: input},
+		Input: openai.EmbeddingNewParamsInputUnion{OfArrayOfStrings: texts},
 	}
 	if requestsDimensions(c.model) {
 		params.Dimensions = openai.Int(int64(c.dimensions))
@@ -130,25 +116,6 @@ func (c *EmbeddingClient) Probe(ctx context.Context) error {
 
 func (c *EmbeddingClient) probeOnce(ctx context.Context) error {
 	return probeModels(ctx, c.sdk)
-}
-
-func applyPrefixes(model string, texts []string, kind Kind) []string {
-	p, ok := prefixes[model]
-	if !ok {
-		return texts
-	}
-
-	prefix := p.document
-	if kind == KindQuery {
-		prefix = p.query
-	}
-
-	out := make([]string, len(texts))
-	for i, text := range texts {
-		out[i] = prefix + text
-	}
-
-	return out
 }
 
 func requestsDimensions(model string) bool {

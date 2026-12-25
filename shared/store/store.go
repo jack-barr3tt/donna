@@ -1,4 +1,4 @@
-// Package store runs every SQL operation against Donna tables (spec §2).
+// Package store runs every SQL operation against Donna tables.
 package store
 
 import (

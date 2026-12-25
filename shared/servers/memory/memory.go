@@ -1,4 +1,4 @@
-// Package memory describes Donna's memory MCP server (spec §8.5.2).
+// Package memory describes Donna's memory MCP server.
 package memory
 
 const (

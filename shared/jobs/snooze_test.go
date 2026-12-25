@@ -51,7 +51,7 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 
 	chat, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: "http://" + addr + "/v1",
-		Model:   "bonsai-27b",
+		Model:   "chat-model",
 		Timeout: time.Second,
 	}, "")
 	require.NoError(t, err)

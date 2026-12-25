@@ -15,7 +15,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/inference"
 )
 
-func TestLocalEmbeddingPrefixes(t *testing.T) {
+func TestEmbeddingSendsRawText(t *testing.T) {
 	var inputs [][]string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +42,7 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 		}
 
 		if _, ok := req["dimensions"]; ok {
-			t.Errorf("embeddinggemma should not send dimensions: %#v", req["dimensions"])
+			t.Errorf("embed-model should not send dimensions: %#v", req["dimensions"])
 		}
 
 		raw, _ := req["input"].([]any)
@@ -59,7 +59,7 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 
 	client, err := inference.NewEmbedding(inference.EmbedConfig{
 		BaseURL:    srv.URL + "/v1",
-		Model:      "embeddinggemma-300m",
+		Model:      "embed-model",
 		Dimensions: 4,
 	}, "")
 	require.NoError(t, err)
@@ -72,8 +72,8 @@ func TestLocalEmbeddingPrefixes(t *testing.T) {
 	_, err = client.Embed(context.Background(), []string{"book a visit"}, inference.KindDocument)
 	require.NoError(t, err)
 	require.Len(t, inputs, 2)
-	assert.Equal(t, "task: search result | query: dentist", inputs[0][0])
-	assert.Equal(t, "title: none | text: book a visit", inputs[1][0])
+	assert.Equal(t, "dentist", inputs[0][0])
+	assert.Equal(t, "book a visit", inputs[1][0])
 	require.NoError(t, client.Probe(context.Background()))
 }
 
@@ -148,7 +148,7 @@ func TestHTTPEmbeddingSendsAPIKey(t *testing.T) {
 
 	client, err := inference.NewEmbedding(inference.EmbedConfig{
 		BaseURL:    srv.URL + "/v1",
-		Model:      "embeddinggemma-300m",
+		Model:      "embed-model",
 		Dimensions: 4,
 	}, "local-server-key")
 	require.NoError(t, err)

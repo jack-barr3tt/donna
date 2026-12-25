@@ -1,4 +1,4 @@
-// Package media decodes capture images for vision input (spec §8.8).
+// Package media decodes capture images for vision input.
 package media
 
 import (

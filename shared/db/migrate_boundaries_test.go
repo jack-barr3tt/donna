@@ -53,7 +53,7 @@ func TestComponentBoundariesMigrationFromTriageData(t *testing.T) {
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
 		INSERT INTO integration_credentials (integration, name, ciphertext)
-		VALUES ('vikunja', 'token', '\x00')
+		VALUES ('tasks', 'token', '\x00')
 	`)
 	require.NoError(t, err)
 
@@ -65,7 +65,7 @@ func TestComponentBoundariesMigrationFromTriageData(t *testing.T) {
 
 	var server string
 	require.NoError(t, pool.QueryRow(ctx, `SELECT server FROM tool_credentials WHERE name = 'token'`).Scan(&server))
-	assert.Equal(t, "vikunja", server)
+	assert.Equal(t, "tasks", server)
 
 	require.NoError(t, gooseTo(t, url, dir, 7, false))
 	assertTables(t, pool, []string{"triage_runs", "integration_credentials"}, true)

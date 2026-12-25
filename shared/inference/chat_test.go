@@ -18,14 +18,14 @@ import (
 	"github.com/jack-barr3tt/donna/shared/inference"
 )
 
-func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
+func TestChatJSONSchemaReasoningAndImages(t *testing.T) {
 	var got chatCapture
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/v1/models":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"bonsai-27b","object":"model","created":1,"owned_by":"local"}]}`))
+			_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"chat-model","object":"model","created":1,"owned_by":"local"}]}`))
 		case r.URL.Path == "/v1/chat/completions" && r.Method == http.MethodPost:
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
@@ -45,7 +45,7 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 				"id":"chatcmpl-test",
 				"object":"chat.completion",
 				"created":1,
-				"model":"bonsai-27b",
+				"model":"chat-model",
 				"choices":[{
 					"index":0,
 					"finish_reason":"stop",
@@ -65,7 +65,7 @@ func TestLocalChatJSONSchemaReasoningAndImages(t *testing.T) {
 
 	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: srv.URL + "/v1",
-		Model:   "bonsai-27b",
+		Model:   "chat-model",
 		Timeout: time.Minute,
 	}, "")
 	require.NoError(t, err)
@@ -131,7 +131,7 @@ func TestHTTPChatSendsAPIKey(t *testing.T) {
 			"id":"chatcmpl-test",
 			"object":"chat.completion",
 			"created":1,
-			"model":"bonsai-27b",
+			"model":"chat-model",
 			"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{}"}}],
 			"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}
 		}`))
@@ -140,7 +140,7 @@ func TestHTTPChatSendsAPIKey(t *testing.T) {
 
 	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: srv.URL + "/v1",
-		Model:   "bonsai-27b",
+		Model:   "chat-model",
 		Timeout: time.Minute,
 	}, "local-server-key")
 	require.NoError(t, err)
@@ -229,7 +229,7 @@ func TestConnectionRefusedIsUnavailable(t *testing.T) {
 
 	client, err := inference.NewChat(inference.ChatConfig{
 		BaseURL: "http://" + addr + "/v1",
-		Model:   "bonsai-27b",
+		Model:   "chat-model",
 		Timeout: time.Second,
 	}, "")
 	require.NoError(t, err)
@@ -246,7 +246,7 @@ func TestRealConstrainedCall(t *testing.T) {
 
 	model := os.Getenv("DONNA_TEST_LLM_MODEL")
 	if model == "" {
-		model = "bonsai-27b"
+		t.Skip("DONNA_TEST_LLM_MODEL not set")
 	}
 
 	client, err := inference.NewChat(inference.ChatConfig{

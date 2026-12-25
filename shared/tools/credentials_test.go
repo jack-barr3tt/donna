@@ -22,22 +22,22 @@ func TestCredentialRoundTripEncrypted(t *testing.T) {
 	require.NoError(t, err)
 
 	plain := []byte("mcp-token-not-for-logs")
-	require.NoError(t, store.Put(ctx, "vikunja", "token", plain))
+	require.NoError(t, store.Put(ctx, "tasks", "token", plain))
 
 	var ciphertext []byte
 	require.NoError(t, pool.QueryRow(ctx, `
 		SELECT ciphertext FROM tool_credentials WHERE server = $1 AND name = $2
-	`, "vikunja", "token").Scan(&ciphertext))
+	`, "tasks", "token").Scan(&ciphertext))
 	assert.False(t, bytes.Contains(ciphertext, plain))
 	assert.NotEqual(t, plain, ciphertext)
 
-	got, ok, err := store.Get(ctx, "vikunja", "token")
+	got, ok, err := store.Get(ctx, "tasks", "token")
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, plain, got)
 
-	require.NoError(t, store.Delete(ctx, "vikunja", "token"))
-	_, ok, err = store.Get(ctx, "vikunja", "token")
+	require.NoError(t, store.Delete(ctx, "tasks", "token"))
+	_, ok, err = store.Get(ctx, "tasks", "token")
 	require.NoError(t, err)
 	assert.False(t, ok)
 }
@@ -47,11 +47,11 @@ func TestCredentialWrongKey(t *testing.T) {
 	ctx := context.Background()
 	store, err := tools.NewCredentials(pool, hex.EncodeToString(bytes.Repeat([]byte{0x33}, crypto.KeySize)))
 	require.NoError(t, err)
-	require.NoError(t, store.Put(ctx, "vikunja", "token", []byte("secret")))
+	require.NoError(t, store.Put(ctx, "tasks", "token", []byte("secret")))
 
 	other, err := tools.NewCredentials(pool, hex.EncodeToString(bytes.Repeat([]byte{0x44}, crypto.KeySize)))
 	require.NoError(t, err)
-	_, _, err = other.Get(ctx, "vikunja", "token")
+	_, _, err = other.Get(ctx, "tasks", "token")
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "decrypt")
 }

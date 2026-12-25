@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run on the VPS from the deploy directory (the directory that holds
+# Run on the host from the deploy directory (the directory that holds
 # docker-compose.yml). Pulls the donna and js-mcp images, applies migrations
 # with the new donna image while the old containers keep running, then
 # recreates the stack.

@@ -1,5 +1,5 @@
 // Package inference talks to OpenAI-compatible chat completions and embeddings
-// endpoints. The configured base URL may be a self-hosted server or OpenAI.
+// endpoints.
 package inference
 
 import (
@@ -87,7 +87,7 @@ func newSDK(baseURL, apiKey string, timeout time.Duration) openai.Client {
 
 // bearerTransport adds the endpoint key after the SDK has applied its own
 // credential rules. Those rules allow unauthenticated HTTP and reject a key
-// on remote HTTP, including Docker and tailnet hostnames.
+// on remote HTTP hostnames.
 type bearerTransport struct {
 	key  string
 	next http.RoundTripper

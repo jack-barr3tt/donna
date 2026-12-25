@@ -1,6 +1,6 @@
 package captures
 
-// Status is a capture lifecycle state (spec §5.2).
+// Status is a capture lifecycle state.
 type Status string
 
 const (
@@ -19,7 +19,7 @@ const (
 	StatusDismissed           Status = "dismissed"
 )
 
-// AllStatuses is every capture status in §5.2.
+// AllStatuses is every capture status.
 var AllStatuses = []Status{
 	StatusReceived,
 	StatusAwaitingTranscript,

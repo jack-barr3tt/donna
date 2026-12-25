@@ -1,12 +1,10 @@
-# VPS stack. On the host this file sits next to config.yaml and .env.
+# Host stack. On the host this file sits next to config.yaml and .env.
 # Keep real host names and secrets off git.
 # Postgres, RustFS, the JavaScript MCP server, the memory MCP server and the
 # api process stay on the Compose network and publish no host ports. donna-web
 # serves the SPA, proxies /api to donna-api, and publishes HTTP on localhost.
-# The api process reaches the tailnet through the VPS Tailscale install.
-# host.docker.internal reaches services published on the VPS.
-# Integration services (Vikunja, a notes MCP server, a web MCP server, and so on)
-# are hosted separately and added from Settings.
+# host.docker.internal reaches services published on the host.
+# External MCP servers are added from Settings.
 # donna-api, donna-agent and donna-memory share the donna image and start with
 # the matching process name.
 

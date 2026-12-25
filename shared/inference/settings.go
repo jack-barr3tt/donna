@@ -50,13 +50,7 @@ type Store struct {
 
 // DefaultSettings is used when Settings has never been saved.
 func DefaultSettings() Settings {
-	return Settings{
-		ChatBaseURL:      "http://inference:8080/v1",
-		ChatModel:        "bonsai-27b",
-		Vision:           true,
-		EmbeddingBaseURL: "http://inference:8081/v1",
-		EmbeddingModel:   "embeddinggemma-300m",
-	}
+	return Settings{}
 }
 
 // NewStore returns a settings store.

@@ -1,4 +1,4 @@
-// Package agent runs the model loop for one capture (spec §8).
+// Package agent runs the model loop for one capture.
 package agent
 
 import (

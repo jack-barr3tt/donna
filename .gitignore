@@ -1,4 +1,4 @@
-# Local configuration and secrets (spec §2.4)
+# Local configuration and secrets
 config.yaml
 .env
 deploy/.env

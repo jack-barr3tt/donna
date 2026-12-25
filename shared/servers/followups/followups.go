@@ -1,4 +1,4 @@
-// Package followups describes Donna's follow-ups MCP server (spec §8.5.7).
+// Package followups describes Donna's follow-ups MCP server.
 package followups
 
 const (

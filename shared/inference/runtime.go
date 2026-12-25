@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 )
@@ -18,8 +19,8 @@ type Runtime struct {
 	dimensions int
 
 	settings Settings
-	chat     *Client
-	embed    *EmbeddingClient
+	chat     Chat
+	embed    Embedder
 
 	onEmbeddingChange func(context.Context) error
 }
@@ -138,16 +139,16 @@ func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
 	return modelIDs(chatModels), modelIDs(embedModels)
 }
 
-// Chat returns the current chat client.
-func (r *Runtime) Chat() *Client {
+// Chat returns the current chat client, or nil when chat is not configured.
+func (r *Runtime) Chat() Chat {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	return r.chat
 }
 
-// Embedding returns the current embedding client.
-func (r *Runtime) Embedding() *EmbeddingClient {
+// Embedding returns the current embedding client, or nil when embeddings are not configured.
+func (r *Runtime) Embedding() Embedder {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -241,23 +242,35 @@ func (r *Runtime) reload(ctx context.Context) error {
 		return err
 	}
 
-	chat, err := NewChat(ChatConfig{
-		BaseURL: settings.ChatBaseURL,
-		Model:   settings.ChatModel,
-		Vision:  settings.Vision,
-		Timeout: r.timeout,
-	}, chatKey)
-	if err != nil {
-		return err
+	var chat Chat
+
+	if strings.TrimSpace(settings.ChatBaseURL) != "" {
+		client, err := NewChat(ChatConfig{
+			BaseURL: settings.ChatBaseURL,
+			Model:   settings.ChatModel,
+			Vision:  settings.Vision,
+			Timeout: r.timeout,
+		}, chatKey)
+		if err != nil {
+			return err
+		}
+
+		chat = client
 	}
 
-	embed, err := NewEmbedding(EmbedConfig{
-		BaseURL:    settings.EmbeddingBaseURL,
-		Model:      settings.EmbeddingModel,
-		Dimensions: r.dimensions,
-	}, embedKey)
-	if err != nil {
-		return err
+	var embed Embedder
+
+	if strings.TrimSpace(settings.EmbeddingBaseURL) != "" {
+		client, err := NewEmbedding(EmbedConfig{
+			BaseURL:    settings.EmbeddingBaseURL,
+			Model:      settings.EmbeddingModel,
+			Dimensions: r.dimensions,
+		}, embedKey)
+		if err != nil {
+			return err
+		}
+
+		embed = client
 	}
 
 	r.mu.Lock()

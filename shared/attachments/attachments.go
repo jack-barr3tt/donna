@@ -1,4 +1,4 @@
-// Package attachments stores capture files and runs retention (spec §6.2).
+// Package attachments stores capture files and runs retention.
 package attachments
 
 import (

@@ -1,4 +1,4 @@
-// Package plans owns agent runs, plans and tool calls (spec §5.1).
+// Package plans owns agent runs, plans and tool calls.
 package plans
 
 import (
@@ -92,7 +92,7 @@ func (s *Service) SetCatalogue(catalogue *tools.Catalogue) {
 	s.catalogue = catalogue
 }
 
-// EffectiveTaint reports whether the capture is tainted (spec §11).
+// EffectiveTaint reports whether the capture is tainted.
 func (s *Service) EffectiveTaint(ctx context.Context, captureID uuid.UUID) (bool, error) {
 	cap, err := s.captures.Get(ctx, captureID)
 	if err != nil {

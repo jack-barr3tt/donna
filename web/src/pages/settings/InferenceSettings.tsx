@@ -117,9 +117,10 @@ export function InferenceSettings({ enabled }: { enabled: boolean }) {
     <section className="mt-10">
       <h2 className="mb-2 text-[1.25rem]">Inference</h2>
       <p className="mb-4">
-        Chat and embeddings are independent. Point a URL at a self-hosted server
-        or at <code>https://api.openai.com/v1</code>. Save a URL first to list
-        its models. Each key is stored encrypted and is never shown again.
+        Chat and embeddings are independent. Point each URL at an
+        OpenAI-compatible server, or at <code>https://api.openai.com/v1</code>.
+        Save a URL first to list its models. Each key is stored encrypted and is
+        never shown again.
       </p>
       {inference.isError ? (
         <Alert className="mb-4" color="failure" role="status">

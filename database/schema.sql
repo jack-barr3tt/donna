@@ -1,4 +1,4 @@
--- Core schema (spec §5). A server Donna ships that needs tables keeps them in a
+-- Core schema. A server Donna ships that needs tables keeps them in a
 -- Postgres schema named after it. River's tables live in the river schema and
 -- are not managed here.
 
