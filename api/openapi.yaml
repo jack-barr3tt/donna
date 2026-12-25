@@ -670,6 +670,22 @@ paths:
                 $ref: "schemas.yaml#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/followups:
+    get:
+      operationId: listFollowups
+      summary: List follow-ups
+      description: Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+      responses:
+        "200":
+          description: Follow-ups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/Followup"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/activity:
     get:
       operationId: listActivity

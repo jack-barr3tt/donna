@@ -180,12 +180,22 @@ func (s *Server) captureDetail(c fiber.Ctx, cap apitypes.Capture) (apitypes.Capt
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,
 		Notes:            []apitypes.Clarification{},
-	}
-	if s.plans == nil {
-		return detail, nil
+		Followups:        []apitypes.Followup{},
 	}
 
 	id := uuid.UUID(cap.Id)
+	if s.followups != nil {
+		items, err := s.followups.ListByParent(c.Context(), id)
+		if err != nil {
+			return apitypes.CaptureDetail{}, err
+		}
+
+		detail.Followups = followupsByParent(items)
+	}
+
+	if s.plans == nil {
+		return detail, nil
+	}
 
 	rounds, err := s.plans.RoundsByCapture(c.Context(), id)
 	if err != nil {

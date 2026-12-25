@@ -25,6 +25,7 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/tools"))
 	assert.True(t, api.RequiresAuth(http.MethodPut, "/api/tools/pond/duck_add/rule"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/activity"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/followups"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/tools/probe"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/tools/servers"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/tools/servers/pond"))

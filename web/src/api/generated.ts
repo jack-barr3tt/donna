@@ -241,10 +241,25 @@ export interface AgentRound {
   created_at: string;
 }
 
+export interface Followup {
+  id: string;
+  parent_capture_id: string;
+  call_id: string;
+  run_at: string;
+  instruction: string;
+  chain_depth: number;
+  status: string;
+  /** @nullable */
+  capture_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type CaptureDetail = Capture & {
   tainted: boolean;
   rounds: AgentRound[];
   notes: Clarification[];
+  followups: Followup[];
 };
 
 export type AwaitingPlan = Plan & {
@@ -353,7 +368,7 @@ export interface MemoryDeletePayload {
 
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, memory.update, memory.pin and memory.delete. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.pin and memory.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
@@ -679,7 +694,32 @@ export interface MemoryLinkSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord;
+export type FollowupSyncRecordType = typeof FollowupSyncRecordType[keyof typeof FollowupSyncRecordType];
+
+
+export const FollowupSyncRecordType = {
+  followup: 'followup',
+} as const;
+
+export interface FollowupSyncRecord {
+  type: FollowupSyncRecordType;
+  id: string;
+  parent_capture_id: string;
+  call_id: string;
+  run_at: string;
+  instruction: string;
+  chain_depth: number;
+  status: string;
+  /** @nullable */
+  capture_id?: string | null;
+  created_at: string;
+  updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -3487,6 +3527,113 @@ export const useSetToolRule = <TError = ErrorType<Error | UnauthorizedResponse>,
       > => {
       return useMutation(getSetToolRuleMutationOptions(options), queryClient);
     }
+
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * @summary List follow-ups
+ */
+export const listFollowups = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<Followup[]>(
+      {url: `/api/followups`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListFollowupsQueryKey = () => {
+    const queryKey = [
+    `/api/followups`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listFollowups>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListFollowupsQueryOptions = <TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFollowupsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFollowups>>> = ({ signal }) => listFollowups(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
+}
+
+export type ListFollowupsQueryResult = NonNullable<Awaited<ReturnType<typeof listFollowups>>>
+export type ListFollowupsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * @summary List follow-ups
+ */
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowups>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowups>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * @summary List follow-ups
+ */
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowups>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowups>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * @summary List follow-ups
+ */
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * @summary List follow-ups
+ */
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> } {
+
+  const queryOptions = getListFollowupsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.

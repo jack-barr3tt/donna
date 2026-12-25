@@ -33,6 +33,53 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
 
+func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	ctx := context.Background()
+
+	parentID := env.createCapture(t, "add a duck named Ada")
+	runID := uuid.New()
+	planID := uuid.New()
+	callID := uuid.New()
+	_, err := env.pool.Exec(ctx, `
+		INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
+		VALUES ($1, $2, 1, 'capture', '[]', 'plan', 'Add Ada')
+	`, runID, parentID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(ctx, `
+		INSERT INTO plans (id, run_id, capture_id, summary, status)
+		VALUES ($1, $2, $3, 'Add Ada', 'finished')
+	`, planID, runID, parentID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(ctx, `
+		INSERT INTO tool_calls (
+			id, plan_id, capture_id, position, server, tool, arguments, summary, status, result
+		) VALUES ($1, $2, $3, 0, 'pond', 'ducks_add', '{"name":"Ada"}', 'Add Ada', 'done', 'duck-ada')
+	`, callID, planID, parentID)
+	require.NoError(t, err)
+
+	childID := uuid.New()
+	_, _, err = env.captures.Create(ctx, captures.CreateInput{
+		ID:              childID,
+		Source:          "followup",
+		Body:            "Check whether Ada is in the pond.",
+		CapturedAt:      time.Now(),
+		CapturedTZ:      "Europe/London",
+		Trust:           "trusted",
+		ParentCaptureID: &parentID,
+	})
+	require.NoError(t, err)
+
+	thread, err := env.runner.LoadThread(ctx, childID, "followup", nil)
+	require.NoError(t, err)
+	require.NotNil(t, thread.Parent)
+	require.NotEmpty(t, thread.Parent.Rounds)
+	require.NotNil(t, thread.Parent.Rounds[0].Plan)
+	require.Len(t, thread.Parent.Rounds[0].Plan.Calls, 1)
+	assert.Equal(t, "ducks_add", thread.Parent.Rounds[0].Plan.Calls[0].Tool)
+	assert.Equal(t, "duck-ada", thread.Parent.Rounds[0].Plan.Calls[0].Result)
+}
+
 func TestLoadThreadIncludesPinnedMemoriesWithinBudget(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.runner = agent.New(agent.Options{

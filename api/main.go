@@ -5,6 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -23,6 +25,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/db"
+	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/memory"
@@ -116,18 +119,14 @@ func run() error {
 		Search:            cfg.Memory.Search,
 	})
 
+	followSvc := followups.New(pool, svc, followups.Options{
+		MaxChainDepth: cfg.Followups.MaxChainDepth,
+		MaxDelay:      cfg.Followups.MaxDelay,
+	})
+
 	if err := servers.RegisterOwn(catalogue, cfg); err != nil {
 		return err
 	}
-
-	if err := catalogue.Start(ctx); err != nil {
-		return err
-	}
-	defer func() {
-		if err := catalogue.Close(); err != nil {
-			slog.Error("close tool catalogue", "err", err)
-		}
-	}()
 
 	settingsStore := inference.NewStore(pool, secretStore)
 
@@ -146,6 +145,7 @@ func run() error {
 
 	workers := jobs.NewWorkers()
 	plans.AddWorker(workers, planSvc)
+	followups.AddWorker(workers, followSvc)
 	attachments.AddWorker(workers, attSvc)
 	memSvc.SetEmbedder(func() inference.Embedder { return runtime.Embedding() }, runtime.EmbeddingModel)
 	runtime.SetOnEmbeddingChange(memSvc.OnEmbeddingSettingsChanged)
@@ -161,10 +161,26 @@ func run() error {
 	planSvc.SetJobs(jobClient)
 	planSvc.SetExecutor(catalogue.Executor())
 	memSvc.SetJobs(jobClient)
+	followSvc.SetJobs(jobClient)
 
 	if err := jobClient.Start(ctx); err != nil {
 		return err
 	}
+
+	mcpStop, err := startFollowupMCP(cfg.Followups.Listen, followSvc)
+	if err != nil {
+		return err
+	}
+	defer mcpStop()
+
+	if err := catalogue.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		if err := catalogue.Close(); err != nil {
+			slog.Error("close tool catalogue", "err", err)
+		}
+	}()
 
 	defer func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -196,6 +212,7 @@ func run() error {
 	syncsvc.RegisterPlans(reg, planSvc)
 	syncsvc.RegisterClarifications(reg, clarifySvc)
 	syncsvc.RegisterMemory(reg, memSvc)
+	syncsvc.RegisterFollowups(reg, followSvc)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{
@@ -212,6 +229,7 @@ func run() error {
 	apiServer.SetClarifications(clarifySvc)
 	apiServer.SetTools(catalogue)
 	apiServer.SetMemory(memSvc)
+	apiServer.SetFollowups(followSvc)
 	api.RegisterHandlers(app, apiServer)
 	app.All("/api/river", adaptor.HTTPHandler(ui))
 	app.All("/api/river/*", adaptor.HTTPHandler(ui))
@@ -228,6 +246,40 @@ func run() error {
 	slog.Info("shutdown complete")
 
 	return nil
+}
+
+func startFollowupMCP(listen string, svc *followups.Service) (func(), error) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+
+	handler := followups.Handler(svc)
+	mux.Handle("/mcp", handler)
+	mux.Handle("/mcp/", handler)
+
+	ln, err := net.Listen("tcp", listen)
+	if err != nil {
+		return nil, fmt.Errorf("listen followups: %w", err)
+	}
+
+	server := &http.Server{Handler: mux}
+
+	go func() {
+		if err := server.Serve(ln); err != nil && err != http.ErrServerClosed {
+			slog.Error("followups mcp", "err", err)
+		}
+	}()
+
+	slog.Info("followups mcp listening", "addr", listen)
+
+	return func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		_ = server.Shutdown(shutdownCtx)
+	}, nil
 }
 
 func prepareDB(ctx context.Context, databaseURL string, pool *pgxpool.Pool) error {

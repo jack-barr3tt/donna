@@ -125,8 +125,24 @@ const QueueDefault = river.QueueDefault
 
 // InsertTx enqueues a job on tx so it commits or rolls back with the surrounding write.
 func (c *Client) InsertTx(ctx context.Context, tx pgx.Tx, args JobArgs, opts *InsertOpts) error {
-	if _, err := c.inner.InsertTx(ctx, tx, args, opts); err != nil {
-		return fmt.Errorf("insert job: %w", err)
+	_, err := c.InsertTxID(ctx, tx, args, opts)
+	return err
+}
+
+// InsertTxID enqueues a job on tx and returns the River job ID.
+func (c *Client) InsertTxID(ctx context.Context, tx pgx.Tx, args JobArgs, opts *InsertOpts) (int64, error) {
+	res, err := c.inner.InsertTx(ctx, tx, args, opts)
+	if err != nil {
+		return 0, fmt.Errorf("insert job: %w", err)
+	}
+
+	return res.Job.ID, nil
+}
+
+// CancelTx cancels a job on tx. A job that has already finished is left unchanged.
+func (c *Client) CancelTx(ctx context.Context, tx pgx.Tx, id int64) error {
+	if _, err := c.inner.JobCancelTx(ctx, tx, id); err != nil {
+		return fmt.Errorf("cancel job: %w", err)
 	}
 
 	return nil
@@ -181,6 +197,14 @@ func ReembedInsertOpts() *InsertOpts {
 func ExecuteInsertOpts() *InsertOpts {
 	return &InsertOpts{
 		UniqueOpts: river.UniqueOpts{ByArgs: true},
+	}
+}
+
+// FollowupInsertOpts schedules a follow-up fire on the default queue.
+func FollowupInsertOpts(at time.Time) *InsertOpts {
+	return &InsertOpts{
+		ScheduledAt: at,
+		UniqueOpts:  river.UniqueOpts{ByArgs: true},
 	}
 }
 

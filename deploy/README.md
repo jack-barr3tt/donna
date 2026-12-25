@@ -72,6 +72,8 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `js.url`: Compose sets `DONNA_JS_URL=http://js-mcp:8091/mcp`
 - `memory.url`: Compose sets `DONNA_MEMORY_URL=http://donna-memory:8092/mcp`
 - `memory.listen`: Compose sets `DONNA_MEMORY_LISTEN=:8092`
+- `followups.url`: Compose sets `DONNA_FOLLOWUPS_URL=http://donna-api:8093/mcp`
+- `followups.listen`: Compose sets `DONNA_FOLLOWUPS_LISTEN=:8093`
 - `storage.bucket`: `donna`
 - Chat and embedding URLs, keys, models and vision are set in the web Settings screen. Until Settings is saved, Donna uses the built-in self-hosted URLs. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
 - External MCP servers are added from Settings after login. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`.

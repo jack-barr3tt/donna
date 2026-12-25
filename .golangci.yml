@@ -71,6 +71,7 @@ linters:
             - "!**/main.go"
             - "!**/tools/**"
             - "!**/shared/memory/**"
+            - "!**/shared/followups/**"
             - "!**/shared/servers/**"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/servers/

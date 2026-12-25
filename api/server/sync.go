@@ -94,6 +94,26 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 			if err := item.FromToolCallSyncRecord(toAPIToolCallSync(rec)); err != nil {
 				return err
 			}
+		case syncsvc.ClarificationRecord:
+			if err := item.FromClarificationSyncRecord(toAPIClarificationSync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.ClarificationAnswerRecord:
+			if err := item.FromClarificationAnswerSyncRecord(toAPIClarificationAnswerSync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.MemoryRecord:
+			if err := item.FromMemorySyncRecord(toAPIMemorySync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.MemoryLinkRecord:
+			if err := item.FromMemoryLinkSyncRecord(toAPIMemoryLinkSync(rec)); err != nil {
+				return err
+			}
+		case syncsvc.FollowupRecord:
+			if err := item.FromFollowupSyncRecord(toAPIFollowupSync(rec)); err != nil {
+				return err
+			}
 		default:
 			return fiber.NewError(http.StatusInternalServerError, "internal server error")
 		}
@@ -249,4 +269,129 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 		Type:         apitypes.ToolCallSyncRecordTypeToolCall,
 		UpdatedAt:    rec.UpdatedAt,
 	}
+}
+
+func toAPIClarificationSync(rec syncsvc.ClarificationRecord) apitypes.ClarificationSyncRecord {
+	out := apitypes.ClarificationSyncRecord{
+		CaptureId: openapi_types.UUID(rec.CaptureID),
+		CreatedAt: rec.CreatedAt,
+		DeletedAt: rec.DeletedAt,
+		Id:        openapi_types.UUID(rec.ID),
+		Kind:      rec.Kind,
+		Position:  rec.Position,
+		Prompt:    rec.Prompt,
+		Seq:       rec.Seq,
+		Status:    rec.Status,
+		Type:      apitypes.ClarificationSyncRecordTypeClarification,
+		UpdatedAt: rec.UpdatedAt,
+	}
+	if rec.RunID != nil {
+		id := openapi_types.UUID(*rec.RunID)
+		out.RunId = &id
+	}
+
+	if len(rec.Options) > 0 {
+		options := make([]apitypes.ClarificationOption, 0, len(rec.Options))
+		for _, option := range rec.Options {
+			item := apitypes.ClarificationOption{Id: option.ID, Label: option.Label}
+			if option.URL != "" {
+				url := option.URL
+				item.Url = &url
+			}
+
+			options = append(options, item)
+		}
+
+		out.Options = &options
+	}
+
+	return out
+}
+
+func toAPIClarificationAnswerSync(rec syncsvc.ClarificationAnswerRecord) apitypes.ClarificationAnswerSyncRecord {
+	ids := rec.OptionIDs
+	if ids == nil {
+		ids = []string{}
+	}
+
+	return apitypes.ClarificationAnswerSyncRecord{
+		AnsweredAt:      rec.AnsweredAt,
+		ClarificationId: openapi_types.UUID(rec.ClarificationID),
+		DeletedAt:       rec.DeletedAt,
+		Id:              openapi_types.UUID(rec.ID),
+		OptionIds:       ids,
+		ReceivedAt:      rec.ReceivedAt,
+		Seq:             rec.Seq,
+		Skipped:         rec.Skipped,
+		Text:            rec.Text,
+		Type:            apitypes.ClarificationAnswerSyncRecordTypeClarificationAnswer,
+		Value:           rec.Value,
+	}
+}
+
+func toAPIMemorySync(rec syncsvc.MemoryRecord) apitypes.MemorySyncRecord {
+	tags := rec.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+
+	out := apitypes.MemorySyncRecord{
+		ClientTime: rec.ClientTime,
+		Confirmed:  rec.Confirmed,
+		Content:    rec.Content,
+		CreatedAt:  rec.CreatedAt,
+		DeletedAt:  rec.DeletedAt,
+		Id:         openapi_types.UUID(rec.ID),
+		LastUsedAt: rec.LastUsedAt,
+		Pinned:     rec.Pinned,
+		Seq:        rec.Seq,
+		Subject:    rec.Subject,
+		Tags:       tags,
+		Type:       apitypes.MemorySyncRecordTypeMemory,
+		UpdatedAt:  rec.UpdatedAt,
+		UseCount:   rec.UseCount,
+	}
+	if rec.SourceCaptureID != nil {
+		id := openapi_types.UUID(*rec.SourceCaptureID)
+		out.SourceCaptureId = &id
+	}
+
+	return out
+}
+
+func toAPIMemoryLinkSync(rec syncsvc.MemoryLinkRecord) apitypes.MemoryLinkSyncRecord {
+	return apitypes.MemoryLinkSyncRecord{
+		CreatedAt: rec.CreatedAt,
+		DeletedAt: rec.DeletedAt,
+		FromId:    openapi_types.UUID(rec.FromID),
+		Id:        openapi_types.UUID(rec.ID),
+		Relation:  rec.Relation,
+		Seq:       rec.Seq,
+		ToId:      openapi_types.UUID(rec.ToID),
+		Type:      apitypes.MemoryLink,
+		UpdatedAt: rec.UpdatedAt,
+	}
+}
+
+func toAPIFollowupSync(rec syncsvc.FollowupRecord) apitypes.FollowupSyncRecord {
+	out := apitypes.FollowupSyncRecord{
+		CallId:          openapi_types.UUID(rec.CallID),
+		ChainDepth:      rec.ChainDepth,
+		CreatedAt:       rec.CreatedAt,
+		DeletedAt:       rec.DeletedAt,
+		Id:              openapi_types.UUID(rec.ID),
+		Instruction:     rec.Instruction,
+		ParentCaptureId: openapi_types.UUID(rec.ParentCaptureID),
+		RunAt:           rec.RunAt,
+		Seq:             rec.Seq,
+		Status:          rec.Status,
+		Type:            apitypes.FollowupSyncRecordTypeFollowup,
+		UpdatedAt:       rec.UpdatedAt,
+	}
+	if rec.CaptureID != nil {
+		id := openapi_types.UUID(*rec.CaptureID)
+		out.CaptureId = &id
+	}
+
+	return out
 }

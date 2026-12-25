@@ -92,7 +92,7 @@ Donna runs its own agent loop, so it controls the model choice and the approval 
 
 ### 2.3 Configuration
 
-Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `.env` at the repository root with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the public origin of Donna. Clients call the HTTP API at `{public_url}/api`. It is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings and the memory MCP listen address and URL. `js` holds the JavaScript MCP server URL and the sandbox limits. Changes take effect on restart; there is no hot reload.
+Static settings live in `config.yaml`, loaded with Viper at startup and unmarshalled with `UnmarshalExact` into a typed `Config` struct, so an unknown or misspelt key fails startup instead of being ignored. Viper's key delimiter is `::` rather than `.`, so map keys that contain a dot stay intact. Every key can be overridden by an environment variable with the `DONNA_` prefix (`DONNA_AGENT_MAX_ROUNDS=6`). Secrets (database URL, API keys, OAuth client secret, encryption key, JWT signing secret, and RustFS access key and secret) come from the environment. Locally they are loaded from `.env` at the repository root with godotenv; a variable already set in the environment is left unchanged. The struct is validated after loading (ranges, required URLs). `server.public_url` is the public origin of Donna. Clients call the HTTP API at `{public_url}/api`. It is the origin of the MCP OAuth redirect and of Donna's Client ID Metadata Document. `memory` holds retrieval settings and the memory MCP listen address and URL. `js` holds the JavaScript MCP server URL and the sandbox limits. `followups` holds follow-up limits and the follow-ups MCP listen address and URL. Changes take effect on restart; there is no hot reload.
 
 Settings the user changes from the app live in the database. That includes external MCP servers and their tool classification, tool approval rules, the chat and embedding base URLs, models, keys and vision. A chat or embedding API key, a bearer token or an OAuth secret entered in Settings is encrypted at rest with `ENCRYPTION_KEY` and is never returned to a client. Until Settings has been saved, chat and embeddings use the built-in self-hosted defaults. Adding or changing an external MCP server takes effect without a restart.
 
@@ -143,6 +143,8 @@ js:
 followups:
   max_chain_depth: 3          # follow-ups created by follow-ups
   max_delay: 2160h            # 90 days
+  listen: "127.0.0.1:8093"
+  url: http://127.0.0.1:8093/mcp
 
 retention:
   audio_after_resolved: 168h
@@ -386,6 +388,7 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 | `chain_depth` | int | 1 when scheduled from a user capture, parent's depth + 1 otherwise |
 | `status` | text | `scheduled`, `fired`, `cancelled` |
 | `capture_id` | uuid null | The capture created when it fired |
+| `job_id` | bigint null | The River job that fires it |
 | `created_at`, `updated_at`, `seq`, `deleted_at` | | |
 
 `memories`: what Donna knows about the user (8.7). Owned by Donna Memory.
@@ -702,7 +705,7 @@ The web template marks the server untrusted, search as pure, and fetch as impure
 
 #### 8.5.7 Follow-ups (always on)
 
-One impure tool, `followup_schedule`, default `auto`, backed by Core. Catalogue registration is in `shared/servers/followups/`. See 8.9.
+One impure tool, `followup_schedule`, default `auto`, backed by Core. Catalogue registration is in `shared/servers/followups/`. The api process serves the MCP server at `followups.url` over streamable HTTP. See 8.9.
 
 ### 8.6 Approval
 
@@ -928,13 +931,15 @@ The web app is built first and finished before any iOS work starts. Until the we
 
 The first client: capture and review from a browser. It is online-first: every read and write goes to the HTTP API. There is no local replica and no outbox. Offline capture is an iOS feature, added later.
 
-The first visit creates the account. Later visits log in. The browser keeps the refresh token and holds the access JWT in memory. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
+The first visit creates the account. Later visits log in. The browser keeps the refresh token and holds the access JWT in memory. Capture detail is `/inbox/$captureId`. It shows the capture body, images and status, then its follow-ups, then each round: the pure calls it made, and its plan with each call's summary, tool, arguments, status and result, or its questions and answers. Tool calls render the same way for every tool.
 
 Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (robots, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
 Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. A call a rule already approved can still be rejected. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
 
 Activity is `/activity`. It lists settled calls, newest first, with summary, tool, arguments, result and a link to the capture. A `done` call on a resolved capture has Undo.
+
+Follow-ups is `/followups`. It lists pending follow-ups by time with the instruction and a link to the original capture. Fired ones link to the capture they created. A pending follow-up can be cancelled.
 
 Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$captureId`: earlier rounds with their answers, then the open questions with controls for each kind, a text field on every question, option links that open in a new tab, an "anything else?" field, Submit answers, and Continue, which skips the rest after confirmation. Inbox "Needs answer" and the Clarifications nav open that thread.
 

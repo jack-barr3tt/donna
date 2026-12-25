@@ -10,6 +10,7 @@ const links = [
   { to: "/clarifications", label: <ClarificationsNavLabel /> },
   { to: "/approvals", label: <ApprovalsNavLabel /> },
   { to: "/activity", label: "Activity" },
+  { to: "/followups", label: "Follow-ups" },
   { to: "/memory", label: "Memory" },
   { to: "/settings", label: "Settings" },
 ] as const;

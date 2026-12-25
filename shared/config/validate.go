@@ -126,6 +126,14 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("followups.max_delay must be greater than 0")
 	}
 
+	if strings.TrimSpace(c.Followups.Listen) == "" {
+		return fmt.Errorf("followups.listen is required")
+	}
+
+	if err := requireHTTPURL("followups.url", c.Followups.URL); err != nil {
+		return err
+	}
+
 	if c.Retention.AudioAfterResolved < 0 {
 		return fmt.Errorf("retention.audio_after_resolved must be 0 or greater")
 	}

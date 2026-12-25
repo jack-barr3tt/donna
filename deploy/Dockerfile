@@ -33,6 +33,6 @@ USER donna
 WORKDIR /app
 ENV DONNA_CONFIG=/config/config.yaml \
 	DONNA_MIGRATIONS_DIR=/app/database/migrations
-EXPOSE 8080 8092
+EXPOSE 8080 8092 8093
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["api"]

@@ -44,6 +44,8 @@ js:
 followups:
   max_chain_depth: 3          # follow-ups created by follow-ups
   max_delay: 2160h            # 90 days
+  listen: "127.0.0.1:8093"
+  url: http://127.0.0.1:8093/mcp
 
 retention:
   audio_after_resolved: 168h

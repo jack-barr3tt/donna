@@ -9,6 +9,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
+	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
@@ -64,6 +65,7 @@ type Server struct {
 	clarifications *clarifications.Service
 	tools          *tools.Catalogue
 	memory         *memory.Service
+	followups      *followups.Service
 }
 
 // NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
@@ -105,6 +107,11 @@ func (s *Server) SetTools(catalogue *tools.Catalogue) {
 // SetMemory sets the store used by the /memories routes.
 func (s *Server) SetMemory(store *memory.Service) {
 	s.memory = store
+}
+
+// SetFollowups sets the store used by GET /followups and capture detail.
+func (s *Server) SetFollowups(store *followups.Service) {
+	s.followups = store
 }
 
 // SetAuth sets the account login service used by the /auth routes.
