@@ -61,7 +61,7 @@ export const theme = createTheme({
       },
     },
     brand: {
-      base: "m-0 font-[inherit] text-xl tracking-[0.04em] text-[#1c1915]",
+      base: "m-0 font-[inherit] text-xl tracking-[0.04em] text-[#1c1915] no-underline",
     },
     collapse: {
       base: "w-full md:block md:w-auto",

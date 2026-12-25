@@ -17,13 +17,13 @@ export function FollowupCard({ followup, busy, onCancel }: FollowupCardProps) {
         {followup.status === "scheduled" ? "Donna will check back" : followup.status} · {formatFollowupTime(followup.run_at)}
       </p>
       <p className="mt-0 mb-0 text-sm">
-        <Link to="/inbox/$captureId" params={{ captureId: followup.parent_capture_id }} className="text-[#1c1915]">
+        <Link to="/captures/$captureId" params={{ captureId: followup.parent_capture_id }} className="text-[#1c1915]">
           Original capture
         </Link>
         {followup.capture_id ? (
           <>
             {" · "}
-            <Link to="/inbox/$captureId" params={{ captureId: followup.capture_id }} className="text-[#1c1915]">
+            <Link to="/captures/$captureId" params={{ captureId: followup.capture_id }} className="text-[#1c1915]">
               Follow-up capture
             </Link>
           </>

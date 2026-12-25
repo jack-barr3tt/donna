@@ -8,10 +8,10 @@ import { Root } from "./Root";
 import { Activity } from "./pages/activity";
 import { CaptureDetail } from "./pages/capture";
 import { Followups } from "./pages/followups";
-import { Inbox } from "./pages/inbox";
 import { Login } from "./pages/login";
 import { Memory } from "./pages/memory";
 import { Review } from "./pages/review";
+import { Scratchpad } from "./pages/scratchpad";
 import { Settings } from "./pages/settings";
 import { Setup } from "./pages/setup";
 
@@ -23,7 +23,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   beforeLoad: () => {
-    throw redirect({ to: "/inbox" });
+    throw redirect({ to: "/scratchpad" });
   },
 });
 
@@ -39,16 +39,32 @@ const setupRoute = createRoute({
   component: Setup,
 });
 
-const inboxRoute = createRoute({
+const scratchpadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/scratchpad",
+  component: Scratchpad,
+});
+
+const inboxRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/inbox",
-  component: Inbox,
+  beforeLoad: () => {
+    throw redirect({ to: "/scratchpad" });
+  },
 });
 
 const captureRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/inbox/$captureId",
+  path: "/captures/$captureId",
   component: CaptureDetail,
+});
+
+const inboxCaptureRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/inbox/$captureId",
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/captures/$captureId", params: { captureId: params.captureId } });
+  },
 });
 
 const reviewRoute = createRoute({
@@ -112,8 +128,10 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   setupRoute,
-  inboxRoute,
+  scratchpadRoute,
+  inboxRedirectRoute,
   captureRoute,
+  inboxCaptureRedirectRoute,
   reviewRoute,
   approvalsRoute,
   activityRoute,

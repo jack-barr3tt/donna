@@ -21,7 +21,7 @@ export function AuthGate() {
   }
 
   if (auth.loggedIn && (onSetup || onLogin)) {
-    return <Navigate to="/inbox" />;
+    return <Navigate to="/scratchpad" />;
   }
 
   if (!auth.loggedIn) {

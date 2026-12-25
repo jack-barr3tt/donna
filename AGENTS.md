@@ -51,7 +51,7 @@ Never edit an applied migration; write a new one. The dev database image must in
 
 ## Web conventions
 
-- TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`. Shared helpers such as settings and inbox formatting live in `web/src/lib/`.
+- TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`. Shared helpers such as settings, capture status labels and the scratchpad live in `web/src/lib/`.
 - Pages live in `web/src/pages/`. Each page has a directory with `index.tsx` for the page and any page-only components beside it. A component used by more than one page lives in `web/src/components/`. One React component per file.
 - Orval generates query hooks from `api/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the access JWT and uses the page origin. Vite and the production web container proxy `/api` to the api process.
 - The web app talks only to the HTTP API. Render every tool call the same way, from its summary, tool, arguments, status and result.

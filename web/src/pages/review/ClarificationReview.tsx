@@ -125,7 +125,7 @@ export function ClarificationReview({ captureId }: { captureId: string }) {
         <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
           <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
           <p className="mt-1 mb-3 text-sm">
-            <Link to="/inbox/$captureId" params={{ captureId }} className="text-[#1c1915]">
+            <Link to="/captures/$captureId" params={{ captureId }} className="text-[#1c1915]">
               Open capture
             </Link>
           </p>

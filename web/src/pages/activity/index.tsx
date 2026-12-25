@@ -80,7 +80,7 @@ export function Activity() {
               <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
                 <p className="mt-0 mb-2 whitespace-pre-wrap">{call.capture_body || "(no text)"}</p>
                 <p className="mt-0 mb-3 text-sm">
-                  <Link to="/inbox/$captureId" params={{ captureId: call.capture_id }} className="text-[#1c1915]">
+                  <Link to="/captures/$captureId" params={{ captureId: call.capture_id }} className="text-[#1c1915]">
                     Open capture
                   </Link>
                 </p>
