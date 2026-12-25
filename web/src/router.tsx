@@ -6,14 +6,12 @@ import {
 } from "@tanstack/react-router";
 import { Root } from "./Root";
 import { Activity } from "./pages/activity";
-import { Approvals } from "./pages/approvals";
 import { CaptureDetail } from "./pages/capture";
-import { ClarificationThread } from "./pages/clarification";
-import { Clarifications } from "./pages/clarifications";
 import { Followups } from "./pages/followups";
 import { Inbox } from "./pages/inbox";
 import { Login } from "./pages/login";
 import { Memory } from "./pages/memory";
+import { Review } from "./pages/review";
 import { Settings } from "./pages/settings";
 import { Setup } from "./pages/setup";
 
@@ -53,10 +51,18 @@ const captureRoute = createRoute({
   component: CaptureDetail,
 });
 
+const reviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/review",
+  component: Review,
+});
+
 const approvalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/approvals",
-  component: Approvals,
+  beforeLoad: () => {
+    throw redirect({ to: "/review" });
+  },
 });
 
 const activityRoute = createRoute({
@@ -74,13 +80,17 @@ const followupsRoute = createRoute({
 const clarificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/clarifications",
-  component: Clarifications,
+  beforeLoad: () => {
+    throw redirect({ to: "/review" });
+  },
 });
 
 const clarificationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/clarifications/$captureId",
-  component: ClarificationThread,
+  beforeLoad: () => {
+    throw redirect({ to: "/review" });
+  },
 });
 
 const memoryRoute = createRoute({
@@ -104,6 +114,7 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   inboxRoute,
   captureRoute,
+  reviewRoute,
   approvalsRoute,
   activityRoute,
   followupsRoute,

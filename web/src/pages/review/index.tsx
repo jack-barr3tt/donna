@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   getListCapturesQueryKey,
   getListPlansQueryKey,
+  useListCaptures,
   useListPlans,
   useSyncPush,
 } from "../../api/generated";
@@ -11,12 +12,21 @@ import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
+import { reviewItems } from "../../lib/review";
 import { AwaitingPlanCard } from "./AwaitingPlanCard";
+import { ClarificationReview } from "./ClarificationReview";
 
-export function Approvals() {
+export function Review() {
   const { loggedIn } = useAuth();
   const queryClient = useQueryClient();
   const push = useSyncPush();
+  const capturesQuery = useListCaptures(undefined, {
+    query: {
+      enabled: loggedIn,
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+    },
+  });
   const plansQuery = useListPlans({
     query: {
       enabled: loggedIn,
@@ -26,7 +36,19 @@ export function Approvals() {
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const plans = plansQuery.data ?? [];
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+
+  const items = reviewItems(capturesQuery.data ?? [], plansQuery.data ?? []);
+  const listsReady = capturesQuery.isSuccess && plansQuery.isSuccess;
+  const pinned = pinnedId ? items.find((item) => item.id === pinnedId) : undefined;
+  if (listsReady && !pinned) {
+    const nextId = items[0]?.id ?? null;
+    if (nextId !== pinnedId) {
+      setPinnedId(nextId);
+    }
+  }
+  const current = pinned ?? items[0];
+  const position = current ? items.findIndex((item) => item.id === current.id) + 1 : 0;
 
   async function pushOps(ops: { type: "call.approve" | "call.reject"; payload: { id: string; reason?: string } }[]) {
     setBusy(true);
@@ -50,6 +72,7 @@ export function Approvals() {
         queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
         plansQuery.refetch(),
+        capturesQuery.refetch(),
       ]);
     } catch (err) {
       setError(requestError(err, "Could not save the decision."));
@@ -61,19 +84,31 @@ export function Approvals() {
   return (
     <Page>
       <main className="max-w-xl">
-        <h1 className="mb-2 text-[1.6rem]">Approvals</h1>
-        {plansQuery.isPending ? <p>Loading…</p> : null}
-        {plansQuery.isError ? (
+        <h1 className="mb-2 text-[1.6rem]">Review</h1>
+        {capturesQuery.isPending || plansQuery.isPending ? <p>Loading…</p> : null}
+        {capturesQuery.isError ? (
           <Alert color="failure" role="status">
+            {requestError(capturesQuery.error, "Could not load captures.")}
+          </Alert>
+        ) : null}
+        {plansQuery.isError ? (
+          <Alert className={capturesQuery.isError ? "mt-3" : undefined} color="failure" role="status">
             {requestError(plansQuery.error, "Could not load approvals.")}
           </Alert>
         ) : null}
-        {loggedIn && plansQuery.isSuccess && plans.length === 0 ? <p>No plans need a decision.</p> : null}
-        <ul className="m-0 grid list-none gap-4 p-0">
-          {plans.map((plan) => (
-            <li key={plan.id}>
+        {loggedIn && listsReady && items.length === 0 ? <p>Good job. Nothing needs your attention.</p> : null}
+        {loggedIn && listsReady && current ? (
+          <>
+            <p className="mt-0 mb-4 text-sm text-[#5c5348]">
+              {position} of {items.length}
+              {" · "}
+              {current.kind === "clarification" ? "Needs answer" : "Needs approval"}
+            </p>
+            {current.kind === "clarification" ? (
+              <ClarificationReview key={current.capture.id} captureId={current.capture.id} />
+            ) : (
               <AwaitingPlanCard
-                plan={plan}
+                plan={current.plan}
                 busy={busy}
                 onApprove={(callId) => void pushOps([{ type: "call.approve", payload: { id: callId } }])}
                 onReject={(callId, reason) =>
@@ -81,16 +116,16 @@ export function Approvals() {
                 }
                 onApproveAll={() =>
                   void pushOps(
-                    proposedCalls(plan.calls).map((call) => ({
+                    proposedCalls(current.plan.calls).map((call) => ({
                       type: "call.approve" as const,
                       payload: { id: call.id },
                     })),
                   )
                 }
               />
-            </li>
-          ))}
-        </ul>
+            )}
+          </>
+        ) : null}
         {error ? (
           <Alert className="mt-4" color="failure" role="status">
             {error}
