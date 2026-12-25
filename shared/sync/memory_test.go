@@ -16,10 +16,10 @@ import (
 func TestMemoryOpsLastWriteWinsAndPull(t *testing.T) {
 	svc, _, pool := startSync(t)
 	ctx := context.Background()
-	mem := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	mem := memory.New(pool, memory.Options{TopK: 15})
 
 	created, err := mem.Create(ctx, memory.CreateInput{
-		Content: "The user lives in Manchester.",
+		Content:    "The user lives in Manchester.",
 		ClientTime: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
 	})
 	require.NoError(t, err)
@@ -46,15 +46,6 @@ func TestMemoryOpsLastWriteWinsAndPull(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Lives in York.", got.Content)
 
-	results, err = svc.Push(ctx, []syncsvc.Op{{
-		OpID:       uuid.New(),
-		Type:       "memory.pin",
-		ClientTime: "2026-12-22T10:00:00Z",
-		Payload:    mustJSON(t, map[string]any{"id": created.ID.String(), "pinned": true}),
-	}})
-	require.NoError(t, err)
-	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
-
 	page, err := svc.Pull(ctx, 0, 500)
 	require.NoError(t, err)
 
@@ -65,7 +56,6 @@ func TestMemoryOpsLastWriteWinsAndPull(t *testing.T) {
 		if ok && body.ID == created.ID {
 			sawMemory = true
 
-			assert.True(t, body.Pinned)
 			assert.Equal(t, "Lives in York.", body.Content)
 		}
 	}

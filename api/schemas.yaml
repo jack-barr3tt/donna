@@ -505,7 +505,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.pin and memory.delete.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update and memory.delete.
         client_time:
           type: string
           format: date-time
@@ -521,7 +521,6 @@ components:
             - $ref: "#/components/schemas/CallUndoPayload"
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
-            - $ref: "#/components/schemas/MemoryPinPayload"
             - $ref: "#/components/schemas/MemoryDeletePayload"
     CaptureCreatePayload:
       type: object
@@ -1580,7 +1579,6 @@ components:
         - id
         - content
         - tags
-        - pinned
         - relation
       properties:
         id:
@@ -1592,8 +1590,6 @@ components:
           type: array
           items:
             type: string
-        pinned:
-          type: boolean
         relation:
           type: string
     Memory:
@@ -1602,7 +1598,6 @@ components:
         - id
         - content
         - tags
-        - pinned
         - linked
         - use_count
         - created_at
@@ -1617,8 +1612,6 @@ components:
           type: array
           items:
             type: string
-        pinned:
-          type: boolean
         source_capture_id:
           type: string
           format: uuid
@@ -1643,17 +1636,11 @@ components:
       type: object
       required:
         - memories
-        - pinned_tokens
-        - pinned_token_budget
       properties:
         memories:
           type: array
           items:
             $ref: "#/components/schemas/Memory"
-        pinned_tokens:
-          type: integer
-        pinned_token_budget:
-          type: integer
     MemoryUpdatePayload:
       type: object
       required:
@@ -1668,17 +1655,6 @@ components:
           type: array
           items:
             type: string
-    MemoryPinPayload:
-      type: object
-      required:
-        - id
-        - pinned
-      properties:
-        id:
-          type: string
-          format: uuid
-        pinned:
-          type: boolean
     MemoryDeletePayload:
       type: object
       required:
@@ -1694,7 +1670,6 @@ components:
         - id
         - content
         - tags
-        - pinned
         - use_count
         - client_time
         - created_at
@@ -1713,8 +1688,6 @@ components:
           type: array
           items:
             type: string
-        pinned:
-          type: boolean
         source_capture_id:
           type: string
           format: uuid

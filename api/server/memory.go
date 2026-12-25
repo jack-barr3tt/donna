@@ -17,9 +17,7 @@ import (
 func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 	if s.memory == nil {
 		return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
-			Memories:          []apitypes.Memory{},
-			PinnedTokens:      0,
-			PinnedTokenBudget: 0,
+			Memories: []apitypes.Memory{},
 		})
 	}
 
@@ -46,20 +44,13 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 		return err
 	}
 
-	usage, err := s.memory.Usage(c.Context())
-	if err != nil {
-		return err
-	}
-
 	out := make([]apitypes.Memory, 0, len(items))
 	for _, item := range items {
 		out = append(out, toAPIMemory(item))
 	}
 
 	return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
-		Memories:          out,
-		PinnedTokens:      usage.Tokens,
-		PinnedTokenBudget: usage.Budget,
+		Memories: out,
 	})
 }
 
@@ -93,7 +84,6 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 			Id:       openapi_types.UUID(link.ID),
 			Content:  link.Content,
 			Tags:     tags,
-			Pinned:   link.Pinned,
 			Relation: link.Relation,
 		})
 	}
@@ -107,7 +97,6 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 		Id:        openapi_types.UUID(item.ID),
 		Content:   item.Content,
 		Tags:      tags,
-		Pinned:    item.Pinned,
 		Linked:    linked,
 		UseCount:  item.UseCount,
 		CreatedAt: item.CreatedAt,

@@ -1,4 +1,4 @@
-import { Alert, Button, Label, Textarea, TextInput, ToggleSwitch } from "flowbite-react";
+import { Alert, Button, Label, Textarea, TextInput } from "flowbite-react";
 import { useState } from "react";
 import type { Memory } from "../../api/generated";
 import { parseTags } from "../../lib/memory";
@@ -8,10 +8,9 @@ type MemoryCardProps = {
   busy: boolean;
   onSave: (patch: { content: string; tags: string[] }) => Promise<void>;
   onDelete: () => Promise<void>;
-  onPin: (pinned: boolean) => Promise<void>;
 };
 
-export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCardProps) {
+export function MemoryCard({ memory, busy, onSave, onDelete }: MemoryCardProps) {
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState(memory.content);
   const [tags, setTags] = useState(memory.tags.join(", "));
@@ -29,7 +28,6 @@ export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCard
 
   return (
     <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-      {memory.pinned ? <p className="m-0 mb-2 text-sm text-[#5c5348]">pinned</p> : null}
       {editing ? (
         <div className="grid gap-3">
           <div>
@@ -76,7 +74,6 @@ export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCard
         <Button color="light" type="button" disabled={busy} onClick={() => void onDelete()}>
           Delete
         </Button>
-        <ToggleSwitch checked={memory.pinned} disabled={busy} label="Pin" onChange={(checked) => void onPin(checked)} />
       </div>
     </article>
   );

@@ -51,24 +51,22 @@ type Runner struct {
 	model          func() string
 	limits         Limits
 	maxRounds      int
-	pinnedBudget   int
 }
 
 // Options configures a Runner.
 type Options struct {
-	Captures          *captures.Service
-	Plans             *plans.Service
-	Clarifications    *clarifications.Service
-	Attachments       *attachments.Service
-	Images            *media.Cache
-	Vision            func() bool
-	Store             *store.Store
-	Reader            tools.Reader
-	Chat              ChatFunc
-	Model             func() string
-	Limits            Limits
-	MaxRounds         int
-	PinnedTokenBudget int
+	Captures       *captures.Service
+	Plans          *plans.Service
+	Clarifications *clarifications.Service
+	Attachments    *attachments.Service
+	Images         *media.Cache
+	Vision         func() bool
+	Store          *store.Store
+	Reader         tools.Reader
+	Chat           ChatFunc
+	Model          func() string
+	Limits         Limits
+	MaxRounds      int
 }
 
 // New returns a runner.
@@ -99,11 +97,6 @@ func New(opt Options) *Runner {
 		maxRounds = 10
 	}
 
-	pinnedBudget := opt.PinnedTokenBudget
-	if pinnedBudget <= 0 {
-		pinnedBudget = 1500
-	}
-
 	return &Runner{
 		captures:       opt.Captures,
 		plans:          opt.Plans,
@@ -117,7 +110,6 @@ func New(opt Options) *Runner {
 		model:          opt.Model,
 		limits:         limits,
 		maxRounds:      maxRounds,
-		pinnedBudget:   pinnedBudget,
 	}
 }
 

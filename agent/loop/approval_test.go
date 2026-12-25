@@ -46,7 +46,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 		{Raw: doneTurn("Remembered Priya.")},
 	}}
 
-	mem := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	mem := memory.New(pool, memory.Options{TopK: 15})
 	httpSrv := httptest.NewServer(mem.Handler())
 	t.Cleanup(httpSrv.Close)
 
@@ -69,17 +69,16 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	planSvc.SetCatalogue(cat)
 
 	runner := agent.New(agent.Options{
-		Captures:          svc,
-		Plans:             planSvc,
-		Clarifications:    clarifySvc,
-		Attachments:       attSvc,
-		Images:            media.NewCache(1024),
-		Store:             store.New(pool),
-		Reader:            cat.Reader(),
-		Chat:              func() inference.Chat { return chat },
-		Model:             func() string { return "fake-model" },
-		MaxRounds:         10,
-		PinnedTokenBudget: 1500,
+		Captures:       svc,
+		Plans:          planSvc,
+		Clarifications: clarifySvc,
+		Attachments:    attSvc,
+		Images:         media.NewCache(1024),
+		Store:          store.New(pool),
+		Reader:         cat.Reader(),
+		Chat:           func() inference.Chat { return chat },
+		Model:          func() string { return "fake-model" },
+		MaxRounds:      10,
 	})
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })

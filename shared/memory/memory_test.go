@@ -18,7 +18,7 @@ import (
 )
 
 func TestSearchReturnsLinked(t *testing.T) {
-	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := startMemory(t, memory.Options{TopK: 15})
 	ctx := context.Background()
 
 	priya, err := svc.Create(ctx, memory.CreateInput{
@@ -48,7 +48,7 @@ func TestSearchReturnsLinked(t *testing.T) {
 
 func TestCreateStoresSourceCaptureID(t *testing.T) {
 	pool := testdb.Open(t)
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	ctx := context.Background()
 
 	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
@@ -97,7 +97,7 @@ func TestCreateStoresSourceCaptureID(t *testing.T) {
 
 func TestSearchMatchesToolJSON(t *testing.T) {
 	pool := testdb.Open(t)
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	ctx := context.Background()
 
 	_, err := svc.Create(ctx, memory.CreateInput{
@@ -148,7 +148,7 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 }
 
 func TestOlderClientTimeLoses(t *testing.T) {
-	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := startMemory(t, memory.Options{TopK: 15})
 	ctx := context.Background()
 
 	created, err := svc.Create(ctx, memory.CreateInput{
@@ -172,42 +172,6 @@ func TestOlderClientTimeLoses(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, newer, lost.Content)
-
-	pinned, err := svc.Pin(ctx, created.ID, true, time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC))
-	require.NoError(t, err)
-	assert.True(t, pinned.Pinned)
-
-	lostPin, err := svc.Pin(ctx, created.ID, false, time.Date(2026, 12, 21, 11, 0, 0, 0, time.UTC))
-	require.NoError(t, err)
-	assert.True(t, lostPin.Pinned)
-}
-
-func TestPinnedRespectsBudget(t *testing.T) {
-	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 20})
-	ctx := context.Background()
-
-	first, err := svc.Create(ctx, memory.CreateInput{
-		Content: "The user lives in Manchester.",
-	})
-	require.NoError(t, err)
-	_, err = svc.Pin(ctx, first.ID, true, time.Now().UTC())
-	require.NoError(t, err)
-
-	second, err := svc.Create(ctx, memory.CreateInput{
-		Content: "The user drinks a large pot of tea every morning before work.",
-	})
-	require.NoError(t, err)
-	_, err = svc.Pin(ctx, second.ID, true, time.Now().UTC())
-	require.NoError(t, err)
-
-	pinned, err := svc.Pinned(ctx)
-	require.NoError(t, err)
-	require.Len(t, pinned, 1)
-	assert.Equal(t, first.ID, pinned[0].ID)
-
-	usage, err := svc.Usage(ctx)
-	require.NoError(t, err)
-	assert.Greater(t, usage.Tokens, usage.Budget)
 }
 
 func startMemory(t *testing.T, opt memory.Options) *memory.Service {

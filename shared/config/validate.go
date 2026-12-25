@@ -90,10 +90,6 @@ func (c *Config) Validate() error {
 		return err
 	}
 
-	if err := requirePositive("memory.pinned_token_budget", c.Memory.PinnedTokenBudget); err != nil {
-		return err
-	}
-
 	if strings.TrimSpace(c.Memory.Listen) == "" {
 		return fmt.Errorf("memory.listen is required")
 	}

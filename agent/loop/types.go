@@ -24,7 +24,6 @@ type Thread struct {
 	Parent      *Thread
 	Rounds      []Round
 	Notes       []Question
-	Pinned      []PinnedMemory
 	Images      []Image
 	Attachments []Attachment
 	Skip        bool
@@ -45,13 +44,6 @@ type Image struct {
 	PlaceName string
 	Locality  string
 	JPEG      []byte
-}
-
-// PinnedMemory is one pinned memory added to the thread.
-type PinnedMemory struct {
-	ID      uuid.UUID
-	Content string
-	Tags    []string
 }
 
 // Round is one earlier agent round on the thread.

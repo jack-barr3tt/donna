@@ -4,15 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
-	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/plans"
-	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 const (
@@ -125,13 +122,6 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 		thread.Notes = threadQuestions(notes)
 	}
 
-	pinned, err := r.pinnedMemories(ctx)
-	if err != nil {
-		return Thread{}, err
-	}
-
-	thread.Pinned = pinned
-
 	images, err := r.threadImages(ctx, cap)
 	if err != nil {
 		return Thread{}, err
@@ -196,75 +186,6 @@ func (r *Runner) attachUndoCall(ctx context.Context, thread *Thread, callID uuid
 	thread.UndoCall = &item
 
 	return nil
-}
-
-func (r *Runner) pinnedMemories(ctx context.Context) ([]PinnedMemory, error) {
-	if r.db == nil {
-		return nil, nil
-	}
-
-	rows, err := r.db.ListPinnedMemories(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	fitted := fitPinned(rows, r.pinnedBudget)
-
-	out := make([]PinnedMemory, 0, len(fitted))
-	for _, item := range fitted {
-		out = append(out, PinnedMemory{
-			ID:      item.ID,
-			Content: item.Content,
-			Tags:    item.Tags,
-		})
-	}
-
-	return out, nil
-}
-
-func fitPinned(all []store.Memory, budget int) []store.Memory {
-	var (
-		out   []store.Memory
-		used  int
-		first = true
-	)
-
-	for _, m := range all {
-		cost := inference.TokenCount(pinnedText(m))
-		if !first && used+cost > budget {
-			break
-		}
-
-		if first && cost > budget {
-			m.Content = cutRunes(m.Content, budget*4)
-			out = append(out, m)
-
-			break
-		}
-
-		out = append(out, m)
-		used += cost
-		first = false
-	}
-
-	return out
-}
-
-func pinnedText(m store.Memory) string {
-	return strings.TrimSpace(m.Content + " " + strings.Join(m.Tags, " "))
-}
-
-func cutRunes(s string, keep int) string {
-	runes := []rune(s)
-	if keep >= len(runes) {
-		return s
-	}
-
-	if keep < 0 {
-		keep = 0
-	}
-
-	return string(runes[:keep])
 }
 
 func (r *Runner) threadAttachments(ctx context.Context, cap captures.Capture) ([]Attachment, error) {

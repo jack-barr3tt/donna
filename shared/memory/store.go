@@ -170,7 +170,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return Memory{}, wrapInvalid("id is required")
 	}
 
-	if in.Content == nil && in.Tags == nil && in.Pinned == nil {
+	if in.Content == nil && in.Tags == nil {
 		return Memory{}, wrapInvalid("no fields to update")
 	}
 
@@ -204,16 +204,11 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		tags = cleanTags(*in.Tags)
 	}
 
-	pinned := current.Pinned
-	if in.Pinned != nil {
-		pinned = *in.Pinned
-	}
-
 	reembed := textChanged(in) && (content != current.Content || !sameTags(tags, current.Tags))
 
 	if err := st.UpdateMemory(ctx, store.MemoryUpdate{
 		ID: in.ID, Content: content, Tags: tags,
-		Pinned: pinned, ClientTime: in.ClientTime, Reembed: reembed,
+		ClientTime: in.ClientTime, Reembed: reembed,
 	}); err != nil {
 		return Memory{}, err
 	}
@@ -234,16 +229,6 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 	}
 
 	return m, nil
-}
-
-// Pin sets pinned. An older client_time is ignored.
-func (s *Service) Pin(ctx context.Context, id uuid.UUID, pinned bool, clientTime time.Time) (Memory, error) {
-	return s.Update(ctx, UpdateInput{ID: id, Pinned: &pinned, ClientTime: clientTime})
-}
-
-// PinTx sets pinned on tx.
-func (s *Service) PinTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, pinned bool, clientTime time.Time) (Memory, error) {
-	return s.update(ctx, tx, UpdateInput{ID: id, Pinned: &pinned, ClientTime: clientTime})
 }
 
 // Delete tombstones a memory and its links. An older client_time is ignored.

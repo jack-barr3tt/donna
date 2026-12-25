@@ -444,7 +444,7 @@ paths:
     get:
       operationId: listMemories
       summary: List or search memories
-      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
       parameters:
         - name: query
           in: query
@@ -452,7 +452,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Memories and pinned budget usage
+          description: Memories
           content:
             application/json:
               schema:

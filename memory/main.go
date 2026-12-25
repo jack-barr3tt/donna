@@ -76,9 +76,8 @@ func run() error {
 	}
 
 	memSvc := memory.New(pool, memory.Options{
-		TopK:              cfg.Memory.RetrievalTopK,
-		PinnedTokenBudget: cfg.Memory.PinnedTokenBudget,
-		Search:            cfg.Memory.Search,
+		TopK:   cfg.Memory.RetrievalTopK,
+		Search: cfg.Memory.Search,
 	})
 	memSvc.SetEmbedder(func() inference.Embedder { return runtime.Embedding() }, runtime.EmbeddingModel)
 	runtime.SetOnEmbeddingChange(memSvc.OnEmbeddingSettingsChanged)

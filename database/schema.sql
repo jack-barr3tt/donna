@@ -379,7 +379,6 @@ CREATE TABLE memories (
   id uuid PRIMARY KEY,
   content text NOT NULL,
   tags text[] NOT NULL DEFAULT '{}',
-  pinned boolean NOT NULL DEFAULT false,
   source_capture_id uuid,
   embedding vector(768),
   embedding_model text,

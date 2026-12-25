@@ -42,7 +42,6 @@ func threadData(thread Thread) prompts.ThreadData {
 		Capture: captureData(thread, false),
 		Trigger: thread.Trigger,
 		Tainted: thread.Tainted,
-		Pinned:  pinnedData(thread.Pinned),
 		Rounds:  roundData(thread.Rounds),
 	}
 	if thread.UndoCall != nil {
@@ -62,17 +61,6 @@ func threadData(thread Thread) prompts.ThreadData {
 	}
 
 	return data
-}
-
-func pinnedData(pinned []PinnedMemory) []prompts.PinnedData {
-	out := make([]prompts.PinnedData, 0, len(pinned))
-	for _, item := range pinned {
-		out = append(out, prompts.PinnedData{
-			Content: item.Content,
-		})
-	}
-
-	return out
 }
 
 func captureData(thread Thread, parent bool) prompts.CaptureData {

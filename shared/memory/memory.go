@@ -65,15 +65,13 @@ type UpdateInput struct {
 	ID         uuid.UUID
 	Content    *string
 	Tags       *[]string
-	Pinned     *bool
 	ClientTime time.Time
 }
 
-// Options configures retrieval and the pinned prompt budget.
+// Options configures retrieval.
 type Options struct {
-	TopK              int
-	PinnedTokenBudget int
-	Search            string
+	TopK   int
+	Search string
 }
 
 // Service is the memory store used by the MCP server, HTTP API and sync ops.
@@ -81,7 +79,6 @@ type Service struct {
 	pool       *pgxpool.Pool
 	db         *store.Store
 	topK       int
-	budget     int
 	searchMode string
 	jobs       *jobs.Client
 	embedder   func() inference.Embedder
@@ -94,10 +91,6 @@ func New(pool *pgxpool.Pool, opt Options) *Service {
 		opt.TopK = 15
 	}
 
-	if opt.PinnedTokenBudget <= 0 {
-		opt.PinnedTokenBudget = 1500
-	}
-
 	if opt.Search == "" {
 		opt.Search = "hybrid"
 	}
@@ -106,16 +99,12 @@ func New(pool *pgxpool.Pool, opt Options) *Service {
 		pool:       pool,
 		db:         store.New(pool),
 		topK:       opt.TopK,
-		budget:     opt.PinnedTokenBudget,
 		searchMode: opt.Search,
 	}
 }
 
 // TopK is memory.retrieval_top_k.
 func (s *Service) TopK() int { return s.topK }
-
-// PinnedTokenBudget is memory.pinned_token_budget.
-func (s *Service) PinnedTokenBudget() int { return s.budget }
 
 func fromStore(m store.Memory) Memory {
 	return Memory{Memory: m}
@@ -149,10 +138,6 @@ func cleanTags(tags []string) []string {
 	}
 
 	return out
-}
-
-func memoryText(m Memory) string {
-	return strings.TrimSpace(m.Content + " " + strings.Join(m.Tags, " "))
 }
 
 func wrapInvalid(msg string) error {

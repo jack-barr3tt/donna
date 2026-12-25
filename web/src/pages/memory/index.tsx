@@ -6,7 +6,6 @@ import {
   useListMemories,
   useSyncPush,
   type MemoryDeletePayload,
-  type MemoryPinPayload,
   type MemoryUpdatePayload,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
@@ -34,12 +33,10 @@ export function Memory() {
     },
   });
   const memories = memoriesQuery.data?.memories ?? [];
-  const overBudget =
-    (memoriesQuery.data?.pinned_tokens ?? 0) > (memoriesQuery.data?.pinned_token_budget ?? 0);
 
   async function pushOp(
-    type: "memory.update" | "memory.pin" | "memory.delete",
-    payload: MemoryUpdatePayload | MemoryPinPayload | MemoryDeletePayload,
+    type: "memory.update" | "memory.delete",
+    payload: MemoryUpdatePayload | MemoryDeletePayload,
   ) {
     setBusy(true);
     setError("");
@@ -82,12 +79,6 @@ export function Memory() {
             placeholder="Search memories"
           />
         </div>
-        {overBudget ? (
-          <Alert color="info" role="status" className="mb-3">
-            Pinned memories use {memoriesQuery.data?.pinned_tokens} tokens, over the budget of{" "}
-            {memoriesQuery.data?.pinned_token_budget}.
-          </Alert>
-        ) : null}
         {memoriesQuery.isPending ? <p>Loading…</p> : null}
         {memoriesQuery.isError ? (
           <Alert color="failure" role="status">
@@ -108,7 +99,6 @@ export function Memory() {
               busy={busy}
               onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
               onDelete={() => pushOp("memory.delete", { id: item.id })}
-              onPin={(pinned) => pushOp("memory.pin", { id: item.id, pinned })}
             />
           ))}
         </div>

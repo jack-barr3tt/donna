@@ -46,7 +46,6 @@ type ThreadData struct {
 	Parent  *CaptureData
 	Trigger string
 	Tainted bool
-	Pinned  []PinnedData
 	Rounds  []RoundData
 	Undo    *UndoData
 }
@@ -59,11 +58,6 @@ type UndoData struct {
 	Arguments string
 	Result    string
 	Error     string
-}
-
-// PinnedData is one pinned memory in the thread.
-type PinnedData struct {
-	Content string
 }
 
 // CaptureData is one capture as capture.tmpl writes it.

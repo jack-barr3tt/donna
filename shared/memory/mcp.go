@@ -85,7 +85,6 @@ type memoryJSON struct {
 	ID      string       `json:"id"`
 	Content string       `json:"content"`
 	Tags    []string     `json:"tags"`
-	Pinned  bool         `json:"pinned"`
 	Linked  []linkedJSON `json:"linked,omitempty"`
 }
 
@@ -183,7 +182,6 @@ func toJSON(m Memory) memoryJSON {
 		ID:      m.ID.String(),
 		Content: m.Content,
 		Tags:    m.Tags,
-		Pinned:  m.Pinned,
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}

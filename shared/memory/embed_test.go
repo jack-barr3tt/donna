@@ -21,7 +21,7 @@ import (
 func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	pool := testdb.Open(t)
 	fake := &inference.FakeEmbedding{Dimensions: 768}
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500, Search: "hybrid"})
+	svc := memory.New(pool, memory.Options{TopK: 15, Search: "hybrid"})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	ctx := context.Background()
@@ -50,7 +50,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	require.NotEmpty(t, hybrid)
 	assert.Equal(t, gp.ID, hybrid[0].ID)
 
-	full := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500, Search: "fulltext"})
+	full := memory.New(pool, memory.Options{TopK: 15, Search: "fulltext"})
 	full.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	words, err := full.Search(ctx, memory.Query{Text: "Book a doctor's appointment"})
@@ -65,7 +65,7 @@ func TestReembedWritesEveryMemory(t *testing.T) {
 	pool := testdb.Open(t)
 	fake := &inference.FakeEmbedding{Dimensions: 768}
 	model := "model-a"
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return model })
 
 	ctx := context.Background()
@@ -89,7 +89,7 @@ func TestReembedWritesEveryMemory(t *testing.T) {
 func TestCreateEnqueuesEmbedJob(t *testing.T) {
 	pool := testdb.Open(t)
 	fake := &inference.FakeEmbedding{Dimensions: 768}
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	workers := jobs.NewWorkers()
@@ -131,7 +131,7 @@ func TestEmbedWorkerSnoozesWhenUnavailable(t *testing.T) {
 		Dimensions: 768,
 		ProbeErr:   inference.ErrUnavailable,
 	}
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	workers := jobs.NewWorkers()
@@ -208,7 +208,7 @@ func TestDoctorAppointmentFindsGP(t *testing.T) {
 	require.NoError(t, err)
 
 	pool := testdb.Open(t)
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500, Search: "hybrid"})
+	svc := memory.New(pool, memory.Options{TopK: 15, Search: "hybrid"})
 	svc.SetEmbedder(func() inference.Embedder { return client }, func() string { return model })
 
 	ctx := context.Background()

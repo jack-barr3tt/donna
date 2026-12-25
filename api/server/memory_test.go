@@ -19,7 +19,7 @@ import (
 func TestMemoryAPIMatchesSearch(t *testing.T) {
 	pool := testdb.Open(t)
 	store, key := testAccount(t, pool)
-	mem := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	mem := memory.New(pool, memory.Options{TopK: 15})
 	ctx := context.Background()
 
 	created, err := mem.Create(ctx, memory.CreateInput{
@@ -48,5 +48,4 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	require.Len(t, list.Memories, 1)
 	assert.Equal(t, created.ID.String(), list.Memories[0].Id.String())
 	assert.Equal(t, found[0].Content, list.Memories[0].Content)
-	assert.Equal(t, 1500, list.PinnedTokenBudget)
 }
