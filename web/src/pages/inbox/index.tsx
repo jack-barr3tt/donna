@@ -33,6 +33,13 @@ export function Inbox() {
       placeholderData: (previous) => previous,
     },
   });
+  const allCaptures = useListCaptures(undefined, {
+    query: {
+      enabled: loggedIn,
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+    },
+  });
   const plans = useListPlans({
     query: {
       enabled: loggedIn,
@@ -51,7 +58,8 @@ export function Inbox() {
   const captures = inbox.data ?? [];
   const captureCount = captures.length;
   const newestId = captures[captureCount - 1]?.id ?? "";
-  const approvalCount = plans.data?.length ?? 0;
+  const clarifyingCount = (allCaptures.data ?? []).filter((capture) => capture.status === "clarifying").length;
+  const attentionCount = clarifyingCount + (plans.data?.length ?? 0);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -92,10 +100,10 @@ export function Inbox() {
     <main className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-4 pb-3">
         <h1 className="m-0 text-[1.6rem]">Inbox</h1>
-        {approvalCount > 0 ? (
+        {attentionCount > 0 ? (
           <p className="m-0 text-sm">
-            <Link to="/approvals" className="text-[#1c1915]">
-              {approvalCount} need approval
+            <Link to="/review" className="text-[#1c1915]">
+              {attentionCount} need you
             </Link>
           </p>
         ) : null}
@@ -142,28 +150,38 @@ export function Inbox() {
         <ul className="m-0 grid list-none gap-3 p-0">
           {captures.map((capture) => {
             const attachments = capture.attachments ?? [];
+            const card = (
+              <>
+                <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
+                <p className="mt-1 mb-0 text-sm text-[#5c5348]">
+                  {formatCaptureTime(capture.captured_at)}
+                  {" · "}
+                  {statusLabel(capture.status)}
+                  {capture.status_reason ? ` · ${capture.status_reason}` : ""}
+                </p>
+                {attachments.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {attachments.map((attachment) => (
+                      <AttachmentThumb key={attachment.id} attachment={attachment} />
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            );
+            const cardClass =
+              "block border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3 text-inherit no-underline hover:bg-[#efeae1]";
+            const needsReview = capture.status === "clarifying" || capture.status === "awaiting_approval";
             return (
               <li key={capture.id}>
-                <Link
-                  to={capture.status === "clarifying" ? "/clarifications/$captureId" : "/inbox/$captureId"}
-                  params={{ captureId: capture.id }}
-                  className="block border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3 text-inherit no-underline hover:bg-[#efeae1]"
-                >
-                  <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
-                  <p className="mt-1 mb-0 text-sm text-[#5c5348]">
-                    {formatCaptureTime(capture.captured_at)}
-                    {" · "}
-                    {statusLabel(capture.status)}
-                    {capture.status_reason ? ` · ${capture.status_reason}` : ""}
-                  </p>
-                  {attachments.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {attachments.map((attachment) => (
-                        <AttachmentThumb key={attachment.id} attachment={attachment} />
-                      ))}
-                    </div>
-                  ) : null}
-                </Link>
+                {needsReview ? (
+                  <Link to="/review" className={cardClass}>
+                    {card}
+                  </Link>
+                ) : (
+                  <Link to="/inbox/$captureId" params={{ captureId: capture.id }} className={cardClass}>
+                    {card}
+                  </Link>
+                )}
               </li>
             );
           })}

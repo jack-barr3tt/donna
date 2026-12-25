@@ -169,10 +169,10 @@ export function CaptureDetail() {
               </ul>
             </section>
           ) : null}
-          {capture.status === "clarifying" ? (
+          {capture.status === "clarifying" || capture.status === "awaiting_approval" ? (
             <p>
-              <Link to="/clarifications/$captureId" params={{ captureId }} className="text-[#1c1915]">
-                Answer questions
+              <Link to="/review" className="text-[#1c1915]">
+                {capture.status === "clarifying" ? "Answer questions" : "Review plan"}
               </Link>
             </p>
           ) : null}
