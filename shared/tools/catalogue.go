@@ -46,6 +46,7 @@ type OwnHTTPServer struct {
 // Options configures a Catalogue.
 type Options struct {
 	Store           *Store
+	Files           Files
 	PublicURL       string
 	ResultMaxTokens int
 	CallTimeout     time.Duration
@@ -86,6 +87,7 @@ type server struct {
 	healthy   bool
 	err       string
 	tools     map[string]listedTool
+	files     filesSettings
 }
 
 type classified struct {
@@ -99,6 +101,7 @@ type listedTool struct {
 	name        string
 	description string
 	schema      json.RawMessage
+	modelSchema json.RawMessage
 	classified  classified
 }
 
@@ -478,7 +481,39 @@ func (c *Catalogue) connect(ctx context.Context, s *server) {
 	s.healthy = true
 	s.err = ""
 	s.tools = listed
+	s.files = filesSettingsFromSession(session)
 	s.mu.Unlock()
+}
+
+func filesSettingsFromSession(session *mcp.ClientSession) filesSettings {
+	if session == nil {
+		return filesSettings{}
+	}
+
+	res := session.InitializeResult()
+	if res == nil || res.Capabilities == nil || res.Capabilities.Extensions == nil {
+		return filesSettings{}
+	}
+
+	raw, ok := res.Capabilities.Extensions[filesExtension]
+	if !ok {
+		return filesSettings{}
+	}
+
+	return parseFilesSettings(raw)
+}
+
+func mcpClient() *mcp.Client {
+	caps := &mcp.ClientCapabilities{}
+	caps.AddExtension(filesExtension, map[string]any{
+		"upload":   map[string]any{},
+		"download": map[string]any{},
+	})
+
+	return mcp.NewClient(&mcp.Implementation{Name: "donna", Version: "v0.0.1"}, &mcp.ClientOptions{
+		Capabilities:   caps,
+		MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true},
+	})
 }
 
 func (c *Catalogue) dial(ctx context.Context, s *server) (*mcp.ClientSession, map[string]listedTool, error) {
@@ -487,7 +522,7 @@ func (c *Catalogue) dial(ctx context.Context, s *server) (*mcp.ClientSession, ma
 		return nil, nil, err
 	}
 
-	client := mcp.NewClient(&mcp.Implementation{Name: "donna", Version: "v0.0.1"}, nil)
+	client := mcpClient()
 
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
@@ -661,6 +696,7 @@ func listedFromMCP(s *server, name string, class classified, tool *mcp.Tool) (li
 		name:        tool.Name,
 		description: tool.Description,
 		schema:      schema,
+		modelSchema: rewriteFileSchema(schema),
 		classified:  class,
 	}, nil
 }
@@ -680,6 +716,7 @@ func (s *server) markDown(msg string) {
 	s.healthy = false
 	s.err = msg
 	s.tools = make(map[string]listedTool)
+	s.files = filesSettings{}
 }
 
 func (s *server) closeSession() error {
@@ -710,11 +747,16 @@ func (c *Catalogue) List() []Tool {
 		s.mu.Lock()
 		if s.healthy {
 			for _, tool := range s.tools {
+				schema := tool.modelSchema
+				if len(schema) == 0 {
+					schema = tool.schema
+				}
+
 				out = append(out, Tool{
 					Server:      s.name,
 					Name:        tool.name,
 					Description: tool.description,
-					InputSchema: append(json.RawMessage(nil), tool.schema...),
+					InputSchema: append(json.RawMessage(nil), schema...),
 					Access:      tool.classified.access,
 					Approval:    tool.classified.approval,
 					Trust:       s.trust,
@@ -910,6 +952,8 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	healthy := s.healthy
 	own := s.own
 	trust := s.trust
+	schema := tool.schema
+	files := s.files
 	s.mu.Unlock()
 
 	if !healthy || session == nil {
@@ -921,6 +965,13 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 		return Result{}, &CallError{Kind: FailureNeverSent, Err: err}
 	}
 
+	resolved, err := c.resolveCallFiles(ctx, files, schema, args, call.Context.CaptureID)
+	if err != nil {
+		return Result{Text: err.Error(), Trust: TrustUntrusted, IsError: true}, nil
+	}
+
+	args = resolved.args
+
 	params := &mcp.CallToolParams{Name: call.Tool, Arguments: args}
 	if own {
 		params.Meta = callMeta(call.Context)
@@ -929,12 +980,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	callCtx, cancel := context.WithTimeout(ctx, c.opt.CallTimeout)
 	defer cancel()
 
-	s.sessionMu.RLock()
-
-	res, err := session.CallTool(callCtx, params)
-
-	s.sessionMu.RUnlock()
-
+	res, err := c.callTool(callCtx, s, session, params)
 	if err != nil {
 		kind := classifyCallError(err)
 		if kind == FailureUnknown || kind == FailureNeverSent {
@@ -945,7 +991,26 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 		return Result{}, &CallError{Kind: kind, Err: err}
 	}
 
-	text := cutTokens(resultText(res), c.opt.ResultMaxTokens)
+	secrets := fileSecrets(resolved.bindings, nil)
+
+	if res != nil && res.NeedsInput() {
+		retried, uploadSecrets, uploadErr := c.finishFileUpload(callCtx, s, session, params, resolved, res)
+		if uploadErr != nil {
+			var callErr *CallError
+			if errors.As(uploadErr, &callErr) {
+				return Result{}, callErr
+			}
+
+			return Result{Text: uploadErr.Error(), Trust: Trust(trust), IsError: true}, nil
+		}
+
+		res = retried
+
+		secrets = append(secrets, uploadSecrets...)
+	}
+
+	text := redactFileResult(resultText(res), secrets)
+	text = cutTokens(text, c.opt.ResultMaxTokens)
 	out := Result{
 		Text:    text,
 		Trust:   Trust(resultTrust(string(trust), own, res)),
@@ -953,6 +1018,64 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 	}
 
 	return out, nil
+}
+
+func (c *Catalogue) callTool(ctx context.Context, s *server, session *mcp.ClientSession, params *mcp.CallToolParams) (*mcp.CallToolResult, error) {
+	s.sessionMu.RLock()
+	defer s.sessionMu.RUnlock()
+
+	return session.CallTool(ctx, params)
+}
+
+func (c *Catalogue) finishFileUpload(ctx context.Context, s *server, session *mcp.ClientSession, params *mcp.CallToolParams, resolved resolvedFiles, res *mcp.CallToolResult) (*mcp.CallToolResult, []string, error) {
+	if len(res.InputRequests) > 0 {
+		return nil, nil, fmt.Errorf("the tool asked for more input that Donna cannot provide")
+	}
+
+	if strings.TrimSpace(res.RequestState) == "" {
+		return nil, nil, fmt.Errorf("the tool asked for a file upload without continuing state")
+	}
+
+	targets, err := uploadTargets(res)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	matched, err := matchUploadTargets(resolved.bindings, targets)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	now := time.Now()
+	for _, target := range matched {
+		if expiredTarget(target, now) {
+			return nil, nil, fmt.Errorf("the file upload target expired")
+		}
+	}
+
+	if err := c.sendUploads(ctx, s, resolved.bindings, matched); err != nil {
+		return nil, fileSecrets(resolved.bindings, matched), err
+	}
+
+	retry := *params
+	retry.RequestState = res.RequestState
+
+	retried, err := c.callTool(ctx, s, session, &retry)
+	if err != nil {
+		kind := classifyCallError(err)
+		if kind == FailureUnknown || kind == FailureNeverSent {
+			s.markDown(err.Error())
+			_ = s.closeSession()
+		}
+
+		return nil, fileSecrets(resolved.bindings, matched), &CallError{Kind: kind, Err: err}
+	}
+
+	if retried != nil && retried.NeedsInput() {
+		return nil, fileSecrets(resolved.bindings, matched), fmt.Errorf("the tool asked for another file upload")
+	}
+
+	return retried, fileSecrets(resolved.bindings, matched), nil
 }
 
 func (c *Catalogue) lookup(serverName, toolName string) (*server, listedTool, error) {

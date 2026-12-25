@@ -68,7 +68,7 @@ Statuses: `todo`, `in progress`, `done`, `blocked` (say why in the ticket).
 | 032 | [Vision input](032-vision-input.md) | 006, 020 | done |
 | 033 | [Approval rules, activity and undo](033-approval-rules-activity-and-undo.md) | 022, 028, 029, 032 | done |
 | 034 | [Follow-ups](034-followups.md) | 033 | done |
-| 035 | [MCP file arguments](035-mcp-file-arguments.md) | 006, 021, 027 | todo |
+| 035 | [MCP file arguments](035-mcp-file-arguments.md) | 006, 021, 027 | done |
 
 ## Templates, evals and tracing
 

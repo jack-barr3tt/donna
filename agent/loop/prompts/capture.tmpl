@@ -29,7 +29,13 @@ Metadata: {{.Metadata}}
 {{if .Images -}}
 Images:
 {{range .Images -}}
-- Image {{.Index}}{{if .TakenAt}}, taken {{.TakenAt}}{{end}}{{if .PlaceName}}, {{.PlaceName}}{{end}}{{if .Locality}}, {{.Locality}}{{end}}. {{if .Seen}}Shown below.{{else}}The image could not be seen.{{end}}
+- Image {{.Index}}{{if and .ID (not $.Parent)}} ({{.ID}}){{end}}{{if .TakenAt}}, taken {{.TakenAt}}{{end}}{{if .PlaceName}}, {{.PlaceName}}{{end}}{{if .Locality}}, {{.Locality}}{{end}}. {{if .Seen}}Shown below.{{else}}The image could not be seen.{{end}}
+{{end -}}
+{{end -}}
+{{if and .Attachments (not .Parent) -}}
+Attachments:
+{{range .Attachments -}}
+- {{.ID}} ({{.Kind}}, {{.ContentType}}{{if .Purged}}, purged{{end}})
 {{end -}}
 {{end -}}
 {{if and .Parent .Rounds -}}

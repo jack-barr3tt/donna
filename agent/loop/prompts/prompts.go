@@ -79,13 +79,23 @@ type CaptureData struct {
 	Notes     []string
 	Questions []QuestionData
 	Metadata  string
-	Images    []ImageData
-	Rounds    []RoundData
+	Images      []ImageData
+	Attachments []AttachmentData
+	Rounds      []RoundData
+}
+
+// AttachmentData is one capture attachment ID the agent can pass to a file argument.
+type AttachmentData struct {
+	ID          string
+	Kind        string
+	ContentType string
+	Purged      bool
 }
 
 // ImageData is one capture image as capture.tmpl writes it.
 type ImageData struct {
 	Index     int
+	ID        string
 	TakenAt   string
 	PlaceName string
 	Locality  string

@@ -1,6 +1,7 @@
 package plans_test
 
 import (
+	"bytes"
 	"context"
 	"net/http/httptest"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -174,6 +176,105 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 	require.NotNil(t, rounds[0].Plan.Calls[0].Error)
 	assert.Contains(t, *rounds[0].Plan.Calls[0].Error, "crash")
 	env.executor.AssertNotCalled(t, "Call", mock.Anything, mock.Anything)
+}
+
+func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
+	pond := testserver.New()
+	env := startPlans(t, pond)
+
+	attSvc, err := attachments.New(env.pool, env.captures, attachments.Options{
+		Store:    attachments.NewMemoryStore(),
+		MaxBytes: 1 << 20,
+	})
+	require.NoError(t, err)
+
+	httpSrv := httptest.NewServer(pond.Handler())
+	t.Cleanup(httpSrv.Close)
+
+	cat := tools.New(tools.Options{
+		ResultMaxTokens: 2000,
+		ReconnectEvery:  50 * time.Millisecond,
+		Files:           tools.CaptureFiles(attSvc),
+	})
+	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
+		Name:  testserver.ServerName,
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Note:  testserver.ServerNote,
+		Tools: map[string]tools.Allow{
+			testserver.ToolPhoto: {Access: "impure", Approval: "manual"},
+		},
+	}))
+	require.NoError(t, cat.Start(context.Background()))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+	env.plans.SetExecutor(cat.Executor())
+	env.plans.SetCatalogue(cat)
+
+	captureID := uuid.New()
+	attID := uuid.New()
+	_, _, err = env.captures.Create(context.Background(), captures.CreateInput{
+		ID:         captureID,
+		Source:     "photo",
+		Body:       "gift idea",
+		CapturedAt: time.Now(),
+		CapturedTZ: "Europe/London",
+		Trust:      "trusted",
+		Attachments: []captures.Attachment{{
+			ID: attID, Kind: "file", ContentType: "text/plain",
+		}},
+	})
+	require.NoError(t, err)
+
+	payload := []byte("a longer photo payload")
+	_, err = attSvc.Upload(context.Background(), attID, captureID, "text/plain", bytes.NewReader(payload), int64(len(payload)))
+	require.NoError(t, err)
+
+	_, err = env.pool.Exec(context.Background(), `UPDATE captures SET status = 'awaiting_approval' WHERE id = $1`, captureID)
+	require.NoError(t, err)
+
+	runID := uuid.New()
+	_, err = env.pool.Exec(context.Background(), `
+		INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
+		VALUES ($1, $2, 1, 'capture', '[]', 'plan', 'Attach photo')
+	`, runID, captureID)
+	require.NoError(t, err)
+
+	planID := uuid.New()
+	_, err = env.pool.Exec(context.Background(), `
+		INSERT INTO plans (id, run_id, capture_id, summary, status)
+		VALUES ($1, $2, $3, 'Attach photo', 'awaiting_approval')
+	`, planID, runID, captureID)
+	require.NoError(t, err)
+
+	callID := uuid.New()
+	args := `{"name":"Ada","file":"` + attID.String() + `"}`
+	_, err = env.pool.Exec(context.Background(), `
+		INSERT INTO tool_calls (id, plan_id, capture_id, position, server, tool, arguments, summary, status)
+		VALUES ($1, $2, $3, 0, 'pond', 'duck_photo', $4, 'Attach the photo', 'proposed')
+	`, callID, planID, captureID, args)
+	require.NoError(t, err)
+
+	listed, err := env.plans.ListAwaiting(context.Background())
+	require.NoError(t, err)
+	require.NotEmpty(t, listed)
+	require.NotEmpty(t, listed[0].Calls)
+	assert.JSONEq(t, args, string(listed[0].Calls[0].Arguments))
+	assert.NotContains(t, string(listed[0].Calls[0].Arguments), "a longer photo payload")
+
+	env.decide(t, callID, true, "")
+	env.waitPlan(t, captureID, "finished")
+
+	rounds, err := env.plans.RoundsByCapture(context.Background(), captureID)
+	require.NoError(t, err)
+	require.NotNil(t, rounds[0].Plan)
+	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
+	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
+	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "22 byte photo")
+	assert.NotContains(t, *rounds[0].Plan.Calls[0].Result, "/uploads/")
+	assert.NotContains(t, *rounds[0].Plan.Calls[0].Result, "a longer photo payload")
+	assert.JSONEq(t, args, string(rounds[0].Plan.Calls[0].Arguments))
+	require.Len(t, pond.Photos(), 1)
+	assert.Equal(t, payload, pond.Photos()[0])
 }
 
 func TestDecideTwiceOrAfterExecutionIsInvalid(t *testing.T) {
