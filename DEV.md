@@ -1,6 +1,6 @@
 # Local development
 
-This file is for working on this repository. Deploying Donna to the VPS is in [`deploy/README.md`](deploy/README.md).
+This file is for working on this repository. Deploying Donna is in [`deploy/README.md`](deploy/README.md).
 
 Run `make` from the repository root to list targets. Copy `.env.example` to `.env` before starting. The api, agent and memory processes and `./migrate-local` read that file, and leave a variable that is already set.
 

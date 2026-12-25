@@ -7,7 +7,6 @@ Donna turns brain dumps (text, voice and photos) into tasks, calendar events, no
 - **Donna Tools** is the MCP servers and the catalogue that marks each tool pure or impure.
 - **Donna Memory** is what Donna knows about the user, reached over MCP by the agent and through Core's API by the user.
 
-Clients talk only to Core. The web app is the current client. Chat and embeddings use OpenAI BYOK until a home GPU server is deployed. An iOS app, when built, is offline first.
 
 ## Working on a change
 
@@ -21,7 +20,7 @@ Read the relevant code and docs (`DEV.md`, `RELEASING.md`, `deploy/README.md`, `
 
 ## Repository layout
 
-`api/`, `agent/` and `memory/` (Go processes), `shared/` (Go packages used by more than one process, including `store`), `js-mcp/` (sandboxed JavaScript MCP server, TypeScript), `database/` (desired schema and goose migrations), `web/` (TypeScript client), `ios/` (Swift, when it exists), `deploy/`, `scripts/`, `evals/`. Local run instructions are in `DEV.md`.
+`api/`, `agent/` and `memory/` (Go processes), `shared/` (Go packages used by more than one process, including `store`), `js-mcp/` (sandboxed JavaScript MCP server, TypeScript), `database/` (desired schema and goose migrations), `web/` (TypeScript client), `deploy/`, `scripts/`, `evals/`. Local run instructions are in `DEV.md`.
 
 ## Backend conventions
 
@@ -54,16 +53,8 @@ Never edit an applied migration; write a new one. The dev database image must in
 - TypeScript 7, Vite and React in `web/`. Routing is TanStack Router with the route table in `web/src/router.tsx`. Server state is TanStack Query. UI components are Flowbite React with a plain serif theme and sharp corners in `web/src/theme.ts` and `web/src/index.css`. Shared helpers such as settings and inbox formatting live in `web/src/lib/`.
 - Pages live in `web/src/pages/`. Each page has a directory with `index.tsx` for the page and any page-only components beside it. A component used by more than one page lives in `web/src/components/`. One React component per file.
 - Orval generates query hooks from `api/openapi.yaml` into `web/src/api/generated.ts`. Do not edit that file. The axios mutator in `web/src/api/mutator.ts` adds the access JWT and uses the page origin. Vite and the production web container proxy `/api` to the api process.
-- The web app is online-first and talks only to the HTTP API. Render every tool call the same way, from its summary, tool, arguments, status and result. The iOS app follows the same rule.
+- The web app talks only to the HTTP API. Render every tool call the same way, from its summary, tool, arguments, status and result.
 - oxlint lives in `web/`. There is no automated web test suite. Verify web changes with the Cursor browser tool. Local `make dev` keeps a development account whose password is `donna-local-dev`; log in with that password for logged-in checks. That account is local only and is not used in production. Regenerate the client with `npm run generate` in `web/` (or `make generate`). Commit `web/.flowbite-react/config.json`, `init.tsx` and `.gitignore`. The generated `class-list.json` is ignored; Vite writes it on `dev` and `build`.
-
-## iOS conventions
-
-- Swift 6, SwiftUI, minimum iOS 26. The Xcode project is generated with XcodeGen from `ios/project.yml`; don't commit hand edits to `.xcodeproj`.
-- GRDB for the local database in the App Group container. All UI reads from the local database; only the sync engine talks to the network.
-- The API client is generated from `api/openapi.yaml` with Swift OpenAPI Generator.
-- Render every tool call the same way, from its summary, tool, arguments, status and result.
-- Tests use Swift Testing. Run them with `xcodebuild test` on a simulator.
 
 ## Checks
 
@@ -74,7 +65,6 @@ Run before finishing any change:
 - Scripts: `npm ci --prefix scripts && npm test --prefix scripts` when `scripts/` changed
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
 - Web: `cd web && npm ci && npm run lint && npm run build` when web code changed. Verify user-visible web changes with the Cursor browser tool, logging in with the local development account when the screen needs it.
-- iOS: `cd ios && xcodegen && xcodebuild test -scheme Donna -destination 'platform=iOS Simulator,name=iPhone 17'` when iOS code changed. iOS tests run locally; Woodpecker has no macOS agent.
 - Evals: `go run ./agent/cmd/eval` when the eval runner exists and prompts, the turn schema, validation or a tool server changed (needs a reachable model; say so if you couldn't run it)
 
 Skip a check whose tooling is not in the repository yet, and say so.

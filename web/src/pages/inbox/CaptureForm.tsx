@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { HiOutlineMicrophone, HiOutlinePaperAirplane, HiOutlinePaperClip } from "react-icons/hi2";
+import { HiOutlinePaperAirplane, HiOutlinePaperClip } from "react-icons/hi2";
 import {
   getListCapturesQueryKey,
   putAttachment,
@@ -155,26 +155,14 @@ export function CaptureForm() {
           onKeyDown={onKeyDown}
           className="max-h-32 min-h-10 flex-1 resize-none border border-[#c4bbae] bg-[#fffdf8] px-3 py-[7px] text-base leading-6 text-[#1c1915] outline-none"
         />
-        {canSend ? (
-          <button
-            type="submit"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-[#1c1915] text-[#f4f0e8] disabled:opacity-60"
-            aria-label="Send"
-            disabled={busy}
-          >
-            <HiOutlinePaperAirplane className="h-5 w-5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-[#3a342c] text-[#f4f0e8] disabled:opacity-80"
-            aria-label="Voice capture is available on iOS"
-            title="Voice capture is available on iOS"
-            disabled
-          >
-            <HiOutlineMicrophone className="h-6 w-6" />
-          </button>
-        )}
+        <button
+          type="submit"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-[#1c1915] text-[#f4f0e8] disabled:opacity-60"
+          aria-label="Send"
+          disabled={!canSend || busy}
+        >
+          <HiOutlinePaperAirplane className="h-5 w-5" />
+        </button>
       </div>
       {error ? (
         <Alert className="mt-2" color="failure" role="status">

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tag pipeline: copy the compose files to the VPS and restart Donna.
+# Tag pipeline: copy the compose files to the host and restart Donna.
 # Host, user, path and the SSH key come from Woodpecker secrets.
 set -eu
 

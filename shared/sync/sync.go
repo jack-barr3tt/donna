@@ -1,4 +1,4 @@
-// Package sync implements the offline-first push/pull protocol.
+// Package sync implements the push/pull protocol.
 package sync
 
 import (

@@ -1,24 +1,23 @@
-# VPS deployment
+# Deployment
 
-The api, agent and memory processes, the web app, the JavaScript MCP server, Postgres and RustFS run on the VPS. The three Go processes share the `donna` image and start as separate Compose services. `donna-web` serves the SPA and proxies `/api` to `donna-api`. The home GPU server stays on the Tailscale tailnet. Integration services such as Vikunja, Google Calendar, a notes MCP server and a web MCP server are hosted separately. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
+The api, agent and memory processes, the web app, the JavaScript MCP server, Postgres and RustFS run on the host. The three Go processes share the `donna` image and start as separate Compose services. `donna-web` serves the SPA and proxies `/api` to `donna-api`. External MCP servers are added from Settings. Host names, domains, paths and secrets stay on the host or in Woodpecker; this runbook uses placeholders only.
 
 Local development uses the repository root `compose.yaml` and [`DEV.md`](../DEV.md), not this stack.
 
 ## Manual steps
 
-These need your accounts, DNS and the VPS. The rest of this file is the procedure.
+These need your accounts, DNS and the host. The rest of this file is the procedure.
 
-1. Point DNS for `donna.example.com` at the VPS.
-2. Give the machine a public TLS reverse proxy and Tailscale.
+1. Point DNS for `donna.example.com` at the host.
+2. Give the machine a public TLS reverse proxy.
 3. Create Woodpecker tag secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path` (see [Release secrets](#release-secrets)).
 4. Confirm on the deployed web app that a capture appears in the inbox.
 
 ## Host prerequisites
 
-On the VPS, install:
+On the host, install:
 
 - Docker Engine and the Compose plugin
-- Tailscale, logged into the same tailnet as the home server
 - A reverse proxy that terminates TLS (Caddy, nginx, or equivalent)
 
 Open only 80 and 443 to the internet. Postgres, RustFS, the JavaScript MCP server, the memory MCP server and the api process stay on the Compose network and do not bind host ports.
@@ -27,7 +26,7 @@ Open only 80 and 443 to the internet. Postgres, RustFS, the JavaScript MCP serve
 
 ## Host layout
 
-`deploy_path` is a directory on the VPS, for example `/opt/donna`. After the first CI deploy it contains `docker-compose.yml`, `deploy.sh` and `.env.example`. You add the host-only files:
+`deploy_path` is a directory on the host, for example `/opt/donna`. After the first CI deploy it contains `docker-compose.yml`, `deploy.sh` and `.env.example`. You add the host-only files:
 
 ```text
 /opt/donna/
@@ -75,8 +74,8 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `followups.url`: Compose sets `DONNA_FOLLOWUPS_URL=http://donna-api:8093/mcp`
 - `followups.listen`: Compose sets `DONNA_FOLLOWUPS_LISTEN=:8093`
 - `storage.bucket`: `donna`
-- Chat and embedding URLs, keys, models and vision are set in the web Settings screen. Until Settings is saved, Donna uses the built-in self-hosted URLs. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
-- External MCP servers are added from Settings after login. Public HTTPS and tailnet names both work. A service published on this VPS is `host.docker.internal`, not `127.0.0.1`.
+- Chat and embedding URLs, keys, models and vision are set in the web Settings screen. Until Settings is saved, inference is unconfigured. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
+- External MCP servers are added from Settings after login. A service published on this host is `host.docker.internal`, not `127.0.0.1`.
 
 Copy [`deploy/.env.example`](.env.example) to `/opt/donna/.env`. Production does not set `DONNA_DEV_ACCOUNT`. Leave `REGISTRY=ghcr.io/jack-barr3tt` and `IMAGE_TAG=latest` for the first start. Set `POSTGRES_PASSWORD` to the same password as in `DATABASE_URL`, the production RustFS keys, and:
 
@@ -108,7 +107,7 @@ Do not proxy Postgres, RustFS, the JavaScript MCP server, the memory MCP server 
 
 ## First deploy
 
-On the VPS:
+On the host:
 
 ```bash
 sudo mkdir -p /opt/donna
@@ -158,7 +157,7 @@ Woodpecker secrets, limited to the `tag` event on the main repository:
 | `registry_token` | GHCR token (already used to publish) |
 | `github_token` | GitHub Releases |
 | `deploy_ssh_key` | Private key whose public half is in `deploy_user`'s `authorized_keys` |
-| `deploy_host` | VPS hostname or tailnet name |
+| `deploy_host` | Host name |
 | `deploy_user` | SSH user |
 | `deploy_path` | Directory that holds the compose file, for example `/opt/donna` |
 

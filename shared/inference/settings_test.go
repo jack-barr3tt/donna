@@ -27,6 +27,10 @@ func TestSettingsDefaultAndIndependentURLs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, store.Defaults().ChatBaseURL, got.ChatBaseURL)
 	assert.Equal(t, store.Defaults().EmbeddingBaseURL, got.EmbeddingBaseURL)
+	assert.Empty(t, got.ChatBaseURL)
+	assert.Empty(t, got.EmbeddingBaseURL)
+	assert.Nil(t, runtime.Chat())
+	assert.Nil(t, runtime.Embedding())
 	assert.False(t, got.ChatKeySet)
 	assert.False(t, got.EmbeddingKeySet)
 
@@ -198,10 +202,10 @@ func startRuntime(t *testing.T, encryptionKey string) (*inference.Runtime, *infe
 func runtimeDefaults() inference.Settings {
 	return inference.Settings{
 		ChatBaseURL:      "http://chat.example/v1",
-		ChatModel:        "bonsai-27b",
+		ChatModel:        "chat-model",
 		Vision:           false,
 		EmbeddingBaseURL: "http://embed.example/v1",
-		EmbeddingModel:   "embeddinggemma-300m",
+		EmbeddingModel:   "embed-model",
 	}
 }
 
