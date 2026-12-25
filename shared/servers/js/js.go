@@ -1,4 +1,4 @@
-// Package js describes Donna's sandboxed JavaScript MCP server (spec §8.5.1).
+// Package js describes Donna's sandboxed JavaScript MCP server.
 package js
 
 const (

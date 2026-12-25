@@ -1,4 +1,4 @@
-// Package clarifications owns questions and answers (spec §8.10).
+// Package clarifications owns questions and answers.
 package clarifications
 
 import (

@@ -1,4 +1,4 @@
-// Package captures owns capture creation and status transitions (spec §5.2).
+// Package captures owns capture creation and status transitions.
 package captures
 
 import (
@@ -230,7 +230,7 @@ func (s *Service) ListAPI(ctx context.Context, since, until *time.Time) ([]apity
 	return s.store.ListCaptures(ctx, since, until)
 }
 
-// Transition moves a capture to to, enforcing the §5.2 state machine.
+// Transition moves a capture to to, enforcing the capture state machine.
 func (s *Service) Transition(ctx context.Context, id uuid.UUID, to Status, reason *string) error {
 	tx, err := s.store.Begin(ctx)
 	if err != nil {
@@ -249,7 +249,7 @@ func (s *Service) Transition(ctx context.Context, id uuid.UUID, to Status, reaso
 	return nil
 }
 
-// TransitionTx moves a capture to to on tx, enforcing the §5.2 state machine.
+// TransitionTx moves a capture to to on tx, enforcing the capture state machine.
 func (s *Service) TransitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to Status, reason *string) error {
 	return s.transitionTx(ctx, s.store.Using(tx), id, to, reason, kindNormal)
 }

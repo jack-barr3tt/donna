@@ -1,5 +1,5 @@
 // Package memory is Donna Memory: the store, hybrid search, embeddings, and
-// the MCP server the agent uses (spec §8.7).
+// the MCP server the agent uses.
 package memory
 
 import (

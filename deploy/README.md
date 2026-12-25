@@ -11,7 +11,7 @@ These need your accounts, DNS and the VPS. The rest of this file is the procedur
 1. Point DNS for `donna.example.com` at the VPS.
 2. Give the machine a public TLS reverse proxy and Tailscale.
 3. Create Woodpecker tag secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path` (see [Release secrets](#release-secrets)).
-4. Confirm the phase 1 exit test on the deployed web app: a capture appears in the inbox.
+4. Confirm on the deployed web app that a capture appears in the inbox.
 
 ## Host prerequisites
 

@@ -1,4 +1,4 @@
-// Package tools is the catalogue, MCP client and server credentials (spec §3.2).
+// Package tools is the catalogue, MCP client and server credentials.
 package tools
 
 import (

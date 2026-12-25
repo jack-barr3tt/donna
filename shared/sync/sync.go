@@ -1,4 +1,4 @@
-// Package sync implements the offline-first push/pull protocol (spec §6).
+// Package sync implements the offline-first push/pull protocol.
 package sync
 
 import (
@@ -13,7 +13,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-// Result statuses and rejection reasons (spec §6.1).
+// Result statuses and rejection reasons.
 const (
 	StatusApplied   = "applied"
 	StatusDuplicate = "duplicate"
@@ -25,7 +25,7 @@ const (
 )
 
 // VisibleSeqSQL is the pull predicate that keeps a client from skipping a seq
-// assigned by a transaction that has not committed yet. See ticket 005 Notes.
+// assigned by a transaction that has not committed yet.
 const VisibleSeqSQL = store.VisibleSeqSQL
 
 // Op is one client operation in a push batch.
@@ -66,7 +66,7 @@ type Record struct {
 // that are safe to expose (see VisibleSeqSQL).
 type PullFunc func(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error)
 
-// Registry maps op types and pull sources. Later tickets register without
+// Registry maps op types and pull sources. Callers register without
 // editing push or pull.
 type Registry struct {
 	ops   map[string]Handler

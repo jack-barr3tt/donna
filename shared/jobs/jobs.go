@@ -1,4 +1,4 @@
-// Package jobs is the only River entry point (spec §2.1).
+// Package jobs is the only River entry point.
 package jobs
 
 import (

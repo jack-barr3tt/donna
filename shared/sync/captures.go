@@ -92,7 +92,7 @@ type requeuePayload struct {
 	Note string    `json:"note"`
 }
 
-// RegisterCaptures adds phase 1 capture ops and the captures pull source.
+// RegisterCaptures adds capture ops and the captures pull source.
 func RegisterCaptures(r *Registry, svc *captures.Service) {
 	r.RegisterOp("capture.create", createHandler(svc))
 	r.RegisterOp("capture.transcript", transcriptHandler(svc))

@@ -1,4 +1,4 @@
-// Package prompts renders embedded agent templates (spec §8.12).
+// Package prompts renders embedded agent templates.
 package prompts
 
 import (

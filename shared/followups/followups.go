@@ -1,4 +1,4 @@
-// Package followups schedules captures for later and fires them (spec §8.9).
+// Package followups schedules captures for later and fires them.
 package followups
 
 import (

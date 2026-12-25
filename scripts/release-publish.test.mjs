@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { artifactsForDiff } from "./release-publish.mjs";
 
 test("api changes publish the image", () => {
-  assert.deepEqual(artifactsForDiff(["api/main.go", "docs/spec.md"]), ["image"]);
+  assert.deepEqual(artifactsForDiff(["api/main.go", "DEV.md"]), ["image"]);
 });
 
 test("docs-only changes skip the image", () => {
-  assert.deepEqual(artifactsForDiff(["docs/spec.md", "RELEASING.md"]), []);
+  assert.deepEqual(artifactsForDiff(["DEV.md", "RELEASING.md"]), []);
 });
 
 test("js-mcp server changes publish the image", () => {
