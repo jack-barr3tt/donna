@@ -29,7 +29,7 @@ Web UI (008 onwards). VPS Compose and the production image (010). Inference, Vik
 
 ## Acceptance criteria
 
-- [x] On a machine with Docker and tmux, `make dev` starts Postgres, applies migrations, and the API answers `GET /health`.
+- [x] On a machine with Docker and tmux, `make dev` starts Postgres, applies migrations, and the API answers `GET /api/health`.
 - [x] `make stop` kills the tmux session and stops Compose.
 - [x] `DEV.md` exists and matches the Makefile targets.
 

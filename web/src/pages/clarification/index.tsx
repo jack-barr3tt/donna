@@ -2,7 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { Alert, Button } from "flowbite-react";
 import { useState } from "react";
-import { useGetCapture, useSyncPush } from "../../api/generated";
+import {
+  getListCapturesQueryKey,
+  useGetCapture,
+  useSyncPush,
+} from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
@@ -77,7 +81,7 @@ export function ClarificationThread() {
       }
       setDrafts({});
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["/captures"] }),
+        queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
         captureQuery.refetch(),
       ]);
     } catch (err) {

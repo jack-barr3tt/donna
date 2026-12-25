@@ -1,0 +1,85 @@
+// Package store runs every SQL operation against Donna tables (spec §2).
+package store
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// DB is the query surface shared by the pool and a transaction.
+type DB interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// Store holds the Postgres pool.
+type Store struct {
+	pool *pgxpool.Pool
+	db   DB
+}
+
+// New returns a store over pool.
+func New(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool, db: pool}
+}
+
+// Pool returns the underlying pool for River and health checks.
+func (s *Store) Pool() *pgxpool.Pool {
+	return s.pool
+}
+
+// DB returns the pool or the current transaction.
+func (s *Store) DB() DB {
+	return s.db
+}
+
+// Begin starts a transaction.
+func (s *Store) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin: %w", err)
+	}
+
+	return tx, nil
+}
+
+// WithTx runs fn in a transaction. The store passed to fn uses that transaction.
+func (s *Store) WithTx(ctx context.Context, fn func(*Store) error) error {
+	tx, err := s.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	inner := &Store{pool: s.pool, db: tx}
+	if err := fn(inner); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+
+	return nil
+}
+
+// Tx returns the current transaction, or nil when the store is using the pool.
+func (s *Store) Tx() pgx.Tx {
+	tx, _ := s.db.(pgx.Tx)
+	return tx
+}
+
+// Using returns a store that runs queries on tx.
+func (s *Store) Using(tx pgx.Tx) *Store {
+	return &Store{pool: s.pool, db: tx}
+}
+
+// FromTx returns a store that runs queries on tx.
+func FromTx(tx pgx.Tx) *Store {
+	return &Store{db: tx}
+}

@@ -29,6 +29,6 @@ Account API (023). Robot users (028). iOS login (041).
 
 ## Notes
 
-- `GET /auth/status` is public and returns `{setup_required}` so the web app can choose setup or login. Spec §7 lists it with the other public auth routes.
+- `GET /api/auth/status` is public and returns `{setup_required}` so the web app can choose setup or login. Spec §7 lists it with the other public auth routes.
 - The refresh token is stored in `localStorage` as `donna.refreshToken`. The access JWT stays in memory. The client refreshes when fewer than 60 seconds remain, and once more after a 401.
-- Vite proxies `/auth` to the local backend. The web app always calls the page origin; iOS login still asks for the server URL.
+- Vite proxies `/api` to the local backend. The web app always calls the page origin; iOS login still asks for the server URL.

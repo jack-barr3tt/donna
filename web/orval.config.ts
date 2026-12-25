@@ -2,7 +2,14 @@ import { defineConfig } from "orval";
 
 export default defineConfig({
   api: {
-    input: "../backend/openapi.yaml",
+    input: {
+      target: "../api/openapi.yaml",
+      parserOptions: {
+        externalRefs: {
+          allow: ["schemas.yaml"],
+        },
+      },
+    },
     output: {
       mode: "single",
       target: "src/api/generated.ts",

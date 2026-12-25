@@ -38,3 +38,4 @@ Embeddings (030). Creating memories by hand.
 - Memory edits store `client_time`. An older op is applied as a no-op and still recorded.
 - `memory_links` sync with `seq` and tombstones so the phone can list linked memories.
 - Logged-in `/memory` can be checked with the local development account in `AGENTS.md`.
+- Catalogue name, note and tool classification live in `shared/servers/memory/`. The api and agent processes register the server with `servers.RegisterOwn`.

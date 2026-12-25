@@ -2,7 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { Alert, Button, Label, Textarea } from "flowbite-react";
 import { useState, type SubmitEvent } from "react";
-import { useGetCapture, useSyncPush } from "../../api/generated";
+import {
+  getListCapturesQueryKey,
+  getListPlansQueryKey,
+  useGetCapture,
+  useSyncPush,
+} from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { AttachmentThumb } from "../../components/AttachmentThumb";
 import { useAuth } from "../../components/useAuth";
@@ -61,8 +66,8 @@ export function CaptureDetail() {
         setNote("");
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["/captures"] }),
-        queryClient.invalidateQueries({ queryKey: ["/plans"] }),
+        queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
         captureQuery.refetch(),
       ]);
     } catch (err) {

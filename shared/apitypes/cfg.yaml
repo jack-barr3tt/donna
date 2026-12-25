@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
+package: apitypes
+generate:
+  models: true
+  embedded-spec: true
+output: shared/apitypes/types.go
+output-options:
+  skip-prune: true

@@ -48,6 +48,17 @@ export const CreateCaptureRequestTranscriptSource = {
   device: 'device',
 } as const;
 
+/**
+ * Defaults to untrusted when omitted. The web app sends trusted.
+ */
+export type CreateCaptureRequestTrust = typeof CreateCaptureRequestTrust[keyof typeof CreateCaptureRequestTrust];
+
+
+export const CreateCaptureRequestTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
 export type CreateAttachmentKind = typeof CreateAttachmentKind[keyof typeof CreateAttachmentKind];
 
 
@@ -71,6 +82,8 @@ export interface CreateCaptureRequest {
   captured_tz: string;
   metadata?: CreateCaptureRequestMetadata;
   transcript_source?: CreateCaptureRequestTranscriptSource;
+  /** Defaults to untrusted when omitted. The web app sends trusted. */
+  trust?: CreateCaptureRequestTrust;
   attachments?: CreateAttachment[];
 }
 
@@ -950,19 +963,45 @@ export interface RegisterDeviceRequest {
 export interface Robot {
   id: string;
   name: string;
+  /** Operation IDs this robot's JWT may call. */
+  endpoints: string[];
   created_at: string;
 }
 
 export interface CreateRobotRequest {
   name: string;
+  endpoints: string[];
+}
+
+export interface UpdateRobotRequest {
+  endpoints: string[];
 }
 
 export interface CreatedRobot {
   id: string;
   name: string;
+  endpoints: string[];
   created_at: string;
-  /** Long-lived credential shown once. Exchange it at POST /robot/v1/token. */
+  /** Long-lived credential shown once. Exchange it at POST /robots/token. */
   credential: string;
+}
+
+export interface RobotCredentialRequest {
+  credential: string;
+}
+
+export interface RobotTokenResponse {
+  access_token: string;
+  /** Access token lifetime in seconds. */
+  expires_in: number;
+}
+
+export interface RobotEndpoint {
+  /** OpenAPI operation ID. */
+  id: string;
+  method: string;
+  path: string;
+  summary: string;
 }
 
 export interface LinkedMemory {
@@ -1068,7 +1107,7 @@ export const getHealth = (
 
 
       return customInstance<Health>(
-      {url: `/health`, method: 'GET', signal
+      {url: `/api/health`, method: 'GET', signal
     },
       options);
     }
@@ -1078,7 +1117,7 @@ export const getHealth = (
 
 export const getGetHealthQueryKey = () => {
     const queryKey = [
-    `/health`
+    `/api/health`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getHealth>>, ErrorType<Health>>;
     }
@@ -1175,7 +1214,7 @@ export const getAuthStatus = (
 
 
       return customInstance<AuthStatus>(
-      {url: `/auth/status`, method: 'GET', signal
+      {url: `/api/auth/status`, method: 'GET', signal
     },
       options);
     }
@@ -1185,7 +1224,7 @@ export const getAuthStatus = (
 
 export const getGetAuthStatusQueryKey = () => {
     const queryKey = [
-    `/auth/status`
+    `/api/auth/status`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAuthStatus>>, ErrorType<unknown>>;
     }
@@ -1282,7 +1321,7 @@ export const setupAccount = (
 
 
       return customInstance<TokenResponse>(
-      {url: `/auth/setup`, method: 'POST',
+      {url: `/api/auth/setup`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: passwordRequest, signal
     },
@@ -1352,7 +1391,7 @@ export const login = (
 
 
       return customInstance<TokenResponse>(
-      {url: `/auth/login`, method: 'POST',
+      {url: `/api/auth/login`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: passwordRequest, signal
     },
@@ -1422,7 +1461,7 @@ export const refreshTokens = (
 
 
       return customInstance<TokenResponse>(
-      {url: `/auth/refresh`, method: 'POST',
+      {url: `/api/auth/refresh`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: refreshRequest, signal
     },
@@ -1492,7 +1531,7 @@ export const logout = (
 
 
       return customInstance<void>(
-      {url: `/auth/logout`, method: 'POST',
+      {url: `/api/auth/logout`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: refreshRequest, signal
     },
@@ -1562,7 +1601,7 @@ export const listCaptures = (
 
 
       return customInstance<Capture[]>(
-      {url: `/captures`, method: 'GET',
+      {url: `/api/captures`, method: 'GET',
         params, signal
     },
       options);
@@ -1573,7 +1612,7 @@ export const listCaptures = (
 
 export const getListCapturesQueryKey = (params?: ListCapturesParams,) => {
     const queryKey = [
-    `/captures`, ...(params ? [params] : [])
+    `/api/captures`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listCaptures>>, ErrorType<Error | UnauthorizedResponse>>;
     }
@@ -1660,7 +1699,7 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
 
 
 /**
- * Simple capture for scripts, Shortcuts and n8n. The server generates the ID if absent. Repeating the same ID returns the existing capture.
+ * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a capture
  */
 export const createCapture = (
@@ -1670,7 +1709,7 @@ export const createCapture = (
 
 
       return customInstance<Capture>(
-      {url: `/captures`, method: 'POST',
+      {url: `/api/captures`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createCaptureRequest, signal
     },
@@ -1715,7 +1754,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateCaptureMutationVariables = {data: BodyType<CreateCaptureRequest>}
 
     /**
- * Simple capture for scripts, Shortcuts and n8n. The server generates the ID if absent. Repeating the same ID returns the existing capture.
+ * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a capture
  */
 export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -1740,7 +1779,7 @@ export const getCapture = (
 
 
       return customInstance<CaptureDetail>(
-      {url: `/captures/${id}`, method: 'GET', signal
+      {url: `/api/captures/${id}`, method: 'GET', signal
     },
       options);
     }
@@ -1750,7 +1789,7 @@ export const getCapture = (
 
 export const getGetCaptureQueryKey = (id: string,) => {
     const queryKey = [
-    `/captures/${id}`
+    `/api/captures/${id}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCapture>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -1846,7 +1885,7 @@ export const retryCapture = (
 
 
       return customInstance<Capture>(
-      {url: `/captures/${id}/retry`, method: 'POST', signal
+      {url: `/api/captures/${id}/retry`, method: 'POST', signal
     },
       options);
     }
@@ -1911,7 +1950,7 @@ export const syncPush = (
 
 
       return customInstance<SyncPushResponse>(
-      {url: `/sync/push`, method: 'POST',
+      {url: `/api/sync/push`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: syncPushRequest, signal
     },
@@ -1981,7 +2020,7 @@ export const syncPull = (
 
 
       return customInstance<SyncPullResponse>(
-      {url: `/sync/pull`, method: 'GET',
+      {url: `/api/sync/pull`, method: 'GET',
         params, signal
     },
       options);
@@ -1992,7 +2031,7 @@ export const syncPull = (
 
 export const getSyncPullQueryKey = (params?: SyncPullParams,) => {
     const queryKey = [
-    `/sync/pull`, ...(params ? [params] : [])
+    `/api/sync/pull`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof syncPull>>, ErrorType<Error | UnauthorizedResponse>>;
     }
@@ -2090,7 +2129,7 @@ export const putAttachment = (
 
 
       return customInstance<void>(
-      {url: `/attachments/${id}`, method: 'PUT',
+      {url: `/api/attachments/${id}`, method: 'PUT',
       headers: {'Content-Type': 'application/octet-stream', },
       data: putAttachmentBody, signal
     },
@@ -2160,7 +2199,7 @@ export const getAttachment = (
 
 
       return customInstance<Blob>(
-      {url: `/attachments/${id}`, method: 'GET',
+      {url: `/api/attachments/${id}`, method: 'GET',
         responseType: 'blob', signal
     },
       options);
@@ -2171,7 +2210,7 @@ export const getAttachment = (
 
 export const getGetAttachmentQueryKey = (id: string,) => {
     const queryKey = [
-    `/attachments/${id}`
+    `/api/attachments/${id}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAttachment>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -2268,7 +2307,7 @@ export const getInference = (
 
 
       return customInstance<InferenceSettings>(
-      {url: `/inference`, method: 'GET', signal
+      {url: `/api/inference`, method: 'GET', signal
     },
       options);
     }
@@ -2278,7 +2317,7 @@ export const getInference = (
 
 export const getGetInferenceQueryKey = () => {
     const queryKey = [
-    `/inference`
+    `/api/inference`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInference>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2375,7 +2414,7 @@ export const putInference = (
 
 
       return customInstance<InferenceSettings>(
-      {url: `/inference`, method: 'PUT',
+      {url: `/api/inference`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: updateInferenceRequest, signal
     },
@@ -2445,7 +2484,7 @@ export const listInferenceModels = (
 
 
       return customInstance<InferenceModels>(
-      {url: `/inference/models`, method: 'GET', signal
+      {url: `/api/inference/models`, method: 'GET', signal
     },
       options);
     }
@@ -2455,7 +2494,7 @@ export const listInferenceModels = (
 
 export const getListInferenceModelsQueryKey = () => {
     const queryKey = [
-    `/inference/models`
+    `/api/inference/models`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listInferenceModels>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2552,7 +2591,7 @@ export const listMemories = (
 
 
       return customInstance<MemoryList>(
-      {url: `/memories`, method: 'GET',
+      {url: `/api/memories`, method: 'GET',
         params, signal
     },
       options);
@@ -2563,7 +2602,7 @@ export const listMemories = (
 
 export const getListMemoriesQueryKey = (params?: ListMemoriesParams,) => {
     const queryKey = [
-    `/memories`, ...(params ? [params] : [])
+    `/api/memories`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMemories>>, ErrorType<Error | UnauthorizedResponse>>;
     }
@@ -2660,7 +2699,7 @@ export const getMemory = (
 
 
       return customInstance<Memory>(
-      {url: `/memories/${id}`, method: 'GET', signal
+      {url: `/api/memories/${id}`, method: 'GET', signal
     },
       options);
     }
@@ -2670,7 +2709,7 @@ export const getMemory = (
 
 export const getGetMemoryQueryKey = (id: string,) => {
     const queryKey = [
-    `/memories/${id}`
+    `/api/memories/${id}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMemory>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -2767,7 +2806,7 @@ export const listPlans = (
 
 
       return customInstance<AwaitingPlan[]>(
-      {url: `/plans`, method: 'GET', signal
+      {url: `/api/plans`, method: 'GET', signal
     },
       options);
     }
@@ -2777,7 +2816,7 @@ export const listPlans = (
 
 export const getListPlansQueryKey = () => {
     const queryKey = [
-    `/plans`
+    `/api/plans`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listPlans>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2874,7 +2913,7 @@ export const listTools = (
 
 
       return customInstance<ToolServer[]>(
-      {url: `/tools`, method: 'GET', signal
+      {url: `/api/tools`, method: 'GET', signal
     },
       options);
     }
@@ -2884,7 +2923,7 @@ export const listTools = (
 
 export const getListToolsQueryKey = () => {
     const queryKey = [
-    `/tools`
+    `/api/tools`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTools>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -2981,7 +3020,7 @@ export const probeToolServer = (
 
 
       return customInstance<ProbeToolServerResponse>(
-      {url: `/tools/probe`, method: 'POST',
+      {url: `/api/tools/probe`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: probeToolServerRequest, signal
     },
@@ -3051,7 +3090,7 @@ export const createToolServer = (
 
 
       return customInstance<SavedToolServer>(
-      {url: `/tools/servers`, method: 'POST',
+      {url: `/api/tools/servers`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: saveToolServerRequest, signal
     },
@@ -3121,7 +3160,7 @@ export const getToolServer = (
 
 
       return customInstance<SavedToolServer>(
-      {url: `/tools/servers/${name}`, method: 'GET', signal
+      {url: `/api/tools/servers/${name}`, method: 'GET', signal
     },
       options);
     }
@@ -3131,7 +3170,7 @@ export const getToolServer = (
 
 export const getGetToolServerQueryKey = (name: string,) => {
     const queryKey = [
-    `/tools/servers/${name}`
+    `/api/tools/servers/${name}`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getToolServer>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -3229,7 +3268,7 @@ export const updateToolServer = (
 
 
       return customInstance<SavedToolServer>(
-      {url: `/tools/servers/${name}`, method: 'PUT',
+      {url: `/api/tools/servers/${name}`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: updateToolServerRequest, signal
     },
@@ -3299,7 +3338,7 @@ export const deleteToolServer = (
 
 
       return customInstance<void>(
-      {url: `/tools/servers/${name}`, method: 'DELETE', signal
+      {url: `/api/tools/servers/${name}`, method: 'DELETE', signal
     },
       options);
     }
@@ -3367,7 +3406,7 @@ export const startToolOAuth = (
 
 
       return customInstance<ToolOAuthStartResponse>(
-      {url: `/tools/oauth/start`, method: 'GET',
+      {url: `/api/tools/oauth/start`, method: 'GET',
         params, signal
     },
       options);
@@ -3378,7 +3417,7 @@ export const startToolOAuth = (
 
 export const getStartToolOAuthQueryKey = (params?: StartToolOAuthParams,) => {
     const queryKey = [
-    `/tools/oauth/start`, ...(params ? [params] : [])
+    `/api/tools/oauth/start`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof startToolOAuth>>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
     }
@@ -3475,7 +3514,7 @@ export const finishToolOAuth = (
 
 
       return customInstance<unknown>(
-      {url: `/tools/oauth/callback`, method: 'GET',
+      {url: `/api/tools/oauth/callback`, method: 'GET',
         params, signal
     },
       options);
@@ -3486,7 +3525,7 @@ export const finishToolOAuth = (
 
 export const getFinishToolOAuthQueryKey = (params?: FinishToolOAuthParams,) => {
     const queryKey = [
-    `/tools/oauth/callback`, ...(params ? [params] : [])
+    `/api/tools/oauth/callback`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof finishToolOAuth>>, ErrorType<void | Error>>;
     }
@@ -3583,7 +3622,7 @@ export const getOAuthClientMetadata = (
 
 
       return customInstance<OAuthClientMetadata>(
-      {url: `/oauth/client.json`, method: 'GET', signal
+      {url: `/api/oauth/client.json`, method: 'GET', signal
     },
       options);
     }
@@ -3593,7 +3632,7 @@ export const getOAuthClientMetadata = (
 
 export const getGetOAuthClientMetadataQueryKey = () => {
     const queryKey = [
-    `/oauth/client.json`
+    `/api/oauth/client.json`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getOAuthClientMetadata>>, ErrorType<unknown>>;
     }
@@ -3690,7 +3729,7 @@ export const registerDevice = (
 
 
       return customInstance<void>(
-      {url: `/devices`, method: 'POST',
+      {url: `/api/devices`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerDeviceRequest, signal
     },
@@ -3760,7 +3799,7 @@ export const listRobots = (
 
 
       return customInstance<Robot[]>(
-      {url: `/robots`, method: 'GET', signal
+      {url: `/api/robots`, method: 'GET', signal
     },
       options);
     }
@@ -3770,7 +3809,7 @@ export const listRobots = (
 
 export const getListRobotsQueryKey = () => {
     const queryKey = [
-    `/robots`
+    `/api/robots`
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listRobots>>, ErrorType<UnauthorizedResponse>>;
     }
@@ -3857,7 +3896,7 @@ export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TE
 
 
 /**
- * Creates a named robot and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+ * Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
  * @summary Create a robot
  */
 export const createRobot = (
@@ -3867,7 +3906,7 @@ export const createRobot = (
 
 
       return customInstance<CreatedRobot>(
-      {url: `/robots`, method: 'POST',
+      {url: `/api/robots`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createRobotRequest, signal
     },
@@ -3912,7 +3951,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateRobotMutationVariables = {data: BodyType<CreateRobotRequest>}
 
     /**
- * Creates a named robot and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+ * Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
  * @summary Create a robot
  */
 export const useCreateRobot = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -3927,6 +3966,254 @@ export const useCreateRobot = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
+ * Checks a long-lived robot credential and returns a short-lived JWT for the main API.
+ * @summary Exchange a robot credential
+ */
+export const exchangeRobotToken = (
+    robotCredentialRequest: BodyType<RobotCredentialRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RobotTokenResponse>(
+      {url: `/api/robots/token`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: robotCredentialRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getExchangeRobotTokenMutationKey = () => ['exchangeRobotToken'] as const;
+
+export const getExchangeRobotTokenMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext> => {
+
+const mutationKey = getExchangeRobotTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exchangeRobotToken>>, ExchangeRobotTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exchangeRobotToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExchangeRobotTokenMutationResult = NonNullable<Awaited<ReturnType<typeof exchangeRobotToken>>>
+    export type ExchangeRobotTokenMutationBody = BodyType<RobotCredentialRequest>
+    export type ExchangeRobotTokenMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type ExchangeRobotTokenMutationVariables = {data: BodyType<RobotCredentialRequest>}
+
+    /**
+ * Checks a long-lived robot credential and returns a short-lived JWT for the main API.
+ * @summary Exchange a robot credential
+ */
+export const useExchangeRobotToken = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exchangeRobotToken>>,
+        TError,
+        ExchangeRobotTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExchangeRobotTokenMutationOptions(options), queryClient);
+    }
+
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export const listRobotEndpoints = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RobotEndpoint[]>(
+      {url: `/api/robots/endpoints`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListRobotEndpointsQueryKey = () => {
+    const queryKey = [
+    `/api/robots/endpoints`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListRobotEndpointsQueryOptions = <TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRobotEndpointsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRobotEndpoints>>> = ({ signal }) => listRobotEndpoints(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+}
+
+export type ListRobotEndpointsQueryResult = NonNullable<Awaited<ReturnType<typeof listRobotEndpoints>>>
+export type ListRobotEndpointsQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRobotEndpoints>>,
+          TError,
+          Awaited<ReturnType<typeof listRobotEndpoints>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRobotEndpoints>>,
+          TError,
+          Awaited<ReturnType<typeof listRobotEndpoints>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
+/**
+ * Returns authenticated operations a robot JWT may be allowed to call.
+ * @summary List grantable operations
+ */
+export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRobotEndpoints>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> } {
+
+  const queryOptions = getListRobotEndpointsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Replaces the operation IDs the robot JWT may call.
+ * @summary Update a robot's operations
+ */
+export const updateRobot = (
+    id: string,
+    updateRobotRequest: BodyType<UpdateRobotRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<Robot>(
+      {url: `/api/robots/${id}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateRobotRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateRobotMutationKey = () => ['updateRobot'] as const;
+
+export const getUpdateRobotMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRobotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRobot>>, UpdateRobotMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRobot(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRobotMutationResult = NonNullable<Awaited<ReturnType<typeof updateRobot>>>
+    export type UpdateRobotMutationBody = BodyType<UpdateRobotRequest>
+    export type UpdateRobotMutationError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+    export type UpdateRobotMutationVariables = {id: string;data: BodyType<UpdateRobotRequest>}
+
+    /**
+ * Replaces the operation IDs the robot JWT may call.
+ * @summary Update a robot's operations
+ */
+export const useUpdateRobot = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRobot>>,
+        TError,
+        UpdateRobotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRobotMutationOptions(options), queryClient);
+    }
+
+/**
  * Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.
  * @summary Revoke a robot
  */
@@ -3937,7 +4224,7 @@ export const revokeRobot = (
 
 
       return customInstance<void>(
-      {url: `/robots/${id}`, method: 'DELETE', signal
+      {url: `/api/robots/${id}`, method: 'DELETE', signal
     },
       options);
     }

@@ -11,7 +11,7 @@ The agent can run sandboxed JavaScript for computation such as dates, formatting
 
 ## Scope
 
-- `js-mcp/`: a JavaScript MCP server with two pure tools, `packages` and `run` (`script`), served over streamable HTTP. Always on, trusted. `backend/servers/js/` registers it.
+- `js-mcp/`: a JavaScript MCP server with two pure tools, `packages` and `run` (`script`), served over streamable HTTP. Always on, trusted. `shared/servers/js/` holds the catalogue registration.
 - Scripts import from the packages `packages` lists, currently date-fns and `@date-fns/tz`. No network, filesystem, credentials, environment or host APIs. Time, memory and output limits.
 - Local and production Compose both run the server in the `donna-js-mcp` image.
 
@@ -28,7 +28,7 @@ Other languages.
 
 ## Notes
 
-- The JavaScript MCP server lives in `js-mcp/` (`src/server.ts`, `src/eval.ts`, `src/bundle.ts`, `src/packages.ts`). `npm run build` writes `dist/`. Donna registers it with `Catalogue.RegisterHTTP` and calls `js.url`. Local Compose publishes the container on `127.0.0.1:8091`. Production Compose runs the `donna-js-mcp` image as service `js-mcp` on the Compose network and sets `DONNA_JS_URL=http://js-mcp:8091/mcp`.
+- The JavaScript MCP server lives in `js-mcp/` (`src/server.ts`, `src/eval.ts`, `src/bundle.ts`, `src/packages.ts`). `npm run build` writes `dist/`. Catalogue registration is in `shared/servers/js/`. The api and agent processes register it with `servers.RegisterOwn` and call `js.url`. Local Compose publishes the container on `127.0.0.1:8091`. Production Compose runs the `donna-js-mcp` image as service `js-mcp` on the Compose network and sets `DONNA_JS_URL=http://js-mcp:8091/mcp`.
 - `packages` lists the importable packages. `run` bundles the script with esbuild, then starts a fresh Node evaluator. The script runs in an `isolated-vm` isolate; the child also has the permission model on and environment `TZ=UTC` only. The child may read `/etc/alpine-release` so `isolated-vm` can load on Linux. The `donna-js-mcp` image and `npm test` in `js-mcp/` need Node 24 or later.
 - Limits live in `config.yaml` under `js`: `timeout` 2s, `memory_bytes` 128 MiB, `max_output_bytes` 64 KiB.
 - `js-mcp` tests start the built server on a free port and call `packages` and `run` over MCP. Local `make dev` uses Docker.

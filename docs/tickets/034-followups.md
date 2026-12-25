@@ -11,8 +11,8 @@ Donna can schedule itself to check back later, and the user can see and cancel w
 
 ## Scope
 
-- `followups` table with pull registration, and `backend/followups/` in Core.
-- `backend/servers/followups/`: impure tool `followup_schedule` (`at` or `after`, `instruction`), default `auto`, calling Core's follow-up service through an interface. Parent capture and call come from the call context.
+- `followups` table with pull registration, and `shared/followups/` in Core.
+- A follow-ups MCP server over streamable HTTP: impure tool `followup_schedule` (`at` or `after`, `instruction`), default `auto`, calling Core's follow-up service through an interface. Parent capture and call come from the call context. Catalogue name, note and classification live in `shared/servers/followups/`; add the server to `servers.RegisterOwn`.
 - Limits `followups.max_delay` and `followups.max_chain_depth`, returned as tool errors.
 - Firing: create a capture with source `followup` and the parent's effective trust, in one transaction with marking it fired. The thread includes the parent's thread.
 - Op `followup.cancel`.

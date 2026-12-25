@@ -1,0 +1,96 @@
+version: "2"
+linters:
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - testifylint
+    - depguard
+    - wsl_v5
+  exclusions:
+    paths:
+      - api/server/gen.go
+      - shared/apitypes/types.go
+      - api/server/mocks/
+      - shared/tools/mocks/
+  settings:
+    depguard:
+      rules:
+        # Agent may use the standard library, third-party modules, and the
+        # packages named here. Any other Donna package is denied, including
+        # Memory, servers, and Core packages added later.
+        agent-boundary:
+          list-mode: lax
+          files:
+            - "**/agent/**"
+            - "!**/agent/main.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/shared/
+              desc: agent may import only agent, captures, clarifications, plans, attachments, media, inference, jobs, tools and store
+          allow:
+            - github.com/jack-barr3tt/donna/agent/loop$
+            - github.com/jack-barr3tt/donna/agent/loop/
+            - github.com/jack-barr3tt/donna/shared/captures$
+            - github.com/jack-barr3tt/donna/shared/captures/
+            - github.com/jack-barr3tt/donna/shared/clarifications$
+            - github.com/jack-barr3tt/donna/shared/clarifications/
+            - github.com/jack-barr3tt/donna/shared/plans$
+            - github.com/jack-barr3tt/donna/shared/plans/
+            - github.com/jack-barr3tt/donna/shared/attachments$
+            - github.com/jack-barr3tt/donna/shared/attachments/
+            - github.com/jack-barr3tt/donna/shared/media$
+            - github.com/jack-barr3tt/donna/shared/media/
+            - github.com/jack-barr3tt/donna/shared/inference$
+            - github.com/jack-barr3tt/donna/shared/inference/
+            - github.com/jack-barr3tt/donna/shared/jobs$
+            - github.com/jack-barr3tt/donna/shared/jobs/
+            - github.com/jack-barr3tt/donna/shared/tools$
+            - github.com/jack-barr3tt/donna/shared/tools/
+            - github.com/jack-barr3tt/donna/shared/store$
+            - github.com/jack-barr3tt/donna/shared/store/
+        # Only main.go wires the agent. A new package cannot import it unless
+        # this rule is given an explicit exception.
+        agent-import:
+          files:
+            - $all
+            - "!$test"
+            - "!**/main.go"
+            - "!**/agent/**"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/agent/loop$
+              desc: only main.go may import agent
+            - pkg: github.com/jack-barr3tt/donna/agent/loop/
+              desc: only main.go may import agent
+        servers-boundary:
+          files:
+            - $all
+            - "!$test"
+            - "!**/main.go"
+            - "!**/tools/**"
+            - "!**/shared/memory/**"
+            - "!**/shared/servers/**"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/shared/servers/
+              desc: only main.go, tools wiring, memory MCP and servers may import servers
+        memory-boundary:
+          list-mode: lax
+          files:
+            - "**/shared/memory/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/jack-barr3tt/donna/shared/
+              desc: memory may import only memory, inference, jobs, store and servers/memory
+          allow:
+            - github.com/jack-barr3tt/donna/shared/memory$
+            - github.com/jack-barr3tt/donna/shared/memory/
+            - github.com/jack-barr3tt/donna/shared/inference$
+            - github.com/jack-barr3tt/donna/shared/inference/
+            - github.com/jack-barr3tt/donna/shared/jobs$
+            - github.com/jack-barr3tt/donna/shared/jobs/
+            - github.com/jack-barr3tt/donna/shared/store$
+            - github.com/jack-barr3tt/donna/shared/store/
+            - github.com/jack-barr3tt/donna/shared/servers/memory$
+            - github.com/jack-barr3tt/donna/shared/servers/memory/

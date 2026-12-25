@@ -1,0 +1,19 @@
+root = "."
+tmp_dir = "api/tmp"
+
+env_files = [".env"]
+
+[build]
+  cmd = "go build -o ./api/tmp/api ./api"
+  entrypoint = ["./scripts/run-local-process.sh", "api"]
+  include_ext = ["go", "yaml", "yml", "toml"]
+  exclude_dir = ["api/tmp", "agent/tmp", "memory/tmp", "web", "js-mcp", "scripts/node_modules", "vendor"]
+  exclude_regex = ["_test\\.go"]
+  exclude_unchanged = true
+  delay = 200
+  stop_on_error = true
+  send_interrupt = true
+  kill_delay = "2s"
+
+[misc]
+  clean_on_exit = true

@@ -1,0 +1,241 @@
+package memory_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/jack-barr3tt/donna/shared/memory"
+	memserver "github.com/jack-barr3tt/donna/shared/servers/memory"
+	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/tools"
+)
+
+func TestSearchReturnsLinkedAndLabelsUnconfirmed(t *testing.T) {
+	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	ctx := context.Background()
+
+	priya, err := svc.Create(ctx, memory.CreateInput{
+		Subject: "Priya", Content: "Friend from university; lives in York.",
+	})
+	require.NoError(t, err)
+
+	york, err := svc.Create(ctx, memory.CreateInput{
+		Subject: "York", Content: "Priya lives here.", Confirmed: true,
+	})
+	require.NoError(t, err)
+
+	_, err = svc.Link(ctx, priya.ID, york.ID, "lives_in")
+	require.NoError(t, err)
+
+	found, err := svc.Search(ctx, memory.Query{Text: "Priya university"})
+	require.NoError(t, err)
+	require.NotEmpty(t, found)
+	assert.Equal(t, priya.ID, found[0].ID)
+	assert.False(t, found[0].Confirmed)
+	require.Len(t, found[0].Linked, 1)
+	assert.Equal(t, york.ID, found[0].Linked[0].ID)
+	assert.Equal(t, "lives_in", found[0].Linked[0].Relation)
+
+	raw := memory.FormatHits(found)
+	assert.Contains(t, raw, `"unconfirmed":true`)
+	assert.Contains(t, raw, york.ID.String())
+}
+
+func TestApprovedCreateIsConfirmed(t *testing.T) {
+	pool := testdb.Open(t)
+	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	ctx := context.Background()
+
+	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
+	allow := map[string]tools.Allow{}
+
+	for name, item := range memserver.Allow() {
+		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
+	}
+
+	httpSrv := httptest.NewServer(svc.Handler())
+	t.Cleanup(httpSrv.Close)
+	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
+		Name:  memserver.ServerName,
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Note:  memserver.ServerNote,
+		Tools: allow,
+	}))
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	captureID := uuid.New()
+	res, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
+		Arguments: json.RawMessage(`{"subject":"Priya","content":"Friend from university."}`),
+		Context: tools.CallContext{
+			CaptureID: captureID.String(),
+			Approved:  true,
+		},
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	var created struct {
+		ID        string `json:"id"`
+		Confirmed bool   `json:"confirmed"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(res.Text), &created))
+	assert.True(t, created.Confirmed)
+
+	id, err := uuid.Parse(created.ID)
+	require.NoError(t, err)
+	got, err := svc.Get(ctx, id)
+	require.NoError(t, err)
+	assert.True(t, got.Confirmed)
+	require.NotNil(t, got.SourceCaptureID)
+	assert.Equal(t, captureID, *got.SourceCaptureID)
+
+	unapproved, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
+		Arguments: json.RawMessage(`{"subject":"Tea","content":"Drinks tea in the morning."}`),
+		Context: tools.CallContext{
+			CaptureID: captureID.String(),
+			Approved:  false,
+		},
+	})
+	require.NoError(t, err)
+	assert.False(t, unapproved.IsError, unapproved.Text)
+
+	var pending struct {
+		ID        string `json:"id"`
+		Confirmed bool   `json:"confirmed"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(unapproved.Text), &pending))
+	assert.False(t, pending.Confirmed)
+}
+
+func TestSearchMatchesToolJSON(t *testing.T) {
+	pool := testdb.Open(t)
+	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	ctx := context.Background()
+
+	_, err := svc.Create(ctx, memory.CreateInput{
+		Subject: "Priya", Content: "Friend from university.", Confirmed: true,
+	})
+	require.NoError(t, err)
+
+	found, err := svc.Search(ctx, memory.Query{Text: "Priya"})
+	require.NoError(t, err)
+
+	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
+	allow := map[string]tools.Allow{}
+
+	for name, item := range memserver.Allow() {
+		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
+	}
+
+	httpSrv := httptest.NewServer(svc.Handler())
+	t.Cleanup(httpSrv.Close)
+	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
+		Name:  memserver.ServerName,
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Note:  memserver.ServerNote,
+		Tools: allow,
+	}))
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	res, err := cat.Reader().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolSearch,
+		Arguments: json.RawMessage(`{"query":"Priya"}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	var toolOut struct {
+		Memories []struct {
+			ID      string `json:"id"`
+			Subject string `json:"subject"`
+		} `json:"memories"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(res.Text), &toolOut))
+	require.Len(t, toolOut.Memories, len(found))
+	assert.Equal(t, found[0].ID.String(), toolOut.Memories[0].ID)
+	assert.Equal(t, found[0].Subject, toolOut.Memories[0].Subject)
+}
+
+func TestOlderClientTimeLoses(t *testing.T) {
+	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	ctx := context.Background()
+
+	created, err := svc.Create(ctx, memory.CreateInput{
+		Subject: "Home", Content: "Lives in Manchester.",
+		ClientTime: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
+	})
+	require.NoError(t, err)
+
+	newer := "Lives in York."
+	updated, err := svc.Update(ctx, memory.UpdateInput{
+		ID: created.ID, Content: &newer,
+		ClientTime: time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, newer, updated.Content)
+
+	older := "Lives in Leeds."
+	lost, err := svc.Update(ctx, memory.UpdateInput{
+		ID: created.ID, Content: &older,
+		ClientTime: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, newer, lost.Content)
+
+	pinned, err := svc.Pin(ctx, created.ID, true, time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.True(t, pinned.Pinned)
+
+	lostPin, err := svc.Pin(ctx, created.ID, false, time.Date(2026, 12, 21, 11, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.True(t, lostPin.Pinned)
+}
+
+func TestPinnedRespectsBudget(t *testing.T) {
+	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 20})
+	ctx := context.Background()
+
+	first, err := svc.Create(ctx, memory.CreateInput{
+		Subject: "Home", Content: "Lives in Manchester.", Confirmed: true,
+	})
+	require.NoError(t, err)
+	_, err = svc.Pin(ctx, first.ID, true, time.Now().UTC())
+	require.NoError(t, err)
+
+	second, err := svc.Create(ctx, memory.CreateInput{
+		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.", Confirmed: true,
+	})
+	require.NoError(t, err)
+	_, err = svc.Pin(ctx, second.ID, true, time.Now().UTC())
+	require.NoError(t, err)
+
+	pinned, err := svc.Pinned(ctx)
+	require.NoError(t, err)
+	require.Len(t, pinned, 1)
+	assert.Equal(t, first.ID, pinned[0].ID)
+
+	usage, err := svc.Usage(ctx)
+	require.NoError(t, err)
+	assert.Greater(t, usage.Tokens, usage.Budget)
+}
+
+func startMemory(t *testing.T, opt memory.Options) *memory.Service {
+	t.Helper()
+	return memory.New(testdb.Open(t), opt)
+}

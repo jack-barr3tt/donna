@@ -14,7 +14,7 @@ export async function testConnection(): Promise<ConnectionResult> {
   try {
     await getHealth();
   } catch {
-    return { ok: false, message: "The server did not answer GET /health." };
+    return { ok: false, message: "The server did not answer GET /api/health." };
   }
 
   try {

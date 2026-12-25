@@ -6,12 +6,18 @@ export const releaseArtifacts = ["image"];
 
 const watches = {
   image: (path) =>
-    path.startsWith("backend/") ||
+    path.startsWith("api/") ||
+    path.startsWith("agent/") ||
+    path.startsWith("memory/") ||
+    path.startsWith("shared/") ||
     path.startsWith("database/") ||
     path.startsWith("deploy/") ||
     path.startsWith("web/") ||
     path.startsWith("js-mcp/") ||
-    path === "config.example.yaml",
+    path === "config.example.yaml" ||
+    path === "go.mod" ||
+    path === "go.sum" ||
+    path === "generate.go",
 };
 
 export function artifactsForDiff(paths) {

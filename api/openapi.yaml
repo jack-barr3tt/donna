@@ -1,0 +1,917 @@
+openapi: 3.0.3
+info:
+  title: Donna API
+  version: 0.1.0
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Service health
+      description: Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+      security: []
+      responses:
+        "200":
+          description: Service is up and the database is reachable
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Health"
+        "503":
+          description: The database is unreachable
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Health"
+  /api/auth/status:
+    get:
+      operationId: getAuthStatus
+      summary: Account setup status
+      description: Reports whether the one account still needs to be created.
+      security: []
+      responses:
+        "200":
+          description: Setup status
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/AuthStatus"
+  /api/auth/setup:
+    post:
+      operationId: setupAccount
+      summary: Create the account
+      description: Creates the one account when none exists and returns the first token pair. Later calls fail.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/PasswordRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "409":
+          description: Account already exists
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Log in
+      description: Checks the account password and returns an access JWT and a refresh token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/PasswordRequest"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/refresh:
+    post:
+      operationId: refreshTokens
+      summary: Refresh tokens
+      description: Rotates the refresh token and returns a new access JWT and refresh token. The previous refresh token stops working.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: Log out
+      description: Revokes the refresh token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Refresh token revoked
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/captures:
+    get:
+      operationId: listCaptures
+      summary: List captures
+      description: Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Captures in the requested window
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/Capture"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createCapture
+      summary: Create a capture
+      description: Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/CreateCaptureRequest"
+      responses:
+        "200":
+          description: Capture already existed
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Capture"
+        "201":
+          description: Capture created
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Capture"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/captures/{id}:
+    get:
+      operationId: getCapture
+      summary: Get a capture
+      description: Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+      parameters:
+        - $ref: "#/components/parameters/CaptureId"
+      responses:
+        "200":
+          description: The capture
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/CaptureDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/captures/{id}/retry:
+    post:
+      operationId: retryCapture
+      summary: Retry a failed capture
+      parameters:
+        - $ref: "#/components/parameters/CaptureId"
+      responses:
+        "200":
+          description: Capture requeued
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Capture"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Capture is not failed
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/sync/push:
+    post:
+      operationId: syncPush
+      summary: Push client ops
+      description: Applies ops in order. Each op runs in its own transaction. A repeated op_id returns duplicate with the stored result. A rejected op does not stop later ops.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/SyncPushRequest"
+      responses:
+        "200":
+          description: Per-op results
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/SyncPushResponse"
+        "400":
+          description: Invalid request or batch too large
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/sync/pull:
+    get:
+      operationId: syncPull
+      summary: Pull records since a cursor
+      description: Returns typed records with seq greater than since, including tombstones, ordered by seq. Rows written by transactions that are not older than the oldest in-flight transaction are withheld so a client cannot skip a lower seq that has not committed yet.
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: integer
+            format: int64
+            default: 0
+            minimum: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: A page of records
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/SyncPullResponse"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/attachments/{id}:
+    put:
+      operationId: putAttachment
+      summary: Upload an attachment
+      description: Streams the raw bytes to object storage. The same ID with the same SHA-256 returns 200. The same ID with different bytes returns 409.
+      parameters:
+        - $ref: "#/components/parameters/AttachmentId"
+        - name: X-Capture-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Content-Type
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          audio/mp4:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Bytes stored, or already stored with the same hash
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Same ID uploaded with different bytes, or the file was purged
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "413":
+          description: Body exceeds storage.max_bytes
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+    get:
+      operationId: getAttachment
+      summary: Download an attachment
+      description: Streams the stored file. Returns 404 if the attachment is missing, not yet uploaded, or purged.
+      parameters:
+        - $ref: "#/components/parameters/AttachmentId"
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/inference:
+    get:
+      operationId: getInference
+      summary: Get inference settings
+      description: Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+      responses:
+        "200":
+          description: Current inference settings
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/InferenceSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: putInference
+      summary: Update inference settings
+      description: Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/UpdateInferenceRequest"
+      responses:
+        "200":
+          description: Updated inference settings
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/InferenceSettings"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/inference/models:
+    get:
+      operationId: listInferenceModels
+      summary: List inference models
+      description: Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+      responses:
+        "200":
+          description: Models from each configured URL
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/InferenceModels"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/memories:
+    get:
+      operationId: listMemories
+      summary: List or search memories
+      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+      parameters:
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: confirmed
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Memories and pinned budget usage
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/MemoryList"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/memories/{id}:
+    get:
+      operationId: getMemory
+      summary: Get a memory
+      description: Returns one memory and the memories linked to it one hop.
+      parameters:
+        - $ref: "#/components/parameters/MemoryId"
+      responses:
+        "200":
+          description: The memory
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Memory"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/plans:
+    get:
+      operationId: listPlans
+      summary: List plans awaiting a decision
+      description: Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+      responses:
+        "200":
+          description: Plans awaiting a decision
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/AwaitingPlan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/tools:
+    get:
+      operationId: listTools
+      summary: List tool servers
+      description: Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+      responses:
+        "200":
+          description: Tool servers and their tools
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/ToolServer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/tools/probe:
+    post:
+      operationId: probeToolServer
+      summary: Probe a candidate MCP server
+      description: Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A 401 whose protected-resource metadata names an authorization server is reported as oauth. A bearer token in the request is used only for this probe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/ProbeToolServerRequest"
+      responses:
+        "200":
+          description: Detected auth and published tools
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/ProbeToolServerResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/tools/servers:
+    post:
+      operationId: createToolServer
+      summary: Add an external MCP server
+      description: Stores an external MCP server and its tool classification. A bearer token or OAuth client secret is encrypted and never returned. The catalogue reloads without a restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/SaveToolServerRequest"
+      responses:
+        "201":
+          description: Stored server
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/SavedToolServer"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: A server with that name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/tools/servers/{name}:
+    get:
+      operationId: getToolServer
+      summary: Get an external MCP server
+      description: Returns one stored external MCP server. Bearer tokens, OAuth tokens and the OAuth client secret are never returned.
+      parameters:
+        - $ref: "#/components/parameters/ToolServerName"
+      responses:
+        "200":
+          description: Stored server
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/SavedToolServer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateToolServer
+      summary: Change an external MCP server
+      description: Updates a stored external MCP server. Omit token or leave it empty to keep the current bearer token. Omit client_secret or leave it empty to keep the current OAuth client secret. The catalogue reloads without a restart.
+      parameters:
+        - $ref: "#/components/parameters/ToolServerName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/UpdateToolServerRequest"
+      responses:
+        "200":
+          description: Stored server
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/SavedToolServer"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteToolServer
+      summary: Remove an external MCP server
+      description: Deletes a stored external MCP server, its tools and its credentials. The catalogue reloads without a restart.
+      parameters:
+        - $ref: "#/components/parameters/ToolServerName"
+      responses:
+        "204":
+          description: Server removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/tools/oauth/start:
+    get:
+      operationId: startToolOAuth
+      summary: Start MCP OAuth
+      description: Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.
+      parameters:
+        - name: server
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Authorization URL
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/ToolOAuthStartResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/tools/oauth/callback:
+    get:
+      operationId: finishToolOAuth
+      summary: Finish MCP OAuth
+      description: Exchanges the authorization code, stores tokens and redirects the browser to Settings.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: iss
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to Settings
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/oauth/client.json:
+    get:
+      operationId: getOAuthClientMetadata
+      summary: OAuth client metadata document
+      description: Donna's Client ID Metadata Document. The document URL is the OAuth client ID when an authorization server supports CIMD.
+      security: []
+      responses:
+        "200":
+          description: Client metadata
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/OAuthClientMetadata"
+  /api/devices:
+    post:
+      operationId: registerDevice
+      summary: Register an APNs token
+      description: Stores the APNs token for a device. The client generates the device ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/RegisterDeviceRequest"
+      responses:
+        "204":
+          description: Token stored
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/robots:
+    get:
+      operationId: listRobots
+      summary: List robots
+      description: Returns robots that have not been revoked, oldest first. Credentials are never returned.
+      responses:
+        "200":
+          description: Active robots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/Robot"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createRobot
+      summary: Create a robot
+      description: Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/CreateRobotRequest"
+      responses:
+        "201":
+          description: Robot created
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/CreatedRobot"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/robots/token:
+    post:
+      operationId: exchangeRobotToken
+      summary: Exchange a robot credential
+      description: Checks a long-lived robot credential and returns a short-lived JWT for the main API.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/RobotCredentialRequest"
+      responses:
+        "200":
+          description: Robot JWT
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/RobotTokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/robots/endpoints:
+    get:
+      operationId: listRobotEndpoints
+      summary: List grantable operations
+      description: Returns authenticated operations a robot JWT may be allowed to call.
+      responses:
+        "200":
+          description: Grantable operations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/RobotEndpoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/robots/{id}:
+    put:
+      operationId: updateRobot
+      summary: Update a robot's operations
+      description: Replaces the operation IDs the robot JWT may call.
+      parameters:
+        - $ref: "#/components/parameters/RobotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/UpdateRobotRequest"
+      responses:
+        "200":
+          description: Robot updated
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Robot"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: revokeRobot
+      summary: Revoke a robot
+      description: Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.
+      parameters:
+        - $ref: "#/components/parameters/RobotId"
+      responses:
+        "204":
+          description: Robot revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    CaptureId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AttachmentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ToolServerName:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+    RobotId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemoryId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: Missing or invalid access token
+      content:
+        application/json:
+          schema:
+            $ref: "schemas.yaml#/components/schemas/Error"
+    NotFound:
+      description: Record not found
+      content:
+        application/json:
+          schema:
+            $ref: "schemas.yaml#/components/schemas/Error"

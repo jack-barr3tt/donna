@@ -2,7 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { HiOutlineMicrophone, HiOutlinePaperAirplane, HiOutlinePaperClip } from "react-icons/hi2";
-import { putAttachment, useCreateCapture } from "../../api/generated";
+import {
+  getListCapturesQueryKey,
+  putAttachment,
+  useCreateCapture,
+} from "../../api/generated";
 import { requestError } from "../../api/errors";
 import {
   attachmentKind,
@@ -64,6 +68,7 @@ export function CaptureForm() {
           body: text,
           captured_at: new Date().toISOString(),
           captured_tz: capturedTimeZone(),
+          trust: "trusted",
           attachments: attachments.map(({ id, kind, content_type }) => ({
             id,
             kind,
@@ -86,9 +91,9 @@ export function CaptureForm() {
       if (fileInput.current) {
         fileInput.current.value = "";
       }
-      await queryClient.invalidateQueries({ queryKey: ["/captures"] });
+      await queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() });
     } catch (err) {
-      await queryClient.invalidateQueries({ queryKey: ["/captures"] });
+      await queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() });
       setError(requestError(err, "Could not save the capture."));
     } finally {
       setBusy(false);

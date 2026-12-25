@@ -1,0 +1,74 @@
+package api_test
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	api "github.com/jack-barr3tt/donna/api/server"
+)
+
+func TestRequiresAuthFromSpec(t *testing.T) {
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/api/health"))
+	assert.False(t, api.RequiresAuth(http.MethodHead, "/api/health"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/api/auth/status"))
+	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/auth/setup"))
+	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/auth/login"))
+	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/auth/refresh"))
+	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/auth/logout"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/sync/pull"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/inference"))
+	assert.True(t, api.RequiresAuth(http.MethodPut, "/api/inference"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/inference/models"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/tools"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/tools/probe"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/tools/servers"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/tools/servers/pond"))
+	assert.True(t, api.RequiresAuth(http.MethodPut, "/api/tools/servers/pond"))
+	assert.True(t, api.RequiresAuth(http.MethodDelete, "/api/tools/servers/pond"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/tools/oauth/start"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/api/tools/oauth/callback"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/api/oauth/client.json"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/plans"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/memories"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/memories/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/captures"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/captures"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/robots"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/robots"))
+	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/robots/token"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/robots/endpoints"))
+	assert.True(t, api.RequiresAuth(http.MethodPut, "/api/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.True(t, api.RequiresAuth(http.MethodDelete, "/api/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/river"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/unknown"))
+}
+
+func TestOperationIDFromSpec(t *testing.T) {
+	assert.Equal(t, "CreateCapture", api.OperationID(http.MethodPost, "/api/captures"))
+	assert.Equal(t, "GetCapture", api.OperationID(http.MethodGet, "/api/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.Equal(t, "ExchangeRobotToken", api.OperationID(http.MethodPost, "/api/robots/token"))
+	assert.Empty(t, api.OperationID(http.MethodGet, "/api/river"))
+}
+
+func TestGrantableOperationsSkipPublic(t *testing.T) {
+	ops := api.GrantableOperations()
+	require.NotEmpty(t, ops)
+
+	ids := map[string]bool{}
+	for _, op := range ops {
+		ids[op.ID] = true
+		assert.NotEmpty(t, op.Method)
+		assert.NotEmpty(t, op.Path)
+	}
+
+	assert.True(t, ids["CreateCapture"])
+	assert.True(t, ids["ListRobots"])
+	assert.False(t, ids["ExchangeRobotToken"])
+	assert.False(t, ids["GetHealth"])
+	assert.True(t, api.GrantableOperationID("CreateCapture"))
+	assert.False(t, api.GrantableOperationID("ExchangeRobotToken"))
+}

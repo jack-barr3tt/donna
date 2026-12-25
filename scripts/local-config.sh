@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the config file Air and make server should load.
+# Print the config file Air and the local processes should load.
 # DONNA_CONFIG wins; otherwise a local config.yaml; otherwise config.example.yaml.
 set -euo pipefail
 
