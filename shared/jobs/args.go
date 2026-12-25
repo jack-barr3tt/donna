@@ -19,3 +19,11 @@ type ExecuteCallArgs struct {
 
 // Kind implements JobArgs.
 func (ExecuteCallArgs) Kind() string { return "execute_call" }
+
+// FollowupArgs is the River job that fires one scheduled follow-up.
+type FollowupArgs struct {
+	FollowupID uuid.UUID `json:"followup_id"`
+}
+
+// Kind implements JobArgs.
+func (FollowupArgs) Kind() string { return "followup" }

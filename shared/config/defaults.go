@@ -41,6 +41,8 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault(key("followups", "max_chain_depth"), 3)
 	v.SetDefault(key("followups", "max_delay"), 2160*time.Hour)
+	v.SetDefault(key("followups", "listen"), "127.0.0.1:8093")
+	v.SetDefault(key("followups", "url"), "http://127.0.0.1:8093/mcp")
 
 	v.SetDefault(key("retention", "audio_after_resolved"), 168*time.Hour)
 	v.SetDefault(key("retention", "images_after_resolved"), time.Duration(0))

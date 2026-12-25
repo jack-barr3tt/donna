@@ -61,6 +61,7 @@ type CreateInput struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
+	ParentCaptureID  *uuid.UUID
 	Attachments      []Attachment
 }
 
@@ -143,6 +144,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 		CapturedTZ:       in.CapturedTZ,
 		Metadata:         in.Metadata,
 		Trust:            in.Trust,
+		ParentCaptureID:  in.ParentCaptureID,
 		Status:           string(StatusReceived),
 	}); err != nil {
 		return Capture{}, false, err

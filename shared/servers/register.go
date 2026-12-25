@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jack-barr3tt/donna/shared/config"
+	"github.com/jack-barr3tt/donna/shared/servers/followups"
 	"github.com/jack-barr3tt/donna/shared/servers/js"
 	"github.com/jack-barr3tt/donna/shared/servers/memory"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -18,6 +19,10 @@ func RegisterOwn(catalogue *tools.Catalogue, cfg *config.Config) error {
 
 	if err := register(catalogue, js.ServerName, cfg.JS.URL, js.ServerNote, js.Allow()); err != nil {
 		return fmt.Errorf("register js: %w", err)
+	}
+
+	if err := register(catalogue, followups.ServerName, cfg.Followups.URL, followups.ServerNote, followups.Allow()); err != nil {
+		return fmt.Errorf("register followups: %w", err)
 	}
 
 	return nil

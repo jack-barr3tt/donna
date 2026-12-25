@@ -10,6 +10,7 @@ import { Approvals } from "./pages/approvals";
 import { CaptureDetail } from "./pages/capture";
 import { ClarificationThread } from "./pages/clarification";
 import { Clarifications } from "./pages/clarifications";
+import { Followups } from "./pages/followups";
 import { Inbox } from "./pages/inbox";
 import { Login } from "./pages/login";
 import { Memory } from "./pages/memory";
@@ -64,6 +65,12 @@ const activityRoute = createRoute({
   component: Activity,
 });
 
+const followupsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/followups",
+  component: Followups,
+});
+
 const clarificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/clarifications",
@@ -99,6 +106,7 @@ const routeTree = rootRoute.addChildren([
   captureRoute,
   approvalsRoute,
   activityRoute,
+  followupsRoute,
   clarificationsRoute,
   clarificationRoute,
   memoryRoute,

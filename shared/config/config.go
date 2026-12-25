@@ -81,10 +81,12 @@ type JS struct {
 	MaxOutputBytes int           `mapstructure:"max_output_bytes"`
 }
 
-// Followups holds follow-up limits.
+// Followups holds follow-up limits and the follow-ups MCP listen address and URL.
 type Followups struct {
 	MaxChainDepth int           `mapstructure:"max_chain_depth"`
 	MaxDelay      time.Duration `mapstructure:"max_delay"`
+	Listen        string        `mapstructure:"listen"`
+	URL           string        `mapstructure:"url"`
 }
 
 // Retention holds attachment retention periods. Zero keeps files.

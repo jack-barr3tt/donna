@@ -147,6 +147,7 @@ components:
             - rounds
             - tainted
             - notes
+            - followups
           properties:
             tainted:
               type: boolean
@@ -158,6 +159,10 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/Clarification"
+            followups:
+              type: array
+              items:
+                $ref: "#/components/schemas/Followup"
     AgentRound:
       type: object
       required:
@@ -500,7 +505,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, memory.update, memory.pin and memory.delete.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.pin and memory.delete.
         client_time:
           type: string
           format: date-time
@@ -695,6 +700,7 @@ components:
         - $ref: "#/components/schemas/ClarificationAnswerSyncRecord"
         - $ref: "#/components/schemas/MemorySyncRecord"
         - $ref: "#/components/schemas/MemoryLinkSyncRecord"
+        - $ref: "#/components/schemas/FollowupSyncRecord"
       discriminator:
         propertyName: type
         mapping:
@@ -707,6 +713,7 @@ components:
           clarification_answer: "#/components/schemas/ClarificationAnswerSyncRecord"
           memory: "#/components/schemas/MemorySyncRecord"
           memory_link: "#/components/schemas/MemoryLinkSyncRecord"
+          followup: "#/components/schemas/FollowupSyncRecord"
     CaptureSyncRecord:
       type: object
       required:
@@ -1788,6 +1795,100 @@ components:
           format: uuid
         relation:
           type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    Followup:
+      type: object
+      required:
+        - id
+        - parent_capture_id
+        - call_id
+        - run_at
+        - instruction
+        - chain_depth
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_capture_id:
+          type: string
+          format: uuid
+        call_id:
+          type: string
+          format: uuid
+        run_at:
+          type: string
+          format: date-time
+        instruction:
+          type: string
+        chain_depth:
+          type: integer
+        status:
+          type: string
+        capture_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    FollowupSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - parent_capture_id
+        - call_id
+        - run_at
+        - instruction
+        - chain_depth
+        - status
+        - created_at
+        - updated_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [followup]
+        id:
+          type: string
+          format: uuid
+        parent_capture_id:
+          type: string
+          format: uuid
+        call_id:
+          type: string
+          format: uuid
+        run_at:
+          type: string
+          format: date-time
+        instruction:
+          type: string
+        chain_depth:
+          type: integer
+        status:
+          type: string
+        capture_id:
+          type: string
+          format: uuid
+          nullable: true
         created_at:
           type: string
           format: date-time

@@ -8,7 +8,7 @@ Air and `make api` load `config.example.yaml`. Set `DONNA_CONFIG` to another fil
 
 Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://127.0.0.1:9000`. Set `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` in `.env` to the same values Compose uses for local RustFS. Uploads larger than `storage.max_bytes` are rejected.
 
-The memory process listens on `memory.listen` (default `127.0.0.1:8092`) and is reached at `memory.url`.
+The memory process listens on `memory.listen` (default `127.0.0.1:8092`) and is reached at `memory.url`. The api process serves the follow-ups MCP server on `followups.listen` (default `127.0.0.1:8093`) and it is reached at `followups.url`.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `
 
 `make deps` starts Compose and waits until Postgres, RustFS and the JavaScript MCP server are healthy. `make postgres` starts only Postgres. `make rustfs` starts only RustFS. `make js-mcp` rebuilds and starts only the JavaScript MCP server. `make migrate` runs `./migrate-local up`. `make api` runs Air for the api process without tmux. `make agent` and `make memory` do the same for those processes. `make web` runs the Vite dev server without tmux. `make generate` regenerates `shared/apitypes/types.go` from `api/schemas.yaml`, `api/server/gen.go` from `api/openapi.yaml`, and `web/src/api/generated.ts` from the same spec (`npm run generate` in `web/`).
 
-Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). The JavaScript MCP server listens on `127.0.0.1:8091`. The memory process listens on `127.0.0.1:8092`. Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
+Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). The JavaScript MCP server listens on `127.0.0.1:8091`. The memory process listens on `127.0.0.1:8092`. The follow-ups MCP server listens on `127.0.0.1:8093`. Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
 `GET /api/health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so capture keeps working while the agent job waits:
 

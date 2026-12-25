@@ -32,6 +32,7 @@ type CaptureInsert struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
+	ParentCaptureID  *uuid.UUID
 	Status           string
 }
 
@@ -81,9 +82,9 @@ func (s *Store) InsertCapture(ctx context.Context, in CaptureInsert) error {
 	_, err = s.db.Exec(ctx, `
 		INSERT INTO captures (
 			id, source, body, transcript_source, captured_at, captured_tz,
-			metadata, trust, status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-	`, in.ID, in.Source, in.Body, in.TranscriptSource, in.CapturedAt, in.CapturedTZ, meta, in.Trust, in.Status)
+			metadata, trust, parent_capture_id, status
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	`, in.ID, in.Source, in.Body, in.TranscriptSource, in.CapturedAt, in.CapturedTZ, meta, in.Trust, in.ParentCaptureID, in.Status)
 	if err != nil {
 		return fmt.Errorf("insert capture: %w", err)
 	}

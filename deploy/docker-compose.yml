@@ -43,6 +43,8 @@ services:
       DONNA_STORAGE_ENDPOINT: http://rustfs:9000
       DONNA_JS_URL: http://js-mcp:8091/mcp
       DONNA_MEMORY_URL: http://donna-memory:8092/mcp
+      DONNA_FOLLOWUPS_LISTEN: ":8093"
+      DONNA_FOLLOWUPS_URL: http://donna-api:8093/mcp
       DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -63,6 +65,8 @@ services:
       js-mcp:
         condition: service_healthy
       donna-memory:
+        condition: service_healthy
+      donna-api:
         condition: service_healthy
 
   donna-web:
@@ -97,6 +101,7 @@ services:
       DONNA_STORAGE_ENDPOINT: http://rustfs:9000
       DONNA_JS_URL: http://js-mcp:8091/mcp
       DONNA_MEMORY_URL: http://donna-memory:8092/mcp
+      DONNA_FOLLOWUPS_URL: http://donna-api:8093/mcp
       DATABASE_URL: postgres://donna:${POSTGRES_PASSWORD}@postgres:5432/donna?sslmode=disable
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -111,6 +116,8 @@ services:
       js-mcp:
         condition: service_healthy
       donna-memory:
+        condition: service_healthy
+      donna-api:
         condition: service_healthy
 
   donna-memory:

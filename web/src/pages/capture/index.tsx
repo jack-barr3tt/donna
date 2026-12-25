@@ -4,9 +4,11 @@ import { Alert, Button, Label, Textarea } from "flowbite-react";
 import { useState, type SubmitEvent } from "react";
 import {
   getListCapturesQueryKey,
+  getListFollowupsQueryKey,
   getListPlansQueryKey,
   useGetCapture,
   useSyncPush,
+  type Followup,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { AttachmentThumb } from "../../components/AttachmentThumb";
@@ -14,7 +16,9 @@ import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { QuestionCard } from "../../components/QuestionCard";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
+import { followupRejection } from "../../lib/followups";
 import { isFinalStatus, statusLabel } from "../../lib/inbox";
+import { FollowupCard } from "../../components/FollowupCard";
 import { AgentRoundView } from "./AgentRoundView";
 
 export function CaptureDetail() {
@@ -82,6 +86,37 @@ export function CaptureDetail() {
     await runOps([{ type: "capture.requeue", payload: { id: captureId, note: note.trim() || undefined } }]);
   }
 
+  async function cancelFollowup(followup: Followup) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await push.mutateAsync({
+        data: {
+          ops: [
+            {
+              op_id: crypto.randomUUID(),
+              type: "followup.cancel",
+              client_time: new Date().toISOString(),
+              payload: { id: followup.id },
+            },
+          ],
+        },
+      });
+      const rejected = response.results.find((result) => result.status === "rejected");
+      if (rejected) {
+        throw new Error(followupRejection(rejected.reason));
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListFollowupsQueryKey() }),
+        captureQuery.refetch(),
+      ]);
+    } catch (err) {
+      setError(requestError(err, "Could not cancel the follow-up."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Page>
     <main className="max-w-xl">
@@ -140,6 +175,22 @@ export function CaptureDetail() {
                 Answer questions
               </Link>
             </p>
+          ) : null}
+          {(capture.followups ?? []).length > 0 ? (
+            <section className="mb-4">
+              <h2 className="mb-2 text-[1.2rem]">Follow-ups</h2>
+              <ul className="m-0 grid list-none gap-3 p-0">
+                {capture.followups.map((followup) => (
+                  <li key={followup.id}>
+                    <FollowupCard
+                      followup={followup}
+                      busy={busy}
+                      onCancel={followup.status === "scheduled" ? () => void cancelFollowup(followup) : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
           {capture.rounds.map((round) => (
             <AgentRoundView

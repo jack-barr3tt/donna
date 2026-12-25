@@ -13,6 +13,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
+	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
@@ -255,6 +256,9 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	syncsvc.RegisterPlans(reg, planSvc)
 	syncsvc.RegisterClarifications(reg, clarifySvc)
 	syncsvc.RegisterMemory(reg, memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500}))
+	followSvc := followups.New(pool, capSvc, followups.Options{MaxChainDepth: 3, MaxDelay: 2160 * time.Hour})
+	followSvc.SetJobs(client)
+	syncsvc.RegisterFollowups(reg, followSvc)
 
 	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
 }

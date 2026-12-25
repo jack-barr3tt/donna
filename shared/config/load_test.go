@@ -38,6 +38,8 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 10*time.Minute, cfg.Inference.LLM.Timeout)
 	assert.Equal(t, 768, cfg.Inference.Embedding.Dimensions)
 	assert.Equal(t, 2160*time.Hour, cfg.Followups.MaxDelay)
+	assert.Equal(t, "127.0.0.1:8093", cfg.Followups.Listen)
+	assert.Equal(t, "http://127.0.0.1:8093/mcp", cfg.Followups.URL)
 	assert.Equal(t, 10, cfg.Agent.MaxRounds)
 	assert.Equal(t, "http://127.0.0.1:8091/mcp", cfg.JS.URL)
 	assert.Equal(t, 2*time.Second, cfg.JS.Timeout)
