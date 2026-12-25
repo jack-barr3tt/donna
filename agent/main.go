@@ -101,6 +101,7 @@ func run() error {
 
 	catalogue := tools.New(tools.Options{
 		Store:           tools.NewStore(pool, toolCreds),
+		Files:           tools.CaptureFiles(attSvc),
 		PublicURL:       cfg.Server.PublicURL,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})

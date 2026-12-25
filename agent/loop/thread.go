@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/jack-barr3tt/donna/agent/loop/prompts"
 )
 
@@ -82,16 +84,17 @@ func captureData(thread Thread, parent bool) prompts.CaptureData {
 	}
 
 	data := prompts.CaptureData{
-		Parent:    parent,
-		Clock:     formatClock(thread.CapturedAt, thread.CapturedTZ),
-		Source:    thread.Source,
-		Trust:     thread.Trust,
-		Body:      body,
-		Untrusted: thread.Trust == "untrusted",
-		Notes:     metadataNotes(thread.Metadata),
-		Questions: questionData(thread.Notes),
-		Images:    imageData(thread.Images),
-		Rounds:    roundData(thread.Rounds),
+		Parent:      parent,
+		Clock:       formatClock(thread.CapturedAt, thread.CapturedTZ),
+		Source:      thread.Source,
+		Trust:       thread.Trust,
+		Body:        body,
+		Untrusted:   thread.Trust == "untrusted",
+		Notes:       metadataNotes(thread.Metadata),
+		Questions:   questionData(thread.Notes),
+		Images:      imageData(thread.Images),
+		Attachments: attachmentData(thread.Attachments),
+		Rounds:      roundData(thread.Rounds),
 	}
 	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
 		if encoded, err := json.Marshal(meta); err == nil {
@@ -259,12 +262,31 @@ func metadataWithoutNotes(meta map[string]any) map[string]any {
 func imageData(images []Image) []prompts.ImageData {
 	out := make([]prompts.ImageData, 0, len(images))
 	for i, img := range images {
-		out = append(out, prompts.ImageData{
+		item := prompts.ImageData{
 			Index:     i + 1,
 			TakenAt:   img.TakenAt,
 			PlaceName: img.PlaceName,
 			Locality:  img.Locality,
 			Seen:      len(img.JPEG) > 0,
+		}
+		if img.ID != uuid.Nil {
+			item.ID = img.ID.String()
+		}
+
+		out = append(out, item)
+	}
+
+	return out
+}
+
+func attachmentData(atts []Attachment) []prompts.AttachmentData {
+	out := make([]prompts.AttachmentData, 0, len(atts))
+	for _, att := range atts {
+		out = append(out, prompts.AttachmentData{
+			ID:          att.ID.String(),
+			Kind:        att.Kind,
+			ContentType: att.ContentType,
+			Purged:      att.Purged,
 		})
 	}
 

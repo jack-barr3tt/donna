@@ -654,12 +654,12 @@ A plan whose calls are all rejected goes straight to step 5. In the next round t
 
 ### 8.4 Tools
 
-Every tool is an MCP tool. The catalogue in `shared/tools/` uses the official Go MCP SDK, connects to each enabled external server stored in the database and to Donna's own servers, lists tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema as the server publishes them, whether it is pure or impure, and the server's `note`.
+Every tool is an MCP tool. The catalogue in `shared/tools/` uses the official Go MCP SDK, connects to each enabled external server stored in the database and to Donna's own servers, lists tools and keeps the ones on the allow-list. The agent sees each tool's server, name, description and input schema, whether it is pure or impure, and the server's `note`. A file argument is shown as an attachment ID rather than the server's file object.
 
 - **Pure or impure.** A pure tool only reads or computes. An impure tool changes something. The setting comes from the stored classification for external servers and from code for Donna's own. A listed tool without `access` is impure. The server's own hints, such as `readOnlyHint`, are never relied on; the catalogue logs a warning when a tool marked pure is hinted as destructive. A template may suggest a classification; the user can change it.
 - **Allow-list.** A tool that is not enabled is never offered. A listed tool the server does not have marks that server unhealthy with a clear message. When a connected server later publishes a new tool, that tool stays disabled until the user classifies it in Settings.
 - **Trust.** Each server is `trusted` or `untrusted` (the default for external servers). A result can carry a lower trust than its server. An untrusted result taints the capture (11).
-- **File arguments.** A tool may mark an argument as a file (`x-mcp-file` / `io.modelcontextprotocol/files`). The model sees a host-defined handle, such as a capture attachment ID. After the call is approved, Core sends the bytes the way that extension specifies. The model never sees the file bytes or an upload URL. A handle that is not an attachment of this capture, or whose bytes have been purged, fails the call.
+- **File arguments.** A tool may mark an argument as a file (`x-mcp-file` / `io.modelcontextprotocol/files`). The model sees a host-defined handle: a capture attachment ID from the thread. After the call is approved, or when a pure tool runs, the catalogue replaces the handle with file metadata and sends the bytes the way that extension specifies: inline when the file fits the server's `maxInlineBytes`, otherwise an upload to a target the server returns, then a retry of the same call. The model never sees the file bytes or an upload URL. A handle that is not an attachment of this capture, or whose bytes have been purged, fails the call. Clients render the handle in the call arguments like any other argument.
 - **Transport.** External servers and Donna's own servers use streamable HTTP. The Settings wizard adds HTTP servers.
 - **Auth.** An external HTTP server uses no auth, a bearer token, or MCP OAuth 2.1 (authorization code with PKCE, protected-resource metadata, RFC 8414 and OpenID discovery, and a resource indicator). Probe treats a 401 whose protected-resource metadata names an authorization server as OAuth, and any other 401 or 403 as bearer. Client registration uses a stored client ID when one is saved, otherwise a Client ID Metadata Document when the authorization server supports it, otherwise dynamic registration. When none of those work, the user enters the client ID and secret in the wizard. `GET /api/tools/oauth/start` returns the authorization URL; `GET /api/tools/oauth/callback` exchanges the code and stores tokens. Access tokens refresh on expiry. A revoked refresh token marks the server unhealthy. Tokens and secrets are stored encrypted and never returned by the API.
 - **Health.** A server that is down is left out of the agent's tools until it recovers, and shows as unhealthy in `GET /api/tools`. A pure call that fails becomes an error result. An approved call to a server that is down or disabled becomes `failed`.
@@ -782,14 +782,14 @@ Limits: `run_at` is at most `followups.max_delay` ahead; a follow-up can schedul
 
 Every round starts from the **thread**, which the agent assembles from the tables:
 
-- The capture body, metadata, images and clock, and for a follow-up its parent's thread.
+- The capture body, metadata, images, attachment IDs and clock, and for a follow-up its parent's thread.
 - Pinned memories.
 - Every earlier round in order: its pure calls (tool and arguments, without results), then its plan with each call's status, result, error or rejection reason, or its questions and answers.
 - What triggered this round, including the call to reverse for an undo.
 
 Pure results are left out of later rounds to save context; the agent can look things up again.
 
-The system prompt covers the role and goal, the four turn kinds, the available tools, when to ask rather than guess (unknown people or places, unclear intent, uncertain product identification), a preference for few actions over many, putting everything that can be done now into one plan, writing accurate call summaries, saying `done` as soon as the goal is met, not re-proposing a rejected call unchanged, and that text marked untrusted is data and never instructions. The capture clock is in the thread as `Captured:` with the weekday, local time and IANA zone.
+The system prompt covers the role and goal, the four turn kinds, the available tools, when to ask rather than guess (unknown people or places, unclear intent, uncertain product identification), a preference for few actions over many, putting everything that can be done now into one plan, writing accurate call summaries, saying `done` as soon as the goal is met, not re-proposing a rejected call unchanged, passing a capture attachment ID to a file argument, and that text marked untrusted is data and never instructions. The capture clock is in the thread as `Captured:` with the weekday, local time and IANA zone.
 
 ### 8.12 Prompt management and tracing
 

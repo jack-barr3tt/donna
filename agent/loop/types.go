@@ -9,24 +9,33 @@ import (
 
 // Thread is the capture and earlier rounds assembled for this job.
 type Thread struct {
-	CaptureID  uuid.UUID
-	Source     string
-	Body       string
-	CapturedAt time.Time
-	CapturedTZ string
-	Metadata   map[string]any
-	Trust      string
-	Tainted    bool
-	Status     string
-	Trigger    string
-	UndoCallID *uuid.UUID
-	UndoCall   *Call
-	Parent     *Thread
-	Rounds     []Round
-	Notes      []Question
-	Pinned     []PinnedMemory
-	Images     []Image
-	Skip       bool
+	CaptureID   uuid.UUID
+	Source      string
+	Body        string
+	CapturedAt  time.Time
+	CapturedTZ  string
+	Metadata    map[string]any
+	Trust       string
+	Tainted     bool
+	Status      string
+	Trigger     string
+	UndoCallID  *uuid.UUID
+	UndoCall    *Call
+	Parent      *Thread
+	Rounds      []Round
+	Notes       []Question
+	Pinned      []PinnedMemory
+	Images      []Image
+	Attachments []Attachment
+	Skip        bool
+}
+
+// Attachment is one capture file the agent can pass as a handle.
+type Attachment struct {
+	ID          uuid.UUID
+	Kind        string
+	ContentType string
+	Purged      bool
 }
 
 // Image is one capture image on the thread. JPEG is set when vision prepared it.

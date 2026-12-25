@@ -139,6 +139,13 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 
 	thread.Images = images
 
+	atts, err := r.threadAttachments(ctx, cap)
+	if err != nil {
+		return Thread{}, err
+	}
+
+	thread.Attachments = atts
+
 	if cap.ParentCaptureID != nil {
 		parent, err := r.captures.Get(ctx, *cap.ParentCaptureID)
 		if err != nil {
@@ -260,6 +267,29 @@ func cutRunes(s string, keep int) string {
 	}
 
 	return string(runes[:keep])
+}
+
+func (r *Runner) threadAttachments(ctx context.Context, cap captures.Capture) ([]Attachment, error) {
+	if r.attachments == nil {
+		return nil, nil
+	}
+
+	rows, err := r.attachments.ListByCaptureIDs(ctx, []uuid.UUID{cap.ID})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Attachment, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Attachment{
+			ID:          row.ID,
+			Kind:        row.Kind,
+			ContentType: row.ContentType,
+			Purged:      row.PurgedAt != nil,
+		})
+	}
+
+	return out, nil
 }
 
 func (r *Runner) threadImages(ctx context.Context, cap captures.Capture) ([]Image, error) {

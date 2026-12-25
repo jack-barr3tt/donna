@@ -53,6 +53,11 @@ func (s *Service) ListImages(ctx context.Context, captureID uuid.UUID) ([]Attach
 	return rows, nil
 }
 
+// Get returns attachment metadata, including purged rows.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (Attachment, error) {
+	return s.get(ctx, s.db, id)
+}
+
 // ListByCaptureIDs returns attachment metadata for the given captures.
 func (s *Service) ListByCaptureIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
 	if len(ids) == 0 {

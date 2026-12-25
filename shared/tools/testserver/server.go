@@ -29,6 +29,12 @@ const (
 	ToolWhisper  = "duck_whisper"
 	ToolDrain    = "pond_drain"
 	ToolRemove   = "duck_remove"
+	ToolPhoto    = "duck_photo"
+)
+
+const (
+	filesExtension = "io.modelcontextprotocol/files"
+	maxInlineBytes = 32
 )
 
 // Server is a test MCP server that records the last call context it received.
@@ -38,6 +44,9 @@ type Server struct {
 	mu       sync.Mutex
 	lastMeta mcp.Meta
 	ducks    []string
+	photos   [][]byte
+	uploads  map[string][]byte
+	pending  map[string]pendingUpload
 }
 
 type duckIn struct {
@@ -52,9 +61,17 @@ type duckOut struct {
 // duck_wait, duck_meta, duck_sighting and duck_whisper. Impure tools: duck_add
 // and pond_drain. pond_drain is hinted as destructive.
 func New() *Server {
-	s := &Server{}
+	s := &Server{
+		uploads: make(map[string][]byte),
+		pending: make(map[string]pendingUpload),
+	}
 	impl := &mcp.Implementation{Name: "duck-pond", Version: "v0.0.1"}
-	s.mcp = mcp.NewServer(impl, nil)
+	caps := &mcp.ServerCapabilities{}
+	caps.AddExtension(filesExtension, map[string]any{
+		"upload":         map[string]any{},
+		"maxInlineBytes": maxInlineBytes,
+	})
+	s.mcp = mcp.NewServer(impl, &mcp.ServerOptions{Capabilities: caps})
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:        ToolSearch,
@@ -96,6 +113,38 @@ func New() *Server {
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive},
 	}, s.add)
 
+	s.mcp.AddTool(&mcp.Tool{
+		Name:        ToolPhoto,
+		Description: "Attach a photo to a rubber duck.",
+		InputSchema: json.RawMessage(`{
+			"type": "object",
+			"properties": {
+				"name": { "type": "string" },
+				"file": {
+					"type": "object",
+					"x-mcp-file": { "accept": ["image/*", "text/plain"], "maxSize": 1048576 },
+					"properties": {
+						"id": { "type": "string", "minLength": 1, "maxLength": 128 },
+						"name": { "type": "string" },
+						"mimeType": { "type": "string" },
+						"size": { "type": "integer", "minimum": 0 },
+						"digest": {
+							"type": "object",
+							"properties": {
+								"algorithm": { "const": "sha-256" },
+								"value": { "type": "string" }
+							},
+							"required": ["algorithm", "value"]
+						},
+						"data": { "type": "string" }
+					},
+					"required": ["id", "mimeType", "size"]
+				}
+			},
+			"required": ["name", "file"]
+		}`),
+	}, s.photo)
+
 	return s
 }
 
@@ -106,9 +155,15 @@ func (s *Server) MCP() *mcp.Server {
 
 // Handler serves the server over streamable HTTP.
 func (s *Server) Handler() http.Handler {
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return s.mcp
 	}, nil)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/uploads/", s.serveUpload)
+	mux.Handle("/", mcpHandler)
+
+	return mux
 }
 
 // LastMeta returns the _meta from the most recent tool call.
@@ -123,6 +178,19 @@ func (s *Server) LastMeta() mcp.Meta {
 	out := make(mcp.Meta, len(s.lastMeta))
 	for k, v := range s.lastMeta {
 		out[k] = v
+	}
+
+	return out
+}
+
+// Photos returns the file bytes received by duck_photo.
+func (s *Server) Photos() [][]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	out := make([][]byte, len(s.photos))
+	for i, photo := range s.photos {
+		out[i] = append([]byte(nil), photo...)
 	}
 
 	return out

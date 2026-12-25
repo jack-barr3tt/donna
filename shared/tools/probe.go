@@ -8,8 +8,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // ProbeResult is what POST /tools/probe returns. It is not saved.
@@ -65,7 +63,7 @@ func (c *Catalogue) Probe(ctx context.Context, rawURL, token string) (ProbeResul
 		return ProbeResult{}, err
 	}
 
-	client := mcp.NewClient(&mcp.Implementation{Name: "donna", Version: "v0.0.1"}, nil)
+	client := mcpClient()
 
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {

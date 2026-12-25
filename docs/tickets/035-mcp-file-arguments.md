@@ -1,7 +1,7 @@
 # 035: MCP file arguments
 
 - **Phase:** 5, JavaScript, images, file arguments, approval rules and follow-ups
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 006, 021, 027
 - **Spec:** §8.4, §6.2, §8.8
 
@@ -23,12 +23,16 @@ A notes MCP server. A web search MCP server. Service-specific attachment handlin
 
 ## Acceptance criteria
 
-- [ ] A planned call with a capture attachment handle executes and the test server receives the file; the model never sees the bytes or an upload URL.
-- [ ] A handle from another capture, or a purged attachment, fails the call with a result the agent can act on.
-- [ ] A tool without file-marked arguments is unchanged.
-- [ ] Approval cards show the handle, not the file contents.
+- [x] A planned call with a capture attachment handle executes and the test server receives the file; the model never sees the bytes or an upload URL.
+- [x] A handle from another capture, or a purged attachment, fails the call with a result the agent can act on.
+- [x] A tool without file-marked arguments is unchanged.
+- [x] Approval cards show the handle, not the file contents.
 
 ## Notes
 
-- Core MCP has no standard file input today. Claude implements the experimental MCP files extension; ChatGPT uses `openai/fileParams` with a `file_id` and a short-lived `download_url`. Prefer the MCP files extension, and record in Notes if a server the user actually runs only accepts another shape.
-- The gift-idea example in spec §8.8 depends on this ticket: the agent appends the note text and hands the photo through a file argument on the user's notes MCP server.
+- The catalogue rewrites `x-mcp-file` arguments to a string handle before the agent sees the schema. Stored plan arguments keep that handle, so approval cards and capture detail show the attachment ID. After approval, or when a pure tool runs, the catalogue replaces the handle with MCP `FileInput` metadata and sends the bytes.
+- A file at most the server's `maxInlineBytes` goes inline as base64 `data`. A larger file is sent out of band: the first `tools/call` omits `data`, the server returns an upload target, the catalogue uploads the bytes, then retries with `requestState`. Upload URLs, target headers and inline `data` are stripped from the result text.
+- The thread lists this capture's attachment IDs. A handle from another capture, a missing upload, or a purged attachment fails the call with an error result the agent can read.
+- The duck-pond test server adds impure `duck_photo` with an `x-mcp-file` argument. Tests live in `shared/tools/files_test.go` and `shared/plans/execute_test.go`.
+- Downloads are not implemented. The gift-idea example in spec §8.8 still needs a notes MCP server that accepts a file argument.
+- The eval runner is not in the repository yet, so evals were not run.
