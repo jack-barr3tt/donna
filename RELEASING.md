@@ -1,6 +1,6 @@
 # Releasing
 
-Pull requests and pushes to `main` lint the Go module, check generated files, run the tests, check migrations, and run the script tests. Pull requests also need one change-type label.
+Pull requests and pushes to `main` lint the Go module, check generated files, run the tests, check migrations, run the script tests, validate the production Compose file, and build the `donna`, `donna-web` and `donna-js-mcp` images. Pull requests also need one change-type label.
 
 A pull request has one change-type label: `security`, `feature`, `fix`, `docs`, `test`, `deps`, or `chore`. Create those labels on the repository. The pull request check reads the pull request's current labels from GitHub and fails otherwise, and it reruns when the labels change. Other labels can sit alongside that one.
 

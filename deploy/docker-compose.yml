@@ -64,8 +64,6 @@ services:
         condition: service_healthy
       donna-memory:
         condition: service_healthy
-      donna-api:
-        condition: service_healthy
 
   donna-web:
     image: ${REGISTRY:-ghcr.io/jack-barr3tt}/donna-web:${IMAGE_TAG:-latest}
