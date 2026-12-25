@@ -734,6 +734,8 @@ func (c *Catalogue) Status() []ServerStatus {
 	servers := c.snapshotServers()
 	c.mu.Unlock()
 
+	rules := c.ruleMap()
+
 	out := make([]ServerStatus, 0, len(servers))
 	for _, s := range servers {
 		s.mu.Lock()
@@ -757,6 +759,13 @@ func (c *Catalogue) Status() []ServerStatus {
 				ApprovalSource: class.approvalSource,
 				Enabled:        class.enabled,
 			}
+			if class.access == AccessImpure {
+				if mode, ok := rules[s.name+"/"+name]; ok {
+					item.Approval = mode
+					item.ApprovalSource = "rule"
+				}
+			}
+
 			if tool, ok := s.tools[name]; ok {
 				item.Description = tool.description
 			}
@@ -785,6 +794,93 @@ func (c *Catalogue) Status() []ServerStatus {
 		}
 
 		out = append(out, st)
+	}
+
+	return out
+}
+
+// DefaultApproval returns the stored or code default for an impure tool, without a user rule.
+func (c *Catalogue) DefaultApproval(server, tool string) (string, bool) {
+	c.mu.Lock()
+	s, ok := c.servers[server]
+	c.mu.Unlock()
+
+	if !ok {
+		return "", false
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	class, ok := s.allow[tool]
+	if !ok || class.access != AccessImpure {
+		return "", false
+	}
+
+	if class.approval == "" {
+		return "manual", true
+	}
+
+	return class.approval, true
+}
+
+// LookupTool reports whether a listed tool exists and its access.
+func (c *Catalogue) LookupTool(server, tool string) (Access, bool) {
+	c.mu.Lock()
+	s, ok := c.servers[server]
+	c.mu.Unlock()
+
+	if !ok {
+		return "", false
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	class, ok := s.allow[tool]
+	if !ok {
+		return "", false
+	}
+
+	return class.access, true
+}
+
+// SetRule stores the user's approval mode for an impure tool.
+func (c *Catalogue) SetRule(ctx context.Context, server, tool, mode string) error {
+	if mode != "auto" && mode != "manual" {
+		return fmt.Errorf("%w: mode must be auto or manual", ErrInvalid)
+	}
+
+	access, ok := c.LookupTool(server, tool)
+	if !ok {
+		return fmt.Errorf("%w: unknown tool %s/%s", ErrInvalid, server, tool)
+	}
+
+	if access != AccessImpure {
+		return fmt.Errorf("%w: %s/%s is pure", ErrInvalid, server, tool)
+	}
+
+	if c.opt.Store == nil {
+		return fmt.Errorf("%w: tool store is not configured", ErrInvalid)
+	}
+
+	return c.opt.Store.UpsertRule(ctx, server, tool, mode)
+}
+
+func (c *Catalogue) ruleMap() map[string]string {
+	out := map[string]string{}
+	if c.opt.Store == nil {
+		return out
+	}
+
+	rules, err := c.opt.Store.ListRules(context.Background())
+	if err != nil {
+		slog.Warn("load tool rules", "err", err)
+		return out
+	}
+
+	for _, rule := range rules {
+		out[rule.Server+"/"+rule.Tool] = rule.Mode
 	}
 
 	return out

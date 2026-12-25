@@ -93,7 +93,15 @@ func (s *Service) decideTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID, app
 		return err
 	}
 
-	if call.Status != callProposed || plan.Status != planAwaiting || cap.Status != captures.StatusAwaitingApproval {
+	if plan.Status != planAwaiting || cap.Status != captures.StatusAwaitingApproval {
+		return ErrInvalidState
+	}
+
+	if approve {
+		if call.Status != callProposed {
+			return ErrInvalidState
+		}
+	} else if call.Status != callProposed && !ruleApproved(call) {
 		return ErrInvalidState
 	}
 
@@ -155,6 +163,10 @@ func (s *Service) startIfDecided(ctx context.Context, tx pgx.Tx, planID, capture
 	}
 
 	return nil
+}
+
+func ruleApproved(call Call) bool {
+	return call.Status == callApproved && call.DecidedBy != nil && *call.DecidedBy == decidedByRule
 }
 
 func getCall(ctx context.Context, st *store.Store, id uuid.UUID) (Call, error) {

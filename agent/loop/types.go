@@ -20,6 +20,7 @@ type Thread struct {
 	Status     string
 	Trigger    string
 	UndoCallID *uuid.UUID
+	UndoCall   *Call
 	Parent     *Thread
 	Rounds     []Round
 	Notes      []Question

@@ -137,7 +137,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 		Context: tools.CallContext{
 			CaptureID: call.CaptureID.String(),
 			CallID:    call.ID.String(),
-			Approved:  true,
+			Approved:  call.DecidedBy == nil || *call.DecidedBy != decidedByRule,
 			Trust:     trust,
 			URLs:      urlPattern.FindAllString(cap.Body, -1),
 		},

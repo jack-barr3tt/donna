@@ -23,7 +23,7 @@ const (
 
 // LoadThread marks a queued capture as triaging and returns its thread.
 // When the round limit is already reached, it pauses the capture instead.
-func (r *Runner) LoadThread(ctx context.Context, captureID uuid.UUID, trigger string) (Thread, error) {
+func (r *Runner) LoadThread(ctx context.Context, captureID uuid.UUID, trigger string, undoCallID *uuid.UUID) (Thread, error) {
 	cap, err := r.captures.Get(ctx, captureID)
 	if err != nil {
 		return Thread{}, err
@@ -67,7 +67,19 @@ func (r *Runner) LoadThread(ctx context.Context, captureID uuid.UUID, trigger st
 		}
 	}
 
-	return r.assembleThread(ctx, cap, trigger, cap.Status != captures.StatusTriaging)
+	thread, err := r.assembleThread(ctx, cap, trigger, cap.Status != captures.StatusTriaging)
+	if err != nil {
+		return Thread{}, err
+	}
+
+	if undoCallID != nil {
+		thread.UndoCallID = undoCallID
+		if err := r.attachUndoCall(ctx, &thread, *undoCallID); err != nil {
+			return Thread{}, err
+		}
+	}
+
+	return thread, nil
 }
 
 func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigger string, skip bool) (Thread, error) {
@@ -147,6 +159,36 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 	thread.Tainted = tainted
 
 	return thread, nil
+}
+
+func (r *Runner) attachUndoCall(ctx context.Context, thread *Thread, callID uuid.UUID) error {
+	if r.db == nil {
+		return fmt.Errorf("store is not configured")
+	}
+
+	call, err := r.db.GetToolCall(ctx, callID)
+	if err != nil {
+		return fmt.Errorf("load undo call: %w", err)
+	}
+
+	item := Call{
+		Server:    call.Server,
+		Tool:      call.Tool,
+		Arguments: call.Arguments,
+		Summary:   call.Summary,
+		Status:    call.Status,
+	}
+	if call.Result != nil {
+		item.Result = *call.Result
+	}
+
+	if call.Error != nil {
+		item.Error = *call.Error
+	}
+
+	thread.UndoCall = &item
+
+	return nil
 }
 
 func (r *Runner) pinnedMemories(ctx context.Context) ([]PinnedMemory, error) {

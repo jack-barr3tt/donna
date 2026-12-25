@@ -63,7 +63,7 @@ func TestLoadThreadIncludesPinnedMemoriesWithinBudget(t *testing.T) {
 	require.NoError(t, err)
 
 	id := env.createCapture(t, "what is on today")
-	thread, err := env.runner.LoadThread(ctx, id, "capture")
+	thread, err := env.runner.LoadThread(ctx, id, "capture", nil)
 	require.NoError(t, err)
 	require.Len(t, thread.Pinned, 1)
 	assert.Equal(t, first.ID, thread.Pinned[0].ID)
@@ -546,6 +546,7 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	}))
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+	planSvc.SetCatalogue(cat)
 
 	env := &agentEnv{
 		pool: pool, captures: svc, plans: planSvc, clarifications: clarifySvc,

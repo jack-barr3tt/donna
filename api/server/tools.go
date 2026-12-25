@@ -21,12 +21,56 @@ func (s *Server) ListTools(c fiber.Ctx) error {
 	status := s.tools.Status()
 	sort.Slice(status, func(i, j int) bool { return status[i].Name < status[j].Name })
 
+	counts := map[string]storeCounts{}
+
+	if s.plans != nil {
+		listed, err := s.plans.DecisionCounts(c.Context())
+		if err != nil {
+			return err
+		}
+
+		for _, item := range listed {
+			counts[item.Server+"/"+item.Tool] = storeCounts{approved: item.Approved, rejected: item.Rejected}
+		}
+	}
+
 	out := make([]apitypes.ToolServer, 0, len(status))
 	for _, srv := range status {
-		out = append(out, toAPIToolServer(srv))
+		item := toAPIToolServer(srv)
+		for i, tool := range item.Tools {
+			if got, ok := counts[srv.Name+"/"+tool.Name]; ok {
+				item.Tools[i].ApprovedCount = got.approved
+				item.Tools[i].RejectedCount = got.rejected
+			}
+		}
+
+		out = append(out, item)
 	}
 
 	return c.Status(http.StatusOK).JSON(out)
+}
+
+type storeCounts struct {
+	approved int
+	rejected int
+}
+
+// SetToolRule sets an impure tool to auto or manual.
+func (s *Server) SetToolRule(c fiber.Ctx, server, tool string) error {
+	if s.tools == nil {
+		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
+	}
+
+	var req apitypes.SetToolRuleRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	if err := s.tools.SetRule(c.Context(), server, tool, string(req.Mode)); err != nil {
+		return toolServerError(err)
+	}
+
+	return c.SendStatus(http.StatusNoContent)
 }
 
 // ProbeToolServer connects to a candidate MCP URL and lists its tools without saving.

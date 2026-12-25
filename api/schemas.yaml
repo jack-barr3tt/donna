@@ -329,6 +329,26 @@ components:
         updated_at:
           type: string
           format: date-time
+    ActivityCall:
+      allOf:
+        - $ref: "#/components/schemas/ToolCall"
+        - type: object
+          required:
+            - capture_body
+            - capture_status
+          properties:
+            capture_body:
+              type: string
+            capture_status:
+              type: string
+    SetToolRuleRequest:
+      type: object
+      required:
+        - mode
+      properties:
+        mode:
+          type: string
+          enum: [auto, manual]
     ClarificationOption:
       type: object
       required:
@@ -480,7 +500,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, memory.update, memory.pin and memory.delete.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, memory.update, memory.pin and memory.delete.
         client_time:
           type: string
           format: date-time
@@ -493,6 +513,7 @@ components:
             - $ref: "#/components/schemas/CaptureRequeuePayload"
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
+            - $ref: "#/components/schemas/CallUndoPayload"
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
             - $ref: "#/components/schemas/MemoryPinPayload"
@@ -577,6 +598,14 @@ components:
           format: uuid
         reason:
           type: string
+    CallUndoPayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
     ClarificationAnswerPayload:
       type: object
       required:

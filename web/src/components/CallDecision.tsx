@@ -9,7 +9,7 @@ export function CallDecision({
 }: {
   id: string;
   busy: boolean;
-  onApprove: () => void;
+  onApprove?: () => void;
   onReject: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
@@ -26,9 +26,11 @@ export function CallDecision({
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={busy || reason !== ""} onClick={onApprove}>
-          Approve
-        </Button>
+        {onApprove ? (
+          <Button type="button" disabled={busy || reason !== ""} onClick={onApprove}>
+            Approve
+          </Button>
+        ) : null}
         <Button color="light" type="button" disabled={busy} onClick={() => onReject(reason.trim())}>
           Reject
         </Button>

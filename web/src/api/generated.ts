@@ -252,6 +252,23 @@ export type AwaitingPlan = Plan & {
   capture_status: string;
 };
 
+export type ActivityCall = ToolCall & {
+  capture_body: string;
+  capture_status: string;
+};
+
+export type SetToolRuleRequestMode = typeof SetToolRuleRequestMode[keyof typeof SetToolRuleRequestMode];
+
+
+export const SetToolRuleRequestMode = {
+  auto: 'auto',
+  manual: 'manual',
+} as const;
+
+export interface SetToolRuleRequest {
+  mode: SetToolRuleRequestMode;
+}
+
 export type CaptureCreatePayloadTranscriptSource = typeof CaptureCreatePayloadTranscriptSource[keyof typeof CaptureCreatePayloadTranscriptSource];
 
 
@@ -303,6 +320,10 @@ export interface CallRejectPayload {
   reason?: string;
 }
 
+export interface CallUndoPayload {
+  id: string;
+}
+
 export interface ClarificationAnswerPayload {
   id: string;
   clarification_id: string;
@@ -332,11 +353,11 @@ export interface MemoryDeletePayload {
 
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, memory.update, memory.pin and memory.delete. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, memory.update, memory.pin and memory.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryPinPayload | MemoryDeletePayload;
+  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | CallUndoPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryPinPayload | MemoryDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -2903,7 +2924,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
 
 
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export const listTools = (
@@ -2952,7 +2973,7 @@ export type ListToolsQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2966,7 +2987,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2980,7 +3001,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2988,7 +3009,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3394,6 +3415,185 @@ export const useDeleteToolServer = <TError = ErrorType<UnauthorizedResponse | No
       > => {
       return useMutation(getDeleteToolServerMutationOptions(options), queryClient);
     }
+
+/**
+ * Sets an impure tool to auto or manual. A pure or unknown tool returns 400.
+ * @summary Set an impure tool's approval mode
+ */
+export const setToolRule = (
+    server: string,
+    tool: string,
+    setToolRuleRequest: BodyType<SetToolRuleRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/api/tools/${server}/${tool}/rule`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setToolRuleRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSetToolRuleMutationKey = () => ['setToolRule'] as const;
+
+export const getSetToolRuleMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setToolRule>>, TError,SetToolRuleMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setToolRule>>, TError,SetToolRuleMutationVariables, TContext> => {
+
+const mutationKey = getSetToolRuleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setToolRule>>, SetToolRuleMutationVariables> = (props) => {
+          const {server,tool,data} = props ?? {};
+
+          return  setToolRule(server,tool,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetToolRuleMutationResult = NonNullable<Awaited<ReturnType<typeof setToolRule>>>
+    export type SetToolRuleMutationBody = BodyType<SetToolRuleRequest>
+    export type SetToolRuleMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type SetToolRuleMutationVariables = {server: string;tool: string;data: BodyType<SetToolRuleRequest>}
+
+    /**
+ * Sets an impure tool to auto or manual. A pure or unknown tool returns 400.
+ * @summary Set an impure tool's approval mode
+ */
+export const useSetToolRule = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setToolRule>>, TError,SetToolRuleMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setToolRule>>,
+        TError,
+        SetToolRuleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetToolRuleMutationOptions(options), queryClient);
+    }
+
+/**
+ * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
+ * @summary List settled tool calls
+ */
+export const listActivity = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<ActivityCall[]>(
+      {url: `/api/activity`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListActivityQueryKey = () => {
+    const queryKey = [
+    `/api/activity`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listActivity>>, ErrorType<UnauthorizedResponse>>;
+    }
+
+
+export const getListActivityQueryOptions = <TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListActivityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listActivity>>> = ({ signal }) => listActivity(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
+}
+
+export type ListActivityQueryResult = NonNullable<Awaited<ReturnType<typeof listActivity>>>
+export type ListActivityQueryError = ErrorType<UnauthorizedResponse>
+
+
+/**
+ * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
+ * @summary List settled tool calls
+ */
+export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
+/**
+ * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
+ * @summary List settled tool calls
+ */
+export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listActivity>>,
+          TError,
+          Awaited<ReturnType<typeof listActivity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
+/**
+ * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
+ * @summary List settled tool calls
+ */
+export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
+/**
+ * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
+ * @summary List settled tool calls
+ */
+export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> } {
+
+  const queryOptions = getListActivityQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Discovers the authorization server for a stored OAuth MCP server and returns the URL the browser should open. Uses a stored client ID when one is saved, otherwise a Client ID Metadata Document or dynamic registration.

@@ -174,6 +174,15 @@ CREATE TABLE tool_server_tools (
   CONSTRAINT tool_server_tools_approval_check CHECK (approval IN ('auto', 'manual'))
 );
 
+CREATE TABLE tool_rules (
+  server text NOT NULL,
+  tool text NOT NULL,
+  mode text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (server, tool),
+  CONSTRAINT tool_rules_mode_check CHECK (mode IN ('auto', 'manual'))
+);
+
 CREATE TABLE agent_runs (
   id uuid PRIMARY KEY,
   capture_id uuid NOT NULL REFERENCES captures (id),

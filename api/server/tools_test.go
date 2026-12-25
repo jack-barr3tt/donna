@@ -186,6 +186,45 @@ func TestSaveBearerServerHidesToken(t *testing.T) {
 	assert.Empty(t, cat.Reader().List())
 }
 
+func TestSetToolRuleRejectsPureAndUnknown(t *testing.T) {
+	app, key, _, _ := startToolsAPI(t, true)
+
+	pure := request(t, app, http.MethodPut, "/api/tools/"+testserver.ServerName+"/"+testserver.ToolSearch+"/rule", "Bearer "+key, map[string]any{
+		"mode": "auto",
+	})
+	assert.Equal(t, http.StatusBadRequest, pure.StatusCode, pure.Body)
+
+	unknown := request(t, app, http.MethodPut, "/api/tools/"+testserver.ServerName+"/missing_tool/rule", "Bearer "+key, map[string]any{
+		"mode": "auto",
+	})
+	assert.Equal(t, http.StatusBadRequest, unknown.StatusCode, unknown.Body)
+
+	ok := request(t, app, http.MethodPut, "/api/tools/"+testserver.ServerName+"/"+testserver.ToolAdd+"/rule", "Bearer "+key, map[string]any{
+		"mode": "auto",
+	})
+	require.Equal(t, http.StatusNoContent, ok.StatusCode, ok.Body)
+
+	listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
+	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
+
+	var servers []apitypes.ToolServer
+	require.NoError(t, json.Unmarshal([]byte(listed.Body), &servers))
+	require.Len(t, servers, 1)
+
+	var add apitypes.ToolInfo
+
+	for _, tool := range servers[0].Tools {
+		if tool.Name == testserver.ToolAdd {
+			add = tool
+		}
+	}
+
+	require.NotNil(t, add.Approval)
+	assert.Equal(t, apitypes.ToolInfoApprovalAuto, *add.Approval)
+	require.NotNil(t, add.ApprovalSource)
+	assert.Equal(t, apitypes.Rule, *add.ApprovalSource)
+}
+
 func startToolsAPI(t *testing.T, persist bool) (*fiber.App, string, *tools.Catalogue, *httptest.Server) {
 	t.Helper()
 

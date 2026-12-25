@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button } from "flowbite-react";
 import { useState } from "react";
-import { getListToolsQueryKey, useDeleteToolServer, useListTools } from "../../api/generated";
+import { getListToolsQueryKey, useDeleteToolServer, useListTools, useSetToolRule } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
@@ -16,9 +16,20 @@ export function ToolSettings({
   const queryClient = useQueryClient();
   const tools = useListTools({ query: { enabled } });
   const remove = useDeleteToolServer();
+  const setRule = useSetToolRule();
   const [wizard, setWizard] = useState<{ mode: "add" } | { mode: "edit"; name: string } | null>(null);
   const [removing, setRemoving] = useState("");
   const [error, setError] = useState("");
+
+  async function onRule(server: string, tool: string, mode: "auto" | "manual") {
+    setError("");
+    try {
+      await setRule.mutateAsync({ server, tool, data: { mode } });
+      await queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
+    } catch (err) {
+      setError(requestError(err, "Could not save the approval rule."));
+    }
+  }
 
   async function onRemove(name: string) {
     if (!window.confirm(`Remove ${name}? Its tools will leave the catalogue.`)) {
@@ -102,6 +113,8 @@ export function ToolSettings({
           removing={removing === server.name}
           onEdit={() => setWizard({ mode: "edit", name: server.name })}
           onRemove={() => void onRemove(server.name)}
+          ruleBusy={setRule.isPending}
+          onRule={(tool, mode) => void onRule(server.name, tool, mode)}
         />
       ))}
     </section>

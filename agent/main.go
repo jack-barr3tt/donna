@@ -131,6 +131,7 @@ func run() error {
 	planSvc := plans.New(pool, svc)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
+	planSvc.SetCatalogue(catalogue)
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
