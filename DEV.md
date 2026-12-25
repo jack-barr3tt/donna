@@ -73,6 +73,12 @@ npm run lint
 npm run build
 ```
 
+Production images and the host Compose file:
+
+```bash
+sh scripts/check-images.sh
+```
+
 Tests that need Postgres start their own pgvector container with testcontainers. Do not point `go test` at the Compose database. CI sets `TEST_DATABASE_URL` to a throwaway pgvector service instead, and runs `go test -p 1 ./...`. Attachment tests use an in-memory blob store and do not call RustFS. `js-mcp` tests need Node 24 or later, and a C++ compiler if `isolated-vm` has no prebuild for the platform.
 
 Release tags and `scripts/tagbump` are described in [`RELEASING.md`](RELEASING.md).

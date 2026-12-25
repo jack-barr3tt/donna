@@ -64,3 +64,10 @@ steps:
       - git diff --exit-code -- web/src/api/generated.ts
       - npm run lint --prefix web
       - npm run build --prefix web
+
+  - name: images
+    image: docker:27-cli
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - sh scripts/check-images.sh
