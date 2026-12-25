@@ -5,6 +5,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { Root } from "./Root";
+import { Activity } from "./pages/activity";
 import { Approvals } from "./pages/approvals";
 import { CaptureDetail } from "./pages/capture";
 import { ClarificationThread } from "./pages/clarification";
@@ -57,6 +58,12 @@ const approvalsRoute = createRoute({
   component: Approvals,
 });
 
+const activityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/activity",
+  component: Activity,
+});
+
 const clarificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/clarifications",
@@ -91,6 +98,7 @@ const routeTree = rootRoute.addChildren([
   inboxRoute,
   captureRoute,
   approvalsRoute,
+  activityRoute,
   clarificationsRoute,
   clarificationRoute,
   memoryRoute,

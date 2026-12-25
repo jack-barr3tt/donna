@@ -28,6 +28,7 @@ const (
 	ToolSighting = "duck_sighting"
 	ToolWhisper  = "duck_whisper"
 	ToolDrain    = "pond_drain"
+	ToolRemove   = "duck_remove"
 )
 
 // Server is a test MCP server that records the last call context it received.
@@ -63,6 +64,10 @@ func New() *Server {
 		Name:        ToolAdd,
 		Description: "Add a rubber duck to the pond.",
 	}, s.add)
+	mcp.AddTool(s.mcp, &mcp.Tool{
+		Name:        ToolRemove,
+		Description: "Remove a rubber duck from the pond.",
+	}, s.remove)
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:        ToolCount,
 		Description: "Count the ducks. Fails when the pond is empty.",
@@ -172,6 +177,22 @@ func (s *Server) add(_ context.Context, req *mcp.CallToolRequest, in duckIn) (*m
 	return nil, duckOut{Text: fmt.Sprintf("added %s to the pond as duck-%d", name, id)}, nil
 }
 
+func (s *Server) remove(_ context.Context, req *mcp.CallToolRequest, in duckIn) (*mcp.CallToolResult, duckOut, error) {
+	s.record(req)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i, name := range s.ducks {
+		if name == in.Name {
+			s.ducks = append(s.ducks[:i], s.ducks[i+1:]...)
+			return nil, duckOut{Text: "removed " + in.Name + " from the pond"}, nil
+		}
+	}
+
+	return nil, duckOut{}, fmt.Errorf("%s is not in the pond", in.Name)
+}
+
 func (s *Server) count(_ context.Context, req *mcp.CallToolRequest, _ duckIn) (*mcp.CallToolResult, duckOut, error) {
 	s.record(req)
 	s.mu.Lock()
@@ -228,6 +249,7 @@ func AllowList() map[string]Allow {
 	return map[string]Allow{
 		ToolSearch:   {Access: "pure"},
 		ToolAdd:      {Access: "impure", Approval: "manual"},
+		ToolRemove:   {Access: "impure", Approval: "manual"},
 		ToolCount:    {Access: "pure"},
 		ToolWait:     {Access: "pure"},
 		ToolMeta:     {Access: "pure"},

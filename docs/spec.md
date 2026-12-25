@@ -412,7 +412,7 @@ Every question accepts free text regardless of `kind`; the kind only decides whi
 
 `tool_server_tools`: the allow-list and classification for one tool on an external server. Columns: `server`, `tool` (together the primary key), `access` (`pure`, `impure`), `approval` (`auto`, `manual`), `enabled`. A discovered tool the user has not enabled is stored with `enabled = false` and is never offered. `GET /api/tools` includes those disabled tools so Settings can classify them.
 
-`tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses its stored default, then `manual`.
+`tool_rules`: the user's approval setting per impure tool (8.6). Columns: `server`, `tool` (together the primary key), `mode` (`auto`, `manual`), `updated_at`. A tool with no row uses the stored default for an external tool, then the default in code, then `manual`.
 
 `tool_credentials`: bearer tokens, OAuth tokens and OAuth client secrets per tool server, encrypted at rest with AES-GCM using `ENCRYPTION_KEY`. Primary key (`server`, `name`); columns `ciphertext` and `updated_at`.
 
@@ -554,6 +554,7 @@ The first visit creates the one account. Login returns an access JWT (about 15 m
 | `GET /api/oauth/client.json` | Donna's OAuth Client ID Metadata Document |
 | `GET /api/tools/oauth/start`, `GET /api/tools/oauth/callback` | MCP OAuth 2.1 authorization for one external server. Start requires a JWT and returns the authorization URL. Callback is the public redirect URI and sends the browser back to Settings |
 | `PUT /api/tools/{server}/{tool}/rule` | Set an impure tool to `auto` or `manual` |
+| `GET /api/activity` | Settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to |
 | `GET/PUT /api/inference` | Chat base URL, model, vision and whether a chat key is stored; embedding base URL, model and whether an embedding key is stored. Chat and embeddings are chosen independently. `PUT` may include a new chat or embedding key; `GET` never returns a key. `GET /api/inference/models` lists chat and embedding models from the configured URLs |
 | `POST /api/devices` | Register a device ID, name and APNs token |
 | `GET /api/dashboard/{device}.png` | E-ink image (phase 7) |
@@ -931,7 +932,9 @@ The first visit creates the account. Later visits log in. The browser keeps the 
 
 Screens: Inbox, capture (text and images), Clarifications, Approvals, Activity, Follow-ups, Memory, Settings (robots, tool servers with the setup wizard and their approval rules, chat base URL, model and key, embedding base URL, model and key). The iOS app later matches these screens where they make sense on the phone. Voice capture, App Intents, widgets and badge pushes stay on iOS.
 
-Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
+Approvals lists plans awaiting a decision. Each call shows its summary, tool and arguments, with approve, reject with a reason, and approve all. Approve is disabled while that call's rejection reason is non-empty. A call a rule already approved can still be rejected. Capture detail uses the same call card. The inbox and the Approvals nav show how many captures need approval.
+
+Activity is `/activity`. It lists settled calls, newest first, with summary, tool, arguments, result and a link to the capture. A `done` call on a resolved capture has Undo.
 
 Clarifications lists captures in `clarifying`. Each thread is `/clarifications/$captureId`: earlier rounds with their answers, then the open questions with controls for each kind, a text field on every question, option links that open in a new tab, an "anything else?" field, Submit answers, and Continue, which skips the rest after confirmation. Inbox "Needs answer" and the Clarifications nav open that thread.
 

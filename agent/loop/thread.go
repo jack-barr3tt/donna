@@ -43,6 +43,17 @@ func threadData(thread Thread) prompts.ThreadData {
 		Pinned:  pinnedData(thread.Pinned),
 		Rounds:  roundData(thread.Rounds),
 	}
+	if thread.UndoCall != nil {
+		data.Undo = &prompts.UndoData{
+			Server:    thread.UndoCall.Server,
+			Tool:      thread.UndoCall.Tool,
+			Summary:   thread.UndoCall.Summary,
+			Arguments: compactJSON(thread.UndoCall.Arguments),
+			Result:    thread.UndoCall.Result,
+			Error:     thread.UndoCall.Error,
+		}
+	}
+
 	if thread.Parent != nil {
 		parent := captureData(*thread.Parent, true)
 		data.Parent = &parent

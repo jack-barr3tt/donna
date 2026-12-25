@@ -222,6 +222,16 @@ func (s *Store) BearerToken(ctx context.Context, name string) (string, bool, err
 	return string(plain), true, nil
 }
 
+// ListRules returns every stored approval rule.
+func (s *Store) ListRules(ctx context.Context) ([]store.ToolRule, error) {
+	return s.db.ListToolRules(ctx)
+}
+
+// UpsertRule stores the approval mode for an impure tool.
+func (s *Store) UpsertRule(ctx context.Context, server, tool, mode string) error {
+	return s.db.UpsertToolRule(ctx, server, tool, mode)
+}
+
 // DiscoverDisabled inserts a newly published tool as disabled when it is not stored yet.
 func (s *Store) DiscoverDisabled(ctx context.Context, server, tool string) error {
 	return s.db.DiscoverToolServerTool(ctx, server, tool)

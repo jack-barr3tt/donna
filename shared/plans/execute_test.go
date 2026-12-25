@@ -256,12 +256,14 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 			Trust: "trusted",
 			Note:  testserver.ServerNote,
 			Tools: map[string]tools.Allow{
-				testserver.ToolAdd: {Access: "impure", Approval: "manual"},
+				testserver.ToolAdd:    {Access: "impure", Approval: "manual"},
+				testserver.ToolRemove: {Access: "impure", Approval: "manual"},
 			},
 		}))
 		require.NoError(t, cat.Start(ctx))
 		t.Cleanup(func() { require.NoError(t, cat.Close()) })
 		planSvc.SetExecutor(cat.Executor())
+		planSvc.SetCatalogue(cat)
 	} else {
 		env.executor = mocks.NewExecutor(t)
 		planSvc.SetExecutor(env.executor)

@@ -432,6 +432,51 @@ func (s *Store) CountUnsettledCalls(ctx context.Context, planID uuid.UUID) (int,
 	return pending, nil
 }
 
+// ListUnknownCalls returns unknown calls on a capture.
+func (s *Store) ListUnknownCalls(ctx context.Context, captureID uuid.UUID) ([]ToolCall, error) {
+	rows, err := s.db.Query(ctx, toolCallSelect+`
+		WHERE capture_id = $1 AND status = 'unknown' AND deleted_at IS NULL
+	`, captureID)
+	if err != nil {
+		return nil, fmt.Errorf("list unknown calls: %w", err)
+	}
+
+	return collect(rows, "list unknown calls", scanToolCall)
+}
+
+// ActivityCall is a settled impure call with its capture text.
+type ActivityCall struct {
+	ToolCall
+	CaptureBody   string
+	CaptureStatus string
+}
+
+// ListActivityCalls returns settled calls, newest first.
+func (s *Store) ListActivityCalls(ctx context.Context) ([]ActivityCall, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT c.id, c.plan_id, c.capture_id, c.position, c.server, c.tool, c.arguments, c.summary, c.status,
+		       c.decided_by, c.reject_reason, c.result, c.error, c.decided_at, c.executed_at, c.created_at, c.updated_at,
+		       cap.body, cap.status
+		FROM tool_calls c
+		JOIN captures cap ON cap.id = c.capture_id
+		WHERE c.deleted_at IS NULL AND cap.deleted_at IS NULL
+		  AND c.status IN ('done', 'failed', 'unknown')
+		ORDER BY COALESCE(c.executed_at, c.updated_at) DESC, c.id DESC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list activity: %w", err)
+	}
+
+	return collectScan(rows, "list activity", func(item *ActivityCall) []any {
+		return []any{
+			&item.ID, &item.PlanID, &item.CaptureID, &item.Position, &item.Server, &item.Tool,
+			&item.Arguments, &item.Summary, &item.Status, &item.DecidedBy, &item.RejectReason,
+			&item.Result, &item.Error, &item.DecidedAt, &item.ExecutedAt, &item.CreatedAt, &item.UpdatedAt,
+			&item.CaptureBody, &item.CaptureStatus,
+		}
+	}, nil)
+}
+
 // CountDoneCalls counts successful calls on a capture.
 func (s *Store) CountDoneCalls(ctx context.Context, captureID uuid.UUID) (int, error) {
 	var n int

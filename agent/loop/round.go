@@ -9,6 +9,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
+	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
@@ -85,11 +86,18 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 			return fmt.Errorf("plan outcome requires a plan")
 		}
 
-		if err := insertPlan(ctx, st, runID, captureID, *out.Plan); err != nil {
+		if r.plans == nil {
+			return fmt.Errorf("plans store is not configured")
+		}
+
+		awaiting, err := r.plans.StorePlanTx(ctx, tx, runID, captureID, out.Plan.Summary, out.Trigger, proposedCalls(*out.Plan))
+		if err != nil {
 			return err
 		}
 
-		next = captures.StatusAwaitingApproval
+		if awaiting {
+			next = captures.StatusAwaitingApproval
+		}
 	case outcomeQuestions:
 		if r.clarifications == nil {
 			return fmt.Errorf("clarifications store is not configured")
@@ -123,8 +131,10 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 		return fmt.Errorf("unknown round outcome %q", out.Outcome)
 	}
 
-	if err := r.captures.TransitionTx(ctx, tx, captureID, next, reason); err != nil {
-		return err
+	if next != "" {
+		if err := r.captures.TransitionTx(ctx, tx, captureID, next, reason); err != nil {
+			return err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -134,28 +144,18 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 	return nil
 }
 
-func insertPlan(ctx context.Context, st *store.Store, runID, captureID uuid.UUID, proposed ProposedPlan) error {
-	planID := uuid.New()
-
-	if err := st.InsertPlan(ctx, planID, runID, captureID, proposed.Summary); err != nil {
-		return err
+func proposedCalls(proposed ProposedPlan) []plans.ProposedCall {
+	out := make([]plans.ProposedCall, 0, len(proposed.Calls))
+	for _, call := range proposed.Calls {
+		out = append(out, plans.ProposedCall{
+			Server:    call.Server,
+			Tool:      call.Tool,
+			Arguments: call.Arguments,
+			Summary:   call.Summary,
+		})
 	}
 
-	for i, call := range proposed.Calls {
-		args := call.Arguments
-		if len(args) == 0 {
-			args = json.RawMessage(`{}`)
-		}
-
-		if err := st.InsertToolCall(ctx, store.ToolCall{
-			ID: uuid.New(), PlanID: planID, CaptureID: captureID, Position: i,
-			Server: call.Server, Tool: call.Tool, Arguments: args, Summary: call.Summary,
-		}); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return out
 }
 
 func proposedQuestions(in []ProposedQuestion) []clarifications.ProposedQuestion {

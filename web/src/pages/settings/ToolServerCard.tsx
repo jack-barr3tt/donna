@@ -1,17 +1,22 @@
 import { Alert, Button } from "flowbite-react";
 import type { ToolServer } from "../../api/generated";
 import { authLabel, isExternalServer } from "../../lib/tools";
+import { ToolRuleSelect } from "./ToolRuleSelect";
 
 export function ToolServerCard({
   server,
   onEdit,
   onRemove,
   removing,
+  ruleBusy,
+  onRule,
 }: {
   server: ToolServer;
   onEdit?: () => void;
   onRemove?: () => void;
   removing?: boolean;
+  ruleBusy?: boolean;
+  onRule?: (tool: string, mode: "auto" | "manual") => void;
 }) {
   const external = isExternalServer(server);
 
@@ -44,6 +49,14 @@ export function ToolServerCard({
               {tool.approval ? ` · ${tool.approval}` : ""}
               {tool.approval_source ? ` (${tool.approval_source})` : ""}
               {tool.description ? ` — ${tool.description}` : ""}
+              {onRule ? (
+                <ToolRuleSelect
+                  server={server.name}
+                  tool={tool}
+                  busy={Boolean(ruleBusy)}
+                  onChange={(mode) => onRule(tool.name, mode)}
+                />
+              ) : null}
             </li>
           ))}
         </ul>
@@ -58,7 +71,7 @@ export function ToolServerCard({
           </Button>
         </div>
       ) : (
-        <p className="mt-3 mb-0">Donna's own server. Classification is set in code.</p>
+        <p className="mt-3 mb-0">Donna's own server. Classification is set in code. Approval can still be changed.</p>
       )}
     </article>
   );

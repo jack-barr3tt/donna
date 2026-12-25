@@ -12,7 +12,7 @@ One memory service that the agent uses over MCP and the user manages from the br
 ## Scope
 
 - `backend/memory/`: store and rules, with search behind an interface so 030 can replace it. Tables `memories` and `memory_links`, with pull registration.
-- In-process MCP server with `memory_search` (pure) and `memory_create`, `memory_update`, `memory_link` and `memory_delete` (impure). Declared defaults per §8.7; `auto` takes effect with 033.
+- In-process MCP server with `memory_search` (pure) and `memory_create`, `memory_update`, `memory_link` and `memory_delete` (impure). Declared defaults per §8.7.
 - `confirmed` and `source_capture_id` come from the call context, not from the model.
 - Pinned memories in the thread, capped at `memory.pinned_token_budget`.
 - Ops `memory.update`, `memory.delete` and `memory.pin`, including confirming a memory; last write by `client_time` wins.
@@ -34,7 +34,7 @@ Embeddings (030). Creating memories by hand.
 ## Notes
 
 - `GET /memories?query=` uses the same search as `memory_search`. Without a query, the Memory screen lists every live memory. Hybrid search is ticket 030.
-- `confirmed` and `source_capture_id` come from MCP `_meta` (`donna/approved`, `donna/capture_id`). Until 033, every executed call is user-approved, so agent writes are confirmed. 033 must pass `donna/approved` false for rule-approved calls.
+- `confirmed` and `source_capture_id` come from MCP `_meta` (`donna/approved`, `donna/capture_id`). A user-approved write is confirmed. A write approved by a rule is unconfirmed.
 - Memory edits store `client_time`. An older op is applied as a no-op and still recorded.
 - `memory_links` sync with `seq` and tombstones so the phone can list linked memories.
 - Logged-in `/memory` can be checked with the local development account in `AGENTS.md`.

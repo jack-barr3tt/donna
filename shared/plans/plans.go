@@ -32,6 +32,9 @@ const (
 	planCancelled = "cancelled"
 
 	decidedByUser = "user"
+	decidedByRule = "rule"
+
+	triggerUndo = "undo"
 )
 
 // Run is one stored agent round.
@@ -61,6 +64,7 @@ type Service struct {
 	clarifications *clarifications.Service
 	jobs           *jobs.Client
 	executor       tools.Executor
+	catalogue      *tools.Catalogue
 }
 
 // New returns a plans service.
@@ -81,6 +85,11 @@ func (s *Service) SetExecutor(executor tools.Executor) {
 // SetClarifications attaches the questions store used for rounds and dismiss.
 func (s *Service) SetClarifications(store *clarifications.Service) {
 	s.clarifications = store
+}
+
+// SetCatalogue attaches the tool catalogue used to resolve approval defaults.
+func (s *Service) SetCatalogue(catalogue *tools.Catalogue) {
+	s.catalogue = catalogue
 }
 
 // EffectiveTaint reports whether the capture is tainted (spec §11).

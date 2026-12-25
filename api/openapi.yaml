@@ -507,7 +507,7 @@ paths:
     get:
       operationId: listTools
       summary: List tool servers
-      description: Returns each tool server with its health, and each stored tool with access, approval mode and where that mode comes from. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned. Approved and rejected counts are zero until approval rules land.
+      description: Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
       responses:
         "200":
           description: Tool servers and their tools
@@ -637,6 +637,55 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/tools/{server}/{tool}/rule:
+    put:
+      operationId: setToolRule
+      summary: Set an impure tool's approval mode
+      description: Sets an impure tool to auto or manual. A pure or unknown tool returns 400.
+      parameters:
+        - name: server
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: tool
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/SetToolRuleRequest"
+      responses:
+        "204":
+          description: Rule stored
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/activity:
+    get:
+      operationId: listActivity
+      summary: List settled tool calls
+      description: Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
+      responses:
+        "200":
+          description: Settled calls
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "schemas.yaml#/components/schemas/ActivityCall"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/tools/oauth/start:
     get:
       operationId: startToolOAuth
