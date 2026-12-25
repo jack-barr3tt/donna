@@ -22,7 +22,7 @@ import { FollowupCard } from "../../components/FollowupCard";
 import { AgentRoundView } from "./AgentRoundView";
 
 export function CaptureDetail() {
-  const { captureId } = useParams({ from: "/inbox/$captureId" });
+  const { captureId } = useParams({ from: "/captures/$captureId" });
   const queryClient = useQueryClient();
   const push = useSyncPush();
   const { loggedIn } = useAuth();
@@ -121,8 +121,8 @@ export function CaptureDetail() {
     <Page>
     <main className="max-w-xl">
       <p className="mb-4">
-        <Link to="/inbox" className="text-[#1c1915]">
-          Inbox
+        <Link to="/scratchpad" className="text-[#1c1915]">
+          Scratchpad
         </Link>
       </p>
       <h1 className="mb-2 text-[1.6rem]">Capture</h1>
