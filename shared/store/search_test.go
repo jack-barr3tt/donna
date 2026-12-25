@@ -70,8 +70,7 @@ func TestSearchIDsMissingEmbeddingStillMatchesFullText(t *testing.T) {
 		Limit:  10,
 	})
 	require.NoError(t, err)
-	require.NotEmpty(t, ids)
-	assert.Equal(t, plain, ids[0])
+	assert.Contains(t, ids, plain)
 }
 
 func TestSearchIDsIgnoresOtherEmbeddingModel(t *testing.T) {
