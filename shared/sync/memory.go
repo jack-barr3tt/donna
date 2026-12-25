@@ -20,7 +20,6 @@ type MemoryRecord struct {
 	Content         string     `json:"content"`
 	Tags            []string   `json:"tags"`
 	Pinned          bool       `json:"pinned"`
-	Confirmed       bool       `json:"confirmed"`
 	SourceCaptureID *uuid.UUID `json:"source_capture_id"`
 	LastUsedAt      *time.Time `json:"last_used_at"`
 	UseCount        int        `json:"use_count"`
@@ -45,11 +44,10 @@ type MemoryLinkRecord struct {
 }
 
 type memoryUpdatePayload struct {
-	ID        uuid.UUID `json:"id"`
-	Subject   *string   `json:"subject"`
-	Content   *string   `json:"content"`
-	Tags      *[]string `json:"tags"`
-	Confirmed *bool     `json:"confirmed"`
+	ID      uuid.UUID `json:"id"`
+	Subject *string   `json:"subject"`
+	Content *string   `json:"content"`
+	Tags    *[]string `json:"tags"`
 }
 
 type memoryPinPayload struct {
@@ -91,7 +89,6 @@ func memoryUpdateHandler(svc *memory.Service) Handler {
 			Subject:    p.Subject,
 			Content:    p.Content,
 			Tags:       p.Tags,
-			Confirmed:  p.Confirmed,
 			ClientTime: clientTime,
 		}); err != nil {
 			return mapMemoryErr(err)
@@ -184,7 +181,7 @@ func pullMemories(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Rec
 	for _, row := range rows {
 		rec := MemoryRecord{
 			Type: "memory", ID: row.ID, Subject: row.Subject, Content: row.Content, Tags: row.Tags,
-			Pinned: row.Pinned, Confirmed: row.Confirmed, SourceCaptureID: row.SourceCaptureID,
+			Pinned: row.Pinned, SourceCaptureID: row.SourceCaptureID,
 			LastUsedAt: row.LastUsedAt, UseCount: row.UseCount, ClientTime: row.ClientTime,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

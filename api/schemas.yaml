@@ -1582,8 +1582,6 @@ components:
         - content
         - tags
         - pinned
-        - confirmed
-        - unconfirmed
         - relation
       properties:
         id:
@@ -1599,10 +1597,6 @@ components:
             type: string
         pinned:
           type: boolean
-        confirmed:
-          type: boolean
-        unconfirmed:
-          type: boolean
         relation:
           type: string
     Memory:
@@ -1613,8 +1607,6 @@ components:
         - content
         - tags
         - pinned
-        - confirmed
-        - unconfirmed
         - linked
         - use_count
         - created_at
@@ -1632,10 +1624,6 @@ components:
           items:
             type: string
         pinned:
-          type: boolean
-        confirmed:
-          type: boolean
-        unconfirmed:
           type: boolean
         source_capture_id:
           type: string
@@ -1688,8 +1676,6 @@ components:
           type: array
           items:
             type: string
-        confirmed:
-          type: boolean
     MemoryPinPayload:
       type: object
       required:
@@ -1718,7 +1704,6 @@ components:
         - content
         - tags
         - pinned
-        - confirmed
         - use_count
         - client_time
         - created_at
@@ -1740,8 +1725,6 @@ components:
           items:
             type: string
         pinned:
-          type: boolean
-        confirmed:
           type: boolean
         source_capture_id:
           type: string

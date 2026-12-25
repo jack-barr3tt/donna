@@ -7,12 +7,11 @@ type MemoryCardProps = {
   memory: Memory;
   busy: boolean;
   onSave: (patch: { subject: string; content: string; tags: string[] }) => Promise<void>;
-  onConfirm: () => Promise<void>;
   onDelete: () => Promise<void>;
   onPin: (pinned: boolean) => Promise<void>;
 };
 
-export function MemoryCard({ memory, busy, onSave, onConfirm, onDelete, onPin }: MemoryCardProps) {
+export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCardProps) {
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(memory.subject);
   const [content, setContent] = useState(memory.content);
@@ -29,13 +28,11 @@ export function MemoryCard({ memory, busy, onSave, onConfirm, onDelete, onPin }:
     }
   }
 
-  const flags = [memory.unconfirmed ? "unconfirmed" : "", memory.pinned ? "pinned" : ""].filter(Boolean);
-
   return (
     <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 text-[1.15rem]">{memory.subject}</h2>
-        {flags.length > 0 ? <p className="m-0 text-sm text-[#5c5348]">{flags.join(" · ")}</p> : null}
+        {memory.pinned ? <p className="m-0 text-sm text-[#5c5348]">pinned</p> : null}
       </div>
       {editing ? (
         <div className="mt-3 grid gap-3">
@@ -71,7 +68,6 @@ export function MemoryCard({ memory, busy, onSave, onConfirm, onDelete, onPin }:
           {memory.linked.map((link) => (
             <li key={`${link.id}-${link.relation}`}>
               {link.relation}: {link.subject}
-              {link.unconfirmed ? " (unconfirmed)" : ""}
             </li>
           ))}
         </ul>
@@ -82,11 +78,6 @@ export function MemoryCard({ memory, busy, onSave, onConfirm, onDelete, onPin }:
         </Alert>
       ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {memory.unconfirmed ? (
-          <Button type="button" disabled={busy} onClick={() => void onConfirm()}>
-            Confirm
-          </Button>
-        ) : null}
         <Button color="light" type="button" disabled={busy} onClick={() => setEditing(true)}>
           Edit
         </Button>

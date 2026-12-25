@@ -27,9 +27,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Memory, error) {
 	return m, nil
 }
 
-// List returns live memories, newest first, optionally filtered.
+// List returns live memories, newest first.
 func (s *Service) List(ctx context.Context, q Query) ([]Memory, error) {
-	rows, err := s.db.ListMemories(ctx, q.Confirmed)
+	rows, err := s.db.ListMemories(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory
 
 	if err := st.InsertMemory(ctx, store.MemoryInsert{
 		ID: id, Subject: in.Subject, Content: in.Content, Tags: in.Tags,
-		Confirmed: in.Confirmed, SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
+		SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
 	}); err != nil {
 		return Memory{}, err
 	}
@@ -175,7 +175,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return Memory{}, wrapInvalid("id is required")
 	}
 
-	if in.Subject == nil && in.Content == nil && in.Tags == nil && in.Confirmed == nil && in.Pinned == nil {
+	if in.Subject == nil && in.Content == nil && in.Tags == nil && in.Pinned == nil {
 		return Memory{}, wrapInvalid("no fields to update")
 	}
 
@@ -217,11 +217,6 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		tags = cleanTags(*in.Tags)
 	}
 
-	confirmed := current.Confirmed
-	if in.Confirmed != nil {
-		confirmed = *in.Confirmed
-	}
-
 	pinned := current.Pinned
 	if in.Pinned != nil {
 		pinned = *in.Pinned
@@ -231,7 +226,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 
 	if err := st.UpdateMemory(ctx, store.MemoryUpdate{
 		ID: in.ID, Subject: subject, Content: content, Tags: tags,
-		Confirmed: confirmed, Pinned: pinned, ClientTime: in.ClientTime, Reembed: reembed,
+		Pinned: pinned, ClientTime: in.ClientTime, Reembed: reembed,
 	}); err != nil {
 		return Memory{}, err
 	}

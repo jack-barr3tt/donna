@@ -63,22 +63,21 @@ type UndoData struct {
 
 // PinnedData is one pinned memory in the thread.
 type PinnedData struct {
-	Subject     string
-	Content     string
-	Unconfirmed bool
+	Subject string
+	Content string
 }
 
 // CaptureData is one capture as capture.tmpl writes it.
 type CaptureData struct {
-	Parent    bool
-	Clock     string
-	Source    string
-	Trust     string
-	Body      string
-	Untrusted bool
-	Notes     []string
-	Questions []QuestionData
-	Metadata  string
+	Parent      bool
+	Clock       string
+	Source      string
+	Trust       string
+	Body        string
+	Untrusted   bool
+	Notes       []string
+	Questions   []QuestionData
+	Metadata    string
 	Images      []ImageData
 	Attachments []AttachmentData
 	Rounds      []RoundData

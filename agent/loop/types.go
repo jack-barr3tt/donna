@@ -49,11 +49,10 @@ type Image struct {
 
 // PinnedMemory is one pinned memory added to the thread.
 type PinnedMemory struct {
-	ID        uuid.UUID
-	Subject   string
-	Content   string
-	Tags      []string
-	Confirmed bool
+	ID      uuid.UUID
+	Subject string
+	Content string
+	Tags    []string
 }
 
 // Round is one earlier agent round on the thread.

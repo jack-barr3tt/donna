@@ -48,6 +48,5 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	require.Len(t, list.Memories, 1)
 	assert.Equal(t, created.ID.String(), list.Memories[0].Id.String())
 	assert.Equal(t, found[0].Subject, list.Memories[0].Subject)
-	assert.True(t, list.Memories[0].Unconfirmed)
 	assert.Equal(t, 1500, list.PinnedTokenBudget)
 }

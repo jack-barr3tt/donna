@@ -27,7 +27,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
 
-func TestMemoryCreateRunsUnpromptedAndStaysUnconfirmed(t *testing.T) {
+func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
@@ -138,7 +138,6 @@ func TestMemoryCreateRunsUnpromptedAndStaysUnconfirmed(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
 	assert.Equal(t, "Priya", listed[0].Subject)
-	assert.False(t, listed[0].Confirmed)
 }
 
 func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {

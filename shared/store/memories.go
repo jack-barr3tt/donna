@@ -12,7 +12,7 @@ import (
 )
 
 const memoryColumns = `
-	id, subject, content, tags, pinned, confirmed, source_capture_id,
+	id, subject, content, tags, pinned, source_capture_id,
 	last_used_at, use_count, client_time, created_at, updated_at, seq, deleted_at
 `
 
@@ -23,7 +23,6 @@ type Memory struct {
 	Content         string
 	Tags            []string
 	Pinned          bool
-	Confirmed       bool
 	SourceCaptureID *uuid.UUID
 	LastUsedAt      *time.Time
 	UseCount        int
@@ -60,7 +59,6 @@ type MemoryInsert struct {
 	Subject         string
 	Content         string
 	Tags            []string
-	Confirmed       bool
 	SourceCaptureID *uuid.UUID
 	ClientTime      time.Time
 }
@@ -71,7 +69,6 @@ type MemoryUpdate struct {
 	Subject    string
 	Content    string
 	Tags       []string
-	Confirmed  bool
 	Pinned     bool
 	ClientTime time.Time
 	Reembed    bool
@@ -95,15 +92,14 @@ func (s *Store) GetMemory(ctx context.Context, id uuid.UUID) (Memory, error) {
 	return m, nil
 }
 
-// ListMemories returns live memories, newest first, optionally filtered.
-func (s *Store) ListMemories(ctx context.Context, confirmed *bool) ([]Memory, error) {
+// ListMemories returns live memories, newest first.
+func (s *Store) ListMemories(ctx context.Context) ([]Memory, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT `+memoryColumns+`
 		FROM memories
 		WHERE deleted_at IS NULL
-		  AND ($1::boolean IS NULL OR confirmed = $1)
 		ORDER BY updated_at DESC, id
-	`, confirmed)
+	`)
 	if err != nil {
 		return nil, fmt.Errorf("list memories: %w", err)
 	}
@@ -112,15 +108,14 @@ func (s *Store) ListMemories(ctx context.Context, confirmed *bool) ([]Memory, er
 }
 
 // ListMemoriesLimited returns live memories for an empty search, newest first.
-func (s *Store) ListMemoriesLimited(ctx context.Context, confirmed *bool, limit int) ([]Memory, error) {
+func (s *Store) ListMemoriesLimited(ctx context.Context, limit int) ([]Memory, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT `+memoryColumns+`
 		FROM memories
 		WHERE deleted_at IS NULL
-		  AND ($1::boolean IS NULL OR confirmed = $1)
 		ORDER BY updated_at DESC, id
-		LIMIT $2
-	`, confirmed, limit)
+		LIMIT $1
+	`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list memories for search: %w", err)
 	}
@@ -182,9 +177,9 @@ func (s *Store) LoadMemoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]Memor
 func (s *Store) InsertMemory(ctx context.Context, in MemoryInsert) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO memories (
-			id, subject, content, tags, pinned, confirmed, source_capture_id, client_time
-		) VALUES ($1, $2, $3, $4, false, $5, $6, $7)
-	`, in.ID, in.Subject, in.Content, in.Tags, in.Confirmed, in.SourceCaptureID, in.ClientTime)
+			id, subject, content, tags, pinned, source_capture_id, client_time
+		) VALUES ($1, $2, $3, $4, false, $5, $6)
+	`, in.ID, in.Subject, in.Content, in.Tags, in.SourceCaptureID, in.ClientTime)
 	if err != nil {
 		return fmt.Errorf("insert memory: %w", err)
 	}
@@ -198,17 +193,17 @@ func (s *Store) UpdateMemory(ctx context.Context, in MemoryUpdate) error {
 	if in.Reembed {
 		_, err = s.db.Exec(ctx, `
 			UPDATE memories
-			SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
-			    client_time = $7, updated_at = now(), embedding = NULL, embedding_model = NULL
+			SET subject = $2, content = $3, tags = $4, pinned = $5,
+			    client_time = $6, updated_at = now(), embedding = NULL, embedding_model = NULL
 			WHERE id = $1 AND deleted_at IS NULL
-		`, in.ID, in.Subject, in.Content, in.Tags, in.Confirmed, in.Pinned, in.ClientTime)
+		`, in.ID, in.Subject, in.Content, in.Tags, in.Pinned, in.ClientTime)
 	} else {
 		_, err = s.db.Exec(ctx, `
 			UPDATE memories
-			SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
-			    client_time = $7, updated_at = now()
+			SET subject = $2, content = $3, tags = $4, pinned = $5,
+			    client_time = $6, updated_at = now()
 			WHERE id = $1 AND deleted_at IS NULL
-		`, in.ID, in.Subject, in.Content, in.Tags, in.Confirmed, in.Pinned, in.ClientTime)
+		`, in.ID, in.Subject, in.Content, in.Tags, in.Pinned, in.ClientTime)
 	}
 
 	if err != nil {
@@ -433,7 +428,7 @@ func scanMemory(row rowScanner) (Memory, error) {
 	var m Memory
 
 	err := row.Scan(
-		&m.ID, &m.Subject, &m.Content, &m.Tags, &m.Pinned, &m.Confirmed, &m.SourceCaptureID,
+		&m.ID, &m.Subject, &m.Content, &m.Tags, &m.Pinned, &m.SourceCaptureID,
 		&m.LastUsedAt, &m.UseCount, &m.ClientTime, &m.CreatedAt, &m.UpdatedAt, &m.Seq, &m.DeletedAt,
 	)
 	if err != nil {
@@ -452,7 +447,7 @@ func scanMemoryLinkRow(row rowScanner) (MemoryLinkRow, error) {
 
 	err := row.Scan(
 		&rec.FromID, &rec.ToID, &rec.Relation,
-		&rec.Linked.ID, &rec.Linked.Subject, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.Pinned, &rec.Linked.Confirmed, &rec.Linked.SourceCaptureID,
+		&rec.Linked.ID, &rec.Linked.Subject, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.Pinned, &rec.Linked.SourceCaptureID,
 		&rec.Linked.LastUsedAt, &rec.Linked.UseCount, &rec.Linked.ClientTime, &rec.Linked.CreatedAt, &rec.Linked.UpdatedAt, &rec.Linked.Seq, &rec.Linked.DeletedAt,
 	)
 	if err != nil {

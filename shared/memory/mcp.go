@@ -13,10 +13,7 @@ import (
 	memserver "github.com/jack-barr3tt/donna/shared/servers/memory"
 )
 
-const (
-	metaCaptureID = "donna/capture_id"
-	metaApproved  = "donna/approved"
-)
+const metaCaptureID = "donna/capture_id"
 
 // Handler serves the memory tools over streamable HTTP.
 func (s *Service) Handler() http.Handler {
@@ -33,7 +30,7 @@ func (s *Service) MCP() *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolSearch,
-		Description: "Search memories by words and meaning. Results include IDs, unconfirmed labels and memories linked one hop. Search before asking who someone is.",
+		Description: "Search memories by words and meaning. Results include IDs and memories linked one hop. Search before asking who someone is.",
 	}, s.mcpSearch)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolCreate,
@@ -87,29 +84,24 @@ type searchOut struct {
 }
 
 type memoryJSON struct {
-	ID          string       `json:"id"`
-	Subject     string       `json:"subject"`
-	Content     string       `json:"content"`
-	Tags        []string     `json:"tags"`
-	Pinned      bool         `json:"pinned"`
-	Confirmed   bool         `json:"confirmed"`
-	Unconfirmed bool         `json:"unconfirmed"`
-	Linked      []linkedJSON `json:"linked,omitempty"`
+	ID      string       `json:"id"`
+	Subject string       `json:"subject"`
+	Content string       `json:"content"`
+	Tags    []string     `json:"tags"`
+	Pinned  bool         `json:"pinned"`
+	Linked  []linkedJSON `json:"linked,omitempty"`
 }
 
 type linkedJSON struct {
-	ID          string   `json:"id"`
-	Subject     string   `json:"subject"`
-	Content     string   `json:"content"`
-	Tags        []string `json:"tags"`
-	Confirmed   bool     `json:"confirmed"`
-	Unconfirmed bool     `json:"unconfirmed"`
-	Relation    string   `json:"relation"`
+	ID       string   `json:"id"`
+	Subject  string   `json:"subject"`
+	Content  string   `json:"content"`
+	Tags     []string `json:"tags"`
+	Relation string   `json:"relation"`
 }
 
 type writeOut struct {
-	ID        string `json:"id"`
-	Confirmed bool   `json:"confirmed"`
+	ID string `json:"id"`
 }
 
 func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, searchOut, error) {
@@ -127,38 +119,28 @@ func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in sear
 }
 
 func (s *Service) mcpCreate(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, writeOut, error) {
-	captureID, approved := callMeta(req)
-
 	m, err := s.Create(ctx, CreateInput{
 		Subject:         in.Subject,
 		Content:         in.Content,
 		Tags:            in.Tags,
-		Confirmed:       approved,
-		SourceCaptureID: captureID,
+		SourceCaptureID: captureID(req),
 	})
 	if err != nil {
 		return toolError(err), writeOut{}, nil
 	}
 
-	return nil, writeOut{ID: m.ID.String(), Confirmed: m.Confirmed}, nil
+	return nil, writeOut{ID: m.ID.String()}, nil
 }
 
-func (s *Service) mcpUpdate(ctx context.Context, req *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, writeOut, error) {
+func (s *Service) mcpUpdate(ctx context.Context, _ *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, writeOut, error) {
 	id, err := uuid.Parse(in.MemoryID)
 	if err != nil {
 		return toolError(wrapInvalid("memory_id")), writeOut{}, nil
 	}
 
-	_, approved := callMeta(req)
-
 	upd := UpdateInput{ID: id, Subject: in.Subject, Content: in.Content}
 	if in.Tags != nil {
 		upd.Tags = &in.Tags
-	}
-
-	if approved {
-		confirmed := true
-		upd.Confirmed = &confirmed
 	}
 
 	m, err := s.Update(ctx, upd)
@@ -166,7 +148,7 @@ func (s *Service) mcpUpdate(ctx context.Context, req *mcp.CallToolRequest, in up
 		return toolError(err), writeOut{}, nil
 	}
 
-	return nil, writeOut{ID: m.ID.String(), Confirmed: m.Confirmed}, nil
+	return nil, writeOut{ID: m.ID.String()}, nil
 }
 
 func (s *Service) mcpLink(ctx context.Context, _ *mcp.CallToolRequest, in linkIn) (*mcp.CallToolResult, map[string]string, error) {
@@ -203,13 +185,11 @@ func (s *Service) mcpDelete(ctx context.Context, _ *mcp.CallToolRequest, in dele
 
 func toJSON(m Memory) memoryJSON {
 	out := memoryJSON{
-		ID:          m.ID.String(),
-		Subject:     m.Subject,
-		Content:     m.Content,
-		Tags:        m.Tags,
-		Pinned:      m.Pinned,
-		Confirmed:   m.Confirmed,
-		Unconfirmed: !m.Confirmed,
+		ID:      m.ID.String(),
+		Subject: m.Subject,
+		Content: m.Content,
+		Tags:    m.Tags,
+		Pinned:  m.Pinned,
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}
@@ -217,44 +197,38 @@ func toJSON(m Memory) memoryJSON {
 
 	for _, linked := range m.Linked {
 		out.Linked = append(out.Linked, linkedJSON{
-			ID:          linked.ID.String(),
-			Subject:     linked.Subject,
-			Content:     linked.Content,
-			Tags:        linked.Tags,
-			Confirmed:   linked.Confirmed,
-			Unconfirmed: !linked.Confirmed,
-			Relation:    linked.Relation,
+			ID:       linked.ID.String(),
+			Subject:  linked.Subject,
+			Content:  linked.Content,
+			Tags:     linked.Tags,
+			Relation: linked.Relation,
 		})
 	}
 
 	return out
 }
 
-func callMeta(req *mcp.CallToolRequest) (*uuid.UUID, bool) {
+func captureID(req *mcp.CallToolRequest) *uuid.UUID {
 	if req == nil || req.Params == nil || req.Params.Meta == nil {
-		return nil, false
+		return nil
 	}
 
-	var captureID *uuid.UUID
-
-	if raw, ok := req.Params.Meta[metaCaptureID]; ok {
-		if s, ok := raw.(string); ok {
-			if id, err := uuid.Parse(s); err == nil {
-				captureID = &id
-			}
-		}
+	raw, ok := req.Params.Meta[metaCaptureID]
+	if !ok {
+		return nil
 	}
 
-	approved := false
-
-	switch v := req.Params.Meta[metaApproved].(type) {
-	case bool:
-		approved = v
-	case string:
-		approved = v == "true"
+	s, ok := raw.(string)
+	if !ok {
+		return nil
 	}
 
-	return captureID, approved
+	id, err := uuid.Parse(s)
+	if err != nil {
+		return nil
+	}
+
+	return &id
 }
 
 func toolError(err error) *mcp.CallToolResult {

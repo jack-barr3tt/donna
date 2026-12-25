@@ -68,9 +68,8 @@ func pinnedData(pinned []PinnedMemory) []prompts.PinnedData {
 	out := make([]prompts.PinnedData, 0, len(pinned))
 	for _, item := range pinned {
 		out = append(out, prompts.PinnedData{
-			Subject:     item.Subject,
-			Content:     item.Content,
-			Unconfirmed: !item.Confirmed,
+			Subject: item.Subject,
+			Content: item.Content,
 		})
 	}
 

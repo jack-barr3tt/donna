@@ -37,13 +37,12 @@ func (s *Service) searchMemories(ctx context.Context, q Query) ([]Memory, error)
 	}
 
 	ids, err := s.db.SearchIDs(ctx, store.SearchQuery{
-		Table:      memoriesTable,
-		Text:       text,
-		Vector:     vec,
-		Model:      s.currentModel(),
-		Limit:      q.Limit,
-		Filter:     "deleted_at IS NULL AND ($1::boolean IS NULL OR confirmed = $1)",
-		FilterArgs: []any{q.Confirmed},
+		Table:  memoriesTable,
+		Text:   text,
+		Vector: vec,
+		Model:  s.currentModel(),
+		Limit:  q.Limit,
+		Filter: "deleted_at IS NULL",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search memories: %w", err)
@@ -64,7 +63,7 @@ func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Memory, error)
 	}
 
 	if text == "" {
-		rows, err := s.db.ListMemoriesLimited(ctx, q.Confirmed, q.Limit)
+		rows, err := s.db.ListMemoriesLimited(ctx, q.Limit)
 		if err != nil {
 			return nil, err
 		}
@@ -73,11 +72,10 @@ func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Memory, error)
 	}
 
 	ids, err := s.db.SearchIDs(ctx, store.SearchQuery{
-		Table:      memoriesTable,
-		Text:       text,
-		Limit:      q.Limit,
-		Filter:     "deleted_at IS NULL AND ($1::boolean IS NULL OR confirmed = $1)",
-		FilterArgs: []any{q.Confirmed},
+		Table:  memoriesTable,
+		Text:   text,
+		Limit:  q.Limit,
+		Filter: "deleted_at IS NULL",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search memories: %w", err)

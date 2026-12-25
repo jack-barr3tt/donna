@@ -213,11 +213,10 @@ func (r *Runner) pinnedMemories(ctx context.Context) ([]PinnedMemory, error) {
 	out := make([]PinnedMemory, 0, len(fitted))
 	for _, item := range fitted {
 		out = append(out, PinnedMemory{
-			ID:        item.ID,
-			Subject:   item.Subject,
-			Content:   item.Content,
-			Tags:      item.Tags,
-			Confirmed: item.Confirmed,
+			ID:      item.ID,
+			Subject: item.Subject,
+			Content: item.Content,
+			Tags:    item.Tags,
 		})
 	}
 

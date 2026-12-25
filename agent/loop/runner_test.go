@@ -96,14 +96,14 @@ func TestLoadThreadIncludesPinnedMemoriesWithinBudget(t *testing.T) {
 	ctx := context.Background()
 
 	first, err := mem.Create(ctx, memory.CreateInput{
-		Subject: "Home", Content: "Lives in Manchester.", Confirmed: true,
+		Subject: "Home", Content: "Lives in Manchester.",
 	})
 	require.NoError(t, err)
 	_, err = mem.Pin(ctx, first.ID, true, time.Now().UTC())
 	require.NoError(t, err)
 
 	second, err := mem.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.", Confirmed: true,
+		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.",
 	})
 	require.NoError(t, err)
 	_, err = mem.Pin(ctx, second.ID, true, time.Now().UTC())

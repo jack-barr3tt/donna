@@ -17,7 +17,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-func TestSearchReturnsLinkedAndLabelsUnconfirmed(t *testing.T) {
+func TestSearchReturnsLinked(t *testing.T) {
 	svc := startMemory(t, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
 	ctx := context.Background()
 
@@ -27,7 +27,7 @@ func TestSearchReturnsLinkedAndLabelsUnconfirmed(t *testing.T) {
 	require.NoError(t, err)
 
 	york, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "York", Content: "Priya lives here.", Confirmed: true,
+		Subject: "York", Content: "Priya lives here.",
 	})
 	require.NoError(t, err)
 
@@ -38,17 +38,15 @@ func TestSearchReturnsLinkedAndLabelsUnconfirmed(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, found)
 	assert.Equal(t, priya.ID, found[0].ID)
-	assert.False(t, found[0].Confirmed)
 	require.Len(t, found[0].Linked, 1)
 	assert.Equal(t, york.ID, found[0].Linked[0].ID)
 	assert.Equal(t, "lives_in", found[0].Linked[0].Relation)
 
 	raw := memory.FormatHits(found)
-	assert.Contains(t, raw, `"unconfirmed":true`)
 	assert.Contains(t, raw, york.ID.String())
 }
 
-func TestApprovedCreateIsConfirmed(t *testing.T) {
+func TestCreateStoresSourceCaptureID(t *testing.T) {
 	pool := testdb.Open(t)
 	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
 	ctx := context.Background()
@@ -79,45 +77,22 @@ func TestApprovedCreateIsConfirmed(t *testing.T) {
 		Arguments: json.RawMessage(`{"subject":"Priya","content":"Friend from university."}`),
 		Context: tools.CallContext{
 			CaptureID: captureID.String(),
-			Approved:  true,
 		},
 	})
 	require.NoError(t, err)
 	assert.False(t, res.IsError, res.Text)
 
 	var created struct {
-		ID        string `json:"id"`
-		Confirmed bool   `json:"confirmed"`
+		ID string `json:"id"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(res.Text), &created))
-	assert.True(t, created.Confirmed)
 
 	id, err := uuid.Parse(created.ID)
 	require.NoError(t, err)
 	got, err := svc.Get(ctx, id)
 	require.NoError(t, err)
-	assert.True(t, got.Confirmed)
 	require.NotNil(t, got.SourceCaptureID)
 	assert.Equal(t, captureID, *got.SourceCaptureID)
-
-	unapproved, err := cat.Executor().Call(ctx, tools.Call{
-		Server:    memserver.ServerName,
-		Tool:      memserver.ToolCreate,
-		Arguments: json.RawMessage(`{"subject":"Tea","content":"Drinks tea in the morning."}`),
-		Context: tools.CallContext{
-			CaptureID: captureID.String(),
-			Approved:  false,
-		},
-	})
-	require.NoError(t, err)
-	assert.False(t, unapproved.IsError, unapproved.Text)
-
-	var pending struct {
-		ID        string `json:"id"`
-		Confirmed bool   `json:"confirmed"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(unapproved.Text), &pending))
-	assert.False(t, pending.Confirmed)
 }
 
 func TestSearchMatchesToolJSON(t *testing.T) {
@@ -126,7 +101,7 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 	ctx := context.Background()
 
 	_, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Priya", Content: "Friend from university.", Confirmed: true,
+		Subject: "Priya", Content: "Friend from university.",
 	})
 	require.NoError(t, err)
 
@@ -212,14 +187,14 @@ func TestPinnedRespectsBudget(t *testing.T) {
 	ctx := context.Background()
 
 	first, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Home", Content: "Lives in Manchester.", Confirmed: true,
+		Subject: "Home", Content: "Lives in Manchester.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Pin(ctx, first.ID, true, time.Now().UTC())
 	require.NoError(t, err)
 
 	second, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.", Confirmed: true,
+		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Pin(ctx, second.ID, true, time.Now().UTC())

@@ -354,7 +354,6 @@ export interface MemoryUpdatePayload {
   subject?: string;
   content?: string;
   tags?: string[];
-  confirmed?: boolean;
 }
 
 export interface MemoryPinPayload {
@@ -660,7 +659,6 @@ export interface MemorySyncRecord {
   content: string;
   tags: string[];
   pinned: boolean;
-  confirmed: boolean;
   /** @nullable */
   source_capture_id?: string | null;
   /** @nullable */
@@ -1071,8 +1069,6 @@ export interface LinkedMemory {
   content: string;
   tags: string[];
   pinned: boolean;
-  confirmed: boolean;
-  unconfirmed: boolean;
   relation: string;
 }
 
@@ -1082,8 +1078,6 @@ export interface Memory {
   content: string;
   tags: string[];
   pinned: boolean;
-  confirmed: boolean;
-  unconfirmed: boolean;
   /** @nullable */
   source_capture_id?: string | null;
   /** @nullable */
@@ -1124,7 +1118,6 @@ export type SyncPullParams = {
 
 export type ListMemoriesParams = {
   query?: string;
-  confirmed?: boolean;
 };
 
 export type StartToolOAuthParams = {
@@ -2642,7 +2635,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
  * @summary List or search memories
  */
 export const listMemories = (
@@ -2692,7 +2685,7 @@ export type ListMemoriesQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2706,7 +2699,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2720,7 +2713,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2728,7 +2721,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+ * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(

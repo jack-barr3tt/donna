@@ -47,19 +47,16 @@ type Hit struct {
 
 // Query is a search or list request.
 type Query struct {
-	Text      string
-	Confirmed *bool
-	Limit     int
-	Touch     bool
+	Text  string
+	Limit int
+	Touch bool
 }
 
-// CreateInput is a new memory. Confirmed and SourceCaptureID come from the
-// caller, not from the model.
+// CreateInput is a new memory. SourceCaptureID comes from the caller, not from the model.
 type CreateInput struct {
 	Subject         string
 	Content         string
 	Tags            []string
-	Confirmed       bool
 	SourceCaptureID *uuid.UUID
 	ClientTime      time.Time
 }
@@ -70,7 +67,6 @@ type UpdateInput struct {
 	Subject    *string
 	Content    *string
 	Tags       *[]string
-	Confirmed  *bool
 	Pinned     *bool
 	ClientTime time.Time
 }

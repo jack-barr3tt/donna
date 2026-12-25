@@ -27,7 +27,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	ctx := context.Background()
 
 	plain, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Dentist", Content: "Appointment moved to Thursday.", Confirmed: true,
+		Subject: "Dentist", Content: "Appointment moved to Thursday.",
 	})
 	require.NoError(t, err)
 
@@ -37,7 +37,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	assert.Equal(t, plain.ID, found[0].ID)
 
 	gp, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "GP", Content: "Registered with the local practice.", Confirmed: true,
+		Subject: "GP", Content: "Registered with the local practice.",
 	})
 	require.NoError(t, err)
 
@@ -214,11 +214,11 @@ func TestDoctorAppointmentFindsGP(t *testing.T) {
 	ctx := context.Background()
 
 	gp, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "GP", Content: "The user's GP is at the local surgery.", Confirmed: true,
+		Subject: "GP", Content: "The user's GP is at the local surgery.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning.", Confirmed: true,
+		Subject: "Tea", Content: "Drinks a large pot of tea every morning.",
 	})
 	require.NoError(t, err)
 

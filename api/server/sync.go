@@ -337,7 +337,6 @@ func toAPIMemorySync(rec syncsvc.MemoryRecord) apitypes.MemorySyncRecord {
 
 	out := apitypes.MemorySyncRecord{
 		ClientTime: rec.ClientTime,
-		Confirmed:  rec.Confirmed,
 		Content:    rec.Content,
 		CreatedAt:  rec.CreatedAt,
 		DeletedAt:  rec.DeletedAt,

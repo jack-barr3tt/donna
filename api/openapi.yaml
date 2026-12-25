@@ -444,16 +444,12 @@ paths:
     get:
       operationId: listMemories
       summary: List or search memories
-      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
       parameters:
         - name: query
           in: query
           schema:
             type: string
-        - name: confirmed
-          in: query
-          schema:
-            type: boolean
       responses:
         "200":
           description: Memories and pinned budget usage

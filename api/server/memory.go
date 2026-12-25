@@ -28,10 +28,6 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 		q.Text = *params.Query
 	}
 
-	if params.Confirmed != nil {
-		q.Confirmed = params.Confirmed
-	}
-
 	var (
 		items []memory.Memory
 		err   error
@@ -94,14 +90,12 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 		}
 
 		linked = append(linked, apitypes.LinkedMemory{
-			Id:          openapi_types.UUID(link.ID),
-			Subject:     link.Subject,
-			Content:     link.Content,
-			Tags:        tags,
-			Pinned:      link.Pinned,
-			Confirmed:   link.Confirmed,
-			Unconfirmed: !link.Confirmed,
-			Relation:    link.Relation,
+			Id:       openapi_types.UUID(link.ID),
+			Subject:  link.Subject,
+			Content:  link.Content,
+			Tags:     tags,
+			Pinned:   link.Pinned,
+			Relation: link.Relation,
 		})
 	}
 
@@ -111,17 +105,15 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 	}
 
 	out := apitypes.Memory{
-		Id:          openapi_types.UUID(item.ID),
-		Subject:     item.Subject,
-		Content:     item.Content,
-		Tags:        tags,
-		Pinned:      item.Pinned,
-		Confirmed:   item.Confirmed,
-		Unconfirmed: !item.Confirmed,
-		Linked:      linked,
-		UseCount:    item.UseCount,
-		CreatedAt:   item.CreatedAt,
-		UpdatedAt:   item.UpdatedAt,
+		Id:        openapi_types.UUID(item.ID),
+		Subject:   item.Subject,
+		Content:   item.Content,
+		Tags:      tags,
+		Pinned:    item.Pinned,
+		Linked:    linked,
+		UseCount:  item.UseCount,
+		CreatedAt: item.CreatedAt,
+		UpdatedAt: item.UpdatedAt,
 	}
 	if item.SourceCaptureID != nil {
 		id := openapi_types.UUID(*item.SourceCaptureID)

@@ -34,8 +34,6 @@ export function Memory() {
     },
   });
   const memories = memoriesQuery.data?.memories ?? [];
-  const unconfirmed = memories.filter((item) => item.unconfirmed);
-  const confirmed = memories.filter((item) => !item.unconfirmed);
   const overBudget =
     (memoriesQuery.data?.pinned_tokens ?? 0) > (memoriesQuery.data?.pinned_token_budget ?? 0);
 
@@ -102,32 +100,13 @@ export function Memory() {
           </Alert>
         ) : null}
         {loggedIn && memoriesQuery.isSuccess && memories.length === 0 ? <p>No memories yet.</p> : null}
-        {unconfirmed.length > 0 ? (
-          <section className="mb-6">
-            <h2 className="mb-2 text-[1.2rem]">Unconfirmed</h2>
-            <div className="grid gap-3">
-              {unconfirmed.map((item) => (
-                <MemoryCard
-                  key={item.id}
-                  memory={item}
-                  busy={busy}
-                  onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
-                  onConfirm={() => pushOp("memory.update", { id: item.id, confirmed: true })}
-                  onDelete={() => pushOp("memory.delete", { id: item.id })}
-                  onPin={(pinned) => pushOp("memory.pin", { id: item.id, pinned })}
-                />
-              ))}
-            </div>
-          </section>
-        ) : null}
         <div className="grid gap-3">
-          {confirmed.map((item) => (
+          {memories.map((item) => (
             <MemoryCard
               key={item.id}
               memory={item}
               busy={busy}
               onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
-              onConfirm={() => pushOp("memory.update", { id: item.id, confirmed: true })}
               onDelete={() => pushOp("memory.delete", { id: item.id })}
               onPin={(pinned) => pushOp("memory.pin", { id: item.id, pinned })}
             />
