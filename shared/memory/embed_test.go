@@ -27,7 +27,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	ctx := context.Background()
 
 	plain, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Dentist", Content: "Appointment moved to Thursday.",
+		Content: "The dentist appointment moved to Thursday.",
 	})
 	require.NoError(t, err)
 
@@ -37,7 +37,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	assert.Equal(t, plain.ID, found[0].ID)
 
 	gp, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "GP", Content: "Registered with the local practice.",
+		Content: "The user is registered with the local GP practice.",
 	})
 	require.NoError(t, err)
 
@@ -70,9 +70,9 @@ func TestReembedWritesEveryMemory(t *testing.T) {
 
 	ctx := context.Background()
 
-	first, err := svc.Create(ctx, memory.CreateInput{Subject: "Priya", Content: "Friend from university."})
+	first, err := svc.Create(ctx, memory.CreateInput{Content: "Priya is a friend from university."})
 	require.NoError(t, err)
-	second, err := svc.Create(ctx, memory.CreateInput{Subject: "York", Content: "Priya lives here."})
+	second, err := svc.Create(ctx, memory.CreateInput{Content: "Priya lives in York."})
 	require.NoError(t, err)
 
 	require.NoError(t, svc.Reembed(ctx))
@@ -107,7 +107,7 @@ func TestCreateEnqueuesEmbedJob(t *testing.T) {
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
-	created, err := svc.Create(ctx, memory.CreateInput{Subject: "Home", Content: "Lives in Manchester."})
+	created, err := svc.Create(ctx, memory.CreateInput{Content: "The user lives in Manchester."})
 	require.NoError(t, err)
 
 	deadline := time.Now().Add(10 * time.Second)
@@ -141,7 +141,7 @@ func TestEmbedWorkerSnoozesWhenUnavailable(t *testing.T) {
 	svc.SetJobs(client)
 
 	ctx := context.Background()
-	created, err := svc.Create(ctx, memory.CreateInput{Subject: "Home", Content: "Lives in Manchester."})
+	created, err := svc.Create(ctx, memory.CreateInput{Content: "The user lives in Manchester."})
 	require.NoError(t, err)
 
 	require.NoError(t, client.Start(ctx))
@@ -214,11 +214,11 @@ func TestDoctorAppointmentFindsGP(t *testing.T) {
 	ctx := context.Background()
 
 	gp, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "GP", Content: "The user's GP is at the local surgery.",
+		Content: "The user's GP is at the local surgery.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning.",
+		Content: "The user drinks a large pot of tea every morning.",
 	})
 	require.NoError(t, err)
 

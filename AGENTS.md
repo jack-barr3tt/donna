@@ -20,7 +20,7 @@ Read the relevant code and docs (`DEV.md`, `RELEASING.md`, `deploy/README.md`, `
 
 ## Repository layout
 
-`api/`, `agent/` and `memory/` (Go processes), `shared/` (Go packages used by more than one process, including `store`), `js-mcp/` (sandboxed JavaScript MCP server, TypeScript), `database/` (desired schema and goose migrations), `web/` (TypeScript client), `deploy/`, `scripts/`, `evals/`. Local run instructions are in `DEV.md`.
+`api/`, `agent/` and `memory/` (Go processes), `shared/` (Go packages used by more than one process, including `store`), `js-mcp/` (sandboxed JavaScript MCP server, TypeScript), `database/` (desired schema and goose migrations), `web/` (TypeScript client), `deploy/`, `scripts/`. Local run instructions are in `DEV.md`.
 
 ## Backend conventions
 
@@ -67,13 +67,10 @@ Run before finishing any change:
 - Images: `sh scripts/check-images.sh` when `deploy/` changed
 - Database: `./migrate-local up` on an empty database, then `./migrate-local status`, when migrations changed
 - Web: `cd web && npm ci && npm run lint && npm run build` when web code changed. Verify user-visible web changes with the Cursor browser tool, logging in with the local development account when the screen needs it.
-- Evals: `go run ./agent/cmd/eval` when the eval runner exists and prompts, the turn schema, validation or a tool server changed (needs a reachable model; say so if you couldn't run it)
-
-Skip a check whose tooling is not in the repository yet, and say so.
 
 ## Open source and private data
 
-The repository is public on GitHub under Apache-2.0; don't add GPL or AGPL dependencies. Never commit personal data or secrets: real names, addresses, host names, domains, IPs, API keys, tokens, real brain dumps or the user's notes. Use invented examples in docs, tests and fixtures; real-capture eval cases go in `DONNA_EVALS_PRIVATE_DIR`, outside the repository. If you spot personal data already committed, tell the user.
+The repository is public on GitHub under Apache-2.0; don't add GPL or AGPL dependencies. Never commit personal data or secrets: real names, addresses, host names, domains, IPs, API keys, tokens, real brain dumps or the user's notes. Use invented examples in docs, tests and fixtures. If you spot personal data already committed, tell the user.
 
 ## Git and CI
 

@@ -377,7 +377,6 @@ CREATE UNIQUE INDEX followups_call_id_live_unique
 
 CREATE TABLE memories (
   id uuid PRIMARY KEY,
-  subject text NOT NULL,
   content text NOT NULL,
   tags text[] NOT NULL DEFAULT '{}',
   pinned boolean NOT NULL DEFAULT false,
@@ -399,15 +398,14 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   NEW.search :=
-    setweight(to_tsvector('english'::regconfig, coalesce(NEW.subject, '')), 'A')
-    || setweight(to_tsvector('english'::regconfig, coalesce(NEW.content, '')), 'B')
-    || setweight(to_tsvector('english'::regconfig, coalesce(array_to_string(NEW.tags, ' '), '')), 'C');
+    setweight(to_tsvector('english'::regconfig, coalesce(NEW.content, '')), 'A')
+    || setweight(to_tsvector('english'::regconfig, coalesce(array_to_string(NEW.tags, ' '), '')), 'B');
   RETURN NEW;
 END;
 $$;
 
 CREATE TRIGGER memories_set_search
-  BEFORE INSERT OR UPDATE OF subject, content, tags ON memories
+  BEFORE INSERT OR UPDATE OF content, tags ON memories
   FOR EACH ROW
   EXECUTE FUNCTION memories_set_search();
 

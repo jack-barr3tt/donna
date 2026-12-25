@@ -54,7 +54,6 @@ type Query struct {
 
 // CreateInput is a new memory. SourceCaptureID comes from the caller, not from the model.
 type CreateInput struct {
-	Subject         string
 	Content         string
 	Tags            []string
 	SourceCaptureID *uuid.UUID
@@ -64,7 +63,6 @@ type CreateInput struct {
 // UpdateInput changes stored fields. Nil pointers are left unchanged.
 type UpdateInput struct {
 	ID         uuid.UUID
-	Subject    *string
 	Content    *string
 	Tags       *[]string
 	Pinned     *bool
@@ -154,7 +152,7 @@ func cleanTags(tags []string) []string {
 }
 
 func memoryText(m Memory) string {
-	return strings.TrimSpace(m.Subject + " " + m.Content + " " + strings.Join(m.Tags, " "))
+	return strings.TrimSpace(m.Content + " " + strings.Join(m.Tags, " "))
 }
 
 func wrapInvalid(msg string) error {

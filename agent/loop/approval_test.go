@@ -42,7 +42,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	require.NoError(t, err)
 
 	chat := &inference.FakeChat{Responses: []inference.ChatResponse{
-		{Raw: `{"kind":"plan","calls":[{"server":"memory","tool":"memory_create","arguments":"{\"subject\":\"Priya\",\"content\":\"Friend from university.\"}","summary":"Remember Priya"}],"summary":"Remember Priya"}`},
+		{Raw: `{"kind":"plan","calls":[{"server":"memory","tool":"memory_create","arguments":"{\"content\":\"Priya is a friend from university.\"}","summary":"Remember Priya"}],"summary":"Remember Priya"}`},
 		{Raw: doneTurn("Remembered Priya.")},
 	}}
 
@@ -137,7 +137,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	listed, err := mem.List(ctx, memory.Query{})
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
-	assert.Equal(t, "Priya", listed[0].Subject)
+	assert.Equal(t, "Priya is a friend from university.", listed[0].Content)
 }
 
 func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {

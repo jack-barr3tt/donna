@@ -351,7 +351,6 @@ export interface ClarificationAnswerPayload {
 
 export interface MemoryUpdatePayload {
   id: string;
-  subject?: string;
   content?: string;
   tags?: string[];
 }
@@ -655,7 +654,6 @@ export const MemorySyncRecordType = {
 export interface MemorySyncRecord {
   type: MemorySyncRecordType;
   id: string;
-  subject: string;
   content: string;
   tags: string[];
   pinned: boolean;
@@ -1065,7 +1063,6 @@ export interface RobotEndpoint {
 
 export interface LinkedMemory {
   id: string;
-  subject: string;
   content: string;
   tags: string[];
   pinned: boolean;
@@ -1074,7 +1071,6 @@ export interface LinkedMemory {
 
 export interface Memory {
   id: string;
-  subject: string;
   content: string;
   tags: string[];
   pinned: boolean;

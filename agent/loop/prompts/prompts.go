@@ -63,7 +63,6 @@ type UndoData struct {
 
 // PinnedData is one pinned memory in the thread.
 type PinnedData struct {
-	Subject string
 	Content string
 }
 

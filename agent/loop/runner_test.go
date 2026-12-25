@@ -96,14 +96,14 @@ func TestLoadThreadIncludesPinnedMemoriesWithinBudget(t *testing.T) {
 	ctx := context.Background()
 
 	first, err := mem.Create(ctx, memory.CreateInput{
-		Subject: "Home", Content: "Lives in Manchester.",
+		Content: "The user lives in Manchester.",
 	})
 	require.NoError(t, err)
 	_, err = mem.Pin(ctx, first.ID, true, time.Now().UTC())
 	require.NoError(t, err)
 
 	second, err := mem.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.",
+		Content: "The user drinks a large pot of tea every morning before work.",
 	})
 	require.NoError(t, err)
 	_, err = mem.Pin(ctx, second.ID, true, time.Now().UTC())
@@ -114,7 +114,7 @@ func TestLoadThreadIncludesPinnedMemoriesWithinBudget(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, thread.Pinned, 1)
 	assert.Equal(t, first.ID, thread.Pinned[0].ID)
-	assert.Equal(t, "Home", thread.Pinned[0].Subject)
+	assert.Equal(t, "The user lives in Manchester.", thread.Pinned[0].Content)
 }
 
 func TestVisionOffImageCaptureStillHandled(t *testing.T) {

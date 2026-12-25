@@ -19,7 +19,7 @@ func TestMemoryOpsLastWriteWinsAndPull(t *testing.T) {
 	mem := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
 
 	created, err := mem.Create(ctx, memory.CreateInput{
-		Subject: "Home", Content: "Lives in Manchester.",
+		Content: "The user lives in Manchester.",
 		ClientTime: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
 	})
 	require.NoError(t, err)

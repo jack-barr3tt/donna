@@ -1578,7 +1578,6 @@ components:
       type: object
       required:
         - id
-        - subject
         - content
         - tags
         - pinned
@@ -1587,8 +1586,6 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:
@@ -1603,7 +1600,6 @@ components:
       type: object
       required:
         - id
-        - subject
         - content
         - tags
         - pinned
@@ -1615,8 +1611,6 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:
@@ -1668,8 +1662,6 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:
@@ -1700,7 +1692,6 @@ components:
       required:
         - type
         - id
-        - subject
         - content
         - tags
         - pinned
@@ -1716,8 +1707,6 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:

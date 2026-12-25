@@ -344,7 +344,6 @@ func toAPIMemorySync(rec syncsvc.MemoryRecord) apitypes.MemorySyncRecord {
 		LastUsedAt: rec.LastUsedAt,
 		Pinned:     rec.Pinned,
 		Seq:        rec.Seq,
-		Subject:    rec.Subject,
 		Tags:       tags,
 		Type:       apitypes.MemorySyncRecordTypeMemory,
 		UpdatedAt:  rec.UpdatedAt,

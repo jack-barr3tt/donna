@@ -214,7 +214,6 @@ func (r *Runner) pinnedMemories(ctx context.Context) ([]PinnedMemory, error) {
 	for _, item := range fitted {
 		out = append(out, PinnedMemory{
 			ID:      item.ID,
-			Subject: item.Subject,
 			Content: item.Content,
 			Tags:    item.Tags,
 		})
@@ -252,7 +251,7 @@ func fitPinned(all []store.Memory, budget int) []store.Memory {
 }
 
 func pinnedText(m store.Memory) string {
-	return strings.TrimSpace(m.Subject + " " + m.Content + " " + strings.Join(m.Tags, " "))
+	return strings.TrimSpace(m.Content + " " + strings.Join(m.Tags, " "))
 }
 
 func cutRunes(s string, keep int) string {

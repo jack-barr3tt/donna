@@ -23,7 +23,7 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	ctx := context.Background()
 
 	created, err := mem.Create(ctx, memory.CreateInput{
-		Subject: "Priya", Content: "Friend from university.",
+		Content: "Priya is a friend from university.",
 	})
 	require.NoError(t, err)
 
@@ -47,6 +47,6 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &list))
 	require.Len(t, list.Memories, 1)
 	assert.Equal(t, created.ID.String(), list.Memories[0].Id.String())
-	assert.Equal(t, found[0].Subject, list.Memories[0].Subject)
+	assert.Equal(t, found[0].Content, list.Memories[0].Content)
 	assert.Equal(t, 1500, list.PinnedTokenBudget)
 }

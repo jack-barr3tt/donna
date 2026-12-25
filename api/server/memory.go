@@ -91,7 +91,6 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 
 		linked = append(linked, apitypes.LinkedMemory{
 			Id:       openapi_types.UUID(link.ID),
-			Subject:  link.Subject,
 			Content:  link.Content,
 			Tags:     tags,
 			Pinned:   link.Pinned,
@@ -106,7 +105,6 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 
 	out := apitypes.Memory{
 		Id:        openapi_types.UUID(item.ID),
-		Subject:   item.Subject,
 		Content:   item.Content,
 		Tags:      tags,
 		Pinned:    item.Pinned,

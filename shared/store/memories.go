@@ -12,14 +12,13 @@ import (
 )
 
 const memoryColumns = `
-	id, subject, content, tags, pinned, source_capture_id,
+	id, content, tags, pinned, source_capture_id,
 	last_used_at, use_count, client_time, created_at, updated_at, seq, deleted_at
 `
 
 // Memory is one stored fact, including columns the HTTP API does not return.
 type Memory struct {
 	ID              uuid.UUID
-	Subject         string
 	Content         string
 	Tags            []string
 	Pinned          bool
@@ -56,7 +55,6 @@ type MemoryLinkRow struct {
 // MemoryInsert is the data needed to insert a memory.
 type MemoryInsert struct {
 	ID              uuid.UUID
-	Subject         string
 	Content         string
 	Tags            []string
 	SourceCaptureID *uuid.UUID
@@ -66,7 +64,6 @@ type MemoryInsert struct {
 // MemoryUpdate is a full write of the mutable memory fields.
 type MemoryUpdate struct {
 	ID         uuid.UUID
-	Subject    string
 	Content    string
 	Tags       []string
 	Pinned     bool
@@ -177,9 +174,9 @@ func (s *Store) LoadMemoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]Memor
 func (s *Store) InsertMemory(ctx context.Context, in MemoryInsert) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO memories (
-			id, subject, content, tags, pinned, source_capture_id, client_time
-		) VALUES ($1, $2, $3, $4, false, $5, $6)
-	`, in.ID, in.Subject, in.Content, in.Tags, in.SourceCaptureID, in.ClientTime)
+			id, content, tags, pinned, source_capture_id, client_time
+		) VALUES ($1, $2, $3, false, $4, $5)
+	`, in.ID, in.Content, in.Tags, in.SourceCaptureID, in.ClientTime)
 	if err != nil {
 		return fmt.Errorf("insert memory: %w", err)
 	}
@@ -193,17 +190,17 @@ func (s *Store) UpdateMemory(ctx context.Context, in MemoryUpdate) error {
 	if in.Reembed {
 		_, err = s.db.Exec(ctx, `
 			UPDATE memories
-			SET subject = $2, content = $3, tags = $4, pinned = $5,
-			    client_time = $6, updated_at = now(), embedding = NULL, embedding_model = NULL
+			SET content = $2, tags = $3, pinned = $4,
+			    client_time = $5, updated_at = now(), embedding = NULL, embedding_model = NULL
 			WHERE id = $1 AND deleted_at IS NULL
-		`, in.ID, in.Subject, in.Content, in.Tags, in.Pinned, in.ClientTime)
+		`, in.ID, in.Content, in.Tags, in.Pinned, in.ClientTime)
 	} else {
 		_, err = s.db.Exec(ctx, `
 			UPDATE memories
-			SET subject = $2, content = $3, tags = $4, pinned = $5,
-			    client_time = $6, updated_at = now()
+			SET content = $2, tags = $3, pinned = $4,
+			    client_time = $5, updated_at = now()
 			WHERE id = $1 AND deleted_at IS NULL
-		`, in.ID, in.Subject, in.Content, in.Tags, in.Pinned, in.ClientTime)
+		`, in.ID, in.Content, in.Tags, in.Pinned, in.ClientTime)
 	}
 
 	if err != nil {
@@ -347,7 +344,6 @@ func (s *Store) InvalidateMemoryEmbeddings(ctx context.Context) error {
 // MemoryEmbedText is the text used to embed one memory.
 type MemoryEmbedText struct {
 	ID      uuid.UUID
-	Subject string
 	Content string
 	Tags    []string
 }
@@ -357,10 +353,10 @@ func (s *Store) GetMemoryEmbedText(ctx context.Context, id uuid.UUID) (MemoryEmb
 	var row MemoryEmbedText
 
 	err := s.db.QueryRow(ctx, `
-		SELECT subject, content, tags
+		SELECT content, tags
 		FROM memories
 		WHERE id = $1 AND deleted_at IS NULL
-	`, id).Scan(&row.Subject, &row.Content, &row.Tags)
+	`, id).Scan(&row.Content, &row.Tags)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MemoryEmbedText{}, false, nil
 	}
@@ -391,7 +387,7 @@ func (s *Store) StoreMemoryEmbedding(ctx context.Context, id uuid.UUID, vector, 
 // ListMemoriesToEmbed returns live memories that lack the current model.
 func (s *Store) ListMemoriesToEmbed(ctx context.Context, model string, limit int) ([]MemoryEmbedText, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, subject, content, tags
+		SELECT id, content, tags
 		FROM memories
 		WHERE deleted_at IS NULL
 		  AND (embedding IS NULL OR embedding_model IS DISTINCT FROM $1)
@@ -403,7 +399,7 @@ func (s *Store) ListMemoriesToEmbed(ctx context.Context, model string, limit int
 	}
 
 	return collectScan(rows, "list memories to embed", func(row *MemoryEmbedText) []any {
-		return []any{&row.ID, &row.Subject, &row.Content, &row.Tags}
+		return []any{&row.ID, &row.Content, &row.Tags}
 	}, nil)
 }
 
@@ -428,7 +424,7 @@ func scanMemory(row rowScanner) (Memory, error) {
 	var m Memory
 
 	err := row.Scan(
-		&m.ID, &m.Subject, &m.Content, &m.Tags, &m.Pinned, &m.SourceCaptureID,
+		&m.ID, &m.Content, &m.Tags, &m.Pinned, &m.SourceCaptureID,
 		&m.LastUsedAt, &m.UseCount, &m.ClientTime, &m.CreatedAt, &m.UpdatedAt, &m.Seq, &m.DeletedAt,
 	)
 	if err != nil {
@@ -447,7 +443,7 @@ func scanMemoryLinkRow(row rowScanner) (MemoryLinkRow, error) {
 
 	err := row.Scan(
 		&rec.FromID, &rec.ToID, &rec.Relation,
-		&rec.Linked.ID, &rec.Linked.Subject, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.Pinned, &rec.Linked.SourceCaptureID,
+		&rec.Linked.ID, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.Pinned, &rec.Linked.SourceCaptureID,
 		&rec.Linked.LastUsedAt, &rec.Linked.UseCount, &rec.Linked.ClientTime, &rec.Linked.CreatedAt, &rec.Linked.UpdatedAt, &rec.Linked.Seq, &rec.Linked.DeletedAt,
 	)
 	if err != nil {

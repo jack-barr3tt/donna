@@ -6,14 +6,13 @@ import { parseTags } from "../../lib/memory";
 type MemoryCardProps = {
   memory: Memory;
   busy: boolean;
-  onSave: (patch: { subject: string; content: string; tags: string[] }) => Promise<void>;
+  onSave: (patch: { content: string; tags: string[] }) => Promise<void>;
   onDelete: () => Promise<void>;
   onPin: (pinned: boolean) => Promise<void>;
 };
 
 export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCardProps) {
   const [editing, setEditing] = useState(false);
-  const [subject, setSubject] = useState(memory.subject);
   const [content, setContent] = useState(memory.content);
   const [tags, setTags] = useState(memory.tags.join(", "));
   const [error, setError] = useState("");
@@ -21,7 +20,7 @@ export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCard
   async function save() {
     setError("");
     try {
-      await onSave({ subject, content, tags: parseTags(tags) });
+      await onSave({ content, tags: parseTags(tags) });
       setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save.");
@@ -30,16 +29,9 @@ export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCard
 
   return (
     <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[1.15rem]">{memory.subject}</h2>
-        {memory.pinned ? <p className="m-0 text-sm text-[#5c5348]">pinned</p> : null}
-      </div>
+      {memory.pinned ? <p className="m-0 mb-2 text-sm text-[#5c5348]">pinned</p> : null}
       {editing ? (
-        <div className="mt-3 grid gap-3">
-          <div>
-            <Label htmlFor={`subject-${memory.id}`}>Subject</Label>
-            <TextInput id={`subject-${memory.id}`} value={subject} onChange={(event) => setSubject(event.target.value)} />
-          </div>
+        <div className="grid gap-3">
           <div>
             <Label htmlFor={`content-${memory.id}`}>Content</Label>
             <Textarea id={`content-${memory.id}`} rows={3} value={content} onChange={(event) => setContent(event.target.value)} />
@@ -58,7 +50,7 @@ export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCard
           </div>
         </div>
       ) : (
-        <p className="mt-2 mb-0 whitespace-pre-wrap">{memory.content}</p>
+        <p className="m-0 whitespace-pre-wrap">{memory.content}</p>
       )}
       {memory.tags.length > 0 && !editing ? (
         <p className="mt-2 mb-0 text-sm text-[#5c5348]">{memory.tags.join(", ")}</p>
@@ -67,7 +59,7 @@ export function MemoryCard({ memory, busy, onSave, onDelete, onPin }: MemoryCard
         <ul className="mt-2 mb-0 list-none p-0 text-sm">
           {memory.linked.map((link) => (
             <li key={`${link.id}-${link.relation}`}>
-              {link.relation}: {link.subject}
+              {link.relation}: {link.content}
             </li>
           ))}
         </ul>

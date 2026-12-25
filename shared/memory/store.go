@@ -110,13 +110,8 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Memo
 }
 
 func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory, error) {
-	in.Subject = strings.TrimSpace(in.Subject)
 	in.Content = strings.TrimSpace(in.Content)
 	in.Tags = cleanTags(in.Tags)
-
-	if in.Subject == "" {
-		return Memory{}, wrapInvalid("subject is required")
-	}
 
 	if in.Content == "" {
 		return Memory{}, wrapInvalid("content is required")
@@ -130,7 +125,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory
 	st := s.db.Using(tx)
 
 	if err := st.InsertMemory(ctx, store.MemoryInsert{
-		ID: id, Subject: in.Subject, Content: in.Content, Tags: in.Tags,
+		ID: id, Content: in.Content, Tags: in.Tags,
 		SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
 	}); err != nil {
 		return Memory{}, err
@@ -175,7 +170,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return Memory{}, wrapInvalid("id is required")
 	}
 
-	if in.Subject == nil && in.Content == nil && in.Tags == nil && in.Pinned == nil {
+	if in.Content == nil && in.Tags == nil && in.Pinned == nil {
 		return Memory{}, wrapInvalid("no fields to update")
 	}
 
@@ -196,14 +191,6 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return current, nil
 	}
 
-	subject := current.Subject
-	if in.Subject != nil {
-		subject = strings.TrimSpace(*in.Subject)
-		if subject == "" {
-			return Memory{}, wrapInvalid("subject is required")
-		}
-	}
-
 	content := current.Content
 	if in.Content != nil {
 		content = strings.TrimSpace(*in.Content)
@@ -222,10 +209,10 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		pinned = *in.Pinned
 	}
 
-	reembed := textChanged(in) && (subject != current.Subject || content != current.Content || !sameTags(tags, current.Tags))
+	reembed := textChanged(in) && (content != current.Content || !sameTags(tags, current.Tags))
 
 	if err := st.UpdateMemory(ctx, store.MemoryUpdate{
-		ID: in.ID, Subject: subject, Content: content, Tags: tags,
+		ID: in.ID, Content: content, Tags: tags,
 		Pinned: pinned, ClientTime: in.ClientTime, Reembed: reembed,
 	}); err != nil {
 		return Memory{}, err

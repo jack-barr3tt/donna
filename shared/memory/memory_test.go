@@ -22,12 +22,12 @@ func TestSearchReturnsLinked(t *testing.T) {
 	ctx := context.Background()
 
 	priya, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Priya", Content: "Friend from university; lives in York.",
+		Content: "Priya is a friend from university; lives in York.",
 	})
 	require.NoError(t, err)
 
 	york, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "York", Content: "Priya lives here.",
+		Content: "Priya lives in York.",
 	})
 	require.NoError(t, err)
 
@@ -74,7 +74,7 @@ func TestCreateStoresSourceCaptureID(t *testing.T) {
 	res, err := cat.Executor().Call(ctx, tools.Call{
 		Server:    memserver.ServerName,
 		Tool:      memserver.ToolCreate,
-		Arguments: json.RawMessage(`{"subject":"Priya","content":"Friend from university."}`),
+		Arguments: json.RawMessage(`{"content":"Priya is a friend from university."}`),
 		Context: tools.CallContext{
 			CaptureID: captureID.String(),
 		},
@@ -101,7 +101,7 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 	ctx := context.Background()
 
 	_, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Priya", Content: "Friend from university.",
+		Content: "Priya is a friend from university.",
 	})
 	require.NoError(t, err)
 
@@ -138,13 +138,13 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 	var toolOut struct {
 		Memories []struct {
 			ID      string `json:"id"`
-			Subject string `json:"subject"`
+			Content string `json:"content"`
 		} `json:"memories"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(res.Text), &toolOut))
 	require.Len(t, toolOut.Memories, len(found))
 	assert.Equal(t, found[0].ID.String(), toolOut.Memories[0].ID)
-	assert.Equal(t, found[0].Subject, toolOut.Memories[0].Subject)
+	assert.Equal(t, found[0].Content, toolOut.Memories[0].Content)
 }
 
 func TestOlderClientTimeLoses(t *testing.T) {
@@ -152,7 +152,7 @@ func TestOlderClientTimeLoses(t *testing.T) {
 	ctx := context.Background()
 
 	created, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Home", Content: "Lives in Manchester.",
+		Content:    "The user lives in Manchester.",
 		ClientTime: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
 	})
 	require.NoError(t, err)
@@ -187,14 +187,14 @@ func TestPinnedRespectsBudget(t *testing.T) {
 	ctx := context.Background()
 
 	first, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Home", Content: "Lives in Manchester.",
+		Content: "The user lives in Manchester.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Pin(ctx, first.ID, true, time.Now().UTC())
 	require.NoError(t, err)
 
 	second, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning before work.",
+		Content: "The user drinks a large pot of tea every morning before work.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Pin(ctx, second.ID, true, time.Now().UTC())

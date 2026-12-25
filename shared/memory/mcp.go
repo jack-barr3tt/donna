@@ -34,7 +34,7 @@ func (s *Service) MCP() *mcp.Server {
 	}, s.mcpSearch)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolCreate,
-		Description: "Store a new memory. Prefer memory_update when the subject already exists.",
+		Description: "Store a new memory. Search first and prefer memory_update when a matching memory already exists.",
 	}, s.mcpCreate)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolUpdate,
@@ -57,14 +57,12 @@ type searchIn struct {
 }
 
 type createIn struct {
-	Subject string   `json:"subject" jsonschema:"Short name of what the memory is about"`
-	Content string   `json:"content" jsonschema:"One or two sentences"`
+	Content string   `json:"content" jsonschema:"One or two sentences that name who or what the memory is about"`
 	Tags    []string `json:"tags,omitempty"`
 }
 
 type updateIn struct {
 	MemoryID string   `json:"memory_id" jsonschema:"ID of the memory to change"`
-	Subject  *string  `json:"subject,omitempty"`
 	Content  *string  `json:"content,omitempty"`
 	Tags     []string `json:"tags,omitempty"`
 }
@@ -85,7 +83,6 @@ type searchOut struct {
 
 type memoryJSON struct {
 	ID      string       `json:"id"`
-	Subject string       `json:"subject"`
 	Content string       `json:"content"`
 	Tags    []string     `json:"tags"`
 	Pinned  bool         `json:"pinned"`
@@ -94,7 +91,6 @@ type memoryJSON struct {
 
 type linkedJSON struct {
 	ID       string   `json:"id"`
-	Subject  string   `json:"subject"`
 	Content  string   `json:"content"`
 	Tags     []string `json:"tags"`
 	Relation string   `json:"relation"`
@@ -120,7 +116,6 @@ func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in sear
 
 func (s *Service) mcpCreate(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, writeOut, error) {
 	m, err := s.Create(ctx, CreateInput{
-		Subject:         in.Subject,
 		Content:         in.Content,
 		Tags:            in.Tags,
 		SourceCaptureID: captureID(req),
@@ -138,7 +133,7 @@ func (s *Service) mcpUpdate(ctx context.Context, _ *mcp.CallToolRequest, in upda
 		return toolError(wrapInvalid("memory_id")), writeOut{}, nil
 	}
 
-	upd := UpdateInput{ID: id, Subject: in.Subject, Content: in.Content}
+	upd := UpdateInput{ID: id, Content: in.Content}
 	if in.Tags != nil {
 		upd.Tags = &in.Tags
 	}
@@ -186,7 +181,6 @@ func (s *Service) mcpDelete(ctx context.Context, _ *mcp.CallToolRequest, in dele
 func toJSON(m Memory) memoryJSON {
 	out := memoryJSON{
 		ID:      m.ID.String(),
-		Subject: m.Subject,
 		Content: m.Content,
 		Tags:    m.Tags,
 		Pinned:  m.Pinned,
@@ -198,7 +192,6 @@ func toJSON(m Memory) memoryJSON {
 	for _, linked := range m.Linked {
 		out.Linked = append(out.Linked, linkedJSON{
 			ID:       linked.ID.String(),
-			Subject:  linked.Subject,
 			Content:  linked.Content,
 			Tags:     linked.Tags,
 			Relation: linked.Relation,

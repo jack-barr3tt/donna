@@ -92,7 +92,7 @@ func (s *Service) EmbedMemory(ctx context.Context, id uuid.UUID) error {
 
 	model := s.currentModel()
 
-	vecs, err := embedder.Embed(ctx, []string{documentText(row.Subject, row.Content, row.Tags)}, inference.KindDocument)
+	vecs, err := embedder.Embed(ctx, []string{documentText(row.Content, row.Tags)}, inference.KindDocument)
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func (s *Service) pendingEmbeddings(ctx context.Context, model string, limit int
 
 	for _, row := range rows {
 		ids = append(ids, row.ID)
-		texts = append(texts, documentText(row.Subject, row.Content, row.Tags))
+		texts = append(texts, documentText(row.Content, row.Tags))
 	}
 
 	return ids, texts, nil
@@ -234,10 +234,10 @@ func (s *Service) useHybrid() bool {
 	return s.currentEmbedder() != nil
 }
 
-func documentText(subject, content string, tags []string) string {
-	return strings.TrimSpace(subject + " " + content + " " + strings.Join(tags, " "))
+func documentText(content string, tags []string) string {
+	return strings.TrimSpace(content + " " + strings.Join(tags, " "))
 }
 
 func textChanged(in UpdateInput) bool {
-	return in.Subject != nil || in.Content != nil || in.Tags != nil
+	return in.Content != nil || in.Tags != nil
 }

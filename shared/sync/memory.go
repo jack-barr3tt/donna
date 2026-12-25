@@ -16,7 +16,6 @@ import (
 type MemoryRecord struct {
 	Type            string     `json:"type"`
 	ID              uuid.UUID  `json:"id"`
-	Subject         string     `json:"subject"`
 	Content         string     `json:"content"`
 	Tags            []string   `json:"tags"`
 	Pinned          bool       `json:"pinned"`
@@ -45,7 +44,6 @@ type MemoryLinkRecord struct {
 
 type memoryUpdatePayload struct {
 	ID      uuid.UUID `json:"id"`
-	Subject *string   `json:"subject"`
 	Content *string   `json:"content"`
 	Tags    *[]string `json:"tags"`
 }
@@ -86,7 +84,6 @@ func memoryUpdateHandler(svc *memory.Service) Handler {
 
 		if _, err := svc.UpdateTx(ctx, tx, memory.UpdateInput{
 			ID:         p.ID,
-			Subject:    p.Subject,
 			Content:    p.Content,
 			Tags:       p.Tags,
 			ClientTime: clientTime,
@@ -180,7 +177,7 @@ func pullMemories(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Rec
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := MemoryRecord{
-			Type: "memory", ID: row.ID, Subject: row.Subject, Content: row.Content, Tags: row.Tags,
+			Type: "memory", ID: row.ID, Content: row.Content, Tags: row.Tags,
 			Pinned: row.Pinned, SourceCaptureID: row.SourceCaptureID,
 			LastUsedAt: row.LastUsedAt, UseCount: row.UseCount, ClientTime: row.ClientTime,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
