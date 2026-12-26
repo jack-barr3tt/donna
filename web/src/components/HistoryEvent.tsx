@@ -1,7 +1,8 @@
 import { Accordion, AccordionContent, AccordionPanel, AccordionTitle, Button } from "flowbite-react";
-import { ToolCallCard } from "../../components/ToolCallCard";
-import { formatAnswer } from "../../lib/clarifications";
-import type { HistoryEvent as HistoryEventItem } from "../../lib/history";
+import { HiOutlineQuestionMarkCircle, HiOutlineWrenchScrewdriver } from "react-icons/hi2";
+import { ToolCallCard } from "./ToolCallCard";
+import { formatAnswer } from "../lib/clarifications";
+import type { HistoryEvent as HistoryEventItem } from "../lib/history";
 
 export function HistoryEvent({
   event,
@@ -12,10 +13,19 @@ export function HistoryEvent({
   busy?: boolean;
   onUndo?: () => void;
 }) {
+  const clarification = event.kind === "clarification";
+  const Icon = clarification ? HiOutlineQuestionMarkCircle : HiOutlineWrenchScrewdriver;
+
   return (
     <Accordion collapseAll>
       <AccordionPanel>
-        <AccordionTitle as="h3">{event.title}</AccordionTitle>
+        <AccordionTitle as="h3">
+          <span className="flex min-w-0 items-start gap-2 pr-2">
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#5c5348]" aria-hidden />
+            <span className="sr-only">{clarification ? "Clarification: " : "Tool call: "}</span>
+            <span>{event.title}</span>
+          </span>
+        </AccordionTitle>
         <AccordionContent>
           {event.kind === "clarification" ? (
             <p className="m-0">

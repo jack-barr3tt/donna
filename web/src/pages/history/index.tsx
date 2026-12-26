@@ -11,12 +11,12 @@ import {
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
+import { HistoryCaptureCard } from "../../components/HistoryCaptureCard";
 import { Page } from "../../components/Page";
 import { rejectionMessage } from "../../lib/approvals";
 import { isFinalStatus } from "../../lib/inbox";
 import { captureDayKey, formatCaptureDay } from "../../lib/history";
 import { DayRule } from "./DayRule";
-import { HistoryCaptureCard } from "./HistoryCaptureCard";
 
 type HistoryDay = {
   day: string;

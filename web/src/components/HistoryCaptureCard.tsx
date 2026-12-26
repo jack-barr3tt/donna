@@ -1,20 +1,23 @@
-import { Link } from "@tanstack/react-router";
-import { Button } from "flowbite-react";
-import type { Capture, ToolCall } from "../../api/generated";
-import { isFinalStatus } from "../../lib/inbox";
-import { formatCaptureDateTime, historyEvents } from "../../lib/history";
+import type { Capture, ToolCall } from "../api/generated";
+import { isFinalStatus } from "../lib/inbox";
+import { formatCaptureDateTime, historyEvents } from "../lib/history";
+import { AttachmentThumb } from "./AttachmentThumb";
 import { HistoryEvent } from "./HistoryEvent";
+import { OpenCaptureButton } from "./OpenCaptureButton";
 
 export function HistoryCaptureCard({
   capture,
   busy,
   onUndo,
+  showOpenCapture = true,
 }: {
   capture: Capture;
   busy: boolean;
   onUndo: (call: ToolCall) => void;
+  showOpenCapture?: boolean;
 }) {
   const events = historyEvents(capture);
+  const attachments = capture.attachments ?? [];
 
   return (
     <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
@@ -25,18 +28,15 @@ export function HistoryCaptureCard({
           </p>
           <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
         </div>
-        <Button
-          {...({
-            as: Link,
-            to: "/captures/$captureId",
-            params: { captureId: capture.id },
-          } as unknown as { href: string })}
-          color="alternative"
-          className="h-auto shrink-0 px-2 py-0.5 text-sm"
-        >
-          Open capture
-        </Button>
+        {showOpenCapture ? <OpenCaptureButton captureId={capture.id} /> : null}
       </div>
+      {attachments.length > 0 ? (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {attachments.map((attachment) => (
+            <AttachmentThumb key={attachment.id} attachment={attachment} />
+          ))}
+        </div>
+      ) : null}
       {events.length > 0 ? (
         <ul className="m-0 grid list-none gap-2 p-0">
           {events.map((event) => (
