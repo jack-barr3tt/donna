@@ -26,7 +26,7 @@ func TestRepairOnceAsksAgainWithErrors(t *testing.T) {
 }
 
 func TestTurnSchemaIsStrictObject(t *testing.T) {
-	schema := turnSchema(schemaOpts{allowCalls: true, maxPureCalls: 10, maxPlanCalls: 10})
+	schema := turnSchema(schemaOpts{maxPlanCalls: 10})
 	assert.Equal(t, "object", schema["type"])
 	assert.Equal(t, false, schema["additionalProperties"])
 	assert.Contains(t, schemaKinds(schema), "done")

@@ -80,15 +80,18 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, captureRes.StatusCode, captureRes.Body)
 
-	var robotCap apitypes.Capture
+	var robotCap apitypes.CaptureID
 	require.NoError(t, json.Unmarshal([]byte(captureRes.Body), &robotCap))
-	assert.Equal(t, "api", robotCap.Source)
-	assert.Equal(t, "untrusted", robotCap.Trust)
-	assert.Equal(t, "pick up oat milk", robotCap.Body)
-	assert.Equal(t, "queued", robotCap.Status)
 
 	status := request(t, app, http.MethodGet, "/api/captures/"+uuid.UUID(robotCap.Id).String(), "Bearer "+token.AccessToken, nil)
 	require.Equal(t, http.StatusOK, status.StatusCode, status.Body)
+
+	var robotDetail apitypes.Capture
+	require.NoError(t, json.Unmarshal([]byte(status.Body), &robotDetail))
+	assert.Equal(t, "api", robotDetail.Source)
+	assert.Equal(t, "untrusted", robotDetail.Trust)
+	assert.Equal(t, "pick up oat milk", robotDetail.Body)
+	assert.Equal(t, "queued", robotDetail.Status)
 
 	trusted := request(t, app, http.MethodPost, "/api/captures", "Bearer "+token.AccessToken, map[string]any{
 		"source":      "api",
@@ -99,15 +102,21 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, trusted.StatusCode, trusted.Body)
 
-	var trustedCap apitypes.Capture
+	var trustedCap apitypes.CaptureID
 	require.NoError(t, json.Unmarshal([]byte(trusted.Body), &trustedCap))
-	assert.Equal(t, "trusted", trustedCap.Trust)
+	trustedStatus := request(t, app, http.MethodGet, "/api/captures/"+uuid.UUID(trustedCap.Id).String(), "Bearer "+appJWT, nil)
+	require.Equal(t, http.StatusOK, trustedStatus.StatusCode, trustedStatus.Body)
+
+	var trustedDetail apitypes.Capture
+	require.NoError(t, json.Unmarshal([]byte(trustedStatus.Body), &trustedDetail))
+	assert.Equal(t, "trusted", trustedDetail.Trust)
 
 	updated := request(t, app, http.MethodPut, "/api/robots/"+uuid.UUID(robot.Id).String(), "Bearer "+appJWT, map[string]any{
 		"endpoints": []string{"CreateCapture"},
 	})
 	require.Equal(t, http.StatusOK, updated.StatusCode, updated.Body)
 	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/captures/"+uuid.UUID(robotCap.Id).String(), "Bearer "+token.AccessToken, nil).StatusCode)
+
 
 	inbox := request(t, app, http.MethodGet, "/api/captures", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, inbox.StatusCode, inbox.Body)
@@ -125,9 +134,14 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, userCap.StatusCode, userCap.Body)
 
-	var user apitypes.Capture
+	var user apitypes.CaptureID
 	require.NoError(t, json.Unmarshal([]byte(userCap.Body), &user))
-	assert.Equal(t, "trusted", user.Trust)
+	userStatus := request(t, app, http.MethodGet, "/api/captures/"+uuid.UUID(user.Id).String(), "Bearer "+appJWT, nil)
+	require.Equal(t, http.StatusOK, userStatus.StatusCode, userStatus.Body)
+
+	var userDetail apitypes.Capture
+	require.NoError(t, json.Unmarshal([]byte(userStatus.Body), &userDetail))
+	assert.Equal(t, "trusted", userDetail.Trust)
 
 	revoke := request(t, app, http.MethodDelete, "/api/robots/"+uuid.UUID(robot.Id).String(), "Bearer "+appJWT, nil)
 	assert.Equal(t, http.StatusNoContent, revoke.StatusCode, revoke.Body)

@@ -36,8 +36,6 @@ const (
 var (
 	// ErrImpure is returned by Reader when the tool is impure.
 	ErrImpure = errors.New("tool is impure")
-	// ErrPure is returned by Executor when the tool is pure.
-	ErrPure = errors.New("tool is pure")
 	// ErrUnknownTool is returned when the tool is not listed on a healthy server.
 	ErrUnknownTool = errors.New("unknown tool")
 	// ErrServerDown is returned when the server is not healthy.

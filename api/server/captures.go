@@ -27,19 +27,14 @@ func (s *Server) ListCaptures(c fiber.Ctx, params ListCapturesParams) error {
 		return err
 	}
 
-	ids := make([]uuid.UUID, 0, len(caps))
-	for _, cap := range caps {
-		ids = append(ids, cap.ID)
-	}
-
-	byCapture, err := s.attachmentsByCapture(c, ids)
-	if err != nil {
-		return err
-	}
-
 	out := make([]apitypes.Capture, 0, len(caps))
 	for _, cap := range caps {
-		out = append(out, toAPICapture(cap, byCapture[cap.ID]))
+		detail, err := s.captureDetail(c, cap)
+		if err != nil {
+			return err
+		}
+
+		out = append(out, detail)
 	}
 
 	return c.Status(http.StatusOK).JSON(out)
@@ -106,12 +101,7 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 		status = http.StatusCreated
 	}
 
-	listed, err := s.captureJSON(c, cap)
-	if err != nil {
-		return err
-	}
-
-	return c.Status(status).JSON(listed)
+	return c.Status(status).JSON(apitypes.CaptureID{Id: openapi_types.UUID(cap.ID)})
 }
 
 // GetCapture returns one capture.
@@ -125,12 +115,7 @@ func (s *Server) GetCapture(c fiber.Ctx, id CaptureId) error {
 		return err
 	}
 
-	listed, err := s.captureJSON(c, cap)
-	if err != nil {
-		return err
-	}
-
-	detail, err := s.captureDetail(c, listed)
+	detail, err := s.captureDetail(c, cap)
 	if err != nil {
 		return err
 	}
@@ -152,42 +137,25 @@ func (s *Server) RetryCapture(c fiber.Ctx, id CaptureId) error {
 		}
 	}
 
-	listed, err := s.captureJSON(c, cap)
-	if err != nil {
-		return err
-	}
-
-	return c.Status(http.StatusOK).JSON(listed)
+	return c.Status(http.StatusOK).JSON(apitypes.CaptureID{Id: openapi_types.UUID(cap.ID)})
 }
 
-func (s *Server) captureDetail(c fiber.Ctx, cap apitypes.Capture) (apitypes.CaptureDetail, error) {
-	detail := apitypes.CaptureDetail{
-		Attachments:      cap.Attachments,
-		Body:             cap.Body,
-		CapturedAt:       cap.CapturedAt,
-		CapturedTz:       cap.CapturedTz,
-		CreatedAt:        cap.CreatedAt,
-		Id:               cap.Id,
-		Metadata:         cap.Metadata,
-		ParentCaptureId:  cap.ParentCaptureId,
-		ResolvedAt:       cap.ResolvedAt,
-		Rounds:           []apitypes.AgentRound{},
-		Source:           cap.Source,
-		Status:           cap.Status,
-		StatusReason:     cap.StatusReason,
-		Tainted:          cap.Trust == "untrusted",
-		TranscriptSource: cap.TranscriptSource,
-		Trust:            cap.Trust,
-		UpdatedAt:        cap.UpdatedAt,
-		Notes:            []apitypes.Clarification{},
-		Followups:        []apitypes.Followup{},
+func (s *Server) captureDetail(c fiber.Ctx, cap captures.Capture) (apitypes.Capture, error) {
+	listed, err := s.captureJSON(c, cap)
+	if err != nil {
+		return apitypes.Capture{}, err
 	}
 
-	id := uuid.UUID(cap.Id)
+	detail := listed
+	detail.Rounds = []apitypes.AgentRound{}
+	detail.Notes = []apitypes.Clarification{}
+	detail.Followups = []apitypes.Followup{}
+	detail.Tainted = cap.Trust == "untrusted"
+
 	if s.followups != nil {
-		items, err := s.followups.ListByParent(c.Context(), id)
+		items, err := s.followups.ListByParent(c.Context(), cap.ID)
 		if err != nil {
-			return apitypes.CaptureDetail{}, err
+			return apitypes.Capture{}, err
 		}
 
 		detail.Followups = followupsByParent(items)
@@ -197,26 +165,26 @@ func (s *Server) captureDetail(c fiber.Ctx, cap apitypes.Capture) (apitypes.Capt
 		return detail, nil
 	}
 
-	rounds, err := s.plans.RoundsByCapture(c.Context(), id)
+	rounds, err := s.plans.RoundsByCapture(c.Context(), cap.ID)
 	if err != nil {
-		return apitypes.CaptureDetail{}, err
+		return apitypes.Capture{}, err
 	}
 
 	for _, round := range rounds {
 		detail.Rounds = append(detail.Rounds, toAPIRound(round))
 	}
 
-	tainted, err := s.plans.EffectiveTaint(c.Context(), id)
+	tainted, err := s.plans.EffectiveTaint(c.Context(), cap.ID)
 	if err != nil {
-		return apitypes.CaptureDetail{}, err
+		return apitypes.Capture{}, err
 	}
 
 	detail.Tainted = tainted
 
 	if s.clarifications != nil {
-		notes, err := s.clarifications.CaptureNotes(c.Context(), id)
+		notes, err := s.clarifications.CaptureNotes(c.Context(), cap.ID)
 		if err != nil {
-			return apitypes.CaptureDetail{}, err
+			return apitypes.Capture{}, err
 		}
 
 		for _, note := range notes {
@@ -231,11 +199,11 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 	run := round.Run
 
 	out := apitypes.AgentRound{
+		Calls:     []apitypes.ToolCall{},
 		CaptureId: openapi_types.UUID(run.CaptureID),
 		CreatedAt: run.CreatedAt,
 		Id:        openapi_types.UUID(run.ID),
 		Round:     run.Round,
-		Steps:     decodeSteps(run.Steps),
 		Tainted:   run.Tainted,
 		Trigger:   run.Trigger,
 	}
@@ -269,8 +237,12 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 		out.PromptVersion = &version
 	}
 
+	for _, call := range round.Calls {
+		out.Calls = append(out.Calls, toAPIToolCall(call))
+	}
+
 	if round.Plan != nil {
-		plan := toAPIPlan(*round.Plan)
+		plan := toAPIRoundPlan(*round.Plan)
 		out.Plan = &plan
 	}
 
@@ -307,14 +279,21 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 	}
 }
 
-func toAPIToolCall(call plans.Call) apitypes.ToolCall {
-	args := map[string]any{}
-	if len(call.Arguments) > 0 {
-		_ = json.Unmarshal(call.Arguments, &args)
+func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
+	return apitypes.RoundPlan{
+		CaptureId: openapi_types.UUID(plan.CaptureID),
+		CreatedAt: plan.CreatedAt,
+		Id:        openapi_types.UUID(plan.ID),
+		RunId:     openapi_types.UUID(plan.RunID),
+		Status:    plan.Status,
+		Summary:   plan.Summary,
+		UpdatedAt: plan.UpdatedAt,
 	}
+}
 
+func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 	return apitypes.ToolCall{
-		Arguments:    args,
+		Arguments:    decodeArgs(call.Arguments),
 		CaptureId:    openapi_types.UUID(call.CaptureID),
 		CreatedAt:    call.CreatedAt,
 		DecidedAt:    call.DecidedAt,
@@ -326,12 +305,23 @@ func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 		Position:     call.Position,
 		RejectReason: call.RejectReason,
 		Result:       call.Result,
+		RunId:        openapi_types.UUID(call.RunID),
 		Server:       call.Server,
 		Status:       call.Status,
 		Summary:      call.Summary,
 		Tool:         call.Tool,
 		UpdatedAt:    call.UpdatedAt,
 	}
+}
+
+func decodeArgs(raw json.RawMessage) map[string]any {
+	args := map[string]any{}
+
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &args)
+	}
+
+	return args
 }
 
 func toAPIClarification(question clarifications.Question) apitypes.Clarification {
@@ -386,19 +376,6 @@ func toAPIClarification(question clarifications.Question) apitypes.Clarification
 	return out
 }
 
-func decodeSteps(raw json.RawMessage) []map[string]any {
-	if len(raw) == 0 {
-		return []map[string]any{}
-	}
-
-	var steps []map[string]any
-	if err := json.Unmarshal(raw, &steps); err != nil || steps == nil {
-		return []map[string]any{}
-	}
-
-	return steps
-}
-
 func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (apitypes.Capture, error) {
 	byCapture, err := s.attachmentsByCapture(c, []uuid.UUID{cap.ID})
 	if err != nil {
@@ -432,12 +409,16 @@ func toAPICapture(cap captures.Capture, atts []apitypes.AttachmentMeta) apitypes
 		CapturedAt:       cap.CapturedAt,
 		CapturedTz:       cap.CapturedTZ,
 		CreatedAt:        cap.CreatedAt,
+		Followups:        []apitypes.Followup{},
 		Id:               openapi_types.UUID(cap.ID),
 		Metadata:         cap.Metadata,
+		Notes:            []apitypes.Clarification{},
 		ResolvedAt:       cap.ResolvedAt,
+		Rounds:           []apitypes.AgentRound{},
 		Source:           cap.Source,
 		Status:           string(cap.Status),
 		StatusReason:     cap.StatusReason,
+		Tainted:          cap.Trust == "untrusted",
 		TranscriptSource: cap.TranscriptSource,
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,

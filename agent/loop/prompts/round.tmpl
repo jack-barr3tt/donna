@@ -1,10 +1,5 @@
 Round {{.Round}} ({{.Trigger}}, {{.Outcome}})
-{{range .PureCalls -}}
-- pure {{.Server}}.{{.Tool}} {{.Arguments}}
-{{end -}}
-{{if .Plan -}}
-Plan: {{.Plan.Summary}} ({{.Plan.Status}})
-{{range .Plan.Calls -}}
+{{range .Calls -}}
 - {{.Server}}.{{.Tool}} [{{.Status}}] {{.Summary}}
   arguments: {{.Arguments}}
 {{- if .Result}}
@@ -22,6 +17,8 @@ Plan: {{.Plan.Summary}} ({{.Plan.Status}})
 {{- if eq .Status "done"}}
   this call succeeded. Do not repeat the same tool and arguments.{{end}}
 {{end -}}
+{{if .Plan -}}
+Plan: {{.Plan.Summary}} ({{.Plan.Status}})
 {{end -}}
 {{if .Questions -}}
 Questions:

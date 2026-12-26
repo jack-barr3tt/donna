@@ -181,7 +181,7 @@ func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, 
 // PullToolCalls returns tool call rows with seq > since.
 func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, plan_id, capture_id, position, server, tool, arguments, summary, status,
+		SELECT id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status,
 		       decided_by, reject_reason, result, error, decided_at, executed_at,
 		       created_at, updated_at, seq, deleted_at
 		FROM tool_calls
@@ -195,7 +195,7 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 
 	return collectScan(rows, "pull tool calls", func(rec *ToolCall) []any {
 		return []any{
-			&rec.ID, &rec.PlanID, &rec.CaptureID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
+			&rec.ID, &rec.RunID, &rec.PlanID, &rec.CaptureID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
 			&rec.Summary, &rec.Status, &rec.DecidedBy, &rec.RejectReason, &rec.Result, &rec.Error,
 			&rec.DecidedAt, &rec.ExecutedAt, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}

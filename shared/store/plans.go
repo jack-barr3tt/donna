@@ -21,7 +21,6 @@ type AgentRun struct {
 	Model            string
 	PromptName       string
 	PromptVersion    string
-	Steps            json.RawMessage
 	Tainted          bool
 	RawOutput        string
 	Outcome          string
@@ -46,9 +45,10 @@ type Plan struct {
 	DeletedAt *time.Time
 }
 
-// ToolCall is one stored impure tool call.
+// ToolCall is one stored tool call.
 type ToolCall struct {
 	ID           uuid.UUID
+	RunID        uuid.UUID
 	PlanID       uuid.UUID
 	CaptureID    uuid.UUID
 	Position     int
@@ -78,7 +78,7 @@ type AwaitingPlan struct {
 }
 
 const toolCallSelect = `
-	SELECT id, plan_id, capture_id, position, server, tool, arguments, summary, status,
+	SELECT id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status,
 	       decided_by, reject_reason, result, error, decided_at, executed_at, created_at, updated_at
 	FROM tool_calls
 `
@@ -87,7 +87,7 @@ const toolCallSelect = `
 func (s *Store) ListAgentRuns(ctx context.Context, captureID uuid.UUID) ([]AgentRun, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, capture_id, round, trigger, undo_call_id, COALESCE(model, ''),
-		       COALESCE(prompt_name, ''), COALESCE(prompt_version, ''), steps, tainted,
+		       COALESCE(prompt_name, ''), COALESCE(prompt_version, ''), tainted,
 		       COALESCE(raw_output, ''), COALESCE(outcome, ''), COALESCE(summary, ''),
 		       validation_errors, COALESCE(latency_ms, 0), created_at
 		FROM agent_runs
@@ -101,7 +101,7 @@ func (s *Store) ListAgentRuns(ctx context.Context, captureID uuid.UUID) ([]Agent
 	return collectScan(rows, "list agent runs", func(run *AgentRun) []any {
 		return []any{
 			&run.ID, &run.CaptureID, &run.Round, &run.Trigger, &run.UndoCallID, &run.Model,
-			&run.PromptName, &run.PromptVersion, &run.Steps, &run.Tainted, &run.RawOutput,
+			&run.PromptName, &run.PromptVersion, &run.Tainted, &run.RawOutput,
 			&run.Outcome, &run.Summary, &run.ValidationErrors, &run.LatencyMS, &run.CreatedAt,
 		}
 	}, nil)
@@ -140,15 +140,27 @@ func (s *Store) LatestAgentRunID(ctx context.Context, captureID uuid.UUID) (*uui
 	return &id, nil
 }
 
+// MarkRunTainted records that a run saw untrusted tool output.
+func (s *Store) MarkRunTainted(ctx context.Context, runID uuid.UUID) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE agent_runs SET tainted = true WHERE id = $1
+	`, runID)
+	if err != nil {
+		return fmt.Errorf("mark run tainted: %w", err)
+	}
+
+	return nil
+}
+
 // InsertAgentRun inserts one agent round.
 func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO agent_runs (
 			id, capture_id, round, trigger, undo_call_id, model, prompt_name, prompt_version,
-			steps, tainted, raw_output, outcome, summary, validation_errors, latency_ms
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			tainted, raw_output, outcome, summary, validation_errors, latency_ms
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 	`, run.ID, run.CaptureID, run.Round, run.Trigger, run.UndoCallID, nullIfEmpty(run.Model),
-		nullIfEmpty(run.PromptName), nullIfEmpty(run.PromptVersion), run.Steps, run.Tainted,
+		nullIfEmpty(run.PromptName), nullIfEmpty(run.PromptVersion), run.Tainted,
 		nullIfEmpty(run.RawOutput), nullIfEmpty(run.Outcome), nullIfEmpty(run.Summary),
 		nullableJSON(run.ValidationErrors), run.LatencyMS)
 	if err != nil {
@@ -286,6 +298,32 @@ func (s *Store) ListToolCallsByPlanIDs(ctx context.Context, planIDs []uuid.UUID)
 	return collect(rows, "list tool calls", scanToolCall)
 }
 
+// ListToolCallsByCapture returns live calls for a capture, in round order.
+func (s *Store) ListToolCallsByCapture(ctx context.Context, captureID uuid.UUID) ([]ToolCall, error) {
+	rows, err := s.db.Query(ctx, toolCallSelect+`
+		WHERE capture_id = $1 AND deleted_at IS NULL
+		ORDER BY position ASC, created_at ASC
+	`, captureID)
+	if err != nil {
+		return nil, fmt.Errorf("list capture tool calls: %w", err)
+	}
+
+	return collect(rows, "list capture tool calls", scanToolCall)
+}
+
+// CountToolCallsByRun counts live calls on a run.
+func (s *Store) CountToolCallsByRun(ctx context.Context, runID uuid.UUID) (int, error) {
+	var n int
+	if err := s.db.QueryRow(ctx, `
+		SELECT count(*) FROM tool_calls
+		WHERE run_id = $1 AND deleted_at IS NULL
+	`, runID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count run tool calls: %w", err)
+	}
+
+	return n, nil
+}
+
 // GetToolCall returns a live tool call.
 func (s *Store) GetToolCall(ctx context.Context, id uuid.UUID) (ToolCall, error) {
 	call, err := scanToolCall(s.db.QueryRow(ctx, toolCallSelect+`
@@ -319,13 +357,18 @@ func (s *Store) GetToolCallForUpdate(ctx context.Context, id uuid.UUID) (ToolCal
 	return call, nil
 }
 
-// InsertToolCall inserts a proposed tool call.
+// InsertToolCall inserts a tool call.
 func (s *Store) InsertToolCall(ctx context.Context, call ToolCall) error {
+	status := call.Status
+	if status == "" {
+		status = "proposed"
+	}
+
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, plan_id, capture_id, position, server, tool, arguments, summary, status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'proposed')
-	`, call.ID, call.PlanID, call.CaptureID, call.Position, call.Server, call.Tool, call.Arguments, call.Summary)
+			id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status, result, error, executed_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+	`, call.ID, call.RunID, call.PlanID, call.CaptureID, call.Position, call.Server, call.Tool, call.Arguments, call.Summary, status, call.Result, call.Error, call.ExecutedAt)
 	if err != nil {
 		return fmt.Errorf("insert tool call: %w", err)
 	}
@@ -444,57 +487,24 @@ func (s *Store) ListUnknownCalls(ctx context.Context, captureID uuid.UUID) ([]To
 	return collect(rows, "list unknown calls", scanToolCall)
 }
 
-// ActivityCall is a settled impure call with its capture text.
-type ActivityCall struct {
-	ToolCall
-	CaptureBody   string
-	CaptureStatus string
-}
-
-// ListActivityCalls returns settled calls, newest first.
-func (s *Store) ListActivityCalls(ctx context.Context) ([]ActivityCall, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT c.id, c.plan_id, c.capture_id, c.position, c.server, c.tool, c.arguments, c.summary, c.status,
-		       c.decided_by, c.reject_reason, c.result, c.error, c.decided_at, c.executed_at, c.created_at, c.updated_at,
-		       cap.body, cap.status
-		FROM tool_calls c
-		JOIN captures cap ON cap.id = c.capture_id
-		WHERE c.deleted_at IS NULL AND cap.deleted_at IS NULL
-		  AND c.status IN ('done', 'failed', 'unknown')
-		ORDER BY COALESCE(c.executed_at, c.updated_at) DESC, c.id DESC
-	`)
-	if err != nil {
-		return nil, fmt.Errorf("list activity: %w", err)
-	}
-
-	return collectScan(rows, "list activity", func(item *ActivityCall) []any {
-		return []any{
-			&item.ID, &item.PlanID, &item.CaptureID, &item.Position, &item.Server, &item.Tool,
-			&item.Arguments, &item.Summary, &item.Status, &item.DecidedBy, &item.RejectReason,
-			&item.Result, &item.Error, &item.DecidedAt, &item.ExecutedAt, &item.CreatedAt, &item.UpdatedAt,
-			&item.CaptureBody, &item.CaptureStatus,
-		}
-	}, nil)
-}
-
-// CountDoneCalls counts successful calls on a capture.
-func (s *Store) CountDoneCalls(ctx context.Context, captureID uuid.UUID) (int, error) {
-	var n int
-	if err := s.db.QueryRow(ctx, `
-		SELECT count(*) FROM tool_calls
+// ListDoneCalls returns successful calls on a capture.
+func (s *Store) ListDoneCalls(ctx context.Context, captureID uuid.UUID) ([]ToolCall, error) {
+	rows, err := s.db.Query(ctx, toolCallSelect+`
 		WHERE capture_id = $1 AND status = 'done' AND deleted_at IS NULL
-	`, captureID).Scan(&n); err != nil {
-		return 0, fmt.Errorf("count successful calls: %w", err)
+		ORDER BY position ASC, created_at ASC
+	`, captureID)
+	if err != nil {
+		return nil, fmt.Errorf("list successful calls: %w", err)
 	}
 
-	return n, nil
+	return collect(rows, "list successful calls", scanToolCall)
 }
 
 func scanToolCall(row rowScanner) (ToolCall, error) {
 	var call ToolCall
 
 	err := row.Scan(
-		&call.ID, &call.PlanID, &call.CaptureID, &call.Position, &call.Server, &call.Tool,
+		&call.ID, &call.RunID, &call.PlanID, &call.CaptureID, &call.Position, &call.Server, &call.Tool,
 		&call.Arguments, &call.Summary, &call.Status, &call.DecidedBy, &call.RejectReason,
 		&call.Result, &call.Error, &call.DecidedAt, &call.ExecutedAt, &call.CreatedAt, &call.UpdatedAt,
 	)

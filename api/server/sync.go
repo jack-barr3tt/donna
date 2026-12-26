@@ -259,6 +259,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 		Id:           openapi_types.UUID(rec.ID),
 		PlanId:       openapi_types.UUID(rec.PlanID),
 		Position:     rec.Position,
+		RunId:        openapi_types.UUID(rec.RunID),
 		RejectReason: rec.RejectReason,
 		Result:       rec.Result,
 		Seq:          rec.Seq,

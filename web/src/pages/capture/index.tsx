@@ -213,7 +213,7 @@ export function CaptureDetail() {
                 capture.status === "awaiting_approval" && round.plan
                   ? () =>
                       void runOps(
-                        proposedCalls(round.plan?.calls ?? []).map((call) => ({
+                        proposedCalls(round.calls ?? []).map((call) => ({
                           type: "call.approve" as const,
                           payload: { id: call.id },
                         })),

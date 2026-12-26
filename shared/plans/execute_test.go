@@ -73,11 +73,11 @@ func TestPlanWaitsUntilAllDecidedThenRunsApprovedConcurrently(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	require.NotNil(t, rounds[0].Plan)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[1].Status)
-	assert.Equal(t, "rejected", rounds[0].Plan.Calls[2].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[2].RejectReason)
-	assert.Equal(t, "leave this one", *rounds[0].Plan.Calls[2].RejectReason)
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	assert.Equal(t, "done", rounds[0].Calls[1].Status)
+	assert.Equal(t, "rejected", rounds[0].Calls[2].Status)
+	require.NotNil(t, rounds[0].Calls[2].RejectReason)
+	assert.Equal(t, "leave this one", *rounds[0].Calls[2].RejectReason)
 }
 
 func TestAllRejectedStartsExactlyOneRound(t *testing.T) {
@@ -144,7 +144,7 @@ func TestFailedCallStillFinishesPlan(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 
-	statuses := []string{rounds[0].Plan.Calls[0].Status, rounds[0].Plan.Calls[1].Status}
+	statuses := []string{rounds[0].Calls[0].Status, rounds[0].Calls[1].Status}
 	assert.Contains(t, statuses, "failed")
 	assert.Contains(t, statuses, "done")
 }
@@ -172,9 +172,9 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	assert.Equal(t, "unknown", rounds[0].Plan.Calls[0].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[0].Error)
-	assert.Contains(t, *rounds[0].Plan.Calls[0].Error, "crash")
+	assert.Equal(t, "unknown", rounds[0].Calls[0].Status)
+	require.NotNil(t, rounds[0].Calls[0].Error)
+	assert.Contains(t, *rounds[0].Calls[0].Error, "crash")
 	env.executor.AssertNotCalled(t, "Call", mock.Anything, mock.Anything)
 }
 
@@ -234,8 +234,8 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 
 	runID := uuid.New()
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
-		VALUES ($1, $2, 1, 'capture', '[]', 'plan', 'Attach photo')
+		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, 1, 'capture', 'plan', 'Attach photo')
 	`, runID, captureID)
 	require.NoError(t, err)
 
@@ -249,9 +249,9 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	callID := uuid.New()
 	args := `{"name":"Ada","file":"` + attID.String() + `"}`
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO tool_calls (id, plan_id, capture_id, position, server, tool, arguments, summary, status)
-		VALUES ($1, $2, $3, 0, 'pond', 'duck_photo', $4, 'Attach the photo', 'proposed')
-	`, callID, planID, captureID, args)
+		INSERT INTO tool_calls (id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status)
+		VALUES ($1, $2, $3, $4, 0, 'pond', 'duck_photo', $5, 'Attach the photo', 'proposed')
+	`, callID, runID, planID, captureID, args)
 	require.NoError(t, err)
 
 	listed, err := env.plans.ListAwaiting(context.Background())
@@ -267,12 +267,12 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), captureID)
 	require.NoError(t, err)
 	require.NotNil(t, rounds[0].Plan)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
-	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "22 byte photo")
-	assert.NotContains(t, *rounds[0].Plan.Calls[0].Result, "/uploads/")
-	assert.NotContains(t, *rounds[0].Plan.Calls[0].Result, "a longer photo payload")
-	assert.JSONEq(t, args, string(rounds[0].Plan.Calls[0].Arguments))
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	require.NotNil(t, rounds[0].Calls[0].Result)
+	assert.Contains(t, *rounds[0].Calls[0].Result, "22 byte photo")
+	assert.NotContains(t, *rounds[0].Calls[0].Result, "/uploads/")
+	assert.NotContains(t, *rounds[0].Calls[0].Result, "a longer photo payload")
+	assert.JSONEq(t, args, string(rounds[0].Calls[0].Arguments))
 	require.Len(t, pond.Photos(), 1)
 	assert.Equal(t, payload, pond.Photos()[0])
 }
@@ -303,8 +303,8 @@ func TestDismissCancelsUndecidedCalls(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
-	assert.Equal(t, "cancelled", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, "cancelled", rounds[0].Plan.Calls[1].Status)
+	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
+	assert.Equal(t, "cancelled", rounds[0].Calls[1].Status)
 }
 
 func TestDismissRefusedWhileExecuting(t *testing.T) {
@@ -357,8 +357,11 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 			Trust: "trusted",
 			Note:  testserver.ServerNote,
 			Tools: map[string]tools.Allow{
-				testserver.ToolAdd:    {Access: "impure", Approval: "manual"},
-				testserver.ToolRemove: {Access: "impure", Approval: "manual"},
+				testserver.ToolSearch:   {Access: "pure"},
+				testserver.ToolCount:    {Access: "pure"},
+				testserver.ToolSighting: {Access: "pure"},
+				testserver.ToolAdd:      {Access: "impure", Approval: "manual"},
+				testserver.ToolRemove:   {Access: "impure", Approval: "manual"},
 			},
 		}))
 		require.NoError(t, cat.Start(ctx))
@@ -400,8 +403,8 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 
 	runID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
-		VALUES ($1, $2, 1, 'capture', '[]', 'plan', 'Add ducks')
+		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, 1, 'capture', 'plan', 'Add ducks')
 	`, runID, captureID)
 	require.NoError(t, err)
 
@@ -416,9 +419,9 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 	for i := 0; i < n; i++ {
 		ids[i] = uuid.New()
 		_, err = e.pool.Exec(ctx, `
-			INSERT INTO tool_calls (id, plan_id, capture_id, position, server, tool, arguments, summary, status)
-			VALUES ($1, $2, $3, $4, 'pond', 'duck_add', $5, $6, 'proposed')
-		`, ids[i], planID, captureID, i, `{"name":"Duck"}`, "Add a duck")
+			INSERT INTO tool_calls (id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status)
+			VALUES ($1, $2, $3, $4, $5, 'pond', 'duck_add', $6, $7, 'proposed')
+		`, ids[i], runID, planID, captureID, i, `{"name":"Duck"}`, "Add a duck")
 		require.NoError(t, err)
 	}
 

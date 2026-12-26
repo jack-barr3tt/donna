@@ -16,27 +16,6 @@ func renderThread(thread Thread) (string, error) {
 	return text, err
 }
 
-func renderResults(calls []PureCall) (string, error) {
-	data := prompts.ResultsData{Calls: make([]prompts.ResultData, 0, len(calls))}
-	for _, call := range calls {
-		text := call.Result
-		if call.Error != "" {
-			text = call.Error
-		}
-
-		data.Calls = append(data.Calls, prompts.ResultData{
-			Server:    call.Server,
-			Tool:      call.Tool,
-			Text:      text,
-			Untrusted: call.Trust == "untrusted",
-		})
-	}
-
-	out, _, err := prompts.Render("results", data)
-
-	return out, err
-}
-
 func threadData(thread Thread) prompts.ThreadData {
 	data := prompts.ThreadData{
 		Capture: captureData(thread, false),
@@ -100,32 +79,21 @@ func roundData(rounds []Round) []prompts.RoundData {
 			Outcome: round.Outcome,
 			Summary: round.Summary,
 		}
-		for _, step := range round.Steps {
-			for _, call := range step.Calls {
-				item.PureCalls = append(item.PureCalls, prompts.PureCallData{
-					Server:    call.Server,
-					Tool:      call.Tool,
-					Arguments: compactJSON(call.Arguments),
-				})
-			}
+		for _, call := range round.Calls {
+			item.Calls = append(item.Calls, prompts.CallData{
+				Server:       call.Server,
+				Tool:         call.Tool,
+				Status:       call.Status,
+				Summary:      call.Summary,
+				Arguments:    compactJSON(call.Arguments),
+				Result:       call.Result,
+				Error:        call.Error,
+				RejectReason: call.RejectReason,
+			})
 		}
 
 		if round.Plan != nil {
-			plan := prompts.PlanData{Summary: round.Plan.Summary, Status: round.Plan.Status}
-			for _, call := range round.Plan.Calls {
-				plan.Calls = append(plan.Calls, prompts.PlanCallData{
-					Server:       call.Server,
-					Tool:         call.Tool,
-					Status:       call.Status,
-					Summary:      call.Summary,
-					Arguments:    compactJSON(call.Arguments),
-					Result:       call.Result,
-					Error:        call.Error,
-					RejectReason: call.RejectReason,
-				})
-			}
-
-			item.Plan = &plan
+			item.Plan = &prompts.PlanData{Summary: round.Plan.Summary, Status: round.Plan.Status}
 		}
 
 		item.Questions = questionData(round.Questions)

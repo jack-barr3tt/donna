@@ -40,18 +40,19 @@ const (
 // Run is one stored agent round.
 type Run = store.AgentRun
 
-// Plan is the impure calls proposed by one run.
+// Plan is the calls proposed by one run.
 type Plan struct {
 	store.Plan
 	Calls []Call
 }
 
-// Call is one impure tool call in a plan.
+// Call is one stored tool call.
 type Call = store.ToolCall
 
-// Round is a run with its optional plan and questions, as shown on capture detail.
+// Round is a run with its calls, optional plan and questions, as shown on capture detail.
 type Round struct {
 	Run       Run
+	Calls     []Call
 	Plan      *Plan
 	Questions []clarifications.Question
 }
@@ -77,7 +78,7 @@ func (s *Service) SetJobs(jobsClient *jobs.Client) {
 	s.jobs = jobsClient
 }
 
-// SetExecutor attaches the impure-tool runner used after approval.
+// SetExecutor attaches the tool runner used after approval.
 func (s *Service) SetExecutor(executor tools.Executor) {
 	s.executor = executor
 }
@@ -159,9 +160,18 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 		}
 	}
 
+	callsByRun, err := s.callsByCapture(ctx, captureID)
+	if err != nil {
+		return nil, err
+	}
+
 	out := make([]Round, 0, len(runs))
 	for _, run := range runs {
-		round := Round{Run: run, Questions: questionsByRun[run.ID]}
+		round := Round{Run: run, Calls: callsByRun[run.ID], Questions: questionsByRun[run.ID]}
+		if round.Calls == nil {
+			round.Calls = []Call{}
+		}
+
 		if plan, ok := plansByRun[run.ID]; ok {
 			p := plan
 			round.Plan = &p
@@ -193,32 +203,8 @@ func (s *Service) plansByCapture(ctx context.Context, captureID uuid.UUID) (map[
 	}
 
 	out := make(map[uuid.UUID]Plan)
-
-	var ids []uuid.UUID
-
 	for _, row := range rows {
-		plan := fromStorePlan(row)
-		plan.Calls = []Call{}
-		out[plan.RunID] = plan
-		ids = append(ids, plan.ID)
-	}
-
-	if len(ids) == 0 {
-		return out, nil
-	}
-
-	calls, err := s.callsByPlanIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-
-	for runID, plan := range out {
-		plan.Calls = calls[plan.ID]
-		if plan.Calls == nil {
-			plan.Calls = []Call{}
-		}
-
-		out[runID] = plan
+		out[row.RunID] = fromStorePlan(row)
 	}
 
 	return out, nil
@@ -234,6 +220,20 @@ func (s *Service) callsByPlanIDs(ctx context.Context, planIDs []uuid.UUID) (map[
 
 	for _, row := range rows {
 		out[row.PlanID] = append(out[row.PlanID], row)
+	}
+
+	return out, nil
+}
+
+func (s *Service) callsByCapture(ctx context.Context, captureID uuid.UUID) (map[uuid.UUID][]Call, error) {
+	rows, err := s.db.ListToolCallsByCapture(ctx, captureID)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID][]Call)
+	for _, row := range rows {
+		out[row.RunID] = append(out[row.RunID], row)
 	}
 
 	return out, nil

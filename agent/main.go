@@ -150,8 +150,6 @@ func run() error {
 		Limits: agent.Limits{
 			MaxCallsPerPlan:      cfg.Agent.MaxCallsPerPlan,
 			MaxQuestionsPerRound: cfg.Agent.MaxQuestionsPerRound,
-			MaxPureTurns:         cfg.Agent.MaxPureTurns,
-			MaxPureCallsPerTurn:  cfg.Agent.MaxPureCallsPerTurn,
 			ContextMaxTokens:     cfg.Agent.ContextMaxTokens,
 		},
 	})

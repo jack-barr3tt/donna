@@ -31,9 +31,9 @@ func (s *Service) ExecuteCall(ctx context.Context, callID uuid.UUID) error {
 		return nil
 	}
 
-	status, result, execErr := s.invoke(ctx, call)
+	status, result, execErr, untrusted := s.invoke(ctx, call)
 
-	return s.settleCall(ctx, call, status, result, execErr)
+	return s.settleCall(ctx, call, status, result, execErr, untrusted)
 }
 
 func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Call, error) {
@@ -105,11 +105,11 @@ func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Cal
 	}
 }
 
-func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *string) {
+func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *string, bool) {
 	if s.executor == nil {
 		msg := "no tool executor is configured"
 
-		return callFailed, nil, &msg
+		return callFailed, nil, &msg, false
 	}
 
 	trust := tools.TrustTrusted
@@ -117,7 +117,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 	tainted, err := s.EffectiveTaint(ctx, call.CaptureID)
 	if err != nil {
 		msg := err.Error()
-		return callFailed, nil, &msg
+		return callFailed, nil, &msg, false
 	}
 
 	if tainted {
@@ -127,7 +127,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 	cap, err := s.captures.Get(ctx, call.CaptureID)
 	if err != nil {
 		msg := err.Error()
-		return callFailed, nil, &msg
+		return callFailed, nil, &msg, false
 	}
 
 	res, err := s.executor.Call(ctx, tools.Call{
@@ -142,31 +142,34 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 			URLs:      urlPattern.FindAllString(cap.Body, -1),
 		},
 	})
+
+	untrusted := res.Trust == tools.TrustUntrusted
+
 	if err != nil {
 		var callErr *tools.CallError
 		if errors.As(err, &callErr) {
 			msg := callErr.Error()
 			if callErr.Kind == tools.FailureUnknown {
-				return callUnknown, nil, &msg
+				return callUnknown, nil, &msg, untrusted
 			}
 
-			return callFailed, nil, &msg
+			return callFailed, nil, &msg, untrusted
 		}
 
 		msg := err.Error()
 
-		return callFailed, nil, &msg
+		return callFailed, nil, &msg, untrusted
 	}
 
 	text := res.Text
 	if res.IsError {
-		return callFailed, nil, &text
+		return callFailed, nil, &text, untrusted
 	}
 
-	return callDone, &text, nil
+	return callDone, &text, nil, untrusted
 }
 
-func (s *Service) settleCall(ctx context.Context, call Call, status string, result, execErr *string) error {
+func (s *Service) settleCall(ctx context.Context, call Call, status string, result, execErr *string, untrusted bool) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin settle call: %w", err)
@@ -197,6 +200,12 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 
 	if err := storeCallOutcome(ctx, st, current.ID, status, result, execErr); err != nil {
 		return err
+	}
+
+	if untrusted {
+		if err := st.MarkRunTainted(ctx, current.RunID); err != nil {
+			return err
+		}
 	}
 
 	if err := s.settlePlanTx(ctx, tx, current.PlanID, current.CaptureID); err != nil {

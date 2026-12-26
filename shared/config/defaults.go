@@ -22,8 +22,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("agent", "max_rounds"), 10)
 	v.SetDefault(key("agent", "max_calls_per_plan"), 10)
 	v.SetDefault(key("agent", "max_questions_per_round"), 4)
-	v.SetDefault(key("agent", "max_pure_turns"), 20)
-	v.SetDefault(key("agent", "max_pure_calls_per_turn"), 10)
 	v.SetDefault(key("agent", "tool_result_max_tokens"), 2000)
 	v.SetDefault(key("agent", "context_max_tokens"), 24000)
 	v.SetDefault(key("agent", "image_max_edge_px"), 1024)

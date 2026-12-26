@@ -60,14 +60,6 @@ func (c *Config) Validate() error {
 		return err
 	}
 
-	if err := requirePositive("agent.max_pure_turns", c.Agent.MaxPureTurns); err != nil {
-		return err
-	}
-
-	if err := requirePositive("agent.max_pure_calls_per_turn", c.Agent.MaxPureCallsPerTurn); err != nil {
-		return err
-	}
-
 	if err := requirePositive("agent.tool_result_max_tokens", c.Agent.ToolResultMaxTokens); err != nil {
 		return err
 	}

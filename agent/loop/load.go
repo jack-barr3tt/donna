@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -168,22 +167,8 @@ func (r *Runner) attachUndoCall(ctx context.Context, thread *Thread, callID uuid
 		return fmt.Errorf("load undo call: %w", err)
 	}
 
-	item := Call{
-		Server:    call.Server,
-		Tool:      call.Tool,
-		Arguments: call.Arguments,
-		Summary:   call.Summary,
-		Status:    call.Status,
-	}
-	if call.Result != nil {
-		item.Result = *call.Result
-	}
-
-	if call.Error != nil {
-		item.Error = *call.Error
-	}
-
-	thread.UndoCall = &item
+	converted := threadCall(call)
+	thread.UndoCall = &converted
 
 	return nil
 }
@@ -318,38 +303,17 @@ func threadRound(round plans.Round) Round {
 		Outcome:   round.Run.Outcome,
 		Summary:   round.Run.Summary,
 		Tainted:   round.Run.Tainted,
-		Steps:     decodeSteps(round.Run.Steps),
 		Questions: threadQuestions(round.Questions),
 	}
+	for _, call := range round.Calls {
+		item.Calls = append(item.Calls, threadCall(call))
+	}
+
 	if round.Plan == nil {
 		return item
 	}
 
-	plan := Plan{Summary: round.Plan.Summary, Status: round.Plan.Status}
-	for _, call := range round.Plan.Calls {
-		converted := Call{
-			Server:    call.Server,
-			Tool:      call.Tool,
-			Arguments: call.Arguments,
-			Summary:   call.Summary,
-			Status:    call.Status,
-		}
-		if call.Result != nil {
-			converted.Result = *call.Result
-		}
-
-		if call.Error != nil {
-			converted.Error = *call.Error
-		}
-
-		if call.RejectReason != nil {
-			converted.RejectReason = *call.RejectReason
-		}
-
-		plan.Calls = append(plan.Calls, converted)
-	}
-
-	item.Plan = &plan
+	item.Plan = &Plan{Summary: round.Plan.Summary, Status: round.Plan.Status}
 
 	return item
 }
@@ -393,37 +357,27 @@ func threadQuestions(questions []clarifications.Question) []Question {
 	return out
 }
 
-func decodeSteps(raw json.RawMessage) []PureTurn {
-	if len(raw) == 0 {
-		return nil
+func threadCall(call plans.Call) Call {
+	item := Call{
+		Server:    call.Server,
+		Tool:      call.Tool,
+		Arguments: call.Arguments,
+		Summary:   call.Summary,
+		Status:    call.Status,
+	}
+	if call.Result != nil {
+		item.Result = *call.Result
 	}
 
-	var turns []PureTurn
-	if err := json.Unmarshal(raw, &turns); err == nil {
-		return turns
+	if call.Error != nil {
+		item.Error = *call.Error
 	}
 
-	var generic []map[string]any
-	if err := json.Unmarshal(raw, &generic); err != nil {
-		return nil
+	if call.RejectReason != nil {
+		item.RejectReason = *call.RejectReason
 	}
 
-	out := make([]PureTurn, 0, len(generic))
-	for _, item := range generic {
-		b, err := json.Marshal(item)
-		if err != nil {
-			continue
-		}
-
-		var turn PureTurn
-		if err := json.Unmarshal(b, &turn); err != nil {
-			continue
-		}
-
-		out = append(out, turn)
-	}
-
-	return out
+	return item
 }
 
 func resetsRoundCount(trigger string) bool {

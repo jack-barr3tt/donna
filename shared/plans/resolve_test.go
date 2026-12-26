@@ -118,6 +118,41 @@ func TestPlanResolution(t *testing.T) {
 			wantCap:    captures.StatusAwaitingApproval,
 		},
 		{
+			name:    "pure only",
+			trust:   "trusted",
+			trigger: "capture",
+			calls: []plans.ProposedCall{
+				{Server: testserver.ServerName, Tool: testserver.ToolSearch, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Look up Ada"},
+			},
+			wantStatus: []string{"approved"},
+			wantBy:     []string{"rule"},
+			wantCap:    captures.StatusExecuting,
+		},
+		{
+			name:    "pure and impure",
+			trust:   "trusted",
+			trigger: "capture",
+			calls: []plans.ProposedCall{
+				{Server: testserver.ServerName, Tool: testserver.ToolSearch, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Look up Ada"},
+				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
+			},
+			wantStatus: []string{"approved", "proposed"},
+			wantBy:     []string{"rule", ""},
+			wantCap:    captures.StatusAwaitingApproval,
+		},
+		{
+			name:    "pure stays auto when tainted",
+			trust:   "untrusted",
+			trigger: "capture",
+			calls: []plans.ProposedCall{
+				{Server: testserver.ServerName, Tool: testserver.ToolSearch, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Look up Ada"},
+				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
+			},
+			wantStatus: []string{"approved", "proposed"},
+			wantBy:     []string{"rule", ""},
+			wantCap:    captures.StatusAwaitingApproval,
+		},
+		{
 			name:    "repeated unknown",
 			trust:   "trusted",
 			trigger: "plan_finished",
@@ -169,11 +204,11 @@ func TestPlanResolution(t *testing.T) {
 			rounds, err := env.plans.RoundsByCapture(ctx, id)
 			require.NoError(t, err)
 			require.NotEmpty(t, rounds)
-			plan := rounds[len(rounds)-1].Plan
-			require.NotNil(t, plan)
-			require.Len(t, plan.Calls, len(tc.wantStatus))
+			round := rounds[len(rounds)-1]
+			require.NotNil(t, round.Plan)
+			require.Len(t, round.Calls, len(tc.wantStatus))
 
-			for i, call := range plan.Calls {
+			for i, call := range round.Calls {
 				if tc.wantCap == captures.StatusExecuting {
 					assert.Equal(t, "done", call.Status)
 					require.NotNil(t, call.DecidedBy)
@@ -214,18 +249,18 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(ctx, id)
 	require.NoError(t, err)
-	require.Len(t, rounds[0].Plan.Calls, 2)
-	assert.Equal(t, "approved", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, "proposed", rounds[0].Plan.Calls[1].Status)
+	require.Len(t, rounds[0].Calls, 2)
+	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
+	assert.Equal(t, "proposed", rounds[0].Calls[1].Status)
 	assert.Empty(t, env.pond.Ducks())
 
-	env.decide(t, rounds[0].Plan.Calls[0].ID, false, "keep Ada out")
+	env.decide(t, rounds[0].Calls[0].ID, false, "keep Ada out")
 	cap, err := env.captures.Get(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, captures.StatusAwaitingApproval, cap.Status)
 	assert.Empty(t, env.pond.Ducks())
 
-	env.decide(t, rounds[0].Plan.Calls[1].ID, false, "leave Bea")
+	env.decide(t, rounds[0].Calls[1].ID, false, "leave Bea")
 	env.waitStatus(t, id, captures.StatusQueued)
 	assert.Empty(t, env.pond.Ducks())
 }
@@ -255,8 +290,8 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 
 	if taintRun {
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, capture_id, round, trigger, steps, tainted, outcome, summary)
-			VALUES ($1, $2, 1, 'capture', '[]', true, 'done', 'Looked around')
+			INSERT INTO agent_runs (id, capture_id, round, trigger, tainted, outcome, summary)
+			VALUES ($1, $2, 1, 'capture', true, 'done', 'Looked around')
 		`, uuid.New(), id)
 		require.NoError(t, err)
 	}
@@ -264,8 +299,8 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	if unknown {
 		prevRun := uuid.New()
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
-			VALUES ($1, $2, 1, 'capture', '[]', 'plan', 'Add Ada')
+			INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+			VALUES ($1, $2, 1, 'capture', 'plan', 'Add Ada')
 		`, prevRun, id)
 		require.NoError(t, err)
 
@@ -276,9 +311,9 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 		`, planID, prevRun, id)
 		require.NoError(t, err)
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO tool_calls (id, plan_id, capture_id, position, server, tool, arguments, summary, status)
-			VALUES ($1, $2, $3, 0, $4, $5, '{"name":"Ada"}', 'Add Ada', 'unknown')
-		`, uuid.New(), planID, id, testserver.ServerName, testserver.ToolAdd)
+			INSERT INTO tool_calls (id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status)
+			VALUES ($1, $2, $3, $4, 0, $5, $6, '{"name":"Ada"}', 'Add Ada', 'unknown')
+		`, uuid.New(), prevRun, planID, id, testserver.ServerName, testserver.ToolAdd)
 		require.NoError(t, err)
 	}
 
@@ -290,8 +325,8 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	}
 
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
-		VALUES ($1, $2, $3, $4, '[]', 'plan', 'Do the work')
+		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, $4, 'plan', 'Do the work')
 	`, runID, id, round, trigger)
 	require.NoError(t, err)
 

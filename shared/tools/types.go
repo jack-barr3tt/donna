@@ -74,7 +74,7 @@ type Reader interface {
 	Call(ctx context.Context, call Call) (Result, error)
 }
 
-// Executor runs impure tools. It refuses a pure tool.
+// Executor runs a tool call from an approved plan.
 type Executor interface {
 	Call(ctx context.Context, call Call) (Result, error)
 }

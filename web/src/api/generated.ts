@@ -117,32 +117,11 @@ export interface AttachmentMeta {
   purged_at?: string | null;
 }
 
-export interface Capture {
-  id: string;
-  source: string;
-  body: string;
-  /** @nullable */
-  transcript_source?: string | null;
-  captured_at: string;
-  captured_tz: string;
-  metadata: CaptureMetadata;
-  trust: string;
-  /** @nullable */
-  parent_capture_id?: string | null;
-  status: string;
-  /** @nullable */
-  status_reason?: string | null;
-  /** @nullable */
-  resolved_at?: string | null;
-  created_at: string;
-  updated_at: string;
-  attachments?: AttachmentMeta[];
-}
-
 export type ToolCallArguments = { [key: string]: unknown };
 
 export interface ToolCall {
   id: string;
+  run_id: string;
   plan_id: string;
   capture_id: string;
   position: number;
@@ -167,7 +146,7 @@ export interface ToolCall {
   updated_at: string;
 }
 
-export interface Plan {
+export interface RoundPlan {
   id: string;
   run_id: string;
   capture_id: string;
@@ -175,7 +154,6 @@ export interface Plan {
   status: string;
   created_at: string;
   updated_at: string;
-  calls: ToolCall[];
 }
 
 export interface ClarificationOption {
@@ -213,8 +191,6 @@ export interface Clarification {
   updated_at: string;
 }
 
-export type AgentRoundStepsItem = { [key: string]: unknown };
-
 export interface AgentRound {
   id: string;
   capture_id: string;
@@ -233,8 +209,8 @@ export interface AgentRound {
   /** @nullable */
   latency_ms?: number | null;
   tainted: boolean;
-  steps: AgentRoundStepsItem[];
-  plan?: Plan;
+  calls: ToolCall[];
+  plan?: RoundPlan;
   questions: Clarification[];
   /** @nullable */
   validation_errors?: string[] | null;
@@ -255,19 +231,48 @@ export interface Followup {
   updated_at: string;
 }
 
-export type CaptureDetail = Capture & {
+export interface Capture {
+  id: string;
+  source: string;
+  body: string;
+  /** @nullable */
+  transcript_source?: string | null;
+  captured_at: string;
+  captured_tz: string;
+  metadata: CaptureMetadata;
+  trust: string;
+  /** @nullable */
+  parent_capture_id?: string | null;
+  status: string;
+  /** @nullable */
+  status_reason?: string | null;
+  /** @nullable */
+  resolved_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  attachments?: AttachmentMeta[];
   tainted: boolean;
   rounds: AgentRound[];
   notes: Clarification[];
   followups: Followup[];
-};
+}
+
+export interface CaptureID {
+  id: string;
+}
+
+export interface Plan {
+  id: string;
+  run_id: string;
+  capture_id: string;
+  summary: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  calls: ToolCall[];
+}
 
 export type AwaitingPlan = Plan & {
-  capture_body: string;
-  capture_status: string;
-};
-
-export type ActivityCall = ToolCall & {
   capture_body: string;
   capture_status: string;
 };
@@ -567,6 +572,7 @@ export type ToolCallSyncRecordArguments = { [key: string]: unknown };
 export interface ToolCallSyncRecord {
   type: ToolCallSyncRecordType;
   id: string;
+  run_id: string;
   plan_id: string;
   capture_id: string;
   position: number;
@@ -1651,7 +1657,7 @@ export const useLogout = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
  * @summary List captures
  */
 export const listCaptures = (
@@ -1701,7 +1707,7 @@ export type ListCapturesQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
  * @summary List captures
  */
 export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1715,7 +1721,7 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
  * @summary List captures
  */
 export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1729,7 +1735,7 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
  * @summary List captures
  */
 export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1737,7 +1743,7 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+ * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
  * @summary List captures
  */
 export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1759,7 +1765,7 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
 
 
 /**
- * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
+ * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. The response is the capture ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a capture
  */
 export const createCapture = (
@@ -1768,7 +1774,7 @@ export const createCapture = (
 ) => {
 
 
-      return customInstance<Capture>(
+      return customInstance<CaptureID>(
       {url: `/api/captures`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createCaptureRequest, signal
@@ -1814,7 +1820,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateCaptureMutationVariables = {data: BodyType<CreateCaptureRequest>}
 
     /**
- * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
+ * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. The response is the capture ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a capture
  */
 export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -1829,7 +1835,7 @@ export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse
     }
 
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+ * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
  * @summary Get a capture
  */
 export const getCapture = (
@@ -1838,7 +1844,7 @@ export const getCapture = (
 ) => {
 
 
-      return customInstance<CaptureDetail>(
+      return customInstance<Capture>(
       {url: `/api/captures/${id}`, method: 'GET', signal
     },
       options);
@@ -1878,7 +1884,7 @@ export type GetCaptureQueryError = ErrorType<UnauthorizedResponse | NotFoundResp
 
 
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+ * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -1892,7 +1898,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+ * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -1906,7 +1912,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+ * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -1914,7 +1920,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+ * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
  * @summary Get a capture
  */
 export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -1936,6 +1942,7 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
 
 
 /**
+ * Requeues a failed capture and returns its ID.
  * @summary Retry a failed capture
  */
 export const retryCapture = (
@@ -1944,7 +1951,7 @@ export const retryCapture = (
 ) => {
 
 
-      return customInstance<Capture>(
+      return customInstance<CaptureID>(
       {url: `/api/captures/${id}/retry`, method: 'POST', signal
     },
       options);
@@ -1987,7 +1994,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RetryCaptureMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>
     export type RetryCaptureMutationVariables = {id: string}
 
-    /** @summary Retry a failed capture */
+    /**
+ * Requeues a failed capture and returns its ID.
+ * @summary Retry a failed capture
+ */
 export const useRetryCapture = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryCapture>>, TError,RetryCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -3694,113 +3704,6 @@ export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups
   const queryOptions = getListFollowupsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-/**
- * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
- * @summary List settled tool calls
- */
-export const listActivity = (
-
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-
-
-      return customInstance<ActivityCall[]>(
-      {url: `/api/activity`, method: 'GET', signal
-    },
-      options);
-    }
-
-
-
-
-export const getListActivityQueryKey = () => {
-    const queryKey = [
-    `/api/activity`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listActivity>>, ErrorType<UnauthorizedResponse>>;
-    }
-
-
-export const getListActivityQueryOptions = <TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListActivityQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listActivity>>> = ({ signal }) => listActivity(requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
-}
-
-export type ListActivityQueryResult = NonNullable<Awaited<ReturnType<typeof listActivity>>>
-export type ListActivityQueryError = ErrorType<UnauthorizedResponse>
-
-
-/**
- * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
- * @summary List settled tool calls
- */
-export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listActivity>>,
-          TError,
-          Awaited<ReturnType<typeof listActivity>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
-/**
- * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
- * @summary List settled tool calls
- */
-export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listActivity>>,
-          TError,
-          Awaited<ReturnType<typeof listActivity>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
-/**
- * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
- * @summary List settled tool calls
- */
-export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> }
-/**
- * Returns settled impure calls, newest first, with summary, tool, arguments, result and the capture they belong to.
- * @summary List settled tool calls
- */
-export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listActivity>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> } {
-
-  const queryOptions = getListActivityQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listActivity>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

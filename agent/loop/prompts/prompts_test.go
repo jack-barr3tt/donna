@@ -63,10 +63,13 @@ func TestRenderGolden(t *testing.T) {
 				Trigger: "capture",
 				Outcome: "done",
 				Summary: "Looked it up.",
-				PureCalls: []prompts.PureCallData{{
+				Calls: []prompts.CallData{{
 					Server:    "pond",
 					Tool:      "ducks_search",
+					Status:    "done",
+					Summary:   "pond.ducks_search",
 					Arguments: `{"name":"Ada"}`,
+					Result:    "found Ada",
 				}},
 			}},
 		},
@@ -76,40 +79,31 @@ func TestRenderGolden(t *testing.T) {
 			Round:   1,
 			Trigger: "capture",
 			Outcome: "plan",
-			PureCalls: []prompts.PureCallData{{
+			Calls: []prompts.CallData{{
 				Server:    "pond",
 				Tool:      "ducks_search",
+				Status:    "done",
+				Summary:   "pond.ducks_search",
 				Arguments: `{"name":"Ada"}`,
+				Result:    "found Ada",
+			}, {
+				Server:       "pond",
+				Tool:         "ducks_add",
+				Status:       "rejected",
+				Summary:      "Add Ada to the pond",
+				Arguments:    `{"name":"Ada"}`,
+				Result:       "ok",
+				Error:        "nope",
+				RejectReason: "not now",
 			}},
 			Plan: &prompts.PlanData{
 				Summary: "Add Ada",
 				Status:  "rejected",
-				Calls: []prompts.PlanCallData{{
-					Server:       "pond",
-					Tool:         "ducks_add",
-					Status:       "rejected",
-					Summary:      "Add Ada to the pond",
-					Arguments:    `{"name":"Ada"}`,
-					Result:       "ok",
-					Error:        "nope",
-					RejectReason: "not now",
-				}},
 			},
 		}},
 	})
 	require.NoError(t, err)
 	assertGolden(t, "thread.golden", threadText)
-
-	resultsText, _, err := prompts.Render("results", prompts.ResultsData{
-		Calls: []prompts.ResultData{{
-			Server:    "pond",
-			Tool:      "duck_sighting",
-			Text:      "someone said they saw Ada",
-			Untrusted: true,
-		}},
-	})
-	require.NoError(t, err)
-	assertGolden(t, "results.golden", resultsText)
 }
 
 func TestVersionIgnoresDataAndTracksSources(t *testing.T) {
@@ -135,17 +129,14 @@ func TestVersionIgnoresDataAndTracksSources(t *testing.T) {
 	require.NoError(t, err)
 	roundSrc, err := os.ReadFile("round.tmpl")
 	require.NoError(t, err)
-	resultsSrc, err := os.ReadFile("results.tmpl")
-	require.NoError(t, err)
 
-	roundVersion, err := prompts.Version("agent", "thread", "results")
+	roundVersion, err := prompts.Version("agent", "thread")
 	require.NoError(t, err)
 	assert.Equal(t, hashSources(map[string]string{
 		"agent":   string(agentSrc),
 		"capture": string(captureSrc),
 		"round":   string(roundSrc),
 		"thread":  string(threadSrc),
-		"results": string(resultsSrc),
 	}), roundVersion)
 
 	assert.Equal(t, hashSources(map[string]string{

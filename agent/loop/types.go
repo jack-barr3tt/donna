@@ -54,7 +54,7 @@ type Round struct {
 	Outcome   string
 	Summary   string
 	Tainted   bool
-	Steps     []PureTurn
+	Calls     []Call
 	Plan      *Plan
 	Questions []Question
 }
@@ -84,29 +84,13 @@ type QuestionAnswer struct {
 	Skipped   bool
 }
 
-// PureTurn is one calls turn stored on a round.
-type PureTurn struct {
-	Calls []PureCall `json:"calls"`
-}
-
-// PureCall is one pure tool call and its result.
-type PureCall struct {
-	Server    string          `json:"server"`
-	Tool      string          `json:"tool"`
-	Arguments json.RawMessage `json:"arguments"`
-	Result    string          `json:"result,omitempty"`
-	Error     string          `json:"error,omitempty"`
-	Trust     string          `json:"trust,omitempty"`
-}
-
 // Plan is a stored plan on an earlier round.
 type Plan struct {
 	Summary string
 	Status  string
-	Calls   []Call
 }
 
-// Call is one impure tool call on an earlier plan.
+// Call is one tool call on an earlier round.
 type Call struct {
 	Server       string
 	Tool         string
@@ -125,7 +109,6 @@ type RoundOutcome struct {
 	Model            string
 	PromptName       string
 	PromptVersion    string
-	Steps            json.RawMessage
 	Tainted          bool
 	RawOutput        string
 	Outcome          string
@@ -150,7 +133,7 @@ type ProposedPlan struct {
 	Calls   []ProposedCall
 }
 
-// ProposedCall is one impure call in a proposed plan.
+// ProposedCall is one call in a proposed plan.
 type ProposedCall struct {
 	Server    string
 	Tool      string

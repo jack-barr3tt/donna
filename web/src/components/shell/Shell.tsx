@@ -8,9 +8,9 @@ import { ReviewNavLabel } from "./ReviewNavLabel";
 const links = [
   { to: "/scratchpad", label: "Scratchpad" },
   { to: "/review", label: <ReviewNavLabel /> },
-  { to: "/activity", label: "Activity" },
   { to: "/followups", label: "Follow-ups" },
   { to: "/memory", label: "Memory" },
+  { to: "/history", label: "History" },
   { to: "/settings", label: "Settings" },
 ] as const;
 

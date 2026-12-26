@@ -49,6 +49,7 @@ type PlanRecord struct {
 type ToolCallRecord struct {
 	Type         string         `json:"type"`
 	ID           uuid.UUID      `json:"id"`
+	RunID        uuid.UUID      `json:"run_id"`
 	PlanID       uuid.UUID      `json:"plan_id"`
 	CaptureID    uuid.UUID      `json:"capture_id"`
 	Position     int            `json:"position"`
@@ -124,7 +125,7 @@ func pullToolCalls(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := ToolCallRecord{
-			Type: "tool_call", ID: row.ID, PlanID: row.PlanID, CaptureID: row.CaptureID, Position: row.Position,
+			Type: "tool_call", ID: row.ID, RunID: row.RunID, PlanID: row.PlanID, CaptureID: row.CaptureID, Position: row.Position,
 			Server: row.Server, Tool: row.Tool, Arguments: decodeObject(row.Arguments), Summary: row.Summary,
 			Status: row.Status, DecidedBy: row.DecidedBy, RejectReason: row.RejectReason, Result: row.Result,
 			Error: row.Error, DecidedAt: row.DecidedAt, ExecutedAt: row.ExecutedAt,
