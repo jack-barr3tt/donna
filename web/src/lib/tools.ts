@@ -1,4 +1,10 @@
-import type { ProbeTool, SaveToolClassification, ToolInfo } from "../api/generated";
+import type {
+  ProbeTool,
+  SaveToolClassification,
+  ToolInfo,
+  ToolServer,
+  UpdateToolServerRequest,
+} from "../api/generated";
 
 export type ToolAuth = "none" | "bearer" | "oauth";
 export type ToolTrust = "trusted" | "untrusted";
@@ -17,8 +23,8 @@ export type ToolDraft = {
 
 const namePattern = /^[a-z][a-z0-9_-]{0,63}$/;
 
-export function isExternalServer(server: { url?: string }): boolean {
-  return Boolean(server.url);
+export function isExternalServer(server: { own: boolean }): boolean {
+  return !server.own;
 }
 
 export function isServerName(name: string): boolean {
@@ -80,44 +86,6 @@ export function draftsFromProbe(tools: ProbeTool[]): ToolDraft[] {
   }));
 }
 
-export function draftsFromSaved(
-  saved: SaveToolClassification[],
-  listed: ToolInfo[],
-): ToolDraft[] {
-  const listedByName = new Map(listed.map((tool) => [tool.name, tool]));
-  const seen = new Set<string>();
-  const drafts: ToolDraft[] = [];
-
-  for (const tool of saved) {
-    seen.add(tool.name);
-    const live = listedByName.get(tool.name);
-    drafts.push({
-      name: tool.name,
-      description: live?.description ?? "",
-      access: tool.access ?? "impure",
-      approval: tool.approval ?? "manual",
-      enabled: tool.enabled ?? false,
-      newlyDiscovered: false,
-    });
-  }
-
-  for (const tool of listed) {
-    if (seen.has(tool.name)) {
-      continue;
-    }
-    drafts.push({
-      name: tool.name,
-      description: tool.description ?? "",
-      access: tool.access,
-      approval: tool.approval ?? "manual",
-      enabled: false,
-      newlyDiscovered: true,
-    });
-  }
-
-  return drafts.sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export function classificationsFromDrafts(tools: ToolDraft[]): SaveToolClassification[] {
   return tools.map((tool) => ({
     name: tool.name,
@@ -125,6 +93,33 @@ export function classificationsFromDrafts(tools: ToolDraft[]): SaveToolClassific
     approval: tool.access === "impure" ? tool.approval : "manual",
     enabled: tool.enabled,
   }));
+}
+
+export function classificationsFromListed(tools: ToolInfo[]): SaveToolClassification[] {
+  return tools.map((tool) => ({
+    name: tool.name,
+    access: tool.access,
+    approval: tool.approval ?? "manual",
+    enabled: tool.enabled,
+  }));
+}
+
+export function updateFromServer(
+  server: ToolServer,
+  patch: {
+    url?: string;
+    trust?: ToolTrust;
+    tools?: SaveToolClassification[];
+  } = {},
+): UpdateToolServerRequest {
+  return {
+    url: patch.url ?? server.url ?? "",
+    auth: server.auth,
+    trust: patch.trust ?? server.trust,
+    note: server.note ?? "",
+    enabled: server.enabled,
+    ...(patch.tools ? { tools: patch.tools } : {}),
+  };
 }
 
 export function authLabel(auth?: string): string {

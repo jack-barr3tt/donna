@@ -55,34 +55,6 @@ func (s *Service) CreateRobot(ctx context.Context, name string, endpoints []stri
 	return CreatedRobot{Robot: robot, Credential: credential}, nil
 }
 
-// UpdateRobot replaces the operation IDs a robot JWT may call.
-func (s *Service) UpdateRobot(ctx context.Context, id uuid.UUID, endpoints []string) (Robot, error) {
-	endpoints, err := normalizeEndpoints(endpoints)
-	if err != nil {
-		return Robot{}, err
-	}
-
-	n, err := s.db.UpdateRobotEndpoints(ctx, id, endpoints)
-	if err != nil {
-		return Robot{}, err
-	}
-
-	if n == 0 {
-		return Robot{}, ErrRobotNotFound
-	}
-
-	row, err := s.db.GetRobot(ctx, id)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return Robot{}, ErrRobotNotFound
-		}
-
-		return Robot{}, err
-	}
-
-	return robotFromStore(row), nil
-}
-
 // RevokeRobot marks a robot revoked so it cannot get a new JWT.
 func (s *Service) RevokeRobot(ctx context.Context, id uuid.UUID) error {
 	n, err := s.db.RevokeRobot(ctx, id)

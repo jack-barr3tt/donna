@@ -535,7 +535,7 @@ paths:
     get:
       operationId: listTools
       summary: List tool servers
-      description: Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+      description: Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
       responses:
         "200":
           description: Tool servers and their tools
@@ -894,35 +894,6 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/robots/{id}:
-    put:
-      operationId: updateRobot
-      summary: Update a robot's operations
-      description: Replaces the operation IDs the robot JWT may call.
-      parameters:
-        - $ref: "#/components/parameters/RobotId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "schemas.yaml#/components/schemas/UpdateRobotRequest"
-      responses:
-        "200":
-          description: Robot updated
-          content:
-            application/json:
-              schema:
-                $ref: "schemas.yaml#/components/schemas/Robot"
-        "400":
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: "schemas.yaml#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
     delete:
       operationId: revokeRobot
       summary: Revoke a robot

@@ -37,13 +37,13 @@ var reservedServerNames = map[string]struct{}{
 	"followups": {},
 }
 
-// Store persists external MCP servers and their tool classification.
+// Store persists MCP servers and their tool classification.
 type Store struct {
 	db    *store.Store
 	creds *Credentials
 }
 
-// ServerRecord is one stored external MCP server.
+// ServerRecord is one stored MCP server.
 type ServerRecord struct {
 	Name     string
 	URL      string
@@ -51,6 +51,7 @@ type ServerRecord struct {
 	Trust    string
 	Note     string
 	Enabled  bool
+	Own      bool
 	Template *string
 	Tools    []ToolRecord
 }
@@ -63,7 +64,7 @@ type ToolRecord struct {
 	Enabled  bool
 }
 
-// SaveServer is the writable form of an external MCP server.
+// SaveServer is the writable form of an MCP server. Own is set only when Donna registers its own servers.
 type SaveServer struct {
 	Name         string
 	URL          string
@@ -74,6 +75,7 @@ type SaveServer struct {
 	Trust        string
 	Note         string
 	Enabled      *bool
+	Own          bool
 	Template     *string
 	Tools        []ToolRecord
 }
@@ -83,7 +85,7 @@ func NewStore(pool *pgxpool.Pool, creds *Credentials) *Store {
 	return &Store{db: store.New(pool), creds: creds}
 }
 
-// List returns every stored external server, ordered by name.
+// List returns every stored server, ordered by name.
 func (s *Store) List(ctx context.Context) ([]ServerRecord, error) {
 	rows, err := s.db.ListToolServers(ctx)
 	if err != nil {
@@ -159,7 +161,7 @@ func (s *Store) Update(ctx context.Context, name string, in SaveServer) (ServerR
 		return ServerRecord{}, err
 	}
 
-	_, exists, err := s.Get(ctx, name)
+	got, exists, err := s.Get(ctx, name)
 	if err != nil {
 		return ServerRecord{}, err
 	}
@@ -168,17 +170,32 @@ func (s *Store) Update(ctx context.Context, name string, in SaveServer) (ServerR
 		return ServerRecord{}, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
 
+	rec.Own = got.Own
+
 	if err := s.write(ctx, rec, in.Token, in.ClientID, in.ClientSecret, false); err != nil {
 		return ServerRecord{}, err
 	}
 
-	got, _, err := s.Get(ctx, name)
+	got, _, err = s.Get(ctx, name)
 
 	return got, err
 }
 
 // Delete removes a server, its tools and its credentials.
 func (s *Store) Delete(ctx context.Context, name string) error {
+	got, exists, err := s.Get(ctx, name)
+	if err != nil {
+		return err
+	}
+
+	if !exists {
+		return fmt.Errorf("%w: %s", ErrNotFound, name)
+	}
+
+	if got.Own {
+		return fmt.Errorf("%w: %s is reserved", ErrInvalid, name)
+	}
+
 	n, err := s.db.DeleteToolServer(ctx, name)
 	if err != nil {
 		return err
@@ -222,14 +239,16 @@ func (s *Store) BearerToken(ctx context.Context, name string) (string, bool, err
 	return string(plain), true, nil
 }
 
-// ListRules returns every stored approval rule.
-func (s *Store) ListRules(ctx context.Context) ([]store.ToolRule, error) {
-	return s.db.ListToolRules(ctx)
+// SetApproval stores the approval mode for one tool.
+func (s *Store) SetApproval(ctx context.Context, server, tool, approval string) error {
+	return s.db.SetToolServerToolApproval(ctx, server, tool, approval)
 }
 
-// UpsertRule stores the approval mode for an impure tool.
-func (s *Store) UpsertRule(ctx context.Context, server, tool, mode string) error {
-	return s.db.UpsertToolRule(ctx, server, tool, mode)
+// InsertTool stores a tool when it is not already saved.
+func (s *Store) InsertTool(ctx context.Context, server string, tool ToolRecord) error {
+	return s.db.InsertToolServerTool(ctx, server, store.ToolServerTool{
+		Name: tool.Name, Access: tool.Access, Approval: tool.Approval, Enabled: tool.Enabled,
+	})
 }
 
 // DiscoverDisabled inserts a newly published tool as disabled when it is not stored yet.
@@ -241,7 +260,7 @@ func (s *Store) write(ctx context.Context, rec ServerRecord, token, clientID, cl
 	err := s.db.WithTx(ctx, func(st *store.Store) error {
 		row := store.ToolServer{
 			Name: rec.Name, URL: rec.URL, Auth: rec.Auth, Trust: rec.Trust,
-			Note: rec.Note, Enabled: rec.Enabled, Template: rec.Template,
+			Note: rec.Note, Enabled: rec.Enabled, Own: rec.Own, Template: rec.Template,
 		}
 
 		var err error
@@ -451,7 +470,7 @@ func (s *Store) listTools(ctx context.Context, server string) ([]ToolRecord, err
 func fromStoreServer(rec store.ToolServer) ServerRecord {
 	return ServerRecord{
 		Name: rec.Name, URL: rec.URL, Auth: rec.Auth, Trust: rec.Trust,
-		Note: rec.Note, Enabled: rec.Enabled, Template: rec.Template,
+		Note: rec.Note, Enabled: rec.Enabled, Own: rec.Own, Template: rec.Template,
 	}
 }
 
@@ -461,7 +480,7 @@ func normalizeSave(in SaveServer, creating bool) (ServerRecord, error) {
 		return ServerRecord{}, fmt.Errorf("%w: name must be a lowercase identifier", ErrInvalid)
 	}
 
-	if _, reserved := reservedServerNames[name]; reserved {
+	if _, reserved := reservedServerNames[name]; reserved && !in.Own {
 		return ServerRecord{}, fmt.Errorf("%w: %s is reserved", ErrInvalid, name)
 	}
 
@@ -515,6 +534,7 @@ func normalizeSave(in SaveServer, creating bool) (ServerRecord, error) {
 		Trust:    trust,
 		Note:     strings.TrimSpace(in.Note),
 		Enabled:  enabled,
+		Own:      in.Own,
 		Template: in.Template,
 		Tools:    tools,
 	}, nil

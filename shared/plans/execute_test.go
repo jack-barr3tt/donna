@@ -344,7 +344,11 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 		httpSrv := httptest.NewServer(pond.Handler())
 		t.Cleanup(httpSrv.Close)
 
-		cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
+		cat := tools.New(tools.Options{
+			Store:           tools.NewStore(pool, nil),
+			ResultMaxTokens: 2000,
+			ReconnectEvery:  50 * time.Millisecond,
+		})
 		require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
 			Name:  testserver.ServerName,
 			URL:   httpSrv.URL,

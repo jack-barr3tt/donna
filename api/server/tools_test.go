@@ -36,6 +36,7 @@ func TestListToolsHealth(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &servers))
 	require.Len(t, servers, 1)
 	assert.Equal(t, testserver.ServerName, servers[0].Name)
+	assert.False(t, servers[0].Own)
 	assert.True(t, servers[0].Healthy)
 	require.NotNil(t, servers[0].Note)
 	assert.Equal(t, testserver.ServerNote, *servers[0].Note)
@@ -206,8 +207,6 @@ func TestSetToolRuleRejectsPureAndUnknown(t *testing.T) {
 
 	require.NotNil(t, add.Approval)
 	assert.Equal(t, apitypes.ToolInfoApprovalAuto, *add.Approval)
-	require.NotNil(t, add.ApprovalSource)
-	assert.Equal(t, apitypes.Rule, *add.ApprovalSource)
 }
 
 func startToolsAPI(t *testing.T, persist bool) (*fiber.App, string, *tools.Catalogue, *httptest.Server) {

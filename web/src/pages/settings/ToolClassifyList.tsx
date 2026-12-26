@@ -55,7 +55,7 @@ export function ToolClassifyList({
               </div>
               {tool.access === "impure" ? (
                 <div className="grid gap-1.5">
-                  <Label htmlFor={`approval-${tool.name}`}>Default approval</Label>
+                  <Label htmlFor={`approval-${tool.name}`}>Approval</Label>
                   <Select
                     id={`approval-${tool.name}`}
                     value={tool.approval}

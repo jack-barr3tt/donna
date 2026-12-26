@@ -1192,6 +1192,7 @@ components:
         - enabled
         - healthy
         - trust
+        - own
         - tools
       properties:
         name:
@@ -1200,6 +1201,9 @@ components:
           type: boolean
         healthy:
           type: boolean
+        own:
+          type: boolean
+          description: True for Donna's built-in MCP servers; false for servers added in Settings.
         error:
           type: string
           nullable: true
@@ -1516,15 +1520,6 @@ components:
       properties:
         name:
           type: string
-        endpoints:
-          type: array
-          items:
-            type: string
-    UpdateRobotRequest:
-      type: object
-      required:
-        - endpoints
-      properties:
         endpoints:
           type: array
           items:

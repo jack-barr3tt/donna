@@ -56,33 +56,6 @@ func (s *Server) CreateRobot(c fiber.Ctx) error {
 	})
 }
 
-// UpdateRobot replaces the operation IDs a robot JWT may call.
-func (s *Server) UpdateRobot(c fiber.Ctx, id RobotId) error {
-	var req apitypes.UpdateRobotRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
-	}
-
-	if err := validateRobotEndpoints(req.Endpoints); err != nil {
-		return err
-	}
-
-	robot, err := s.robots.UpdateRobot(c.Context(), uuid.UUID(id), req.Endpoints)
-	if err != nil {
-		if errors.Is(err, auth.ErrRobotEndpoint) {
-			return fiber.NewError(http.StatusBadRequest, err.Error())
-		}
-
-		if errors.Is(err, auth.ErrRobotNotFound) {
-			return fiber.NewError(http.StatusNotFound, "robot not found")
-		}
-
-		return err
-	}
-
-	return c.Status(http.StatusOK).JSON(toAPIRobot(robot))
-}
-
 // RevokeRobot revokes a robot so it cannot get a new JWT.
 func (s *Server) RevokeRobot(c fiber.Ctx, id RobotId) error {
 	if err := s.robots.RevokeRobot(c.Context(), uuid.UUID(id)); err != nil {

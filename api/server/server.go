@@ -44,7 +44,6 @@ type accountAuth interface {
 type robotAuth interface {
 	ListRobots(ctx context.Context) ([]auth.Robot, error)
 	CreateRobot(ctx context.Context, name string, endpoints []string) (auth.CreatedRobot, error)
-	UpdateRobot(ctx context.Context, id uuid.UUID, endpoints []string) (auth.Robot, error)
 	RevokeRobot(ctx context.Context, id uuid.UUID) error
 	ExchangeRobotCredential(ctx context.Context, credential string) (auth.RobotToken, error)
 }

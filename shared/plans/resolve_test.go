@@ -162,7 +162,7 @@ func TestPlanResolution(t *testing.T) {
 			st := store.New(env.pool)
 
 			for tool, mode := range tc.rules {
-				require.NoError(t, st.UpsertToolRule(ctx, testserver.ServerName, tool, mode))
+				require.NoError(t, st.SetToolServerToolApproval(ctx, testserver.ServerName, tool, mode))
 			}
 
 			id, runID := seedTriaging(t, env, tc.trust, tc.trigger, tc.taintRun, tc.parentTaint, tc.unknown)
@@ -224,7 +224,7 @@ func TestPlanResolution(t *testing.T) {
 func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 	env := startPlans(t, testserver.New())
 	ctx := context.Background()
-	require.NoError(t, store.New(env.pool).UpsertToolRule(ctx, testserver.ServerName, testserver.ToolAdd, "auto"))
+	require.NoError(t, store.New(env.pool).SetToolServerToolApproval(ctx, testserver.ServerName, testserver.ToolAdd, "auto"))
 
 	id, runID := seedTriaging(t, env, "trusted", "capture", false, false, false)
 
