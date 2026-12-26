@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Alert, Button } from "flowbite-react";
-import { useState } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import {
   getGetCaptureQueryKey,
   getListCapturesQueryKey,
@@ -22,7 +22,15 @@ import {
   type AnswerDraft,
 } from "../../lib/clarifications";
 
-export function ClarificationReview({ captureId }: { captureId: string }) {
+export function ClarificationReview({
+  captureId,
+  formId,
+  onSubmitState,
+}: {
+  captureId: string;
+  formId: string;
+  onSubmitState: (state: { canSubmit: boolean; busy: boolean }) => void;
+}) {
   const queryClient = useQueryClient();
   const push = useSyncPush();
   const { loggedIn } = useAuth();
@@ -46,6 +54,12 @@ export function ClarificationReview({ captureId }: { captureId: string }) {
   for (const question of open) {
     draftsForOpen[question.id] = drafts[question.id] ?? emptyDraft();
   }
+
+  const canSubmit = capture?.status === "clarifying" && open.length > 0;
+  useEffect(() => {
+    onSubmitState({ canSubmit, busy });
+    return () => onSubmitState({ canSubmit: false, busy: false });
+  }, [busy, canSubmit, onSubmitState]);
 
   async function pushAnswers(
     ops: {
@@ -91,7 +105,8 @@ export function ClarificationReview({ captureId }: { captureId: string }) {
     }
   }
 
-  async function onSubmit() {
+  async function onSubmit(event: SubmitEvent) {
+    event.preventDefault();
     const ops = [];
     for (const question of open) {
       const draft = draftsForOpen[question.id] ?? emptyDraft();
@@ -106,13 +121,6 @@ export function ClarificationReview({ captureId }: { captureId: string }) {
     await pushAnswers(ops);
   }
 
-  async function onContinue() {
-    if (!window.confirm("Skip the remaining questions and continue?")) {
-      return;
-    }
-    await pushAnswers(open.map((question) => skipPayload(question)));
-  }
-
   return (
     <>
       {captureQuery.isPending ? <p>Loading…</p> : null}
@@ -122,54 +130,54 @@ export function ClarificationReview({ captureId }: { captureId: string }) {
         </Alert>
       ) : null}
       {capture ? (
-        <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-          <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
-          <p className="mt-1 mb-3 text-sm">
-            <Link to="/captures/$captureId" params={{ captureId }} className="text-[#1c1915]">
-              Open capture
-            </Link>
-          </p>
-          {(capture.notes ?? []).length > 0 ? (
-            <section className="mb-4">
-              <h2 className="mb-2 text-[1.2rem]">Notes</h2>
+        <form id={formId} onSubmit={(event) => void onSubmit(event)}>
+          <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
+              <Button
+                {...({
+                  as: Link,
+                  to: "/captures/$captureId",
+                  params: { captureId },
+                } as unknown as { href: string })}
+                color="alternative"
+                className="h-auto shrink-0 px-2 py-0.5 text-sm"
+              >
+                Open capture
+              </Button>
+            </div>
+            {(capture.notes ?? []).length > 0 ? (
+              <section className="mb-4">
+                <h2 className="mb-2 text-[1.2rem]">Notes</h2>
+                <ul className="m-0 grid list-none gap-3 p-0">
+                  {capture.notes.map((question) => (
+                    <li key={question.id}>
+                      <QuestionCard question={question} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {open.length > 0 ? (
               <ul className="m-0 grid list-none gap-3 p-0">
-                {capture.notes.map((question) => (
+                {open.map((question) => (
                   <li key={question.id}>
-                    <QuestionCard question={question} />
+                    <QuestionCard
+                      question={question}
+                      editable={capture.status === "clarifying"}
+                      draft={draftsForOpen[question.id]}
+                      onChange={
+                        capture.status === "clarifying"
+                          ? (draft) => setDrafts((current) => ({ ...current, [question.id]: draft }))
+                          : undefined
+                      }
+                    />
                   </li>
                 ))}
               </ul>
-            </section>
-          ) : null}
-          {open.length > 0 ? (
-            <ul className="m-0 mb-4 grid list-none gap-3 p-0">
-              {open.map((question) => (
-                <li key={question.id}>
-                  <QuestionCard
-                    question={question}
-                    editable={capture.status === "clarifying"}
-                    draft={draftsForOpen[question.id]}
-                    onChange={
-                      capture.status === "clarifying"
-                        ? (draft) => setDrafts((current) => ({ ...current, [question.id]: draft }))
-                        : undefined
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {capture.status === "clarifying" && open.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={busy} onClick={() => void onSubmit()}>
-                Submit answers
-              </Button>
-              <Button color="light" type="button" disabled={busy} onClick={() => void onContinue()}>
-                Continue
-              </Button>
-            </div>
-          ) : null}
-        </article>
+            ) : null}
+          </article>
+        </form>
       ) : null}
       {error ? (
         <Alert className="mt-4" color="failure" role="status">

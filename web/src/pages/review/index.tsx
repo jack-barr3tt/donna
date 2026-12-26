@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   getListCapturesQueryKey,
   getListPlansQueryKey,
@@ -15,6 +15,9 @@ import { proposedCalls, rejectionMessage } from "../../lib/approvals";
 import { reviewItems } from "../../lib/review";
 import { AwaitingPlanCard } from "./AwaitingPlanCard";
 import { ClarificationReview } from "./ClarificationReview";
+import { ReviewActionBar } from "./ReviewActionBar";
+
+const clarificationFormId = "clarification-answers";
 
 export function Review() {
   const { loggedIn } = useAuth();
@@ -37,18 +40,47 @@ export function Review() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const [canSubmit, setCanSubmit] = useState(false);
+  const [answerBusy, setAnswerBusy] = useState(false);
+
+  const onSubmitState = useCallback((state: { canSubmit: boolean; busy: boolean }) => {
+    setCanSubmit(state.canSubmit);
+    setAnswerBusy(state.busy);
+  }, []);
 
   const items = reviewItems(capturesQuery.data ?? [], plansQuery.data ?? []);
   const listsReady = capturesQuery.isSuccess && plansQuery.isSuccess;
   const pinned = pinnedId ? items.find((item) => item.id === pinnedId) : undefined;
-  if (listsReady && !pinned) {
+  if (listsReady && items.length === 0 && atEnd) {
+    setAtEnd(false);
+  }
+  if (listsReady && !atEnd && !pinned) {
     const nextId = items[0]?.id ?? null;
     if (nextId !== pinnedId) {
       setPinnedId(nextId);
     }
   }
-  const current = pinned ?? items[0];
+  const current = atEnd ? undefined : (pinned ?? items[0]);
   const position = current ? items.findIndex((item) => item.id === current.id) + 1 : 0;
+
+  function skip() {
+    if (!current) {
+      return;
+    }
+    const index = items.findIndex((item) => item.id === current.id);
+    const next = items[index + 1];
+    if (next) {
+      setPinnedId(next.id);
+      return;
+    }
+    setAtEnd(true);
+  }
+
+  function backToBeginning() {
+    setAtEnd(false);
+    setPinnedId(items[0]?.id ?? null);
+  }
 
   async function pushOps(ops: { type: "call.approve" | "call.reject"; payload: { id: string; reason?: string } }[]) {
     setBusy(true);
@@ -81,57 +113,79 @@ export function Review() {
     }
   }
 
+  const showBar = Boolean(loggedIn && listsReady && (current || (atEnd && items.length > 0)));
+
   return (
-    <Page>
-      <main className="max-w-xl">
-        <h1 className="mb-2 text-[1.6rem]">Review</h1>
-        {capturesQuery.isPending || plansQuery.isPending ? <p>Loading…</p> : null}
-        {capturesQuery.isError ? (
-          <Alert color="failure" role="status">
-            {requestError(capturesQuery.error, "Could not load captures.")}
-          </Alert>
-        ) : null}
-        {plansQuery.isError ? (
-          <Alert className={capturesQuery.isError ? "mt-3" : undefined} color="failure" role="status">
-            {requestError(plansQuery.error, "Could not load approvals.")}
-          </Alert>
-        ) : null}
-        {loggedIn && listsReady && items.length === 0 ? <p>Good job. Nothing needs your attention.</p> : null}
-        {loggedIn && listsReady && current ? (
-          <>
-            <p className="mt-0 mb-4 text-sm text-[#5c5348]">
-              {position} of {items.length}
-              {" · "}
-              {current.kind === "clarification" ? "Needs answer" : "Needs approval"}
-            </p>
-            {current.kind === "clarification" ? (
-              <ClarificationReview key={current.capture.id} captureId={current.capture.id} />
-            ) : (
-              <AwaitingPlanCard
-                plan={current.plan}
-                busy={busy}
-                onApprove={(callId) => void pushOps([{ type: "call.approve", payload: { id: callId } }])}
-                onReject={(callId, reason) =>
-                  void pushOps([{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }])
-                }
-                onApproveAll={() =>
-                  void pushOps(
-                    proposedCalls(current.plan.calls).map((call) => ({
-                      type: "call.approve" as const,
-                      payload: { id: call.id },
-                    })),
-                  )
-                }
-              />
-            )}
-          </>
-        ) : null}
-        {error ? (
-          <Alert className="mt-4" color="failure" role="status">
-            {error}
-          </Alert>
-        ) : null}
-      </main>
-    </Page>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Page>
+        <main className="max-w-xl">
+          <h1 className="mb-2 text-[1.6rem]">Review</h1>
+          {capturesQuery.isPending || plansQuery.isPending ? <p>Loading…</p> : null}
+          {capturesQuery.isError ? (
+            <Alert color="failure" role="status">
+              {requestError(capturesQuery.error, "Could not load captures.")}
+            </Alert>
+          ) : null}
+          {plansQuery.isError ? (
+            <Alert className={capturesQuery.isError ? "mt-3" : undefined} color="failure" role="status">
+              {requestError(plansQuery.error, "Could not load approvals.")}
+            </Alert>
+          ) : null}
+          {loggedIn && listsReady && items.length === 0 ? <p>Good job. Nothing needs your attention.</p> : null}
+          {loggedIn && listsReady && atEnd && items.length > 0 ? (
+            <p>You've reached the end of the reviews.</p>
+          ) : null}
+          {loggedIn && listsReady && current ? (
+            <>
+              <p className="mt-0 mb-4 text-sm text-[#5c5348]">
+                {position} of {items.length}
+                {" · "}
+                {current.kind === "clarification" ? "Needs answer" : "Needs approval"}
+              </p>
+              {current.kind === "clarification" ? (
+                <ClarificationReview
+                  key={current.capture.id}
+                  captureId={current.capture.id}
+                  formId={clarificationFormId}
+                  onSubmitState={onSubmitState}
+                />
+              ) : (
+                <AwaitingPlanCard
+                  plan={current.plan}
+                  busy={busy}
+                  onApprove={(callId) => void pushOps([{ type: "call.approve", payload: { id: callId } }])}
+                  onReject={(callId, reason) =>
+                    void pushOps([{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }])
+                  }
+                  onApproveAll={() =>
+                    void pushOps(
+                      proposedCalls(current.plan.calls).map((call) => ({
+                        type: "call.approve" as const,
+                        payload: { id: call.id },
+                      })),
+                    )
+                  }
+                />
+              )}
+            </>
+          ) : null}
+          {error ? (
+            <Alert className="mt-4" color="failure" role="status">
+              {error}
+            </Alert>
+          ) : null}
+        </main>
+      </Page>
+      {showBar ? (
+        <ReviewActionBar
+          leftLabel={atEnd ? "Back to beginning" : "Skip"}
+          onLeft={atEnd ? backToBeginning : skip}
+          leftDisabled={busy || answerBusy}
+          showSubmit={current?.kind === "clarification"}
+          submitDisabled={!canSubmit || answerBusy}
+          formId={clarificationFormId}
+        />
+      ) : null}
+    </div>
   );
 }

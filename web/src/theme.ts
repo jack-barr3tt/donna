@@ -74,6 +74,30 @@ export const theme = createTheme({
       },
     },
   },
+  modal: {
+    root: {
+      show: {
+        on: "flex bg-[#1c1915]/40",
+      },
+    },
+    content: {
+      inner:
+        "relative flex max-h-[90dvh] flex-col rounded-none border border-[#d7d0c4] bg-[#fffdf8] text-[#1c1915] shadow-none",
+    },
+    header: {
+      base: "flex items-start justify-between rounded-none border-b border-[#d7d0c4] p-5",
+      title: "text-xl font-medium text-[#1c1915]",
+      close: {
+        base: "ms-auto inline-flex items-center rounded-none bg-transparent p-1.5 text-sm text-[#5c5348] hover:bg-[#efeae1] hover:text-[#1c1915]",
+      },
+    },
+    body: {
+      base: "flex-1 overflow-auto p-6 text-[#1c1915]",
+    },
+    footer: {
+      base: "flex items-center gap-2 rounded-none border-t border-[#d7d0c4] p-6",
+    },
+  },
   navbar: {
     root: {
       base: "border-b border-[#d7d0c4] bg-[#efeae1] px-5 py-4",
