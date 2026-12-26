@@ -102,8 +102,8 @@ func New(opt Options) *Runner {
 }
 
 // Run loads the thread and works through turns until the round ends.
-func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, undoCallID *uuid.UUID) error {
-	thread, err := r.LoadThread(ctx, captureID, trigger, undoCallID)
+func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) error {
+	thread, err := r.LoadThread(ctx, captureID, trigger)
 	if err != nil {
 		return err
 	}
@@ -267,10 +267,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 func (r *Runner) store(ctx context.Context, captureID uuid.UUID, thread Thread, out RoundOutcome) error {
 	if out.Trigger == "" {
 		out.Trigger = thread.Trigger
-	}
-
-	if out.UndoCallID == nil {
-		out.UndoCallID = thread.UndoCallID
 	}
 
 	return r.StoreRound(ctx, captureID, out)

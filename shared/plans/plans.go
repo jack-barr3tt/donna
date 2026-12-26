@@ -33,8 +33,6 @@ const (
 
 	decidedByUser = "user"
 	decidedByRule = "rule"
-
-	triggerUndo = "undo"
 )
 
 // Run is one stored agent round.

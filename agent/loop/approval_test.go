@@ -3,7 +3,6 @@ package agent_test
 import (
 	"context"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +23,6 @@ import (
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 	"github.com/jack-barr3tt/donna/shared/tools"
-	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
 
 func TestMemoryCreateRunsUnprompted(t *testing.T) {
@@ -137,69 +135,4 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
 	assert.Equal(t, "Priya is a friend from university.", listed[0].Content)
-}
-
-func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {
-	env := startAgent(t, agent.Limits{}, 10)
-	env.chat.Responses = []inference.ChatResponse{
-		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
-		{Raw: doneTurn("Added Ada.")},
-		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
-		{Raw: planTurn("Remove Ada", testserver.ToolRemove, `{"name":"Ada"}`, "Remove Ada from the pond")},
-	}
-
-	id := uuid.New()
-	_, _, err := env.captures.Create(context.Background(), captures.CreateInput{
-		ID: id, Source: "text", Body: "add a duck named Ada",
-		CapturedAt: time.Now(), CapturedTZ: "Europe/London", Trust: "trusted",
-	})
-	require.NoError(t, err)
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
-
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
-	require.NoError(t, err)
-	env.approveAll(t, rounds[0].Calls)
-	env.waitStatus(t, id, captures.StatusActioned)
-	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
-
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, env.plans.UndoTx(context.Background(), tx, rounds[0].Calls[0].ID))
-	require.NoError(t, tx.Commit(context.Background()))
-
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
-	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
-	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(rounds), 4)
-
-	foundUndo := false
-
-	for _, round := range rounds {
-		if round.Run.Trigger == "undo" {
-			foundUndo = true
-			break
-		}
-	}
-
-	assert.True(t, foundUndo)
-
-	undo := rounds[len(rounds)-1]
-	require.NotNil(t, undo.Plan)
-	require.Len(t, undo.Calls, 1)
-	assert.Equal(t, testserver.ToolRemove, undo.Calls[0].Tool)
-	assert.Equal(t, "proposed", undo.Calls[0].Status)
-	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
-
-	require.NotEmpty(t, env.chat.Requests)
-
-	found := false
-
-	for _, req := range env.chat.Requests {
-		if len(req.Messages) > 1 && strings.Contains(req.Messages[1].Text, "Reverse this completed call") {
-			found = true
-			break
-		}
-	}
-
-	assert.True(t, found)
 }

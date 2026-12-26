@@ -8,7 +8,6 @@ import {
   getListPlansQueryKey,
   useGetCapture,
   useSyncPush,
-  type ToolCall,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { HistoryCaptureCard } from "../../components/HistoryCaptureCard";
@@ -46,7 +45,7 @@ export function CaptureDetail() {
 
   async function runOps(
     ops: {
-      type: "capture.dismiss" | "capture.requeue" | "call.undo";
+      type: "capture.dismiss" | "capture.requeue";
       payload: { id: string; note?: string };
     }[],
   ) {
@@ -83,10 +82,6 @@ export function CaptureDetail() {
     await runOps([{ type: "capture.requeue", payload: { id: captureId, note: note.trim() || undefined } }]);
   }
 
-  async function undo(call: ToolCall) {
-    await runOps([{ type: "call.undo", payload: { id: call.id } }]);
-  }
-
   return (
     <Page>
       <main className="max-w-xl">
@@ -99,12 +94,7 @@ export function CaptureDetail() {
         ) : null}
         {capture ? (
           <>
-            <HistoryCaptureCard
-              capture={capture}
-              busy={busy}
-              onUndo={(call) => void undo(call)}
-              showOpenCapture={false}
-            />
+            <HistoryCaptureCard capture={capture} showOpenCapture={false} />
             {!isFinalStatus(capture.status) && capture.status !== "executing" ? (
               <p className="mt-4">
                 <Button

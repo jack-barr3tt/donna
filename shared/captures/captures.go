@@ -268,28 +268,6 @@ func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error 
 	return s.transitionTx(ctx, s.store.Using(tx), id, StatusDismissed, nil, kindDismiss)
 }
 
-// ReopenTx sends a capture back to queued without enqueueing a job.
-func (s *Service) ReopenTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	st := s.store.Using(tx)
-
-	cap, err := getForUpdate(ctx, st, id)
-	if err != nil {
-		return err
-	}
-
-	if cap.Status != StatusQueued {
-		if err := s.transitionTx(ctx, st, id, StatusQueued, nil, kindRequeue); err != nil {
-			return err
-		}
-	} else if cap.ResolvedAt != nil {
-		if err := st.ClearCaptureResolvedAt(ctx, id); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
 // Requeue sends any capture back to queued. The note is stored by clarifications.
 func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error {
 	tx, err := s.store.Begin(ctx)
@@ -489,16 +467,7 @@ func (s *Service) EnqueueAgentTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, t
 		return fmt.Errorf("jobs client is not configured")
 	}
 
-	return s.EnqueueAgentUndoTx(ctx, tx, id, trigger, nil)
-}
-
-// EnqueueAgentUndoTx inserts an agent job, optionally naming the call to reverse.
-func (s *Service) EnqueueAgentUndoTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, trigger string, undoCallID *uuid.UUID) error {
-	if s.jobs == nil {
-		return fmt.Errorf("jobs client is not configured")
-	}
-
-	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger, UndoCallID: undoCallID}, jobs.AgentInsertOpts()); err != nil {
+	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts()); err != nil {
 		return err
 	}
 

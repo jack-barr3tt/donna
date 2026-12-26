@@ -1,18 +1,10 @@
-import { Accordion, AccordionContent, AccordionPanel, AccordionTitle, Button } from "flowbite-react";
+import { Accordion, AccordionContent, AccordionPanel, AccordionTitle } from "flowbite-react";
 import { HiOutlineQuestionMarkCircle, HiOutlineWrenchScrewdriver } from "react-icons/hi2";
 import { ToolCallCard } from "./ToolCallCard";
 import { formatAnswer } from "../lib/clarifications";
 import type { HistoryEvent as HistoryEventItem } from "../lib/history";
 
-export function HistoryEvent({
-  event,
-  busy,
-  onUndo,
-}: {
-  event: HistoryEventItem;
-  busy?: boolean;
-  onUndo?: () => void;
-}) {
+export function HistoryEvent({ event }: { event: HistoryEventItem }) {
   const clarification = event.kind === "clarification";
   const Icon = clarification ? HiOutlineQuestionMarkCircle : HiOutlineWrenchScrewdriver;
 
@@ -32,16 +24,7 @@ export function HistoryEvent({
               {event.question.status === "open" ? "Needs answer" : formatAnswer(event.question)}
             </p>
           ) : (
-            <>
-              <ToolCallCard call={event.call} />
-              {onUndo ? (
-                <p className="mt-3 mb-0">
-                  <Button color="light" type="button" disabled={busy} onClick={onUndo}>
-                    Undo
-                  </Button>
-                </p>
-              ) : null}
-            </>
+            <ToolCallCard call={event.call} />
           )}
         </AccordionContent>
       </AccordionPanel>

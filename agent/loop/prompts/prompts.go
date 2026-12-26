@@ -47,17 +47,6 @@ type ThreadData struct {
 	Trigger string
 	Tainted bool
 	Rounds  []RoundData
-	Undo    *UndoData
-}
-
-// UndoData is the completed call an undo round should reverse.
-type UndoData struct {
-	Server    string
-	Tool      string
-	Summary   string
-	Arguments string
-	Result    string
-	Error     string
 }
 
 // CaptureData is one capture as capture.tmpl writes it.

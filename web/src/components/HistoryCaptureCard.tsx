@@ -1,5 +1,4 @@
-import type { Capture, ToolCall } from "../api/generated";
-import { isFinalStatus } from "../lib/inbox";
+import type { Capture } from "../api/generated";
 import { formatCaptureDateTime, historyEvents } from "../lib/history";
 import { AttachmentThumb } from "./AttachmentThumb";
 import { HistoryEvent } from "./HistoryEvent";
@@ -7,13 +6,9 @@ import { OpenCaptureButton } from "./OpenCaptureButton";
 
 export function HistoryCaptureCard({
   capture,
-  busy,
-  onUndo,
   showOpenCapture = true,
 }: {
   capture: Capture;
-  busy: boolean;
-  onUndo: (call: ToolCall) => void;
   showOpenCapture?: boolean;
 }) {
   const events = historyEvents(capture);
@@ -41,17 +36,7 @@ export function HistoryCaptureCard({
         <ul className="m-0 grid list-none gap-2 p-0">
           {events.map((event) => (
             <li key={event.id}>
-              <HistoryEvent
-                event={event}
-                busy={busy}
-                onUndo={
-                  event.kind === "call" &&
-                  event.call.status === "done" &&
-                  isFinalStatus(capture.status)
-                    ? () => onUndo(event.call)
-                    : undefined
-                }
-              />
+              <HistoryEvent event={event} />
             </li>
           ))}
         </ul>
