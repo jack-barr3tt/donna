@@ -30,8 +30,7 @@ const (
 	statusSkipped    = "skipped"
 	statusSuperseded = "superseded"
 
-	promptAnythingElse = "Anything else?"
-	promptRequeueNote  = "Requeue note"
+	promptRequeueNote = "Requeue note"
 )
 
 var (
@@ -108,8 +107,7 @@ func New(pool *pgxpool.Pool, svc *captures.Service) *Service {
 	return &Service{pool: pool, db: store.New(pool), captures: svc}
 }
 
-// StoreQuestionsTx inserts the agent's questions, then a synthetic "Anything else?"
-// question, on tx.
+// StoreQuestionsTx inserts the agent's questions on tx.
 func (s *Service) StoreQuestionsTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, questions []ProposedQuestion) error {
 	for i, question := range questions {
 		if err := insertQuestion(ctx, s.db.Using(tx), Question{
@@ -126,15 +124,7 @@ func (s *Service) StoreQuestionsTx(ctx context.Context, tx pgx.Tx, runID, captur
 		}
 	}
 
-	return insertQuestion(ctx, s.db.Using(tx), Question{
-		ID:        uuid.New(),
-		RunID:     &runID,
-		CaptureID: captureID,
-		Position:  len(questions),
-		Prompt:    promptAnythingElse,
-		Kind:      kindFreeText,
-		Status:    statusOpen,
-	})
+	return nil
 }
 
 // StoreRequeueNoteTx stores note as an answered synthetic free-text question.

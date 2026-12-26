@@ -190,7 +190,10 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 
 	tx, err := e.pool.Begin(ctx)
 	require.NoError(t, err)
-	require.NoError(t, e.svc.StoreQuestionsTx(ctx, tx, runID, id, []clarifications.ProposedQuestion{question}))
+	require.NoError(t, e.svc.StoreQuestionsTx(ctx, tx, runID, id, []clarifications.ProposedQuestion{
+		question,
+		{ID: "q2", Prompt: "Anything to add?", Kind: "free_text"},
+	}))
 	require.NoError(t, e.captures.TransitionTx(ctx, tx, id, captures.StatusClarifying, nil))
 	require.NoError(t, tx.Commit(ctx))
 

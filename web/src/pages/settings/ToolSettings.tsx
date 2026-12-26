@@ -3,6 +3,7 @@ import { Alert, Button } from "flowbite-react";
 import { useState } from "react";
 import { getListToolsQueryKey, useDeleteToolServer, useListTools, useSetToolRule } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { ConfirmModal } from "../../components/ConfirmModal";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
 
@@ -19,6 +20,7 @@ export function ToolSettings({
   const setRule = useSetToolRule();
   const [wizard, setWizard] = useState<{ mode: "add" } | { mode: "edit"; name: string } | null>(null);
   const [removing, setRemoving] = useState("");
+  const [pendingRemove, setPendingRemove] = useState("");
   const [error, setError] = useState("");
 
   async function onRule(server: string, tool: string, mode: "auto" | "manual") {
@@ -31,8 +33,9 @@ export function ToolSettings({
     }
   }
 
-  async function onRemove(name: string) {
-    if (!window.confirm(`Remove ${name}? Its tools will leave the catalogue.`)) {
+  async function onRemove() {
+    const name = pendingRemove;
+    if (!name) {
       return;
     }
     setRemoving(name);
@@ -43,6 +46,7 @@ export function ToolSettings({
       if (wizard?.mode === "edit" && wizard.name === name) {
         setWizard(null);
       }
+      setPendingRemove("");
     } catch (err) {
       setError(requestError(err, "Could not remove the tool server."));
     } finally {
@@ -112,11 +116,24 @@ export function ToolSettings({
           server={server}
           removing={removing === server.name}
           onEdit={() => setWizard({ mode: "edit", name: server.name })}
-          onRemove={() => void onRemove(server.name)}
+          onRemove={() => setPendingRemove(server.name)}
           ruleBusy={setRule.isPending}
           onRule={(tool, mode) => void onRule(server.name, tool, mode)}
         />
       ))}
+      <ConfirmModal
+        show={pendingRemove !== ""}
+        title="Remove server"
+        message={`Remove ${pendingRemove}? Its tools will leave the catalogue.`}
+        confirmLabel="Remove"
+        busy={removing !== ""}
+        onConfirm={() => void onRemove()}
+        onClose={() => {
+          if (removing === "") {
+            setPendingRemove("");
+          }
+        }}
+      />
     </section>
   );
 }

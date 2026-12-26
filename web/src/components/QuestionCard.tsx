@@ -1,4 +1,4 @@
-import { Checkbox, Label, Radio, TextInput } from "flowbite-react";
+import { Checkbox, Radio, TextInput } from "flowbite-react";
 import type { Clarification } from "../api/generated";
 import { type AnswerDraft, formatAnswer } from "../lib/clarifications";
 
@@ -91,14 +91,13 @@ export function QuestionCard({
               onChange={(event) => onChange({ ...current, value: event.target.value })}
             />
           ) : null}
-          <div className="grid gap-1.5">
-            <Label htmlFor={`answer-${question.id}`}>Answer in your own words</Label>
-            <TextInput
-              id={`answer-${question.id}`}
-              value={current.text}
-              onChange={(event) => onChange({ ...current, text: event.target.value })}
-            />
-          </div>
+          <TextInput
+            id={`answer-${question.id}`}
+            aria-label={question.prompt}
+            placeholder="Type here"
+            value={current.text}
+            onChange={(event) => onChange({ ...current, text: event.target.value })}
+          />
         </div>
       ) : null}
     </article>

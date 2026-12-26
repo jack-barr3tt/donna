@@ -10,6 +10,7 @@ import {
   useUpdateRobot,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { ConfirmModal } from "../../components/ConfirmModal";
 import { EndpointPicker } from "./EndpointPicker";
 
 const defaultEndpoints = ["CreateCapture", "GetCapture"];
@@ -27,6 +28,7 @@ export function RobotSettings({ enabled }: { enabled: boolean }) {
   const [createdName, setCreatedName] = useState("");
   const [error, setError] = useState("");
   const [revoking, setRevoking] = useState("");
+  const [pendingRevoke, setPendingRevoke] = useState<{ id: string; name: string } | null>(null);
   const [saving, setSaving] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
 
@@ -73,10 +75,11 @@ export function RobotSettings({ enabled }: { enabled: boolean }) {
     }
   }
 
-  async function onRevoke(id: string, robotName: string) {
-    if (!window.confirm(`Revoke ${robotName}? It will not be able to call the API.`)) {
+  async function onRevoke() {
+    if (!pendingRevoke) {
       return;
     }
+    const { id, name: robotName } = pendingRevoke;
     setRevoking(id);
     setError("");
     try {
@@ -86,6 +89,7 @@ export function RobotSettings({ enabled }: { enabled: boolean }) {
         setCreatedName("");
       }
       await queryClient.invalidateQueries({ queryKey: getListRobotsQueryKey() });
+      setPendingRevoke(null);
     } catch (err) {
       setError(requestError(err, "Could not revoke the robot."));
     } finally {
@@ -185,7 +189,7 @@ export function RobotSettings({ enabled }: { enabled: boolean }) {
                 color="light"
                 type="button"
                 disabled={revoking === robot.id}
-                onClick={() => void onRevoke(robot.id, robot.name)}
+                onClick={() => setPendingRevoke({ id: robot.id, name: robot.name })}
               >
                 Revoke
               </Button>
@@ -193,6 +197,23 @@ export function RobotSettings({ enabled }: { enabled: boolean }) {
           </article>
         );
       })}
+      <ConfirmModal
+        show={pendingRevoke !== null}
+        title="Revoke robot"
+        message={
+          pendingRevoke
+            ? `Revoke ${pendingRevoke.name}? It will not be able to call the API.`
+            : ""
+        }
+        confirmLabel="Revoke"
+        busy={revoking !== ""}
+        onConfirm={() => void onRevoke()}
+        onClose={() => {
+          if (revoking === "") {
+            setPendingRevoke(null);
+          }
+        }}
+      />
     </section>
   );
 }
