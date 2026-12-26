@@ -68,7 +68,7 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	thread, err := env.runner.LoadThread(ctx, childID, "followup", nil)
+	thread, err := env.runner.LoadThread(ctx, childID, "followup")
 	require.NoError(t, err)
 	require.NotNil(t, thread.Parent)
 	require.NotEmpty(t, thread.Parent.Rounds)

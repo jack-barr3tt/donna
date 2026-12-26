@@ -528,7 +528,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.delete and memory_link.delete.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
         client_time:
           type: string
           format: date-time
@@ -541,7 +541,6 @@ components:
             - $ref: "#/components/schemas/CaptureRequeuePayload"
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
-            - $ref: "#/components/schemas/CallUndoPayload"
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
             - $ref: "#/components/schemas/MemoryDeletePayload"
@@ -626,14 +625,6 @@ components:
           format: uuid
         reason:
           type: string
-    CallUndoPayload:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: string
-          format: uuid
     ClarificationAnswerPayload:
       type: object
       required:
@@ -879,10 +870,6 @@ components:
           type: integer
         trigger:
           type: string
-        undo_call_id:
-          type: string
-          format: uuid
-          nullable: true
         model:
           type: string
           nullable: true

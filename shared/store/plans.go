@@ -17,7 +17,6 @@ type AgentRun struct {
 	CaptureID        uuid.UUID
 	Round            int
 	Trigger          string
-	UndoCallID       *uuid.UUID
 	Model            string
 	PromptName       string
 	PromptVersion    string
@@ -86,7 +85,7 @@ const toolCallSelect = `
 // ListAgentRuns returns live runs for a capture, oldest first.
 func (s *Store) ListAgentRuns(ctx context.Context, captureID uuid.UUID) ([]AgentRun, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, capture_id, round, trigger, undo_call_id, COALESCE(model, ''),
+		SELECT id, capture_id, round, trigger, COALESCE(model, ''),
 		       COALESCE(prompt_name, ''), COALESCE(prompt_version, ''), tainted,
 		       COALESCE(raw_output, ''), COALESCE(outcome, ''), COALESCE(summary, ''),
 		       validation_errors, COALESCE(latency_ms, 0), created_at
@@ -100,7 +99,7 @@ func (s *Store) ListAgentRuns(ctx context.Context, captureID uuid.UUID) ([]Agent
 
 	return collectScan(rows, "list agent runs", func(run *AgentRun) []any {
 		return []any{
-			&run.ID, &run.CaptureID, &run.Round, &run.Trigger, &run.UndoCallID, &run.Model,
+			&run.ID, &run.CaptureID, &run.Round, &run.Trigger, &run.Model,
 			&run.PromptName, &run.PromptVersion, &run.Tainted, &run.RawOutput,
 			&run.Outcome, &run.Summary, &run.ValidationErrors, &run.LatencyMS, &run.CreatedAt,
 		}
@@ -156,10 +155,10 @@ func (s *Store) MarkRunTainted(ctx context.Context, runID uuid.UUID) error {
 func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO agent_runs (
-			id, capture_id, round, trigger, undo_call_id, model, prompt_name, prompt_version,
+			id, capture_id, round, trigger, model, prompt_name, prompt_version,
 			tainted, raw_output, outcome, summary, validation_errors, latency_ms
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-	`, run.ID, run.CaptureID, run.Round, run.Trigger, run.UndoCallID, nullIfEmpty(run.Model),
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+	`, run.ID, run.CaptureID, run.Round, run.Trigger, nullIfEmpty(run.Model),
 		nullIfEmpty(run.PromptName), nullIfEmpty(run.PromptVersion), run.Tainted,
 		nullIfEmpty(run.RawOutput), nullIfEmpty(run.Outcome), nullIfEmpty(run.Summary),
 		nullableJSON(run.ValidationErrors), run.LatencyMS)

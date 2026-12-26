@@ -1,22 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
-import { useState } from "react";
-import {
-  getGetCaptureQueryKey,
-  getListCapturesQueryKey,
-  useListCaptures,
-  useSyncPush,
-  type Capture,
-  type ToolCall,
-} from "../../api/generated";
+import { useListCaptures, type Capture } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
+import { HistoryCaptureCard } from "../../components/HistoryCaptureCard";
 import { Page } from "../../components/Page";
-import { rejectionMessage } from "../../lib/approvals";
 import { isFinalStatus } from "../../lib/inbox";
 import { captureDayKey, formatCaptureDay } from "../../lib/history";
 import { DayRule } from "./DayRule";
-import { HistoryCaptureCard } from "./HistoryCaptureCard";
 
 type HistoryDay = {
   day: string;
@@ -44,8 +34,6 @@ function groupByDay(captures: Capture[]): HistoryDay[] {
 
 export function History() {
   const { loggedIn } = useAuth();
-  const queryClient = useQueryClient();
-  const push = useSyncPush();
   const capturesQuery = useListCaptures(undefined, {
     query: {
       enabled: loggedIn,
@@ -53,42 +41,8 @@ export function History() {
       refetchOnWindowFocus: true,
     },
   });
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const captures = [...(capturesQuery.data ?? [])].filter((capture) => isFinalStatus(capture.status)).reverse();
   const days = groupByDay(captures);
-
-  async function undo(call: ToolCall) {
-    setBusy(true);
-    setError("");
-    try {
-      const response = await push.mutateAsync({
-        data: {
-          ops: [
-            {
-              op_id: crypto.randomUUID(),
-              type: "call.undo",
-              client_time: new Date().toISOString(),
-              payload: { id: call.id },
-            },
-          ],
-        },
-      });
-      const rejected = response.results.find((result) => result.status === "rejected");
-      if (rejected) {
-        throw new Error(rejectionMessage(rejected.reason));
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getGetCaptureQueryKey(call.capture_id) }),
-        capturesQuery.refetch(),
-      ]);
-    } catch (err) {
-      setError(requestError(err, "Could not start the undo."));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <Page>
@@ -107,17 +61,12 @@ export function History() {
             <ul className="m-0 grid list-none gap-4 p-0">
               {group.captures.map((capture) => (
                 <li key={capture.id}>
-                  <HistoryCaptureCard capture={capture} busy={busy} onUndo={(call) => void undo(call)} />
+                  <HistoryCaptureCard capture={capture} />
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        {error ? (
-          <Alert className="mt-4" color="failure" role="status">
-            {error}
-          </Alert>
-        ) : null}
       </main>
     </Page>
   );

@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Alert, Button } from "flowbite-react";
+import { Alert } from "flowbite-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import {
   getGetCaptureQueryKey,
@@ -9,6 +8,7 @@ import {
   useSyncPush,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { OpenCaptureButton } from "../../components/OpenCaptureButton";
 import { useAuth } from "../../components/useAuth";
 import { QuestionCard } from "../../components/QuestionCard";
 import {
@@ -134,17 +134,7 @@ export function ClarificationReview({
           <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
             <div className="mb-3 flex items-start justify-between gap-3">
               <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
-              <Button
-                {...({
-                  as: Link,
-                  to: "/captures/$captureId",
-                  params: { captureId },
-                } as unknown as { href: string })}
-                color="alternative"
-                className="h-auto shrink-0 px-2 py-0.5 text-sm"
-              >
-                Open capture
-              </Button>
+              <OpenCaptureButton captureId={captureId} />
             </div>
             {(capture.notes ?? []).length > 0 ? (
               <section className="mb-4">

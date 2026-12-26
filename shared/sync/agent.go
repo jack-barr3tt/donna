@@ -18,7 +18,6 @@ type AgentRunRecord struct {
 	CaptureID     uuid.UUID  `json:"capture_id"`
 	Round         int        `json:"round"`
 	Trigger       string     `json:"trigger"`
-	UndoCallID    *uuid.UUID `json:"undo_call_id"`
 	Model         *string    `json:"model"`
 	PromptName    *string    `json:"prompt_name"`
 	PromptVersion *string    `json:"prompt_version"`
@@ -87,7 +86,7 @@ func pullAgentRuns(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 	for _, row := range rows {
 		rec := AgentRunRecord{
 			Type: "agent_run", ID: row.ID, CaptureID: row.CaptureID, Round: row.Round, Trigger: row.Trigger,
-			UndoCallID: row.UndoCallID, Model: row.Model, PromptName: row.PromptName, PromptVersion: row.PromptVersion,
+			Model: row.Model, PromptName: row.PromptName, PromptVersion: row.PromptVersion,
 			Outcome: row.Outcome, Summary: row.Summary, Tainted: row.Tainted, LatencyMS: row.LatencyMS,
 			CreatedAt: row.CreatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

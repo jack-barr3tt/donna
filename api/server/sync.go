@@ -218,10 +218,6 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
 		Trigger:       rec.Trigger,
 		Type:          apitypes.AgentRun,
 	}
-	if rec.UndoCallID != nil {
-		id := openapi_types.UUID(*rec.UndoCallID)
-		out.UndoCallId = &id
-	}
 
 	return out
 }
