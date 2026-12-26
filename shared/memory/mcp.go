@@ -34,7 +34,7 @@ func (s *Service) MCP() *mcp.Server {
 	}, s.mcpSearch)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolCreate,
-		Description: "Store a new memory. Search first and prefer memory_update when a matching memory already exists.",
+		Description: "Store a new memory. If a close match already exists, returns those memories and does not insert. Update a match with memory_update, or set force to store a different fact.",
 	}, s.mcpCreate)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolUpdate,
@@ -59,6 +59,7 @@ type searchIn struct {
 type createIn struct {
 	Content string   `json:"content" jsonschema:"One or two sentences that name who or what the memory is about"`
 	Tags    []string `json:"tags,omitempty"`
+	Force   bool     `json:"force,omitempty" jsonschema:"Store the memory even when close matches exist"`
 }
 
 type updateIn struct {
@@ -96,8 +97,12 @@ type linkedJSON struct {
 }
 
 type writeOut struct {
-	ID string `json:"id"`
+	ID         string       `json:"id,omitempty"`
+	Candidates []memoryJSON `json:"candidates,omitempty"`
+	Note       string       `json:"note,omitempty"`
 }
+
+const closeMatchNote = "Matching memories already exist. Update one with memory_update, or call memory_create again with force true if this is a different fact."
 
 func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, searchOut, error) {
 	found, err := s.Search(ctx, Query{Text: in.Query, Limit: s.topK})
@@ -114,6 +119,25 @@ func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in sear
 }
 
 func (s *Service) mcpCreate(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, writeOut, error) {
+	if !in.Force {
+		candidates, err := s.CloseMatches(ctx, in.Content, in.Tags)
+		if err != nil {
+			return toolError(err), writeOut{}, nil
+		}
+
+		if len(candidates) > 0 {
+			out := writeOut{
+				Candidates: make([]memoryJSON, 0, len(candidates)),
+				Note:       closeMatchNote,
+			}
+			for _, m := range candidates {
+				out.Candidates = append(out.Candidates, toJSON(m))
+			}
+
+			return nil, out, nil
+		}
+	}
+
 	m, err := s.Create(ctx, CreateInput{
 		Content:         in.Content,
 		Tags:            in.Tags,

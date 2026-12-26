@@ -153,6 +153,96 @@ func (s *Store) LoadMemoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]Memor
 	return out, nil
 }
 
+// CloseMemoryQuery finds live memories close to a new fact.
+type CloseMemoryQuery struct {
+	Content   string
+	Text      string
+	Vector    []float32
+	Model     string
+	MinCosine float64
+	Limit     int
+}
+
+// ListCloseMemoryIDs returns live memories that match content, full text, or a close vector.
+func (s *Store) ListCloseMemoryIDs(ctx context.Context, q CloseMemoryQuery) ([]uuid.UUID, error) {
+	content := strings.TrimSpace(q.Content)
+	text := strings.TrimSpace(q.Text)
+
+	if content == "" {
+		return []uuid.UUID{}, nil
+	}
+
+	if q.Limit <= 0 {
+		q.Limit = 15
+	}
+
+	if q.MinCosine <= 0 {
+		q.MinCosine = 0.85
+	}
+
+	if len(q.Vector) == 0 {
+		return s.closeMemoryIDsFullText(ctx, content, text, q.Limit)
+	}
+
+	rows, err := s.db.Query(ctx, `
+		SELECT id
+		FROM memories
+		WHERE deleted_at IS NULL
+		  AND (
+		    lower(btrim(content)) = lower(btrim($1))
+		    OR ($2 <> '' AND search @@ websearch_to_tsquery('english', $2))
+		    OR (
+		      embedding IS NOT NULL
+		      AND ($4 = '' OR embedding_model = $4)
+		      AND (1 - (embedding <=> $3::vector)) >= $5
+		    )
+		  )
+		ORDER BY
+		  (lower(btrim(content)) = lower(btrim($1))) DESC,
+		  CASE
+		    WHEN embedding IS NOT NULL AND ($4 = '' OR embedding_model = $4)
+		    THEN embedding <=> $3::vector
+		    ELSE 1
+		  END,
+		  CASE
+		    WHEN $2 <> '' THEN ts_rank(search, websearch_to_tsquery('english', $2))
+		    ELSE 0
+		  END DESC,
+		  id
+		LIMIT $6
+	`, content, text, encodeVector(q.Vector), q.Model, q.MinCosine, q.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("list close memories: %w", err)
+	}
+
+	return collectUUIDs(rows, "list close memories")
+}
+
+func (s *Store) closeMemoryIDsFullText(ctx context.Context, content, text string, limit int) ([]uuid.UUID, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT id
+		FROM memories
+		WHERE deleted_at IS NULL
+		  AND (
+		    lower(btrim(content)) = lower(btrim($1))
+		    OR ($2 <> '' AND search @@ websearch_to_tsquery('english', $2))
+		  )
+		ORDER BY
+		  (lower(btrim(content)) = lower(btrim($1))) DESC,
+		  CASE
+		    WHEN $2 <> '' THEN ts_rank(search, websearch_to_tsquery('english', $2))
+		    ELSE 0
+		  END DESC,
+		  id
+		LIMIT $3
+	`, content, text, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list close memories: %w", err)
+	}
+
+	return collectUUIDs(rows, "list close memories")
+}
+
 // InsertMemory inserts a memory row.
 func (s *Store) InsertMemory(ctx context.Context, in MemoryInsert) error {
 	_, err := s.db.Exec(ctx, `

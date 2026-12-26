@@ -147,6 +147,133 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 	assert.Equal(t, found[0].Content, toolOut.Memories[0].Content)
 }
 
+func TestCreateReturnsCloseMatches(t *testing.T) {
+	pool := testdb.Open(t)
+	svc := memory.New(pool, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	existing, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+
+	_, err = svc.Create(ctx, memory.CreateInput{
+		Content: "The user lives in Manchester.",
+	})
+	require.NoError(t, err)
+
+	cat := startMemoryTools(t, svc)
+
+	res, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
+		Arguments: json.RawMessage(`{"content":"Priya is a friend from university."}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	var blocked struct {
+		ID         string `json:"id"`
+		Note       string `json:"note"`
+		Candidates []struct {
+			ID      string `json:"id"`
+			Content string `json:"content"`
+		} `json:"candidates"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(res.Text), &blocked))
+	assert.Empty(t, blocked.ID)
+	assert.NotEmpty(t, blocked.Note)
+	require.NotEmpty(t, blocked.Candidates)
+	assert.Equal(t, existing.ID.String(), blocked.Candidates[0].ID)
+	assert.Equal(t, existing.Content, blocked.Candidates[0].Content)
+
+	listed, err := svc.List(ctx, memory.Query{})
+	require.NoError(t, err)
+	assert.Len(t, listed, 2)
+
+	forced, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
+		Arguments: json.RawMessage(`{"content":"Priya is a friend from university.","force":true}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, forced.IsError, forced.Text)
+
+	var created struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(forced.Text), &created))
+	assert.NotEmpty(t, created.ID)
+
+	listed, err = svc.List(ctx, memory.Query{})
+	require.NoError(t, err)
+	assert.Len(t, listed, 3)
+}
+
+func TestCreateIgnoresDeletedCloseMatches(t *testing.T) {
+	pool := testdb.Open(t)
+	svc := memory.New(pool, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	existing, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+	require.NoError(t, svc.Delete(ctx, existing.ID, time.Time{}))
+
+	cat := startMemoryTools(t, svc)
+
+	res, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
+		Arguments: json.RawMessage(`{"content":"Priya is a friend from university."}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	var created struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(res.Text), &created))
+	assert.NotEmpty(t, created.ID)
+
+	listed, err := svc.List(ctx, memory.Query{})
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, created.ID, listed[0].ID.String())
+}
+
+func TestCreateAllowsUnrelatedMemory(t *testing.T) {
+	pool := testdb.Open(t)
+	svc := memory.New(pool, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	_, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+
+	cat := startMemoryTools(t, svc)
+
+	res, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolCreate,
+		Arguments: json.RawMessage(`{"content":"The user lives in Manchester."}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	var created struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(res.Text), &created))
+	assert.NotEmpty(t, created.ID)
+
+	listed, err := svc.List(ctx, memory.Query{})
+	require.NoError(t, err)
+	assert.Len(t, listed, 2)
+}
+
 func TestOlderClientTimeLoses(t *testing.T) {
 	svc := startMemory(t, memory.Options{TopK: 15})
 	ctx := context.Background()
@@ -177,4 +304,29 @@ func TestOlderClientTimeLoses(t *testing.T) {
 func startMemory(t *testing.T, opt memory.Options) *memory.Service {
 	t.Helper()
 	return memory.New(testdb.Open(t), opt)
+}
+
+func startMemoryTools(t *testing.T, svc *memory.Service) *tools.Catalogue {
+	t.Helper()
+
+	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
+	allow := map[string]tools.Allow{}
+
+	for name, item := range memserver.Allow() {
+		allow[name] = tools.Allow{Access: item.Access, Approval: item.Approval}
+	}
+
+	httpSrv := httptest.NewServer(svc.Handler())
+	t.Cleanup(httpSrv.Close)
+	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
+		Name:  memserver.ServerName,
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Note:  memserver.ServerNote,
+		Tools: allow,
+	}))
+	require.NoError(t, cat.Start(context.Background()))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	return cat
 }

@@ -5,7 +5,7 @@ const (
 	// ServerName is the catalogue name of the memory MCP server.
 	ServerName = "memory"
 	// ServerNote tells the agent how to use the server.
-	ServerNote = "Facts Donna keeps about the user. Search before asking who someone is. Update an existing memory rather than creating a duplicate."
+	ServerNote = "Facts Donna keeps about the user. Search before asking who someone is. Update an existing memory rather than creating a duplicate. memory_create returns close matches instead of inserting; set force only when the fact is different."
 	// ToolSearch searches memories by words and meaning.
 	ToolSearch = "memory_search"
 	// ToolCreate stores a new memory.
