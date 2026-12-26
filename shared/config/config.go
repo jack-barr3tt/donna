@@ -57,8 +57,6 @@ type Agent struct {
 	MaxRounds            int `mapstructure:"max_rounds"`
 	MaxCallsPerPlan      int `mapstructure:"max_calls_per_plan"`
 	MaxQuestionsPerRound int `mapstructure:"max_questions_per_round"`
-	MaxPureTurns         int `mapstructure:"max_pure_turns"`
-	MaxPureCallsPerTurn  int `mapstructure:"max_pure_calls_per_turn"`
 	ToolResultMaxTokens  int `mapstructure:"tool_result_max_tokens"`
 	ContextMaxTokens     int `mapstructure:"context_max_tokens"`
 	ImageMaxEdgePx       int `mapstructure:"image_max_edge_px"`

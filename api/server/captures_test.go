@@ -22,6 +22,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
@@ -170,6 +171,68 @@ func TestListCapturesDateFilter(t *testing.T) {
 
 	bad := request(t, app, http.MethodGet, "/api/captures?since="+until+"&until="+since, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, bad.StatusCode, bad.Body)
+}
+
+func TestGetCaptureRoundCalls(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	authStore, key := testAccount(t, pool)
+
+	svc := captures.New(pool, nil)
+	workers := jobs.NewWorkers()
+	captures.AddWorker(workers)
+	client, err := jobs.New(pool, workers)
+	require.NoError(t, err)
+	svc.SetJobs(client)
+
+	app := api.NewApp()
+	app.Use(auth.Middleware(authStore, api.RequiresAuth, api.OperationID))
+	srv := api.NewServer(svc, authStore, nil, nil)
+	srv.SetPlans(plans.New(pool, svc))
+	api.RegisterHandlers(app, srv)
+
+	id := uuid.New()
+	created := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, map[string]any{
+		"id":          id.String(),
+		"source":      "text",
+		"body":        "remember the shopping list",
+		"captured_at": time.Now().UTC().Format(time.RFC3339),
+		"captured_tz": "Europe/London",
+	})
+	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
+
+	runID := uuid.New()
+	planID := uuid.New()
+	_, err = pool.Exec(ctx, `
+		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, 1, 'capture', 'plan', 'Checked memory.')
+	`, runID, id)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO plans (id, run_id, capture_id, summary, status)
+		VALUES ($1, $2, $3, 'Checked memory.', 'finished')
+	`, planID, runID, id)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO tool_calls (
+			id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status, result
+		) VALUES ($1, $2, $3, $4, 0, 'memory', 'memory_search', '{"query":"shopping list"}', 'Look up the shopping list', 'done', 'No memories found.')
+	`, uuid.New(), runID, planID, id)
+	require.NoError(t, err)
+
+	got := request(t, app, http.MethodGet, "/api/captures/"+id.String(), "Bearer "+key, nil)
+	require.Equal(t, http.StatusOK, got.StatusCode, got.Body)
+
+	var capture apitypes.Capture
+	require.NoError(t, json.Unmarshal([]byte(got.Body), &capture))
+	require.Len(t, capture.Rounds, 1)
+	require.Len(t, capture.Rounds[0].Calls, 1)
+	assert.Equal(t, "memory", capture.Rounds[0].Calls[0].Server)
+	assert.Equal(t, "memory_search", capture.Rounds[0].Calls[0].Tool)
+	assert.Equal(t, planID, uuid.UUID(capture.Rounds[0].Calls[0].PlanId))
+	assert.Equal(t, "done", capture.Rounds[0].Calls[0].Status)
+	require.NotNil(t, capture.Rounds[0].Calls[0].Result)
+	assert.Equal(t, "No memories found.", *capture.Rounds[0].Calls[0].Result)
 }
 
 type result struct {

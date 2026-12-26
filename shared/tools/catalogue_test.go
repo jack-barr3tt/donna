@@ -71,13 +71,13 @@ func TestReaderRefusesImpureAndMissingAccess(t *testing.T) {
 	require.Error(t, err)
 	require.ErrorIs(t, err, tools.ErrImpure)
 
-	_, err = cat.Executor().Call(ctx, tools.Call{
+	res, err := cat.Executor().Call(ctx, tools.Call{
 		Server:    testserver.ServerName,
-		Tool:      testserver.ToolCount,
-		Arguments: json.RawMessage(`{}`),
+		Tool:      testserver.ToolSearch,
+		Arguments: json.RawMessage(`{"name":"hello"}`),
 	})
-	require.Error(t, err)
-	require.ErrorIs(t, err, tools.ErrPure)
+	require.NoError(t, err)
+	assert.Contains(t, res.Text, "hello")
 }
 
 func TestTimeoutUnknownAndRefusedNeverSent(t *testing.T) {

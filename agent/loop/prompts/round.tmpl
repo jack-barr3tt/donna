@@ -1,10 +1,5 @@
 Round {{.Round}} ({{.Trigger}}, {{.Outcome}})
-{{range .PureCalls -}}
-- pure {{.Server}}.{{.Tool}} {{.Arguments}}
-{{end -}}
-{{if .Plan -}}
-Plan: {{.Plan.Summary}} ({{.Plan.Status}})
-{{range .Plan.Calls -}}
+{{range .Calls -}}
 - {{.Server}}.{{.Tool}} [{{.Status}}] {{.Summary}}
   arguments: {{.Arguments}}
 {{- if .Result}}
@@ -13,15 +8,17 @@ Plan: {{.Plan.Summary}} ({{.Plan.Status}})
   error: {{.Error}}{{end}}
 {{- if .RejectReason}}
   rejected: {{.RejectReason}}{{end}}
-{{- if eq .Status "unknown"}}
+{{- if and .Planned (eq .Status "unknown")}}
   outcome unknown: this call may already have taken effect. Check with a pure tool before proposing it again.{{end}}
-{{- if eq .Status "failed"}}
+{{- if and .Planned (eq .Status "failed")}}
   this call failed. You may plan a different call.{{end}}
-{{- if eq .Status "rejected"}}
+{{- if and .Planned (eq .Status "rejected")}}
   the user rejected this call. Do not re-propose it unchanged.{{end}}
-{{- if eq .Status "done"}}
+{{- if and .Planned (eq .Status "done")}}
   this call succeeded. Do not repeat the same tool and arguments.{{end}}
 {{end -}}
+{{if .Plan -}}
+Plan: {{.Plan.Summary}} ({{.Plan.Status}})
 {{end -}}
 {{if .Questions -}}
 Questions:

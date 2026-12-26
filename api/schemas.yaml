@@ -173,7 +173,7 @@ components:
         - round
         - trigger
         - created_at
-        - steps
+        - calls
         - tainted
         - questions
       properties:
@@ -207,11 +207,10 @@ components:
           nullable: true
         tainted:
           type: boolean
-        steps:
+        calls:
           type: array
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/ToolCall"
         plan:
           $ref: "#/components/schemas/Plan"
         questions:
@@ -277,6 +276,7 @@ components:
       type: object
       required:
         - id
+        - run_id
         - plan_id
         - capture_id
         - position
@@ -289,6 +289,9 @@ components:
         - updated_at
       properties:
         id:
+          type: string
+          format: uuid
+        run_id:
           type: string
           format: uuid
         plan_id:
@@ -939,6 +942,7 @@ components:
       required:
         - type
         - id
+        - run_id
         - plan_id
         - capture_id
         - position
@@ -955,6 +959,9 @@ components:
           type: string
           enum: [tool_call]
         id:
+          type: string
+          format: uuid
+        run_id:
           type: string
           format: uuid
         plan_id:

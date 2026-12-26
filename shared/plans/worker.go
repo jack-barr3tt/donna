@@ -6,7 +6,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/jobs"
 )
 
-// Worker runs approved impure calls.
+// Worker runs approved calls.
 type Worker struct {
 	jobs.WorkerDefaults[jobs.ExecuteCallArgs]
 	svc *Service

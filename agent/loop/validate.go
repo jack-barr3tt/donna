@@ -53,8 +53,6 @@ type rawCall struct {
 }
 
 type validateOpts struct {
-	allowCalls   bool
-	maxPureCalls int
 	maxPlanCalls int
 	maxQuestions int
 	tools        []tools.Tool
@@ -230,24 +228,6 @@ func validateTurn(parsed turn, opt validateOpts) []string {
 	var errs []string
 
 	switch parsed.Kind {
-	case kindCalls:
-		if !opt.allowCalls {
-			errs = append(errs, "calls is not allowed now")
-		}
-
-		if parsed.Summary != "" {
-			errs = append(errs, "calls cannot include a summary")
-		}
-
-		if len(parsed.Calls) == 0 {
-			errs = append(errs, "calls must contain at least one call")
-		}
-
-		if opt.maxPureCalls > 0 && len(parsed.Calls) > opt.maxPureCalls {
-			errs = append(errs, fmt.Sprintf("calls exceeds max_pure_calls_per_turn (%d)", opt.maxPureCalls))
-		}
-
-		errs = append(errs, validateCalls(parsed.Calls, tools.AccessPure, opt.tools, false)...)
 	case kindPlan:
 		if parsed.Summary == "" {
 			errs = append(errs, "plan summary is required")
@@ -261,7 +241,7 @@ func validateTurn(parsed turn, opt validateOpts) []string {
 			errs = append(errs, fmt.Sprintf("plan exceeds max_calls_per_plan (%d)", opt.maxPlanCalls))
 		}
 
-		errs = append(errs, validateCalls(parsed.Calls, tools.AccessImpure, opt.tools, true)...)
+		errs = append(errs, validateCalls(parsed.Calls, opt.tools)...)
 		errs = append(errs, validateRepeats(parsed.Calls, opt.doneCalls)...)
 	case kindDone:
 		if parsed.Summary == "" {
@@ -353,7 +333,7 @@ func validateQuestions(questions []turnQuestion) []string {
 	return errs
 }
 
-func validateCalls(calls []turnCall, want tools.Access, listed []tools.Tool, needSummary bool) []string {
+func validateCalls(calls []turnCall, listed []tools.Tool) []string {
 	index := toolIndex(listed)
 
 	var errs []string
@@ -365,20 +345,8 @@ func validateCalls(calls []turnCall, want tools.Access, listed []tools.Tool, nee
 			continue
 		}
 
-		if tool.Access != want {
-			if want == tools.AccessPure {
-				errs = append(errs, fmt.Sprintf("calls[%d]: %s/%s is impure", i, call.Server, call.Tool))
-			} else {
-				errs = append(errs, fmt.Sprintf("calls[%d]: %s/%s is pure", i, call.Server, call.Tool))
-			}
-		}
-
-		if needSummary && call.Summary == "" {
+		if call.Summary == "" {
 			errs = append(errs, fmt.Sprintf("calls[%d]: summary is required", i))
-		}
-
-		if !needSummary && call.Summary != "" {
-			errs = append(errs, fmt.Sprintf("calls[%d]: pure calls cannot include a summary", i))
 		}
 
 		if err := matchSchema(tool.InputSchema, call.Arguments); err != nil {

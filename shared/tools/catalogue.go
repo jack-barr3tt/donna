@@ -928,7 +928,7 @@ func (c *Catalogue) ruleMap() map[string]string {
 	return out
 }
 
-// Call runs a tool. Prefer Reader.Call and Executor.Call, which enforce access.
+// Call runs a tool. Prefer Reader.Call, which refuses impure tools, and Executor.Call.
 func (c *Catalogue) Call(ctx context.Context, call Call) (Result, error) {
 	return c.invoke(ctx, call, "")
 }
@@ -941,10 +941,6 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 
 	if want == AccessPure && tool.classified.access != AccessPure {
 		return Result{}, fmt.Errorf("%w: %s/%s", ErrImpure, call.Server, call.Tool)
-	}
-
-	if want == AccessImpure && tool.classified.access != AccessImpure {
-		return Result{}, fmt.Errorf("%w: %s/%s", ErrPure, call.Server, call.Tool)
 	}
 
 	s.mu.Lock()
@@ -1235,7 +1231,7 @@ func (r reader) Call(ctx context.Context, call Call) (Result, error) {
 type executor struct{ c *Catalogue }
 
 func (e executor) Call(ctx context.Context, call Call) (Result, error) {
-	res, err := e.c.invoke(ctx, call, AccessImpure)
+	res, err := e.c.invoke(ctx, call, "")
 	if err != nil {
 		return Result{}, err
 	}

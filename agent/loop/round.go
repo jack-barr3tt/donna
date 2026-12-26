@@ -37,10 +37,6 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 		out.Trigger = triggerFor(round, cap)
 	}
 
-	if len(out.Steps) == 0 {
-		out.Steps = json.RawMessage(`[]`)
-	}
-
 	runID := uuid.New()
 
 	var errJSON []byte
@@ -60,7 +56,6 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 		Model:            out.Model,
 		PromptName:       out.PromptName,
 		PromptVersion:    out.PromptVersion,
-		Steps:            out.Steps,
 		Tainted:          out.Tainted,
 		RawOutput:        out.RawOutput,
 		Outcome:          out.Outcome,
@@ -113,7 +108,11 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 
 		next = captures.StatusClarifying
 	case outcomeDone:
-		n, err := st.CountDoneCalls(ctx, captureID)
+		if r.plans == nil {
+			return fmt.Errorf("plans store is not configured")
+		}
+
+		n, err := r.plans.CountDoneImpureCalls(ctx, captureID)
 		if err != nil {
 			return err
 		}

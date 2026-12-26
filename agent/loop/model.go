@@ -57,7 +57,7 @@ func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, versio
 		return "", "", err
 	}
 
-	version, err = prompts.Version("agent", "thread", "results")
+	version, err = prompts.Version("agent", "thread")
 	if err != nil {
 		return "", "", err
 	}
@@ -84,7 +84,7 @@ func renderRepairPrompt(errors []string, previous string) (text, version string,
 		return "", "", err
 	}
 
-	version, err = prompts.Version("repair", "thread", "results")
+	version, err = prompts.Version("repair", "thread")
 	if err != nil {
 		return "", "", err
 	}

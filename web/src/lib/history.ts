@@ -2,7 +2,7 @@ import type { Capture, Clarification, ToolCall } from "../api/generated";
 
 export type HistoryEvent =
   | { kind: "clarification"; id: string; title: string; question: Clarification }
-  | { kind: "approval"; id: string; title: string; call: ToolCall };
+  | { kind: "call"; id: string; title: string; call: ToolCall };
 
 export function historyEvents(capture: Capture): HistoryEvent[] {
   const events: HistoryEvent[] = [];
@@ -15,9 +15,9 @@ export function historyEvents(capture: Capture): HistoryEvent[] {
         question,
       });
     }
-    for (const call of round.plan?.calls ?? []) {
+    for (const call of round.calls ?? []) {
       events.push({
-        kind: "approval",
+        kind: "call",
         id: call.id,
         title: call.summary || `${call.server}.${call.tool}`,
         call,

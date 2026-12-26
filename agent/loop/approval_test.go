@@ -144,7 +144,7 @@ func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 		{Raw: doneTurn("Added Ada.")},
-		{Raw: callsTurn(testserver.ToolSearch, `{"name":"Ada"}`)},
+		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
 		{Raw: planTurn("Remove Ada", testserver.ToolRemove, `{"name":"Ada"}`, "Remove Ada from the pond")},
 	}
 
@@ -170,9 +170,20 @@ func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {
 	env.waitStatus(t, id, captures.StatusAwaitingApproval)
 	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(rounds), 3)
+	require.GreaterOrEqual(t, len(rounds), 4)
+
+	foundUndo := false
+
+	for _, round := range rounds {
+		if round.Run.Trigger == "undo" {
+			foundUndo = true
+			break
+		}
+	}
+
+	assert.True(t, foundUndo)
+
 	undo := rounds[len(rounds)-1]
-	assert.Equal(t, "undo", undo.Run.Trigger)
 	require.NotNil(t, undo.Plan)
 	require.Len(t, undo.Plan.Calls, 1)
 	assert.Equal(t, testserver.ToolRemove, undo.Plan.Calls[0].Tool)

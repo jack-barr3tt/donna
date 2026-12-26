@@ -45,7 +45,7 @@ export function HistoryCaptureCard({
                 event={event}
                 busy={busy}
                 onUndo={
-                  event.kind === "approval" &&
+                  event.kind === "call" &&
                   event.call.status === "done" &&
                   isFinalStatus(capture.status)
                     ? () => onUndo(event.call)

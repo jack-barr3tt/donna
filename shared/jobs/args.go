@@ -12,7 +12,7 @@ type AgentArgs struct {
 // Kind implements JobArgs.
 func (AgentArgs) Kind() string { return "agent" }
 
-// ExecuteCallArgs is the River job that runs one approved impure call.
+// ExecuteCallArgs is the River job that runs one approved call.
 type ExecuteCallArgs struct {
 	CallID uuid.UUID `json:"call_id"`
 }

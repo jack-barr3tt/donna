@@ -14,7 +14,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-// ProposedCall is one impure call to store with a plan.
+// ProposedCall is one call to store with a plan.
 type ProposedCall struct {
 	Server    string
 	Tool      string
@@ -32,6 +32,11 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 		return false, err
 	}
 
+	start, err := st.CountToolCallsByRun(ctx, runID)
+	if err != nil {
+		return false, err
+	}
+
 	ids := make([]uuid.UUID, 0, len(calls))
 	for i, call := range calls {
 		args := call.Arguments
@@ -41,7 +46,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 
 		id := uuid.New()
 		if err := st.InsertToolCall(ctx, store.ToolCall{
-			ID: id, PlanID: planID, CaptureID: captureID, Position: i,
+			ID: id, RunID: runID, PlanID: &planID, CaptureID: captureID, Position: start + i,
 			Server: call.Server, Tool: call.Tool, Arguments: args, Summary: call.Summary,
 		}); err != nil {
 			return false, err
@@ -63,6 +68,14 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 	now := time.Now().UTC()
 
 	for i, call := range calls {
+		if s.isPure(call.Server, call.Tool) {
+			if err := st.StoreCallDecision(ctx, ids[i], callApproved, decidedByRule, nil, now); err != nil {
+				return false, err
+			}
+
+			continue
+		}
+
 		if forceManual || repeatsUnknown(call, unknown) {
 			continue
 		}
@@ -108,6 +121,16 @@ func (s *Service) forceManual(ctx context.Context, captureID uuid.UUID, trigger 
 	}
 
 	return tainted, nil
+}
+
+func (s *Service) isPure(server, tool string) bool {
+	if s.catalogue == nil {
+		return false
+	}
+
+	access, ok := s.catalogue.LookupTool(server, tool)
+
+	return ok && access == tools.AccessPure
 }
 
 func (s *Service) effectiveMode(ctx context.Context, server, tool string) (string, error) {
@@ -180,6 +203,10 @@ func (s *Service) ListActivity(ctx context.Context) ([]ActivityCall, error) {
 
 	out := make([]ActivityCall, 0, len(rows))
 	for _, row := range rows {
+		if s.isPure(row.Server, row.Tool) {
+			continue
+		}
+
 		out = append(out, ActivityCall{
 			Call:          row.ToolCall,
 			CaptureBody:   row.CaptureBody,
@@ -188,6 +215,26 @@ func (s *Service) ListActivity(ctx context.Context) ([]ActivityCall, error) {
 	}
 
 	return out, nil
+}
+
+// CountDoneImpureCalls counts successful impure calls on a capture.
+func (s *Service) CountDoneImpureCalls(ctx context.Context, captureID uuid.UUID) (int, error) {
+	calls, err := s.db.ListDoneCalls(ctx, captureID)
+	if err != nil {
+		return 0, err
+	}
+
+	n := 0
+
+	for _, call := range calls {
+		if s.isPure(call.Server, call.Tool) {
+			continue
+		}
+
+		n++
+	}
+
+	return n, nil
 }
 
 // UndoTx reopens a resolved capture and starts a round that reverses one done call.

@@ -4,18 +4,6 @@ import { QuestionCard } from "../../components/QuestionCard";
 import { ToolCallCard } from "../../components/ToolCallCard";
 import { outcomeLabel } from "../../lib/round";
 
-type PureCall = {
-  server?: string;
-  tool?: string;
-  arguments?: unknown;
-  result?: string;
-  error?: string;
-};
-
-type PureTurn = {
-  calls?: PureCall[];
-};
-
 export function AgentRoundView({
   round,
   showRound,
@@ -32,38 +20,12 @@ export function AgentRoundView({
   onApproveAll?: () => void;
 }) {
   const errors = (round.validation_errors ?? []).filter((item): item is string => Boolean(item));
-  const calls = round.plan?.calls ?? [];
+  const calls = round.calls ?? [];
   const questions = round.questions ?? [];
-  const steps = (round.steps ?? []) as PureTurn[];
 
   return (
     <section className="mb-6">
       {showRound ? <h2 className="mb-2 text-[1.2rem]">Round {round.round}</h2> : null}
-      {steps.length > 0 ? (
-        <>
-          <h2 className="mb-2 text-[1.2rem]">Lookups</h2>
-          <ul className="m-0 grid list-none gap-3 p-0">
-            {steps.flatMap((step, stepIndex) =>
-              (step.calls ?? []).map((call, callIndex) => (
-                <li key={`${stepIndex}-${callIndex}-${call.server}.${call.tool}`}>
-                  <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-                    <p className="m-0">
-                      {call.server}.{call.tool}
-                    </p>
-                    <pre className="mt-2 mb-0 overflow-x-auto text-sm whitespace-pre-wrap">
-                      {JSON.stringify(call.arguments ?? {}, null, 2)}
-                    </pre>
-                    {call.result ? <p className="mt-2 mb-0 whitespace-pre-wrap">{call.result}</p> : null}
-                    {call.error && call.error !== call.result ? (
-                      <p className="mt-2 mb-0 text-[#5c5348]">{call.error}</p>
-                    ) : null}
-                  </article>
-                </li>
-              )),
-            )}
-          </ul>
-        </>
-      ) : null}
       {round.summary ? (
         <>
           <h2 className="mb-2 text-[1.2rem]">Summary</h2>

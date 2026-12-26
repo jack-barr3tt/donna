@@ -147,7 +147,7 @@ paths:
     get:
       operationId: listCaptures
       summary: List captures
-      description: Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's plan, tool calls, questions and answers. Omit a bound to leave that side open.
+      description: Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
       parameters:
         - name: since
           in: query
@@ -211,7 +211,7 @@ paths:
     get:
       operationId: getCapture
       summary: Get a capture
-      description: Returns the capture, its attachment metadata and its rounds, including each round's plan, tool calls, questions and answers.
+      description: Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
       parameters:
         - $ref: "#/components/parameters/CaptureId"
       responses:

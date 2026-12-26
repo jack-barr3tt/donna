@@ -199,11 +199,11 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 	run := round.Run
 
 	out := apitypes.AgentRound{
+		Calls:     []apitypes.ToolCall{},
 		CaptureId: openapi_types.UUID(run.CaptureID),
 		CreatedAt: run.CreatedAt,
 		Id:        openapi_types.UUID(run.ID),
 		Round:     run.Round,
-		Steps:     decodeSteps(run.Steps),
 		Tainted:   run.Tainted,
 		Trigger:   run.Trigger,
 	}
@@ -235,6 +235,10 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 	if run.PromptVersion != "" {
 		version := run.PromptVersion
 		out.PromptVersion = &version
+	}
+
+	for _, call := range round.Calls {
+		out.Calls = append(out.Calls, toAPIToolCall(call))
 	}
 
 	if round.Plan != nil {
@@ -276,13 +280,14 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 }
 
 func toAPIToolCall(call plans.Call) apitypes.ToolCall {
-	args := map[string]any{}
-	if len(call.Arguments) > 0 {
-		_ = json.Unmarshal(call.Arguments, &args)
+	var planID openapi_types.UUID
+
+	if call.PlanID != nil {
+		planID = openapi_types.UUID(*call.PlanID)
 	}
 
 	return apitypes.ToolCall{
-		Arguments:    args,
+		Arguments:    decodeArgs(call.Arguments),
 		CaptureId:    openapi_types.UUID(call.CaptureID),
 		CreatedAt:    call.CreatedAt,
 		DecidedAt:    call.DecidedAt,
@@ -290,16 +295,27 @@ func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 		Error:        call.Error,
 		ExecutedAt:   call.ExecutedAt,
 		Id:           openapi_types.UUID(call.ID),
-		PlanId:       openapi_types.UUID(call.PlanID),
+		PlanId:       planID,
 		Position:     call.Position,
 		RejectReason: call.RejectReason,
 		Result:       call.Result,
+		RunId:        openapi_types.UUID(call.RunID),
 		Server:       call.Server,
 		Status:       call.Status,
 		Summary:      call.Summary,
 		Tool:         call.Tool,
 		UpdatedAt:    call.UpdatedAt,
 	}
+}
+
+func decodeArgs(raw json.RawMessage) map[string]any {
+	args := map[string]any{}
+
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &args)
+	}
+
+	return args
 }
 
 func toAPIClarification(question clarifications.Question) apitypes.Clarification {
@@ -352,19 +368,6 @@ func toAPIClarification(question clarifications.Question) apitypes.Clarification
 	}
 
 	return out
-}
-
-func decodeSteps(raw json.RawMessage) []map[string]any {
-	if len(raw) == 0 {
-		return []map[string]any{}
-	}
-
-	var steps []map[string]any
-	if err := json.Unmarshal(raw, &steps); err != nil || steps == nil {
-		return []map[string]any{}
-	}
-
-	return steps
 }
 
 func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (apitypes.Capture, error) {

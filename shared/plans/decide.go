@@ -83,7 +83,12 @@ func (s *Service) decideTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID, app
 		return err
 	}
 
-	plan, err := lockPlan(ctx, st, peek.PlanID)
+	planID, err := callPlanID(peek)
+	if err != nil {
+		return err
+	}
+
+	plan, err := lockPlan(ctx, st, planID)
 	if err != nil {
 		return err
 	}
@@ -193,6 +198,14 @@ func lockCall(ctx context.Context, st *store.Store, id uuid.UUID) (Call, error) 
 	}
 
 	return call, nil
+}
+
+func callPlanID(call Call) (uuid.UUID, error) {
+	if call.PlanID == nil {
+		return uuid.Nil, ErrInvalidState
+	}
+
+	return *call.PlanID, nil
 }
 
 func lockPlan(ctx context.Context, st *store.Store, id uuid.UUID) (Plan, error) {

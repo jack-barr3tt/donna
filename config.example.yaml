@@ -22,10 +22,8 @@ agent:
   max_rounds: 10              # rounds before a capture pauses and asks the user to continue
   max_calls_per_plan: 10
   max_questions_per_round: 4
-  max_pure_turns: 20          # pure turns in one round
-  max_pure_calls_per_turn: 10
   tool_result_max_tokens: 2000
-  context_max_tokens: 24000   # once reached, the agent must plan, ask or finish
+  context_max_tokens: 24000
   image_max_edge_px: 1024
 
 memory:

@@ -66,6 +66,7 @@ func (s *Server) ListActivity(c fiber.Ctx) error {
 			Id:            call.Id,
 			PlanId:        call.PlanId,
 			Position:      call.Position,
+			RunId:         call.RunId,
 			RejectReason:  call.RejectReason,
 			Result:        call.Result,
 			Server:        call.Server,

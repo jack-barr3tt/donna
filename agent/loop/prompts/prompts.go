@@ -100,7 +100,7 @@ type RoundData struct {
 	Trigger   string
 	Outcome   string
 	Summary   string
-	PureCalls []PureCallData
+	Calls     []CallData
 	Plan      *PlanData
 	Questions []QuestionData
 }
@@ -113,22 +113,15 @@ type QuestionData struct {
 	Answer string
 }
 
-// PureCallData is one earlier pure call, without its result.
-type PureCallData struct {
-	Server    string
-	Tool      string
-	Arguments string
-}
-
 // PlanData is a stored plan on an earlier round.
 type PlanData struct {
 	Summary string
 	Status  string
-	Calls   []PlanCallData
 }
 
-// PlanCallData is one impure call on an earlier plan.
-type PlanCallData struct {
+// CallData is one tool call on an earlier round.
+type CallData struct {
+	Planned      bool
 	Server       string
 	Tool         string
 	Status       string
@@ -137,19 +130,6 @@ type PlanCallData struct {
 	Result       string
 	Error        string
 	RejectReason string
-}
-
-// ResultsData is the typed input for results.tmpl.
-type ResultsData struct {
-	Calls []ResultData
-}
-
-// ResultData is one pure call result.
-type ResultData struct {
-	Server    string
-	Tool      string
-	Text      string
-	Untrusted bool
 }
 
 var (
@@ -202,7 +182,7 @@ func load() (*template.Template, map[string]string, error) {
 	return loaded, sources, loadErr
 }
 
-// Render executes the named template (agent, repair, thread, results, or a file name) with
+// Render executes the named template (agent, repair, thread, or a file name) with
 // data. version is the SHA-256 of the template sources the prompt uses,
 // including partials, not of the rendered output.
 func Render(name string, data any) (text, version string, err error) {

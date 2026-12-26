@@ -3,7 +3,6 @@ package agent_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -41,8 +40,8 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	planID := uuid.New()
 	callID := uuid.New()
 	_, err := env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, steps, outcome, summary)
-		VALUES ($1, $2, 1, 'capture', '[]', 'plan', 'Add Ada')
+		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, 1, 'capture', 'plan', 'Add Ada')
 	`, runID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
@@ -52,9 +51,9 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, plan_id, capture_id, position, server, tool, arguments, summary, status, result
-		) VALUES ($1, $2, $3, 0, 'pond', 'ducks_add', '{"name":"Ada"}', 'Add Ada', 'done', 'duck-ada')
-	`, callID, planID, parentID)
+			id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status, result
+		) VALUES ($1, $2, $3, $4, 0, 'pond', 'ducks_add', '{"name":"Ada"}', 'Add Ada', 'done', 'duck-ada')
+	`, callID, runID, planID, parentID)
 	require.NoError(t, err)
 
 	childID := uuid.New()
@@ -73,10 +72,9 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, thread.Parent)
 	require.NotEmpty(t, thread.Parent.Rounds)
-	require.NotNil(t, thread.Parent.Rounds[0].Plan)
-	require.Len(t, thread.Parent.Rounds[0].Plan.Calls, 1)
-	assert.Equal(t, "ducks_add", thread.Parent.Rounds[0].Plan.Calls[0].Tool)
-	assert.Equal(t, "duck-ada", thread.Parent.Rounds[0].Plan.Calls[0].Result)
+	require.Len(t, thread.Parent.Rounds[0].Calls, 1)
+	assert.Equal(t, "ducks_add", thread.Parent.Rounds[0].Calls[0].Tool)
+	assert.Equal(t, "duck-ada", thread.Parent.Rounds[0].Calls[0].Result)
 }
 
 func TestVisionOffImageCaptureStillHandled(t *testing.T) {
@@ -123,31 +121,37 @@ func TestVisionOnSendsImageParts(t *testing.T) {
 	assert.Contains(t, messageText(msg), "Shown below.")
 }
 
-func TestCallsThenPlan(t *testing.T) {
+func TestPurePlanThenImpurePlan(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: callsTurn(testserver.ToolSearch, `{"name":"Ada"}`)},
+		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
 		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 	}
 	id := env.createCapture(t, "add a duck named Ada")
+	env.waitRounds(t, id, 2)
 	env.waitStatus(t, id, captures.StatusAwaitingApproval)
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
+	require.Len(t, rounds, 2)
 	assert.Equal(t, "plan", rounds[0].Run.Outcome)
 	require.NotNil(t, rounds[0].Plan)
 	require.Len(t, rounds[0].Plan.Calls, 1)
-	assert.Equal(t, testserver.ToolAdd, rounds[0].Plan.Calls[0].Tool)
-	assert.Equal(t, "proposed", rounds[0].Plan.Calls[0].Status)
-	assert.Contains(t, string(rounds[0].Run.Steps), "found Ada")
+	assert.Equal(t, testserver.ToolSearch, rounds[0].Plan.Calls[0].Tool)
+	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
+	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
+	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "found Ada")
+	require.NotNil(t, rounds[1].Plan)
+	require.Len(t, rounds[1].Plan.Calls, 1)
+	assert.Equal(t, testserver.ToolAdd, rounds[1].Plan.Calls[0].Tool)
+	assert.Equal(t, "proposed", rounds[1].Plan.Calls[0].Status)
 	assert.Empty(t, env.pond.Ducks())
 }
 
-func TestCallsThenDone(t *testing.T) {
+func TestPurePlanThenDone(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: callsTurn(testserver.ToolSearch, `{"name":"Ada"}`)},
+		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
 		{Raw: doneTurn("Looked up Ada.")},
 	}
 	id := env.createCapture(t, "find Ada")
@@ -155,29 +159,37 @@ func TestCallsThenDone(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	assert.Equal(t, "done", rounds[0].Run.Outcome)
-	assert.Equal(t, "Looked up Ada.", rounds[0].Run.Summary)
-	assert.Contains(t, string(rounds[0].Run.Steps), testserver.ToolSearch)
+	require.Len(t, rounds, 2)
+	assert.Equal(t, "done", rounds[1].Run.Outcome)
+	assert.Equal(t, "Looked up Ada.", rounds[1].Run.Summary)
+	require.Len(t, rounds[0].Calls, 1)
+	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
+	require.NotNil(t, rounds[0].Calls[0].PlanID)
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
 }
 
-func TestSeveralPureTurnsThenDone(t *testing.T) {
+func TestMixedPlanHoldsUntilImpureDecided(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: callsTurn(testserver.ToolSearch, `{"name":"Ada"}`)},
-		{Raw: callsTurn(testserver.ToolSearch, `{"name":"Bea"}`)},
-		{Raw: doneTurn("Looked up both ducks.")},
+		{Raw: planMixed("Look up and add Ada")},
+		{Raw: doneTurn("Added Ada.")},
 	}
-	id := env.createCapture(t, "find Ada and Bea")
-	env.waitStatus(t, id, captures.StatusNoAction)
+	id := env.createCapture(t, "add a duck named Ada")
+	env.waitStatus(t, id, captures.StatusAwaitingApproval)
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
+	require.Len(t, rounds[0].Plan.Calls, 2)
+	assert.Equal(t, testserver.ToolSearch, rounds[0].Plan.Calls[0].Tool)
+	assert.Equal(t, "approved", rounds[0].Plan.Calls[0].Status)
+	assert.Equal(t, testserver.ToolAdd, rounds[0].Plan.Calls[1].Tool)
+	assert.Equal(t, "proposed", rounds[0].Plan.Calls[1].Status)
+	assert.Empty(t, env.pond.Ducks())
 
-	var steps []map[string]any
-	require.NoError(t, json.Unmarshal(rounds[0].Run.Steps, &steps))
-	assert.Len(t, steps, 2)
+	env.approveAll(t, rounds[0].Plan.Calls[1:])
+	env.waitStatus(t, id, captures.StatusActioned)
+	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
 }
 
 func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
@@ -188,15 +200,15 @@ func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
 		want captures.Status
 	}{
 		{
-			name: "plan with pure tool",
-			bad:  planTurn("Search", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada"),
+			name: "plan with unknown tool",
+			bad:  planTurn("Search", "missing_tool", `{"name":"Ada"}`, "Look up Ada"),
 			good: doneTurn("Looked instead."),
 			want: captures.StatusNoAction,
 		},
 		{
-			name: "calls with impure tool",
-			bad:  callsTurn(testserver.ToolAdd, `{"name":"Ada"}`),
-			good: doneTurn("Did not add."),
+			name: "plan without summary",
+			bad:  `{"kind":"plan","calls":[{"server":"pond","tool":"ducks_search","arguments":"{\"name\":\"Ada\"}","summary":"Look up Ada"}],"summary":null,"questions":null}`,
+			good: doneTurn("Did not look up."),
 			want: captures.StatusNoAction,
 		},
 		{
@@ -235,37 +247,17 @@ func TestSecondInvalidTurnFailsCapture(t *testing.T) {
 func TestFailingPureCallContinues(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: callsTurn(testserver.ToolCount, `{}`)},
+		{Raw: planTurn("Count ducks", testserver.ToolCount, `{}`, "Count the ducks")},
 		{Raw: doneTurn("The pond is empty.")},
 	}
 	id := env.createCapture(t, "how many ducks")
 	env.waitStatus(t, id, captures.StatusNoAction)
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	assert.Contains(t, string(rounds[0].Run.Steps), "the pond has no ducks")
-}
-
-func TestPureLimitOmitsCalls(t *testing.T) {
-	env := startAgent(t, agent.Limits{MaxPureTurns: 1, MaxPureCallsPerTurn: 10, MaxCallsPerPlan: 10, ContextMaxTokens: 24000}, 10)
-	env.chat.Responses = []inference.ChatResponse{
-		{Raw: callsTurn(testserver.ToolSearch, `{"name":"Ada"}`)},
-		{Raw: doneTurn("Stopped looking.")},
-	}
-	id := env.createCapture(t, "find Ada")
-	env.waitStatus(t, id, captures.StatusNoAction)
-	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
-	assert.NotContains(t, schemaKinds(t, env.chat.Requests[1].JSONSchema), "calls")
-}
-
-func TestContextLimitOmitsCalls(t *testing.T) {
-	env := startAgent(t, agent.Limits{MaxPureTurns: 20, MaxPureCallsPerTurn: 10, MaxCallsPerPlan: 10, ContextMaxTokens: 1}, 10)
-	env.chat.Responses = []inference.ChatResponse{
-		{Raw: doneTurn("Too much context to look anything up.")},
-	}
-	id := env.createCapture(t, "find Ada")
-	env.waitStatus(t, id, captures.StatusNoAction)
-	require.NotEmpty(t, env.chat.Requests)
-	assert.NotContains(t, schemaKinds(t, env.chat.Requests[0].JSONSchema), "calls")
+	require.GreaterOrEqual(t, len(rounds), 1)
+	require.Len(t, rounds[0].Calls, 1)
+	require.NotNil(t, rounds[0].Calls[0].Error)
+	assert.Contains(t, *rounds[0].Calls[0].Error, "the pond has no ducks")
 }
 
 func TestPauseAtRoundLimitAndContinue(t *testing.T) {
@@ -415,14 +407,14 @@ func TestQuestionsAndCallsAreRejected(t *testing.T) {
 func TestUntrustedResultTaintsCapture(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: callsTurn(testserver.ToolSighting, `{"name":"Ada"}`)},
+		{Raw: planTurn("Check sightings", testserver.ToolSighting, `{"name":"Ada"}`, "Check duck sightings")},
 		{Raw: doneTurn("Heard a sighting.")},
 	}
 	id := env.createCapture(t, "any duck sightings?")
 	env.waitStatus(t, id, captures.StatusNoAction)
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
+	require.GreaterOrEqual(t, len(rounds), 1)
 	assert.True(t, rounds[0].Run.Tainted)
 
 	tainted, err := env.plans.EffectiveTaint(context.Background(), id)
@@ -605,12 +597,15 @@ func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
 	return out
 }
 
-func callsTurn(tool, args string) string {
-	return fmt.Sprintf(`{"kind":"calls","calls":[{"server":"pond","tool":%q,"arguments":%q,"summary":null}],"summary":null}`, tool, args)
-}
-
 func planTurn(summary, tool, args, callSummary string) string {
 	return fmt.Sprintf(`{"kind":"plan","calls":[{"server":"pond","tool":%q,"arguments":%q,"summary":%q}],"summary":%q}`, tool, args, callSummary, summary)
+}
+
+func planMixed(summary string) string {
+	return fmt.Sprintf(`{"kind":"plan","summary":%q,"calls":[
+		{"server":"pond","tool":"ducks_search","arguments":"{\"name\":\"Ada\"}","summary":"Look up Ada"},
+		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Ada\"}","summary":"Add Ada"}
+	]}`, summary)
 }
 
 func planThree(summary string) string {
@@ -632,23 +627,6 @@ func questionsTurn(prompt, kind string) string {
 	}
 
 	return fmt.Sprintf(`{"kind":"questions","calls":null,"summary":null,"questions":[{"id":"q1","prompt":%q,"kind":%q,"options":%s}]}`, prompt, kind, options)
-}
-
-func schemaKinds(t *testing.T, schema map[string]any) []string {
-	t.Helper()
-
-	props, _ := schema["properties"].(map[string]any)
-	kind, _ := props["kind"].(map[string]any)
-	raw, _ := kind["enum"].([]any)
-
-	out := make([]string, 0, len(raw))
-	for _, item := range raw {
-		if s, ok := item.(string); ok {
-			out = append(out, s)
-		}
-	}
-
-	return out
 }
 
 func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {

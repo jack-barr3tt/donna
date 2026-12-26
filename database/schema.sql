@@ -192,7 +192,6 @@ CREATE TABLE agent_runs (
   model text,
   prompt_name text,
   prompt_version text,
-  steps jsonb NOT NULL DEFAULT '[]'::jsonb,
   tainted boolean NOT NULL DEFAULT false,
   raw_output text,
   outcome text,
@@ -244,6 +243,7 @@ CREATE INDEX plans_capture_id_idx ON plans (capture_id);
 
 CREATE TABLE tool_calls (
   id uuid PRIMARY KEY,
+  run_id uuid NOT NULL REFERENCES agent_runs (id),
   plan_id uuid NOT NULL REFERENCES plans (id),
   capture_id uuid NOT NULL REFERENCES captures (id),
   position integer NOT NULL,
@@ -286,6 +286,7 @@ CREATE TRIGGER tool_calls_set_sync_seq
 
 CREATE INDEX tool_calls_seq_idx ON tool_calls (seq);
 CREATE INDEX tool_calls_capture_id_idx ON tool_calls (capture_id);
+CREATE INDEX tool_calls_run_id_idx ON tool_calls (run_id);
 CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
 
 CREATE TABLE clarifications (

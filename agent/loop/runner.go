@@ -4,9 +4,7 @@ package agent
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,8 +30,6 @@ const (
 type Limits struct {
 	MaxCallsPerPlan      int
 	MaxQuestionsPerRound int
-	MaxPureTurns         int
-	MaxPureCallsPerTurn  int
 	ContextMaxTokens     int
 }
 
@@ -78,14 +74,6 @@ func New(opt Options) *Runner {
 
 	if limits.MaxQuestionsPerRound <= 0 {
 		limits.MaxQuestionsPerRound = 4
-	}
-
-	if limits.MaxPureTurns <= 0 {
-		limits.MaxPureTurns = 20
-	}
-
-	if limits.MaxPureCallsPerTurn <= 0 {
-		limits.MaxPureCallsPerTurn = 10
 	}
 
 	if limits.ContextMaxTokens <= 0 {
@@ -139,20 +127,14 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 
 	messages := []inference.Message{threadMessage(threadText, thread)}
 
-	var steps []PureTurn
-
-	pureTurns := 0
-	tainted := false
+	tainted := thread.Tainted
 
 	var lastRaw, lastReasoning, promptName, promptVersion string
 
 	doneCalls := doneCallsFrom(thread)
 
 	for {
-		allowCalls := pureTurns < r.limits.MaxPureTurns
 		schema := turnSchema(schemaOpts{
-			allowCalls:   allowCalls,
-			maxPureCalls: r.limits.MaxPureCallsPerTurn,
 			maxPlanCalls: r.limits.MaxCallsPerPlan,
 			maxQuestions: r.limits.MaxQuestionsPerRound,
 			tools:        listed,
@@ -167,25 +149,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 		promptVersion = version
 
 		turnMessages := append([]inference.Message{{Role: "system", Text: system}}, messages...)
-		if inference.TokenCount(system)+inference.TokenCount(joinMessages(messages)) >= r.limits.ContextMaxTokens {
-			allowCalls = false
-			schema = turnSchema(schemaOpts{
-				allowCalls:   false,
-				maxPureCalls: r.limits.MaxPureCallsPerTurn,
-				maxPlanCalls: r.limits.MaxCallsPerPlan,
-				maxQuestions: r.limits.MaxQuestionsPerRound,
-				tools:        listed,
-			})
-
-			system, version, err = renderAgentPrompt(schema, listed)
-			if err != nil {
-				return err
-			}
-
-			promptVersion = version
-
-			turnMessages = append([]inference.Message{{Role: "system", Text: system}}, messages...)
-		}
 
 		call, err := callModel(ctx, chat, turnMessages, schema)
 		if err != nil {
@@ -197,8 +160,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 		parsed, valErrs := parseTurn(call.raw)
 		if len(valErrs) == 0 {
 			valErrs = validateTurn(parsed, validateOpts{
-				allowCalls:   allowCalls,
-				maxPureCalls: r.limits.MaxPureCallsPerTurn,
 				maxPlanCalls: r.limits.MaxCallsPerPlan,
 				maxQuestions: r.limits.MaxQuestionsPerRound,
 				tools:        listed,
@@ -218,8 +179,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 			parsed, valErrs = parseTurn(repaired.raw)
 			if len(valErrs) == 0 {
 				valErrs = validateTurn(parsed, validateOpts{
-					allowCalls:   allowCalls,
-					maxPureCalls: r.limits.MaxPureCallsPerTurn,
 					maxPlanCalls: r.limits.MaxCallsPerPlan,
 					maxQuestions: r.limits.MaxQuestionsPerRound,
 					tools:        listed,
@@ -233,7 +192,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 					Model:            r.modelName(),
 					PromptName:       promptName,
 					PromptVersion:    promptVersion,
-					Steps:            encodeSteps(steps),
 					Tainted:          tainted,
 					RawOutput:        encodeRaw(lastRaw, lastReasoning),
 					Outcome:          outcomeInvalid,
@@ -244,24 +202,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 		}
 
 		switch parsed.Kind {
-		case kindCalls:
-			results, stepTainted := r.runPure(ctx, thread, parsed.Calls)
-			if stepTainted {
-				tainted = true
-			}
-
-			steps = append(steps, PureTurn{Calls: results})
-			pureTurns++
-
-			resultText, err := renderResults(results)
-			if err != nil {
-				return err
-			}
-
-			messages = append(messages,
-				inference.Message{Role: "assistant", Text: lastRaw},
-				inference.Message{Role: "user", Text: resultText},
-			)
 		case kindPlan:
 			plan := &ProposedPlan{Summary: parsed.Summary}
 			for _, call := range parsed.Calls {
@@ -273,7 +213,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 				Model:         r.modelName(),
 				PromptName:    promptName,
 				PromptVersion: promptVersion,
-				Steps:         encodeSteps(steps),
 				Tainted:       tainted,
 				RawOutput:     encodeRaw(lastRaw, lastReasoning),
 				Outcome:       outcomePlan,
@@ -301,7 +240,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 				Model:         r.modelName(),
 				PromptName:    promptName,
 				PromptVersion: promptVersion,
-				Steps:         encodeSteps(steps),
 				Tainted:       tainted,
 				RawOutput:     encodeRaw(lastRaw, lastReasoning),
 				Outcome:       outcomeQuestions,
@@ -314,7 +252,6 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string, u
 				Model:         r.modelName(),
 				PromptName:    promptName,
 				PromptVersion: promptVersion,
-				Steps:         encodeSteps(steps),
 				Tainted:       tainted,
 				RawOutput:     encodeRaw(lastRaw, lastReasoning),
 				Outcome:       outcomeDone,
@@ -337,75 +274,6 @@ func (r *Runner) store(ctx context.Context, captureID uuid.UUID, thread Thread, 
 	}
 
 	return r.StoreRound(ctx, captureID, out)
-}
-
-func (r *Runner) runPure(ctx context.Context, thread Thread, calls []turnCall) ([]PureCall, bool) {
-	out := make([]PureCall, len(calls))
-
-	var wg sync.WaitGroup
-
-	trust := tools.TrustTrusted
-	if thread.Tainted || thread.Trust == "untrusted" {
-		trust = tools.TrustUntrusted
-	}
-
-	for i, call := range calls {
-		wg.Add(1)
-		go func(i int, call turnCall) {
-			defer wg.Done()
-
-			item := PureCall{
-				Server:    call.Server,
-				Tool:      call.Tool,
-				Arguments: call.Arguments,
-			}
-			if r.reader == nil {
-				item.Error = "no tool reader is configured"
-				item.Trust = string(tools.TrustUntrusted)
-				out[i] = item
-
-				return
-			}
-
-			res, err := r.reader.Call(ctx, tools.Call{
-				Server:    call.Server,
-				Tool:      call.Tool,
-				Arguments: call.Arguments,
-				Context: tools.CallContext{
-					CaptureID: thread.CaptureID.String(),
-					Trust:     trust,
-				},
-			})
-			if err != nil {
-				item.Error = err.Error()
-				item.Trust = string(tools.TrustUntrusted)
-				out[i] = item
-
-				return
-			}
-
-			item.Result = res.Text
-
-			item.Trust = string(res.Trust)
-			if res.IsError {
-				item.Error = res.Text
-			}
-
-			out[i] = item
-		}(i, call)
-	}
-
-	wg.Wait()
-
-	tainted := false
-
-	for _, item := range out {
-		if item.Trust == string(tools.TrustUntrusted) {
-			tainted = true
-		}
-	}
-
-	return out, tainted
 }
 
 func (r *Runner) listTools() []tools.Tool {
@@ -432,67 +300,18 @@ func (r *Runner) modelName() string {
 	return r.model()
 }
 
-func encodeSteps(steps []PureTurn) json.RawMessage {
-	if steps == nil {
-		steps = []PureTurn{}
-	}
-
-	b, err := json.Marshal(steps)
-	if err != nil {
-		return json.RawMessage(`[]`)
-	}
-
-	return b
-}
-
 func doneCallsFrom(thread Thread) []Call {
 	var out []Call
 
 	collect := func(rounds []Round) {
 		for _, round := range rounds {
-			if round.Plan == nil {
-				continue
-			}
-
-			out = append(out, round.Plan.Calls...)
+			out = append(out, round.Calls...)
 		}
 	}
 	collect(thread.Rounds)
 
 	if thread.Parent != nil {
 		collect(thread.Parent.Rounds)
-	}
-
-	return out
-}
-
-func joinMessages(messages []inference.Message) string {
-	out := ""
-
-	for i, msg := range messages {
-		if i > 0 {
-			out += "\n"
-		}
-
-		out += messageText(msg)
-	}
-
-	return out
-}
-
-func messageText(msg inference.Message) string {
-	if len(msg.Parts) == 0 {
-		return msg.Text
-	}
-
-	out := ""
-
-	for _, part := range msg.Parts {
-		if part.Type == "image_url" {
-			continue
-		}
-
-		out += part.Text
 	}
 
 	return out
