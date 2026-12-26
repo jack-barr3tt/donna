@@ -51,10 +51,15 @@ type memoryDeletePayload struct {
 	ID uuid.UUID `json:"id"`
 }
 
+type memoryLinkDeletePayload struct {
+	ID uuid.UUID `json:"id"`
+}
+
 // RegisterMemory adds memory ops and pull sources.
 func RegisterMemory(r *Registry, svc *memory.Service) {
 	r.RegisterOp("memory.update", memoryUpdateHandler(svc))
 	r.RegisterOp("memory.delete", memoryDeleteHandler(svc))
+	r.RegisterOp("memory_link.delete", memoryLinkDeleteHandler(svc))
 	r.RegisterPull(pullMemories)
 	r.RegisterPull(pullMemoryLinks)
 }
@@ -112,9 +117,28 @@ func memoryDeleteHandler(svc *memory.Service) Handler {
 	}
 }
 
+func memoryLinkDeleteHandler(svc *memory.Service) Handler {
+	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+		var p memoryLinkDeletePayload
+		if err := decodePayload(op, &p); err != nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if p.ID == uuid.Nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if err := svc.UnlinkTx(ctx, tx, p.ID); err != nil {
+			return mapMemoryErr(err)
+		}
+
+		return Applied(), nil
+	}
+}
+
 func mapMemoryErr(err error) (Result, error) {
 	switch {
-	case errors.Is(err, memory.ErrNotFound):
+	case errors.Is(err, memory.ErrNotFound), errors.Is(err, memory.ErrLinkNotFound):
 		return Rejected(ReasonUnknownReference), nil
 	case errors.Is(err, memory.ErrInvalid):
 		return Rejected(ReasonValidation), nil

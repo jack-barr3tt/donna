@@ -103,9 +103,112 @@ func TestSearchReturnsLinked(t *testing.T) {
 	require.Len(t, found[0].Linked, 1)
 	assert.Equal(t, york.ID, found[0].Linked[0].ID)
 	assert.Equal(t, "lives_in", found[0].Linked[0].Relation)
+	assert.Equal(t, priya.ID, found[0].Linked[0].FromID)
+	assert.Equal(t, york.ID, found[0].Linked[0].ToID)
+	assert.NotEqual(t, uuid.Nil, found[0].Linked[0].LinkID)
+
+	yorkGot, err := svc.Get(ctx, york.ID)
+	require.NoError(t, err)
+	require.Len(t, yorkGot.Linked, 1)
+	assert.Equal(t, priya.ID, yorkGot.Linked[0].ID)
+	assert.Equal(t, found[0].Linked[0].LinkID, yorkGot.Linked[0].LinkID)
+	assert.Equal(t, priya.ID, yorkGot.Linked[0].FromID)
+	assert.Equal(t, york.ID, yorkGot.Linked[0].ToID)
 
 	raw := memory.FormatHits(found)
 	assert.Contains(t, raw, york.ID.String())
+	assert.Contains(t, raw, `"from":"`+priya.ID.String()+`"`)
+	assert.Contains(t, raw, `"to":"`+york.ID.String()+`"`)
+}
+
+func TestUnlinkRemovesLiveLink(t *testing.T) {
+	svc := startMemory(t, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	priya, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+
+	york, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya lives in York.",
+	})
+	require.NoError(t, err)
+
+	link, err := svc.Link(ctx, priya.ID, york.ID, "lives_in")
+	require.NoError(t, err)
+
+	require.NoError(t, svc.Unlink(ctx, link.ID))
+
+	got, err := svc.Get(ctx, priya.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Linked)
+
+	yorkGot, err := svc.Get(ctx, york.ID)
+	require.NoError(t, err)
+	assert.Empty(t, yorkGot.Linked)
+
+	err = svc.Unlink(ctx, link.ID)
+	require.ErrorIs(t, err, memory.ErrLinkNotFound)
+
+	relinked, err := svc.Link(ctx, priya.ID, york.ID, "lives_in")
+	require.NoError(t, err)
+	assert.NotEqual(t, link.ID, relinked.ID)
+
+	_, err = svc.UnlinkRelation(ctx, priya.ID, york.ID, "lives_in")
+	require.NoError(t, err)
+
+	got, err = svc.Get(ctx, priya.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Linked)
+}
+
+func TestUnlinkToolRemovesLink(t *testing.T) {
+	pool := testdb.Open(t)
+	svc := memory.New(pool, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	priya, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+
+	york, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya lives in York.",
+	})
+	require.NoError(t, err)
+
+	link, err := svc.Link(ctx, priya.ID, york.ID, "lives_in")
+	require.NoError(t, err)
+
+	cat := startMemoryTools(t, svc)
+
+	res, err := cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolUnlink,
+		Arguments: json.RawMessage(`{"id":"` + link.ID.String() + `"}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	got, err := svc.Get(ctx, priya.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Linked)
+
+	_, err = svc.Link(ctx, priya.ID, york.ID, "lives_in")
+	require.NoError(t, err)
+
+	res, err = cat.Executor().Call(ctx, tools.Call{
+		Server:    memserver.ServerName,
+		Tool:      memserver.ToolUnlink,
+		Arguments: json.RawMessage(`{"from":"` + priya.ID.String() + `","to":"` + york.ID.String() + `","relation":"lives_in"}`),
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError, res.Text)
+
+	got, err = svc.Get(ctx, priya.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Linked)
 }
 
 func TestCreateStoresSourceCaptureID(t *testing.T) {

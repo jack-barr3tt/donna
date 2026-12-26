@@ -359,13 +359,17 @@ export interface MemoryDeletePayload {
   id: string;
 }
 
+export interface MemoryLinkDeletePayload {
+  id: string;
+}
+
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update and memory.delete. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.delete and memory_link.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | CallUndoPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload;
+  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | CallUndoPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -1057,9 +1061,12 @@ export interface RobotEndpoint {
 
 export interface LinkedMemory {
   id: string;
+  link_id: string;
   content: string;
   tags: string[];
   relation: string;
+  from_id: string;
+  to_id: string;
 }
 
 export interface Memory {
@@ -1078,6 +1085,19 @@ export interface Memory {
 
 export interface MemoryList {
   memories: Memory[];
+}
+
+export interface CreateMemoryRequest {
+  /** One or two sentences that name who or what the memory is about */
+  content: string;
+  tags?: string[];
+  /** Store the memory even when close matches exist */
+  force?: boolean;
+}
+
+export interface MemoryCloseMatches {
+  error: string;
+  candidates: Memory[];
 }
 
 /**
@@ -2621,7 +2641,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
  * @summary List or search memories
  */
 export const listMemories = (
@@ -2671,7 +2691,7 @@ export type ListMemoriesQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2685,7 +2705,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2699,7 +2719,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2707,7 +2727,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2729,7 +2749,77 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
 
 
 /**
- * Returns one memory and the memories linked to it one hop.
+ * Stores a memory with the same create path as memory_create, including close-match detection and embedding. If a close match already exists, returns those memories and does not insert. Set force to store a different fact.
+ * @summary Create a memory
+ */
+export const createMemory = (
+    createMemoryRequest: BodyType<CreateMemoryRequest>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<Memory>(
+      {url: `/api/memories`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createMemoryRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateMemoryMutationKey = () => ['createMemory'] as const;
+
+export const getCreateMemoryMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | MemoryCloseMatches>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMemory>>, TError,CreateMemoryMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMemory>>, TError,CreateMemoryMutationVariables, TContext> => {
+
+const mutationKey = getCreateMemoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMemory>>, CreateMemoryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMemory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMemoryMutationResult = NonNullable<Awaited<ReturnType<typeof createMemory>>>
+    export type CreateMemoryMutationBody = BodyType<CreateMemoryRequest>
+    export type CreateMemoryMutationError = ErrorType<Error | UnauthorizedResponse | MemoryCloseMatches>
+    export type CreateMemoryMutationVariables = {data: BodyType<CreateMemoryRequest>}
+
+    /**
+ * Stores a memory with the same create path as memory_create, including close-match detection and embedding. If a close match already exists, returns those memories and does not insert. Set force to store a different fact.
+ * @summary Create a memory
+ */
+export const useCreateMemory = <TError = ErrorType<Error | UnauthorizedResponse | MemoryCloseMatches>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMemory>>, TError,CreateMemoryMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createMemory>>,
+        TError,
+        CreateMemoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMemoryMutationOptions(options), queryClient);
+    }
+
+/**
+ * Returns one memory and the memories linked to it one hop, including each link's id and direction.
  * @summary Get a memory
  */
 export const getMemory = (
@@ -2778,7 +2868,7 @@ export type GetMemoryQueryError = ErrorType<UnauthorizedResponse | NotFoundRespo
 
 
 /**
- * Returns one memory and the memories linked to it one hop.
+ * Returns one memory and the memories linked to it one hop, including each link's id and direction.
  * @summary Get a memory
  */
 export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2792,7 +2882,7 @@ export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
 /**
- * Returns one memory and the memories linked to it one hop.
+ * Returns one memory and the memories linked to it one hop, including each link's id and direction.
  * @summary Get a memory
  */
 export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2806,7 +2896,7 @@ export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
 /**
- * Returns one memory and the memories linked to it one hop.
+ * Returns one memory and the memories linked to it one hop, including each link's id and direction.
  * @summary Get a memory
  */
 export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2814,7 +2904,7 @@ export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> }
 /**
- * Returns one memory and the memories linked to it one hop.
+ * Returns one memory and the memories linked to it one hop, including each link's id and direction.
  * @summary Get a memory
  */
 export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(

@@ -82,6 +82,28 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Hit, error) {
 	return found, nil
 }
 
+// CreateChecked stores a memory unless close matches exist and force is false.
+// Candidates are returned without inserting when a close match is found.
+func (s *Service) CreateChecked(ctx context.Context, in CreateInput, force bool) (Memory, []Memory, error) {
+	if !force {
+		candidates, err := s.CloseMatches(ctx, in.Content, in.Tags)
+		if err != nil {
+			return Memory{}, nil, err
+		}
+
+		if len(candidates) > 0 {
+			return Memory{}, candidates, nil
+		}
+	}
+
+	m, err := s.Create(ctx, in)
+	if err != nil {
+		return Memory{}, nil, err
+	}
+
+	return m, nil, nil
+}
+
 // Create inserts a memory.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Memory, error) {
 	tx, err := s.db.Begin(ctx)
@@ -315,6 +337,72 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 	return link, nil
 }
 
+// Unlink tombstones one live link by ID.
+func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
+	return s.unlink(ctx, s.db, id)
+}
+
+// UnlinkTx tombstones one live link on tx.
+func (s *Service) UnlinkTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	return s.unlink(ctx, s.db.Using(tx), id)
+}
+
+// UnlinkRelation tombstones the live link for a pair and relation.
+func (s *Service) UnlinkRelation(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
+	return s.unlinkRelation(ctx, s.db, from, to, relation)
+}
+
+func (s *Service) unlink(ctx context.Context, st *store.Store, id uuid.UUID) error {
+	if id == uuid.Nil {
+		return wrapInvalid("id is required")
+	}
+
+	if _, err := st.GetLiveMemoryLinkByID(ctx, id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrLinkNotFound
+		}
+
+		return err
+	}
+
+	if err := st.DeleteMemoryLink(ctx, id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrLinkNotFound
+		}
+
+		return err
+	}
+
+	return nil
+}
+
+func (s *Service) unlinkRelation(ctx context.Context, st *store.Store, from, to uuid.UUID, relation string) (Link, error) {
+	relation = strings.TrimSpace(relation)
+
+	if from == uuid.Nil || to == uuid.Nil {
+		return Link{}, wrapInvalid("from and to are required")
+	}
+
+	if relation == "" {
+		return Link{}, wrapInvalid("relation is required")
+	}
+
+	existing, ok, err := st.GetMemoryLink(ctx, from, to, relation)
+	if err != nil {
+		return Link{}, err
+	}
+
+	if !ok {
+		return Link{}, ErrLinkNotFound
+	}
+
+	if err := s.unlink(ctx, st, existing.ID); err != nil {
+		return Link{}, err
+	}
+
+	return existing, nil
+}
+
 func (s *Service) touch(ctx context.Context, ids []uuid.UUID) error {
 	return s.db.TouchMemories(ctx, ids)
 }
@@ -354,7 +442,7 @@ func (s *Service) attachLinks(ctx context.Context, st *store.Store, memories []*
 	for _, row := range rows {
 		linked := fromStore(row.Linked)
 
-		item := Linked{Memory: linked, Relation: row.Relation, FromID: row.FromID, ToID: row.ToID}
+		item := Linked{Memory: linked, LinkID: row.ID, Relation: row.Relation, FromID: row.FromID, ToID: row.ToID}
 		if owner, ok := byID[row.FromID]; ok && row.FromID != linked.ID {
 			owner.Linked = append(owner.Linked, item)
 		}

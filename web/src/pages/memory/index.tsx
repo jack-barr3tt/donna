@@ -12,6 +12,7 @@ import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { memoryRejection } from "../../lib/memory";
+import { AddMemoryForm } from "./AddMemoryForm";
 import { MemoryCard } from "./MemoryCard";
 
 export function Memory() {
@@ -70,6 +71,13 @@ export function Memory() {
     <Page>
       <main className="max-w-xl">
         <h1 className="mb-2 text-[1.6rem]">Memory</h1>
+        {loggedIn ? (
+          <AddMemoryForm
+            onCreated={async () => {
+              await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
+            }}
+          />
+        ) : null}
         <div className="mb-4">
           <Label htmlFor="memory-search">Search</Label>
           <TextInput

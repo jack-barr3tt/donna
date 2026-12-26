@@ -43,8 +43,12 @@ func (s *Service) MCP() *mcp.Server {
 	}, s.mcpUpdate)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolLink,
-		Description: "Link two memories with a relation, for example a person and their home.",
+		Description: "Link two memories with a relation, for example a person and their home. The relation is from the first memory to the second.",
 	}, s.mcpLink)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        memserver.ToolUnlink,
+		Description: "Remove one live link between two memories. Pass the link id from search, or the same from, to and relation used to create it.",
+	}, s.mcpUnlink)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolDelete,
 		Description: "Delete a memory.",
@@ -75,6 +79,13 @@ type linkIn struct {
 	Relation string `json:"relation" jsonschema:"Relation from the first memory to the second"`
 }
 
+type unlinkIn struct {
+	ID       string `json:"id,omitempty" jsonschema:"ID of the link to remove"`
+	From     string `json:"from,omitempty" jsonschema:"ID of the first memory"`
+	To       string `json:"to,omitempty" jsonschema:"ID of the second memory"`
+	Relation string `json:"relation,omitempty" jsonschema:"Relation from the first memory to the second"`
+}
+
 type deleteIn struct {
 	MemoryID string `json:"memory_id" jsonschema:"ID of the memory to delete"`
 }
@@ -97,9 +108,12 @@ type searchHitJSON struct {
 
 type linkedJSON struct {
 	ID       string   `json:"id"`
+	LinkID   string   `json:"link_id"`
 	Content  string   `json:"content"`
 	Tags     []string `json:"tags"`
 	Relation string   `json:"relation"`
+	From     string   `json:"from"`
+	To       string   `json:"to"`
 }
 
 type writeOut struct {
@@ -133,32 +147,25 @@ func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in sear
 }
 
 func (s *Service) mcpCreate(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, writeOut, error) {
-	if !in.Force {
-		candidates, err := s.CloseMatches(ctx, in.Content, in.Tags)
-		if err != nil {
-			return toolError(err), writeOut{}, nil
-		}
-
-		if len(candidates) > 0 {
-			out := writeOut{
-				Candidates: make([]memoryJSON, 0, len(candidates)),
-				Note:       closeMatchNote,
-			}
-			for _, m := range candidates {
-				out.Candidates = append(out.Candidates, toJSON(m))
-			}
-
-			return nil, out, nil
-		}
-	}
-
-	m, err := s.Create(ctx, CreateInput{
+	m, candidates, err := s.CreateChecked(ctx, CreateInput{
 		Content:         in.Content,
 		Tags:            in.Tags,
 		SourceCaptureID: captureID(req),
-	})
+	}, in.Force)
 	if err != nil {
 		return toolError(err), writeOut{}, nil
+	}
+
+	if len(candidates) > 0 {
+		out := writeOut{
+			Candidates: make([]memoryJSON, 0, len(candidates)),
+			Note:       closeMatchNote,
+		}
+		for _, candidate := range candidates {
+			out.Candidates = append(out.Candidates, toJSON(candidate))
+		}
+
+		return nil, out, nil
 	}
 
 	return nil, writeOut{ID: m.ID.String()}, nil
@@ -202,6 +209,38 @@ func (s *Service) mcpLink(ctx context.Context, _ *mcp.CallToolRequest, in linkIn
 	return nil, map[string]string{"id": link.ID.String()}, nil
 }
 
+func (s *Service) mcpUnlink(ctx context.Context, _ *mcp.CallToolRequest, in unlinkIn) (*mcp.CallToolResult, map[string]string, error) {
+	if strings.TrimSpace(in.ID) != "" {
+		id, err := uuid.Parse(in.ID)
+		if err != nil {
+			return toolError(wrapInvalid("id")), map[string]string{}, nil
+		}
+
+		if err := s.Unlink(ctx, id); err != nil {
+			return toolError(err), map[string]string{}, nil
+		}
+
+		return nil, map[string]string{"id": id.String()}, nil
+	}
+
+	from, err := uuid.Parse(in.From)
+	if err != nil {
+		return toolError(wrapInvalid("from")), map[string]string{}, nil
+	}
+
+	to, err := uuid.Parse(in.To)
+	if err != nil {
+		return toolError(wrapInvalid("to")), map[string]string{}, nil
+	}
+
+	link, err := s.UnlinkRelation(ctx, from, to, in.Relation)
+	if err != nil {
+		return toolError(err), map[string]string{}, nil
+	}
+
+	return nil, map[string]string{"id": link.ID.String()}, nil
+}
+
 func (s *Service) mcpDelete(ctx context.Context, _ *mcp.CallToolRequest, in deleteIn) (*mcp.CallToolResult, map[string]string, error) {
 	id, err := uuid.Parse(in.MemoryID)
 	if err != nil {
@@ -228,9 +267,12 @@ func toJSON(m Memory) memoryJSON {
 	for _, linked := range m.Linked {
 		out.Linked = append(out.Linked, linkedJSON{
 			ID:       linked.ID.String(),
+			LinkID:   linked.LinkID.String(),
 			Content:  linked.Content,
 			Tags:     linked.Tags,
 			Relation: linked.Relation,
+			From:     linked.FromID.String(),
+			To:       linked.ToID.String(),
 		})
 	}
 

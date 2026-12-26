@@ -15,3 +15,14 @@ export function parseTags(raw: string): string[] {
     .map((tag) => tag.trim())
     .filter((tag) => tag !== "");
 }
+
+export function linkedFromMemory(
+  memoryId: string,
+  link: { from_id: string; to_id: string; relation: string; content: string },
+): string {
+  if (link.from_id === memoryId) {
+    return `${link.relation} → ${link.content}`;
+  }
+
+  return `← ${link.relation} ${link.content}`;
+}

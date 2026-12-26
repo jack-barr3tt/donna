@@ -1,7 +1,7 @@
 import { Alert, Button, Label, Textarea, TextInput } from "flowbite-react";
 import { useState } from "react";
 import type { Memory } from "../../api/generated";
-import { parseTags } from "../../lib/memory";
+import { linkedFromMemory, parseTags } from "../../lib/memory";
 
 type MemoryCardProps = {
   memory: Memory;
@@ -56,8 +56,8 @@ export function MemoryCard({ memory, busy, onSave, onDelete }: MemoryCardProps) 
       {memory.linked.length > 0 ? (
         <ul className="mt-2 mb-0 list-none p-0 text-sm">
           {memory.linked.map((link) => (
-            <li key={`${link.id}-${link.relation}`}>
-              {link.relation}: {link.content}
+            <li key={link.link_id}>
+              {linkedFromMemory(memory.id, link)}
             </li>
           ))}
         </ul>

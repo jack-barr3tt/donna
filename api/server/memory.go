@@ -62,6 +62,53 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 	})
 }
 
+// CreateMemory stores a memory with the same create path as memory_create.
+func (s *Server) CreateMemory(c fiber.Ctx) error {
+	if s.memory == nil {
+		return fiber.NewError(http.StatusInternalServerError, "memory is not configured")
+	}
+
+	var req apitypes.CreateMemoryRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	in := memory.CreateInput{Content: req.Content}
+	if req.Tags != nil {
+		in.Tags = *req.Tags
+	}
+
+	force := req.Force != nil && *req.Force
+
+	created, candidates, err := s.memory.CreateChecked(c.Context(), in, force)
+	if err != nil {
+		if errors.Is(err, memory.ErrInvalid) {
+			return fiber.NewError(http.StatusBadRequest, err.Error())
+		}
+
+		return err
+	}
+
+	if len(candidates) > 0 {
+		out := make([]apitypes.Memory, 0, len(candidates))
+		for _, item := range candidates {
+			out = append(out, toAPIMemory(item))
+		}
+
+		return c.Status(http.StatusConflict).JSON(apitypes.MemoryCloseMatches{
+			Error:      "Matching memories already exist.",
+			Candidates: out,
+		})
+	}
+
+	item, err := s.memory.Get(c.Context(), created.ID)
+	if err != nil {
+		return err
+	}
+
+	return c.Status(http.StatusCreated).JSON(toAPIMemory(item))
+}
+
 // GetMemory returns one memory and its links.
 func (s *Server) GetMemory(c fiber.Ctx, id openapi_types.UUID) error {
 	if s.memory == nil {
@@ -90,9 +137,12 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 
 		linked = append(linked, apitypes.LinkedMemory{
 			Id:       openapi_types.UUID(link.ID),
+			LinkId:   openapi_types.UUID(link.LinkID),
 			Content:  link.Content,
 			Tags:     tags,
 			Relation: link.Relation,
+			FromId:   openapi_types.UUID(link.FromID),
+			ToId:     openapi_types.UUID(link.ToID),
 		})
 	}
 

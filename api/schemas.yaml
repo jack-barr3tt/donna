@@ -505,7 +505,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update and memory.delete.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.delete and memory_link.delete.
         client_time:
           type: string
           format: date-time
@@ -522,6 +522,7 @@ components:
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
             - $ref: "#/components/schemas/MemoryDeletePayload"
+            - $ref: "#/components/schemas/MemoryLinkDeletePayload"
     CaptureCreatePayload:
       type: object
       required:
@@ -1577,11 +1578,17 @@ components:
       type: object
       required:
         - id
+        - link_id
         - content
         - tags
         - relation
+        - from_id
+        - to_id
       properties:
         id:
+          type: string
+          format: uuid
+        link_id:
           type: string
           format: uuid
         content:
@@ -1592,6 +1599,12 @@ components:
             type: string
         relation:
           type: string
+        from_id:
+          type: string
+          format: uuid
+        to_id:
+          type: string
+          format: uuid
     Memory:
       type: object
       required:
@@ -1641,6 +1654,33 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Memory"
+    CreateMemoryRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          description: One or two sentences that name who or what the memory is about
+        tags:
+          type: array
+          items:
+            type: string
+        force:
+          type: boolean
+          description: Store the memory even when close matches exist
+    MemoryCloseMatches:
+      type: object
+      required:
+        - error
+        - candidates
+      properties:
+        error:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Memory"
     MemoryUpdatePayload:
       type: object
       required:
@@ -1656,6 +1696,14 @@ components:
           items:
             type: string
     MemoryDeletePayload:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
+    MemoryLinkDeletePayload:
       type: object
       required:
         - id

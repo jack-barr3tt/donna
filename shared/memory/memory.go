@@ -19,6 +19,8 @@ import (
 var (
 	// ErrNotFound is returned when the memory does not exist or is deleted.
 	ErrNotFound = errors.New("memory not found")
+	// ErrLinkNotFound is returned when the memory link does not exist or is deleted.
+	ErrLinkNotFound = errors.New("memory link not found")
 	// ErrInvalid is returned when a write fails validation.
 	ErrInvalid = errors.New("invalid memory")
 )
@@ -32,6 +34,7 @@ type Memory struct {
 // Linked is a memory reached one hop through memory_links.
 type Linked struct {
 	Memory
+	LinkID   uuid.UUID
 	Relation string
 	FromID   uuid.UUID
 	ToID     uuid.UUID

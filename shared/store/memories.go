@@ -45,6 +45,7 @@ type MemoryLink struct {
 
 // MemoryLinkRow is a live link plus the memory at the other end.
 type MemoryLinkRow struct {
+	ID       uuid.UUID
 	FromID   uuid.UUID
 	ToID     uuid.UUID
 	Relation string
@@ -332,7 +333,7 @@ func (s *Store) ListMemoryLinks(ctx context.Context, ids []uuid.UUID) ([]MemoryL
 	}
 
 	rows, err := s.db.Query(ctx, `
-		SELECT l.from_id, l.to_id, l.relation, `+qualify(memoryColumns, "m")+`
+		SELECT l.id, l.from_id, l.to_id, l.relation, `+qualify(memoryColumns, "m")+`
 		FROM memory_links l
 		JOIN memories m ON m.id = CASE WHEN l.from_id = ANY($1) THEN l.to_id ELSE l.from_id END
 		WHERE l.deleted_at IS NULL
@@ -393,11 +394,47 @@ func (s *Store) GetMemoryLinkByID(ctx context.Context, id uuid.UUID) (MemoryLink
 		&link.ID, &link.FromID, &link.ToID, &link.Relation,
 		&link.CreatedAt, &link.UpdatedAt, &link.Seq, &link.DeletedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MemoryLink{}, ErrNotFound
+	}
+
 	if err != nil {
 		return MemoryLink{}, fmt.Errorf("read memory link: %w", err)
 	}
 
 	return link, nil
+}
+
+// GetLiveMemoryLinkByID returns a live link by ID.
+func (s *Store) GetLiveMemoryLinkByID(ctx context.Context, id uuid.UUID) (MemoryLink, error) {
+	link, err := s.GetMemoryLinkByID(ctx, id)
+	if err != nil {
+		return MemoryLink{}, err
+	}
+
+	if link.DeletedAt != nil {
+		return MemoryLink{}, ErrNotFound
+	}
+
+	return link, nil
+}
+
+// DeleteMemoryLink tombstones one live link.
+func (s *Store) DeleteMemoryLink(ctx context.Context, id uuid.UUID) error {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE memory_links
+		SET deleted_at = now(), updated_at = now()
+		WHERE id = $1 AND deleted_at IS NULL
+	`, id)
+	if err != nil {
+		return fmt.Errorf("delete memory link: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
 }
 
 // InvalidateMemoryEmbeddings drops every stored vector.
@@ -515,7 +552,7 @@ func scanMemoryLinkRow(row rowScanner) (MemoryLinkRow, error) {
 	var rec MemoryLinkRow
 
 	err := row.Scan(
-		&rec.FromID, &rec.ToID, &rec.Relation,
+		&rec.ID, &rec.FromID, &rec.ToID, &rec.Relation,
 		&rec.Linked.ID, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.SourceCaptureID,
 		&rec.Linked.LastUsedAt, &rec.Linked.UseCount, &rec.Linked.ClientTime, &rec.Linked.CreatedAt, &rec.Linked.UpdatedAt, &rec.Linked.Seq, &rec.Linked.DeletedAt,
 	)
