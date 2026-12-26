@@ -4,6 +4,26 @@ const field =
   "rounded-none border-[#c4bbae] bg-[#fffdf8] text-[#1c1915] placeholder:text-[#5c5348]/70 focus:border-[#1c1915] focus:ring-0";
 
 export const theme = createTheme({
+  badge: {
+    root: {
+      base: "inline-flex h-fit w-fit items-center gap-1.5 rounded-none border bg-transparent font-normal",
+      color: {
+        gray: "border-[#c4bbae] bg-transparent text-[#1c1915]",
+      },
+      size: {
+        xs: "px-2 py-0.5 text-xs",
+        sm: "px-2.5 py-0.5 text-sm",
+      },
+    },
+    icon: {
+      off: "",
+      on: "",
+      size: {
+        xs: "h-1.5 w-1.5",
+        sm: "h-2 w-2",
+      },
+    },
+  },
   alert: {
     base: "flex flex-col gap-2 p-0 text-base",
     rounded: "rounded-none",
@@ -16,6 +36,7 @@ export const theme = createTheme({
   button: {
     base: "rounded-none font-[inherit] focus:ring-2 focus:ring-[#1c1915]/30",
     size: {
+      xs: "h-8 w-8 p-0 text-base",
       md: "px-[0.8rem] py-[0.4rem] text-base",
     },
     color: {
@@ -57,7 +78,7 @@ export const theme = createTheme({
     root: {
       base: "border-b border-[#d7d0c4] bg-[#efeae1] px-5 py-4",
       inner: {
-        base: "flex flex-wrap items-baseline gap-x-6 gap-y-4",
+        base: "mx-auto flex w-full max-w-6xl flex-wrap items-baseline gap-x-6 gap-y-4",
       },
     },
     brand: {
@@ -93,12 +114,20 @@ export const theme = createTheme({
   },
   textInput: {
     field: {
+      icon: {
+        base: "pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5",
+        svg: "h-5 w-5 text-[#5c5348]",
+      },
       input: {
         base: "font-[inherit]",
         sizes: {
           sm: "h-9 px-2 py-0 text-sm",
           md: "px-[0.55rem] py-[0.45rem] text-base",
           lg: "px-3 py-2 text-base",
+        },
+        withIcon: {
+          on: "pl-9",
+          off: "",
         },
         withAddon: { off: "rounded-none" },
         colors: { gray: field },

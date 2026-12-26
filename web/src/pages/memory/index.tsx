@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Label, TextInput } from "flowbite-react";
+import { Alert, Button, Label, TextInput } from "flowbite-react";
 import { useState } from "react";
+import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
 import {
   getListMemoriesQueryKey,
   useListMemories,
@@ -22,6 +23,7 @@ export function Memory() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const params = {
     query: query.trim() || undefined,
@@ -69,19 +71,31 @@ export function Memory() {
 
   return (
     <Page>
-      <main className="max-w-xl">
-        <h1 className="mb-2 text-[1.6rem]">Memory</h1>
-        {loggedIn ? (
+      <main>
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h1 className="m-0 text-[1.6rem]">Memory</h1>
+          {loggedIn && !adding ? (
+            <Button type="button" onClick={() => setAdding(true)}>
+              Add
+            </Button>
+          ) : null}
+        </div>
+        {loggedIn && adding ? (
           <AddMemoryForm
             onCreated={async () => {
               await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
+              setAdding(false);
             }}
+            onCancel={() => setAdding(false)}
           />
         ) : null}
-        <div className="mb-4">
-          <Label htmlFor="memory-search">Search</Label>
+        <div className="mb-4 max-w-xl">
+          <Label htmlFor="memory-search" className="sr-only">
+            Search
+          </Label>
           <TextInput
             id="memory-search"
+            icon={HiOutlineMagnifyingGlass}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search memories"
@@ -99,7 +113,7 @@ export function Memory() {
           </Alert>
         ) : null}
         {loggedIn && memoriesQuery.isSuccess && memories.length === 0 ? <p>No memories yet.</p> : null}
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {memories.map((item) => (
             <MemoryCard
               key={item.id}

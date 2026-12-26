@@ -7,9 +7,10 @@ import { parseTags } from "../../lib/memory";
 
 type AddMemoryFormProps = {
   onCreated: () => Promise<void>;
+  onCancel: () => void;
 };
 
-export function AddMemoryForm({ onCreated }: AddMemoryFormProps) {
+export function AddMemoryForm({ onCreated, onCancel }: AddMemoryFormProps) {
   const create = useCreateMemory();
   const [content, setContent] = useState("");
   const [tags, setTags] = useState("");
@@ -49,7 +50,7 @@ export function AddMemoryForm({ onCreated }: AddMemoryFormProps) {
   }
 
   return (
-    <form className="mb-6 grid gap-3" onSubmit={(event) => void onSubmit(event)}>
+    <form className="mb-6 grid max-w-xl gap-3" onSubmit={(event) => void onSubmit(event)}>
       <div>
         <Label htmlFor="memory-content">Add memory</Label>
         <Textarea
@@ -96,6 +97,9 @@ export function AddMemoryForm({ onCreated }: AddMemoryFormProps) {
             Add anyway
           </Button>
         ) : null}
+        <Button color="light" type="button" disabled={create.isPending} onClick={onCancel}>
+          Cancel
+        </Button>
       </div>
     </form>
   );

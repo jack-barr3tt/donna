@@ -16,6 +16,17 @@ export function parseTags(raw: string): string[] {
     .filter((tag) => tag !== "");
 }
 
+const tagColors = ["#6b4c3b", "#3f5d4c", "#3d5368", "#6a4554", "#5a5340", "#3f5c63", "#54486a"];
+
+export function tagColor(tag: string): string {
+  let hash = 0;
+  for (const char of tag) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
+
+  return tagColors[hash % tagColors.length];
+}
+
 export function linkedFromMemory(
   memoryId: string,
   link: { from_id: string; to_id: string; relation: string; content: string },
