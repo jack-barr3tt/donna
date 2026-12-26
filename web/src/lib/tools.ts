@@ -17,8 +17,8 @@ export type ToolDraft = {
 
 const namePattern = /^[a-z][a-z0-9_-]{0,63}$/;
 
-export function isExternalServer(server: { url?: string }): boolean {
-  return Boolean(server.url);
+export function isExternalServer(server: { own: boolean }): boolean {
+  return !server.own;
 }
 
 export function isServerName(name: string): boolean {

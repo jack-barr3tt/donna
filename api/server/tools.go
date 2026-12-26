@@ -320,6 +320,7 @@ func toAPIToolServer(srv tools.ServerStatus) apitypes.ToolServer {
 		Enabled: srv.Enabled,
 		Healthy: srv.Healthy,
 		Trust:   apitypes.ToolServerTrust(srv.Trust),
+		Own:     srv.Own,
 		Tools:   make([]apitypes.ToolInfo, 0, len(srv.Tools)),
 	}
 	if srv.Note != "" {

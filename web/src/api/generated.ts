@@ -816,6 +816,8 @@ export interface ToolServer {
   name: string;
   enabled: boolean;
   healthy: boolean;
+  /** True for Donna's built-in MCP servers; false for servers added in Settings. */
+  own: boolean;
   /** @nullable */
   error?: string | null;
   trust: ToolServerTrust;

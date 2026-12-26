@@ -1,8 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button } from "flowbite-react";
+import { Alert, Button, HRText } from "flowbite-react";
 import { useState } from "react";
+import type { ToolServer } from "../../api/generated";
 import { getListToolsQueryKey, useDeleteToolServer, useListTools, useSetToolRule } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { isExternalServer } from "../../lib/tools";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
@@ -58,6 +60,24 @@ export function ToolSettings({
     return <p>Log in to see tool servers.</p>;
   }
 
+  const servers = tools.data ?? [];
+  const thirdPartyServers = servers.filter(isExternalServer);
+  const donnaServers = servers.filter((server) => !isExternalServer(server));
+
+  function serverCard(server: ToolServer) {
+    return (
+      <ToolServerCard
+        key={server.name}
+        server={server}
+        removing={removing === server.name}
+        onEdit={() => setWizard({ mode: "edit", name: server.name })}
+        onRemove={() => setPendingRemove(server.name)}
+        ruleBusy={setRule.isPending}
+        onRule={(tool, mode) => void onRule(server.name, tool, mode)}
+      />
+    );
+  }
+
   return (
     <section>
       <p className="mb-4">
@@ -104,17 +124,9 @@ export function ToolSettings({
       {tools.data && tools.data.length === 0 && !wizard ? (
         <p>No tool servers are configured.</p>
       ) : null}
-      {tools.data?.map((server) => (
-        <ToolServerCard
-          key={server.name}
-          server={server}
-          removing={removing === server.name}
-          onEdit={() => setWizard({ mode: "edit", name: server.name })}
-          onRemove={() => setPendingRemove(server.name)}
-          ruleBusy={setRule.isPending}
-          onRule={(tool, mode) => void onRule(server.name, tool, mode)}
-        />
-      ))}
+      {thirdPartyServers.map(serverCard)}
+      {donnaServers.length > 0 ? <HRText className="my-6" text="Donna Servers" /> : null}
+      {donnaServers.map(serverCard)}
       <ConfirmModal
         show={pendingRemove !== ""}
         title="Remove server"
