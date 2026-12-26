@@ -1,6 +1,6 @@
 import { useSearch } from "@tanstack/react-router";
-import { TabItem, Tabs } from "flowbite-react";
-import { useEffect, useState } from "react";
+import { TabItem, Tabs, type TabsRef } from "flowbite-react";
+import { useEffect, useRef, useState } from "react";
 import { HiOutlineCheck, HiOutlineXMark } from "react-icons/hi2";
 import { testConnection } from "../../api/connection";
 import { useAuth } from "../../components/useAuth";
@@ -36,9 +36,12 @@ function BackendConnectionStatus({ state }: { state: ConnectionState }) {
   );
 }
 
+const toolsTabIndex = 2;
+
 export function Settings() {
   const auth = useAuth();
   const search = useSearch({ from: "/settings" });
+  const tabsRef = useRef<TabsRef>(null);
   const [connection, setConnection] = useState<ConnectionState>({ phase: "testing" });
 
   useEffect(() => {
@@ -71,6 +74,7 @@ export function Settings() {
         <h1 className="mb-4 text-[1.6rem]">Settings</h1>
         <BackendConnectionStatus state={connection} />
         <Tabs
+          ref={tabsRef}
           variant="underline"
           clearTheme={{
             tablist: {
@@ -85,7 +89,10 @@ export function Settings() {
             <InferenceSettings enabled={auth.loggedIn} />
           </TabItem>
           <TabItem title="Robots">
-            <RobotSettings enabled={auth.loggedIn} />
+            <RobotSettings
+              enabled={auth.loggedIn}
+              onGoToTools={() => tabsRef.current?.setActiveTab(toolsTabIndex)}
+            />
           </TabItem>
           <TabItem active={search.oauth !== undefined} title="Tools">
             <ToolSettings enabled={auth.loggedIn} oauth={search.oauth} />

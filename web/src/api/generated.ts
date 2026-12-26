@@ -1028,10 +1028,6 @@ export interface CreateRobotRequest {
   endpoints: string[];
 }
 
-export interface UpdateRobotRequest {
-  endpoints: string[];
-}
-
 export interface CreatedRobot {
   id: string;
   name: string;
@@ -4454,77 +4450,6 @@ export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobo
 
 
 
-
-/**
- * Replaces the operation IDs the robot JWT may call.
- * @summary Update a robot's operations
- */
-export const updateRobot = (
-    id: string,
-    updateRobotRequest: BodyType<UpdateRobotRequest>,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-
-
-      return customInstance<Robot>(
-      {url: `/api/robots/${id}`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: updateRobotRequest, signal
-    },
-      options);
-    }
-
-
-
-
-export const getUpdateRobotMutationKey = () => ['updateRobot'] as const;
-
-export const getUpdateRobotMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext> => {
-
-const mutationKey = getUpdateRobotMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRobot>>, UpdateRobotMutationVariables> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  updateRobot(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateRobotMutationResult = NonNullable<Awaited<ReturnType<typeof updateRobot>>>
-    export type UpdateRobotMutationBody = BodyType<UpdateRobotRequest>
-    export type UpdateRobotMutationError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
-    export type UpdateRobotMutationVariables = {id: string;data: BodyType<UpdateRobotRequest>}
-
-    /**
- * Replaces the operation IDs the robot JWT may call.
- * @summary Update a robot's operations
- */
-export const useUpdateRobot = <TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRobot>>, TError,UpdateRobotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateRobot>>,
-        TError,
-        UpdateRobotMutationVariables,
-        TContext
-      > => {
-      return useMutation(getUpdateRobotMutationOptions(options), queryClient);
-    }
 
 /**
  * Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.

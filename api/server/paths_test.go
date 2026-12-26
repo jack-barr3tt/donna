@@ -44,7 +44,6 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/robots"))
 	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/robots/token"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/robots/endpoints"))
-	assert.True(t, api.RequiresAuth(http.MethodPut, "/api/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
 	assert.True(t, api.RequiresAuth(http.MethodDelete, "/api/robots/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/river"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/unknown"))

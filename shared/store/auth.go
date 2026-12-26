@@ -226,48 +226,6 @@ func (s *Store) InsertRobot(ctx context.Context, id uuid.UUID, name, credentialH
 	return created, nil
 }
 
-// UpdateRobotEndpoints replaces the operation IDs a robot may call. n is the number of rows updated.
-func (s *Store) UpdateRobotEndpoints(ctx context.Context, id uuid.UUID, endpoints []string) (int64, error) {
-	if endpoints == nil {
-		endpoints = []string{}
-	}
-
-	tag, err := s.db.Exec(ctx, `
-		UPDATE robots
-		SET endpoints = $2
-		WHERE id = $1 AND revoked_at IS NULL
-	`, id, endpoints)
-	if err != nil {
-		return 0, fmt.Errorf("update robot endpoints: %w", err)
-	}
-
-	return tag.RowsAffected(), nil
-}
-
-// GetRobot returns a robot that has not been revoked.
-func (s *Store) GetRobot(ctx context.Context, id uuid.UUID) (Robot, error) {
-	var robot Robot
-
-	err := s.db.QueryRow(ctx, `
-		SELECT id, name, endpoints, created_at
-		FROM robots
-		WHERE id = $1 AND revoked_at IS NULL
-	`, id).Scan(&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Robot{}, ErrNotFound
-		}
-
-		return Robot{}, fmt.Errorf("get robot: %w", err)
-	}
-
-	if robot.Endpoints == nil {
-		robot.Endpoints = []string{}
-	}
-
-	return robot, nil
-}
-
 // RevokeRobot marks a robot revoked. n is the number of rows updated.
 func (s *Store) RevokeRobot(ctx context.Context, id uuid.UUID) (int64, error) {
 	tag, err := s.db.Exec(ctx, `

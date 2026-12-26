@@ -1552,11 +1552,6 @@ type UpdateInferenceRequest struct {
 	Vision           bool    `json:"vision"`
 }
 
-// UpdateRobotRequest defines model for UpdateRobotRequest.
-type UpdateRobotRequest struct {
-	Endpoints []string `json:"endpoints"`
-}
-
 // UpdateToolServerRequest defines model for UpdateToolServerRequest.
 type UpdateToolServerRequest struct {
 	Auth *UpdateToolServerRequestAuth `json:"auth,omitempty"`
@@ -2309,9 +2304,9 @@ var swaggerSpec = []string{
 	"dD4DMuyY6gLx87VNnc3q+PuslO15T+/ZGUuXs6LVrOJ4rodXOWiEVTSrEGaZ+pyZN3kWrA6ZvzU8nm0x",
 	"26/60gS9wU3pTW+O4US37QiJ0do+Vl/X/5uGy+lurraGmgQVT8ZTfACcuRIWbuK3+nr/7mgFtWPWyFol",
 	"famqWCd4DZm64pi/DGbqBe0ldH/Xk7p4jEuiLhqPT2K/mn+GRN9AUcpdjDiUOTYPUEFzJbt/83yFrgsi",
-	"1YNUOeBH9QpCKXfqsa4HgFJPSivOVQFeDY5iz433+TvxIZfSD8JqdAn9cNQWX5d/XZfU/VJ2gle5BmhM",
-	"v7ploHipJpkQaRp2zuzRzbJ4m6bFJVRs6/HLW2BO2ekSgvXa6oYJRdf//NnX2UPhdvzP5s0YHWJKIhUD",
-	"oitGKdZmrcZBmYLmf8FG363+d/Wd6T8AiksSXUTfr75bfV/3gyp6PD//ZwA=",
+	"1YNUOeBH9QpCKXfqsa4HgFJPSivOVQFeDY5iz433+TvxIZfSD8JqdAn9cNQWX5d/XZfU/VL2Uu0pIXwc",
+	"9qzs0UeyeJumuSRUYOrxy5tPTtljEoL12upDCUXX//DY19m94Ha5z+a1Fh3cSSIVA6IrRinWBqXGQSlh",
+	"819Yo+9W/7v6zlT+geKSRBfR96vvVt/XnZiKHs/P/xkA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

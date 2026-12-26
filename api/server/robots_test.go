@@ -111,12 +111,6 @@ func TestRobotAPI(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(trustedStatus.Body), &trustedDetail))
 	assert.Equal(t, "trusted", trustedDetail.Trust)
 
-	updated := request(t, app, http.MethodPut, "/api/robots/"+uuid.UUID(robot.Id).String(), "Bearer "+appJWT, map[string]any{
-		"endpoints": []string{"CreateCapture"},
-	})
-	require.Equal(t, http.StatusOK, updated.StatusCode, updated.Body)
-	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/captures/"+uuid.UUID(robotCap.Id).String(), "Bearer "+token.AccessToken, nil).StatusCode)
-
 	inbox := request(t, app, http.MethodGet, "/api/captures", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, inbox.StatusCode, inbox.Body)
 

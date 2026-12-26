@@ -39,10 +39,6 @@ func TestRobotCredentialAndRevoke(t *testing.T) {
 	_, err = svc.Authenticate(ctx, token.AccessToken)
 	require.ErrorIs(t, err, auth.ErrInvalidToken)
 
-	updated, err := svc.UpdateRobot(ctx, created.ID, []string{"CreateCapture"})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"CreateCapture"}, updated.Endpoints)
-
 	require.NoError(t, svc.RevokeRobot(ctx, created.ID))
 
 	_, err = svc.ExchangeRobotCredential(ctx, created.Credential)

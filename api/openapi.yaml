@@ -894,35 +894,6 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/robots/{id}:
-    put:
-      operationId: updateRobot
-      summary: Update a robot's operations
-      description: Replaces the operation IDs the robot JWT may call.
-      parameters:
-        - $ref: "#/components/parameters/RobotId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "schemas.yaml#/components/schemas/UpdateRobotRequest"
-      responses:
-        "200":
-          description: Robot updated
-          content:
-            application/json:
-              schema:
-                $ref: "schemas.yaml#/components/schemas/Robot"
-        "400":
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: "schemas.yaml#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
     delete:
       operationId: revokeRobot
       summary: Revoke a robot
