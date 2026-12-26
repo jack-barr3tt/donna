@@ -1,18 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Label, TextInput } from "flowbite-react";
+import { Alert, Button, Label, TextInput } from "flowbite-react";
 import { useState } from "react";
+import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
 import {
   getListMemoriesQueryKey,
   useListMemories,
   useSyncPush,
   type MemoryDeletePayload,
-  type MemoryPinPayload,
   type MemoryUpdatePayload,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { memoryRejection } from "../../lib/memory";
+import { AddMemoryForm } from "./AddMemoryForm";
 import { MemoryCard } from "./MemoryCard";
 
 export function Memory() {
@@ -22,6 +23,7 @@ export function Memory() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const params = {
     query: query.trim() || undefined,
@@ -34,14 +36,10 @@ export function Memory() {
     },
   });
   const memories = memoriesQuery.data?.memories ?? [];
-  const unconfirmed = memories.filter((item) => item.unconfirmed);
-  const confirmed = memories.filter((item) => !item.unconfirmed);
-  const overBudget =
-    (memoriesQuery.data?.pinned_tokens ?? 0) > (memoriesQuery.data?.pinned_token_budget ?? 0);
 
   async function pushOp(
-    type: "memory.update" | "memory.pin" | "memory.delete",
-    payload: MemoryUpdatePayload | MemoryPinPayload | MemoryDeletePayload,
+    type: "memory.update" | "memory.delete",
+    payload: MemoryUpdatePayload | MemoryDeletePayload,
   ) {
     setBusy(true);
     setError("");
@@ -73,23 +71,36 @@ export function Memory() {
 
   return (
     <Page>
-      <main className="max-w-xl">
-        <h1 className="mb-2 text-[1.6rem]">Memory</h1>
-        <div className="mb-4">
-          <Label htmlFor="memory-search">Search</Label>
+      <main>
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h1 className="m-0 text-[1.6rem]">Memory</h1>
+          {loggedIn && !adding ? (
+            <Button type="button" onClick={() => setAdding(true)}>
+              Add
+            </Button>
+          ) : null}
+        </div>
+        {loggedIn && adding ? (
+          <AddMemoryForm
+            onCreated={async () => {
+              await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
+              setAdding(false);
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        ) : null}
+        <div className="mb-4 max-w-xl">
+          <Label htmlFor="memory-search" className="sr-only">
+            Search
+          </Label>
           <TextInput
             id="memory-search"
+            icon={HiOutlineMagnifyingGlass}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search memories"
           />
         </div>
-        {overBudget ? (
-          <Alert color="info" role="status" className="mb-3">
-            Pinned memories use {memoriesQuery.data?.pinned_tokens} tokens, over the budget of{" "}
-            {memoriesQuery.data?.pinned_token_budget}.
-          </Alert>
-        ) : null}
         {memoriesQuery.isPending ? <p>Loading…</p> : null}
         {memoriesQuery.isError ? (
           <Alert color="failure" role="status">
@@ -102,34 +113,14 @@ export function Memory() {
           </Alert>
         ) : null}
         {loggedIn && memoriesQuery.isSuccess && memories.length === 0 ? <p>No memories yet.</p> : null}
-        {unconfirmed.length > 0 ? (
-          <section className="mb-6">
-            <h2 className="mb-2 text-[1.2rem]">Unconfirmed</h2>
-            <div className="grid gap-3">
-              {unconfirmed.map((item) => (
-                <MemoryCard
-                  key={item.id}
-                  memory={item}
-                  busy={busy}
-                  onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
-                  onConfirm={() => pushOp("memory.update", { id: item.id, confirmed: true })}
-                  onDelete={() => pushOp("memory.delete", { id: item.id })}
-                  onPin={(pinned) => pushOp("memory.pin", { id: item.id, pinned })}
-                />
-              ))}
-            </div>
-          </section>
-        ) : null}
-        <div className="grid gap-3">
-          {confirmed.map((item) => (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {memories.map((item) => (
             <MemoryCard
               key={item.id}
               memory={item}
               busy={busy}
               onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
-              onConfirm={() => pushOp("memory.update", { id: item.id, confirmed: true })}
               onDelete={() => pushOp("memory.delete", { id: item.id })}
-              onPin={(pinned) => pushOp("memory.pin", { id: item.id, pinned })}
             />
           ))}
         </div>

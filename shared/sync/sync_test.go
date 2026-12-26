@@ -255,7 +255,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
 	syncsvc.RegisterClarifications(reg, clarifySvc)
-	syncsvc.RegisterMemory(reg, memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500}))
+	syncsvc.RegisterMemory(reg, memory.New(pool, memory.Options{TopK: 15}))
 	followSvc := followups.New(pool, capSvc, followups.Options{MaxChainDepth: 3, MaxDelay: 2160 * time.Hour})
 	followSvc.SetJobs(client)
 	syncsvc.RegisterFollowups(reg, followSvc)

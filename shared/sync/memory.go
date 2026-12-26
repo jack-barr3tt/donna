@@ -16,11 +16,8 @@ import (
 type MemoryRecord struct {
 	Type            string     `json:"type"`
 	ID              uuid.UUID  `json:"id"`
-	Subject         string     `json:"subject"`
 	Content         string     `json:"content"`
 	Tags            []string   `json:"tags"`
-	Pinned          bool       `json:"pinned"`
-	Confirmed       bool       `json:"confirmed"`
 	SourceCaptureID *uuid.UUID `json:"source_capture_id"`
 	LastUsedAt      *time.Time `json:"last_used_at"`
 	UseCount        int        `json:"use_count"`
@@ -45,27 +42,24 @@ type MemoryLinkRecord struct {
 }
 
 type memoryUpdatePayload struct {
-	ID        uuid.UUID `json:"id"`
-	Subject   *string   `json:"subject"`
-	Content   *string   `json:"content"`
-	Tags      *[]string `json:"tags"`
-	Confirmed *bool     `json:"confirmed"`
-}
-
-type memoryPinPayload struct {
-	ID     uuid.UUID `json:"id"`
-	Pinned bool      `json:"pinned"`
+	ID      uuid.UUID `json:"id"`
+	Content *string   `json:"content"`
+	Tags    *[]string `json:"tags"`
 }
 
 type memoryDeletePayload struct {
 	ID uuid.UUID `json:"id"`
 }
 
+type memoryLinkDeletePayload struct {
+	ID uuid.UUID `json:"id"`
+}
+
 // RegisterMemory adds memory ops and pull sources.
 func RegisterMemory(r *Registry, svc *memory.Service) {
 	r.RegisterOp("memory.update", memoryUpdateHandler(svc))
-	r.RegisterOp("memory.pin", memoryPinHandler(svc))
 	r.RegisterOp("memory.delete", memoryDeleteHandler(svc))
+	r.RegisterOp("memory_link.delete", memoryLinkDeleteHandler(svc))
 	r.RegisterPull(pullMemories)
 	r.RegisterPull(pullMemoryLinks)
 }
@@ -88,36 +82,10 @@ func memoryUpdateHandler(svc *memory.Service) Handler {
 
 		if _, err := svc.UpdateTx(ctx, tx, memory.UpdateInput{
 			ID:         p.ID,
-			Subject:    p.Subject,
 			Content:    p.Content,
 			Tags:       p.Tags,
-			Confirmed:  p.Confirmed,
 			ClientTime: clientTime,
 		}); err != nil {
-			return mapMemoryErr(err)
-		}
-
-		return Applied(), nil
-	}
-}
-
-func memoryPinHandler(svc *memory.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
-		var p memoryPinPayload
-		if err := decodePayload(op, &p); err != nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if p.ID == uuid.Nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		clientTime, err := parseClientTime(op.ClientTime)
-		if err != nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if _, err := svc.PinTx(ctx, tx, p.ID, p.Pinned, clientTime); err != nil {
 			return mapMemoryErr(err)
 		}
 
@@ -149,9 +117,28 @@ func memoryDeleteHandler(svc *memory.Service) Handler {
 	}
 }
 
+func memoryLinkDeleteHandler(svc *memory.Service) Handler {
+	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+		var p memoryLinkDeletePayload
+		if err := decodePayload(op, &p); err != nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if p.ID == uuid.Nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if err := svc.UnlinkTx(ctx, tx, p.ID); err != nil {
+			return mapMemoryErr(err)
+		}
+
+		return Applied(), nil
+	}
+}
+
 func mapMemoryErr(err error) (Result, error) {
 	switch {
-	case errors.Is(err, memory.ErrNotFound):
+	case errors.Is(err, memory.ErrNotFound), errors.Is(err, memory.ErrLinkNotFound):
 		return Rejected(ReasonUnknownReference), nil
 	case errors.Is(err, memory.ErrInvalid):
 		return Rejected(ReasonValidation), nil
@@ -183,9 +170,9 @@ func pullMemories(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Rec
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := MemoryRecord{
-			Type: "memory", ID: row.ID, Subject: row.Subject, Content: row.Content, Tags: row.Tags,
-			Pinned: row.Pinned, Confirmed: row.Confirmed, SourceCaptureID: row.SourceCaptureID,
-			LastUsedAt: row.LastUsedAt, UseCount: row.UseCount, ClientTime: row.ClientTime,
+			Type: "memory", ID: row.ID, Content: row.Content, Tags: row.Tags,
+			SourceCaptureID: row.SourceCaptureID,
+			LastUsedAt:      row.LastUsedAt, UseCount: row.UseCount, ClientTime: row.ClientTime,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}
 		if rec.Tags == nil {

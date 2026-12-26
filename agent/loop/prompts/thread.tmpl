@@ -1,10 +1,4 @@
 {{template "capture" .Capture -}}
-{{if .Pinned}}
-## Pinned memories
-{{range .Pinned -}}
-- {{.Subject}}: {{.Content}}{{if .Unconfirmed}} (unconfirmed){{end}}
-{{end -}}
-{{end -}}
 {{if .Parent}}
 ## Parent capture
 {{template "capture" .Parent -}}

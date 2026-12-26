@@ -444,19 +444,15 @@ paths:
     get:
       operationId: listMemories
       summary: List or search memories
-      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories and unconfirmed labels. Without a query, every live memory is listed. Pinned token usage is included so the screen can warn when the budget is exceeded.
+      description: Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
       parameters:
         - name: query
           in: query
           schema:
             type: string
-        - name: confirmed
-          in: query
-          schema:
-            type: boolean
       responses:
         "200":
-          description: Memories and pinned budget usage
+          description: Memories
           content:
             application/json:
               schema:
@@ -469,11 +465,42 @@ paths:
                 $ref: "schemas.yaml#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createMemory
+      summary: Create a memory
+      description: Stores a memory with the same create path as memory_create, including close-match detection and embedding. If a close match already exists, returns those memories and does not insert. Set force to store a different fact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "schemas.yaml#/components/schemas/CreateMemoryRequest"
+      responses:
+        "201":
+          description: Memory created
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Memory"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Close matches already exist
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/MemoryCloseMatches"
   /api/memories/{id}:
     get:
       operationId: getMemory
       summary: Get a memory
-      description: Returns one memory and the memories linked to it one hop.
+      description: Returns one memory and the memories linked to it one hop, including each link's id and direction.
       parameters:
         - $ref: "#/components/parameters/MemoryId"
       responses:

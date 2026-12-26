@@ -505,7 +505,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.pin and memory.delete.
+          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.delete and memory_link.delete.
         client_time:
           type: string
           format: date-time
@@ -521,8 +521,8 @@ components:
             - $ref: "#/components/schemas/CallUndoPayload"
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
-            - $ref: "#/components/schemas/MemoryPinPayload"
             - $ref: "#/components/schemas/MemoryDeletePayload"
+            - $ref: "#/components/schemas/MemoryLinkDeletePayload"
     CaptureCreatePayload:
       type: object
       required:
@@ -1578,43 +1578,39 @@ components:
       type: object
       required:
         - id
-        - subject
+        - link_id
         - content
         - tags
-        - pinned
-        - confirmed
-        - unconfirmed
         - relation
+        - from_id
+        - to_id
       properties:
         id:
           type: string
           format: uuid
-        subject:
+        link_id:
           type: string
+          format: uuid
         content:
           type: string
         tags:
           type: array
           items:
             type: string
-        pinned:
-          type: boolean
-        confirmed:
-          type: boolean
-        unconfirmed:
-          type: boolean
         relation:
           type: string
+        from_id:
+          type: string
+          format: uuid
+        to_id:
+          type: string
+          format: uuid
     Memory:
       type: object
       required:
         - id
-        - subject
         - content
         - tags
-        - pinned
-        - confirmed
-        - unconfirmed
         - linked
         - use_count
         - created_at
@@ -1623,20 +1619,12 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:
           type: array
           items:
             type: string
-        pinned:
-          type: boolean
-        confirmed:
-          type: boolean
-        unconfirmed:
-          type: boolean
         source_capture_id:
           type: string
           format: uuid
@@ -1661,17 +1649,38 @@ components:
       type: object
       required:
         - memories
-        - pinned_tokens
-        - pinned_token_budget
       properties:
         memories:
           type: array
           items:
             $ref: "#/components/schemas/Memory"
-        pinned_tokens:
-          type: integer
-        pinned_token_budget:
-          type: integer
+    CreateMemoryRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          description: One or two sentences that name who or what the memory is about
+        tags:
+          type: array
+          items:
+            type: string
+        force:
+          type: boolean
+          description: Store the memory even when close matches exist
+    MemoryCloseMatches:
+      type: object
+      required:
+        - error
+        - candidates
+      properties:
+        error:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Memory"
     MemoryUpdatePayload:
       type: object
       required:
@@ -1680,28 +1689,21 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:
           type: array
           items:
             type: string
-        confirmed:
-          type: boolean
-    MemoryPinPayload:
+    MemoryDeletePayload:
       type: object
       required:
         - id
-        - pinned
       properties:
         id:
           type: string
           format: uuid
-        pinned:
-          type: boolean
-    MemoryDeletePayload:
+    MemoryLinkDeletePayload:
       type: object
       required:
         - id
@@ -1714,11 +1716,8 @@ components:
       required:
         - type
         - id
-        - subject
         - content
         - tags
-        - pinned
-        - confirmed
         - use_count
         - client_time
         - created_at
@@ -1731,18 +1730,12 @@ components:
         id:
           type: string
           format: uuid
-        subject:
-          type: string
         content:
           type: string
         tags:
           type: array
           items:
             type: string
-        pinned:
-          type: boolean
-        confirmed:
-          type: boolean
         source_capture_id:
           type: string
           format: uuid

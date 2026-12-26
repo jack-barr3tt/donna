@@ -30,7 +30,6 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault(key("memory", "search"), "hybrid")
 	v.SetDefault(key("memory", "retrieval_top_k"), 15)
-	v.SetDefault(key("memory", "pinned_token_budget"), 1500)
 	v.SetDefault(key("memory", "listen"), "127.0.0.1:8092")
 	v.SetDefault(key("memory", "url"), "http://127.0.0.1:8092/mcp")
 

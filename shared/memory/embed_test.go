@@ -21,13 +21,13 @@ import (
 func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	pool := testdb.Open(t)
 	fake := &inference.FakeEmbedding{Dimensions: 768}
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500, Search: "hybrid"})
+	svc := memory.New(pool, memory.Options{TopK: 15, Search: "hybrid"})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	ctx := context.Background()
 
 	plain, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "Dentist", Content: "Appointment moved to Thursday.", Confirmed: true,
+		Content: "The dentist appointment moved to Thursday.",
 	})
 	require.NoError(t, err)
 
@@ -37,7 +37,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	assert.Equal(t, plain.ID, found[0].ID)
 
 	gp, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "GP", Content: "Registered with the local practice.", Confirmed: true,
+		Content: "The user is registered with the local GP practice.",
 	})
 	require.NoError(t, err)
 
@@ -45,12 +45,26 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	require.NoError(t, err)
 	setEmbedding(t, pool, gp.ID, queryVec[0], "fake-embed")
 
+	tea, err := svc.Create(ctx, memory.CreateInput{
+		Content: "The user drinks a large pot of tea every morning.",
+	})
+	require.NoError(t, err)
+
+	teaVec, err := fake.Embed(ctx, []string{tea.Content}, inference.KindDocument)
+	require.NoError(t, err)
+	setEmbedding(t, pool, tea.ID, teaVec[0], "fake-embed")
+
 	hybrid, err := svc.Search(ctx, memory.Query{Text: "Book a doctor's appointment"})
 	require.NoError(t, err)
 	require.NotEmpty(t, hybrid)
 	assert.Equal(t, gp.ID, hybrid[0].ID)
+	assert.Greater(t, hybrid[0].Score, 0.9)
 
-	full := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500, Search: "fulltext"})
+	for _, hit := range hybrid {
+		assert.NotEqual(t, tea.ID, hit.ID)
+	}
+
+	full := memory.New(pool, memory.Options{TopK: 15, Search: "fulltext"})
 	full.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	words, err := full.Search(ctx, memory.Query{Text: "Book a doctor's appointment"})
@@ -65,14 +79,14 @@ func TestReembedWritesEveryMemory(t *testing.T) {
 	pool := testdb.Open(t)
 	fake := &inference.FakeEmbedding{Dimensions: 768}
 	model := "model-a"
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return model })
 
 	ctx := context.Background()
 
-	first, err := svc.Create(ctx, memory.CreateInput{Subject: "Priya", Content: "Friend from university."})
+	first, err := svc.Create(ctx, memory.CreateInput{Content: "Priya is a friend from university."})
 	require.NoError(t, err)
-	second, err := svc.Create(ctx, memory.CreateInput{Subject: "York", Content: "Priya lives here."})
+	second, err := svc.Create(ctx, memory.CreateInput{Content: "Priya lives in York."})
 	require.NoError(t, err)
 
 	require.NoError(t, svc.Reembed(ctx))
@@ -89,7 +103,7 @@ func TestReembedWritesEveryMemory(t *testing.T) {
 func TestCreateEnqueuesEmbedJob(t *testing.T) {
 	pool := testdb.Open(t)
 	fake := &inference.FakeEmbedding{Dimensions: 768}
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	workers := jobs.NewWorkers()
@@ -107,7 +121,7 @@ func TestCreateEnqueuesEmbedJob(t *testing.T) {
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
-	created, err := svc.Create(ctx, memory.CreateInput{Subject: "Home", Content: "Lives in Manchester."})
+	created, err := svc.Create(ctx, memory.CreateInput{Content: "The user lives in Manchester."})
 	require.NoError(t, err)
 
 	deadline := time.Now().Add(10 * time.Second)
@@ -131,7 +145,7 @@ func TestEmbedWorkerSnoozesWhenUnavailable(t *testing.T) {
 		Dimensions: 768,
 		ProbeErr:   inference.ErrUnavailable,
 	}
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	svc := memory.New(pool, memory.Options{TopK: 15})
 	svc.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
 
 	workers := jobs.NewWorkers()
@@ -141,7 +155,7 @@ func TestEmbedWorkerSnoozesWhenUnavailable(t *testing.T) {
 	svc.SetJobs(client)
 
 	ctx := context.Background()
-	created, err := svc.Create(ctx, memory.CreateInput{Subject: "Home", Content: "Lives in Manchester."})
+	created, err := svc.Create(ctx, memory.CreateInput{Content: "The user lives in Manchester."})
 	require.NoError(t, err)
 
 	require.NoError(t, client.Start(ctx))
@@ -208,17 +222,17 @@ func TestDoctorAppointmentFindsGP(t *testing.T) {
 	require.NoError(t, err)
 
 	pool := testdb.Open(t)
-	svc := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500, Search: "hybrid"})
+	svc := memory.New(pool, memory.Options{TopK: 15, Search: "hybrid"})
 	svc.SetEmbedder(func() inference.Embedder { return client }, func() string { return model })
 
 	ctx := context.Background()
 
 	gp, err := svc.Create(ctx, memory.CreateInput{
-		Subject: "GP", Content: "The user's GP is at the local surgery.", Confirmed: true,
+		Content: "The user's GP is at the local surgery.",
 	})
 	require.NoError(t, err)
 	_, err = svc.Create(ctx, memory.CreateInput{
-		Subject: "Tea", Content: "Drinks a large pot of tea every morning.", Confirmed: true,
+		Content: "The user drinks a large pot of tea every morning.",
 	})
 	require.NoError(t, err)
 
@@ -228,6 +242,7 @@ func TestDoctorAppointmentFindsGP(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, found)
 	assert.Equal(t, gp.ID, found[0].ID)
+	assert.Greater(t, found[0].Score, 0.3)
 }
 
 func setEmbedding(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, vec []float32, model string) {

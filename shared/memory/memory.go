@@ -19,6 +19,8 @@ import (
 var (
 	// ErrNotFound is returned when the memory does not exist or is deleted.
 	ErrNotFound = errors.New("memory not found")
+	// ErrLinkNotFound is returned when the memory link does not exist or is deleted.
+	ErrLinkNotFound = errors.New("memory link not found")
 	// ErrInvalid is returned when a write fails validation.
 	ErrInvalid = errors.New("invalid memory")
 )
@@ -32,6 +34,7 @@ type Memory struct {
 // Linked is a memory reached one hop through memory_links.
 type Linked struct {
 	Memory
+	LinkID   uuid.UUID
 	Relation string
 	FromID   uuid.UUID
 	ToID     uuid.UUID
@@ -41,25 +44,24 @@ type Linked struct {
 type Link = store.MemoryLink
 
 // Hit is one search result, with memories linked one hop.
+// Score is cosine similarity for hybrid search and ts_rank for full-text.
 type Hit struct {
 	Memory
+	Score float64
 }
 
-// Query is a search or list request.
+// Query is a search or list request. Touch records agent retrieval on matching
+// memories; Memory-screen queries leave it unset.
 type Query struct {
-	Text      string
-	Confirmed *bool
-	Limit     int
-	Touch     bool
+	Text  string
+	Limit int
+	Touch bool
 }
 
-// CreateInput is a new memory. Confirmed and SourceCaptureID come from the
-// caller, not from the model.
+// CreateInput is a new memory. SourceCaptureID comes from the caller, not from the model.
 type CreateInput struct {
-	Subject         string
 	Content         string
 	Tags            []string
-	Confirmed       bool
 	SourceCaptureID *uuid.UUID
 	ClientTime      time.Time
 }
@@ -67,19 +69,15 @@ type CreateInput struct {
 // UpdateInput changes stored fields. Nil pointers are left unchanged.
 type UpdateInput struct {
 	ID         uuid.UUID
-	Subject    *string
 	Content    *string
 	Tags       *[]string
-	Confirmed  *bool
-	Pinned     *bool
 	ClientTime time.Time
 }
 
-// Options configures retrieval and the pinned prompt budget.
+// Options configures retrieval.
 type Options struct {
-	TopK              int
-	PinnedTokenBudget int
-	Search            string
+	TopK   int
+	Search string
 }
 
 // Service is the memory store used by the MCP server, HTTP API and sync ops.
@@ -87,7 +85,6 @@ type Service struct {
 	pool       *pgxpool.Pool
 	db         *store.Store
 	topK       int
-	budget     int
 	searchMode string
 	jobs       *jobs.Client
 	embedder   func() inference.Embedder
@@ -100,10 +97,6 @@ func New(pool *pgxpool.Pool, opt Options) *Service {
 		opt.TopK = 15
 	}
 
-	if opt.PinnedTokenBudget <= 0 {
-		opt.PinnedTokenBudget = 1500
-	}
-
 	if opt.Search == "" {
 		opt.Search = "hybrid"
 	}
@@ -112,16 +105,12 @@ func New(pool *pgxpool.Pool, opt Options) *Service {
 		pool:       pool,
 		db:         store.New(pool),
 		topK:       opt.TopK,
-		budget:     opt.PinnedTokenBudget,
 		searchMode: opt.Search,
 	}
 }
 
 // TopK is memory.retrieval_top_k.
 func (s *Service) TopK() int { return s.topK }
-
-// PinnedTokenBudget is memory.pinned_token_budget.
-func (s *Service) PinnedTokenBudget() int { return s.budget }
 
 func fromStore(m store.Memory) Memory {
 	return Memory{Memory: m}
@@ -155,10 +144,6 @@ func cleanTags(tags []string) []string {
 	}
 
 	return out
-}
-
-func memoryText(m Memory) string {
-	return strings.TrimSpace(m.Subject + " " + m.Content + " " + strings.Join(m.Tags, " "))
 }
 
 func wrapInvalid(msg string) error {

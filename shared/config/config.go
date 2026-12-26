@@ -66,11 +66,10 @@ type Agent struct {
 
 // Memory holds retrieval settings and the memory MCP listen address and URL.
 type Memory struct {
-	Search            string `mapstructure:"search"`
-	RetrievalTopK     int    `mapstructure:"retrieval_top_k"`
-	PinnedTokenBudget int    `mapstructure:"pinned_token_budget"`
-	Listen            string `mapstructure:"listen"`
-	URL               string `mapstructure:"url"`
+	Search        string `mapstructure:"search"`
+	RetrievalTopK int    `mapstructure:"retrieval_top_k"`
+	Listen        string `mapstructure:"listen"`
+	URL           string `mapstructure:"url"`
 }
 
 // JS holds the JavaScript MCP server URL and sandbox limits.

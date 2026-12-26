@@ -27,9 +27,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Memory, error) {
 	return m, nil
 }
 
-// List returns live memories, newest first, optionally filtered.
+// List returns live memories, newest first.
 func (s *Service) List(ctx context.Context, q Query) ([]Memory, error) {
-	rows, err := s.db.ListMemories(ctx, q.Confirmed)
+	rows, err := s.db.ListMemories(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -49,22 +49,20 @@ func (s *Service) List(ctx context.Context, q Query) ([]Memory, error) {
 }
 
 // Search finds memories with the configured searcher, then attaches links.
-func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
+func (s *Service) Search(ctx context.Context, q Query) ([]Hit, error) {
 	if q.Limit <= 0 {
 		q.Limit = s.topK
 	}
-
-	q.Touch = strings.TrimSpace(q.Text) != ""
 
 	found, err := s.searchMemories(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 
-	if q.Touch && len(found) > 0 {
+	if q.Touch && strings.TrimSpace(q.Text) != "" && len(found) > 0 {
 		ids := make([]uuid.UUID, len(found))
-		for i, m := range found {
-			ids[i] = m.ID
+		for i, hit := range found {
+			ids[i] = hit.ID
 		}
 
 		if err := s.touch(ctx, ids); err != nil {
@@ -74,7 +72,7 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
 
 	ptrs := make([]*Memory, len(found))
 	for i := range found {
-		ptrs[i] = &found[i]
+		ptrs[i] = &found[i].Memory
 	}
 
 	if err := s.attachLinks(ctx, s.db, ptrs); err != nil {
@@ -82,6 +80,28 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
 	}
 
 	return found, nil
+}
+
+// CreateChecked stores a memory unless close matches exist and force is false.
+// Candidates are returned without inserting when a close match is found.
+func (s *Service) CreateChecked(ctx context.Context, in CreateInput, force bool) (Memory, []Memory, error) {
+	if !force {
+		candidates, err := s.CloseMatches(ctx, in.Content, in.Tags)
+		if err != nil {
+			return Memory{}, nil, err
+		}
+
+		if len(candidates) > 0 {
+			return Memory{}, candidates, nil
+		}
+	}
+
+	m, err := s.Create(ctx, in)
+	if err != nil {
+		return Memory{}, nil, err
+	}
+
+	return m, nil, nil
 }
 
 // Create inserts a memory.
@@ -110,13 +130,8 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Memo
 }
 
 func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory, error) {
-	in.Subject = strings.TrimSpace(in.Subject)
 	in.Content = strings.TrimSpace(in.Content)
 	in.Tags = cleanTags(in.Tags)
-
-	if in.Subject == "" {
-		return Memory{}, wrapInvalid("subject is required")
-	}
 
 	if in.Content == "" {
 		return Memory{}, wrapInvalid("content is required")
@@ -130,8 +145,8 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory
 	st := s.db.Using(tx)
 
 	if err := st.InsertMemory(ctx, store.MemoryInsert{
-		ID: id, Subject: in.Subject, Content: in.Content, Tags: in.Tags,
-		Confirmed: in.Confirmed, SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
+		ID: id, Content: in.Content, Tags: in.Tags,
+		SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
 	}); err != nil {
 		return Memory{}, err
 	}
@@ -175,7 +190,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return Memory{}, wrapInvalid("id is required")
 	}
 
-	if in.Subject == nil && in.Content == nil && in.Tags == nil && in.Confirmed == nil && in.Pinned == nil {
+	if in.Content == nil && in.Tags == nil {
 		return Memory{}, wrapInvalid("no fields to update")
 	}
 
@@ -196,14 +211,6 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return current, nil
 	}
 
-	subject := current.Subject
-	if in.Subject != nil {
-		subject = strings.TrimSpace(*in.Subject)
-		if subject == "" {
-			return Memory{}, wrapInvalid("subject is required")
-		}
-	}
-
 	content := current.Content
 	if in.Content != nil {
 		content = strings.TrimSpace(*in.Content)
@@ -217,21 +224,11 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		tags = cleanTags(*in.Tags)
 	}
 
-	confirmed := current.Confirmed
-	if in.Confirmed != nil {
-		confirmed = *in.Confirmed
-	}
-
-	pinned := current.Pinned
-	if in.Pinned != nil {
-		pinned = *in.Pinned
-	}
-
-	reembed := textChanged(in) && (subject != current.Subject || content != current.Content || !sameTags(tags, current.Tags))
+	reembed := textChanged(in) && (content != current.Content || !sameTags(tags, current.Tags))
 
 	if err := st.UpdateMemory(ctx, store.MemoryUpdate{
-		ID: in.ID, Subject: subject, Content: content, Tags: tags,
-		Confirmed: confirmed, Pinned: pinned, ClientTime: in.ClientTime, Reembed: reembed,
+		ID: in.ID, Content: content, Tags: tags,
+		ClientTime: in.ClientTime, Reembed: reembed,
 	}); err != nil {
 		return Memory{}, err
 	}
@@ -252,16 +249,6 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 	}
 
 	return m, nil
-}
-
-// Pin sets pinned. An older client_time is ignored.
-func (s *Service) Pin(ctx context.Context, id uuid.UUID, pinned bool, clientTime time.Time) (Memory, error) {
-	return s.Update(ctx, UpdateInput{ID: id, Pinned: &pinned, ClientTime: clientTime})
-}
-
-// PinTx sets pinned on tx.
-func (s *Service) PinTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, pinned bool, clientTime time.Time) (Memory, error) {
-	return s.update(ctx, tx, UpdateInput{ID: id, Pinned: &pinned, ClientTime: clientTime})
 }
 
 // Delete tombstones a memory and its links. An older client_time is ignored.
@@ -350,6 +337,72 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 	return link, nil
 }
 
+// Unlink tombstones one live link by ID.
+func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
+	return s.unlink(ctx, s.db, id)
+}
+
+// UnlinkTx tombstones one live link on tx.
+func (s *Service) UnlinkTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	return s.unlink(ctx, s.db.Using(tx), id)
+}
+
+// UnlinkRelation tombstones the live link for a pair and relation.
+func (s *Service) UnlinkRelation(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
+	return s.unlinkRelation(ctx, s.db, from, to, relation)
+}
+
+func (s *Service) unlink(ctx context.Context, st *store.Store, id uuid.UUID) error {
+	if id == uuid.Nil {
+		return wrapInvalid("id is required")
+	}
+
+	if _, err := st.GetLiveMemoryLinkByID(ctx, id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrLinkNotFound
+		}
+
+		return err
+	}
+
+	if err := st.DeleteMemoryLink(ctx, id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrLinkNotFound
+		}
+
+		return err
+	}
+
+	return nil
+}
+
+func (s *Service) unlinkRelation(ctx context.Context, st *store.Store, from, to uuid.UUID, relation string) (Link, error) {
+	relation = strings.TrimSpace(relation)
+
+	if from == uuid.Nil || to == uuid.Nil {
+		return Link{}, wrapInvalid("from and to are required")
+	}
+
+	if relation == "" {
+		return Link{}, wrapInvalid("relation is required")
+	}
+
+	existing, ok, err := st.GetMemoryLink(ctx, from, to, relation)
+	if err != nil {
+		return Link{}, err
+	}
+
+	if !ok {
+		return Link{}, ErrLinkNotFound
+	}
+
+	if err := s.unlink(ctx, st, existing.ID); err != nil {
+		return Link{}, err
+	}
+
+	return existing, nil
+}
+
 func (s *Service) touch(ctx context.Context, ids []uuid.UUID) error {
 	return s.db.TouchMemories(ctx, ids)
 }
@@ -389,7 +442,7 @@ func (s *Service) attachLinks(ctx context.Context, st *store.Store, memories []*
 	for _, row := range rows {
 		linked := fromStore(row.Linked)
 
-		item := Linked{Memory: linked, Relation: row.Relation, FromID: row.FromID, ToID: row.ToID}
+		item := Linked{Memory: linked, LinkID: row.ID, Relation: row.Relation, FromID: row.FromID, ToID: row.ToID}
 		if owner, ok := byID[row.FromID]; ok && row.FromID != linked.ID {
 			owner.Linked = append(owner.Linked, item)
 		}

@@ -5,7 +5,7 @@ const (
 	// ServerName is the catalogue name of the memory MCP server.
 	ServerName = "memory"
 	// ServerNote tells the agent how to use the server.
-	ServerNote = "Facts Donna keeps about the user. Search before asking who someone is. Update an existing memory rather than creating a duplicate."
+	ServerNote = "Facts Donna keeps about the user. Search before asking who someone is. Update an existing memory rather than creating a duplicate. memory_create returns close matches instead of inserting; set force only when the fact is different."
 	// ToolSearch searches memories by words and meaning.
 	ToolSearch = "memory_search"
 	// ToolCreate stores a new memory.
@@ -14,6 +14,8 @@ const (
 	ToolUpdate = "memory_update"
 	// ToolLink links two memories with a relation.
 	ToolLink = "memory_link"
+	// ToolUnlink removes one live link between two memories.
+	ToolUnlink = "memory_unlink"
 	// ToolDelete deletes a memory.
 	ToolDelete = "memory_delete"
 	// DefaultURL is the local streamable HTTP endpoint.
@@ -27,6 +29,7 @@ func Allow() map[string]struct{ Access, Approval string } {
 		ToolCreate: {Access: "impure", Approval: "auto"},
 		ToolUpdate: {Access: "impure", Approval: "auto"},
 		ToolLink:   {Access: "impure", Approval: "auto"},
+		ToolUnlink: {Access: "impure", Approval: "auto"},
 		ToolDelete: {Access: "impure", Approval: "manual"},
 	}
 }

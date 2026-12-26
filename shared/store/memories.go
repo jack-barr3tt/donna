@@ -12,18 +12,15 @@ import (
 )
 
 const memoryColumns = `
-	id, subject, content, tags, pinned, confirmed, source_capture_id,
+	id, content, tags, source_capture_id,
 	last_used_at, use_count, client_time, created_at, updated_at, seq, deleted_at
 `
 
 // Memory is one stored fact, including columns the HTTP API does not return.
 type Memory struct {
 	ID              uuid.UUID
-	Subject         string
 	Content         string
 	Tags            []string
-	Pinned          bool
-	Confirmed       bool
 	SourceCaptureID *uuid.UUID
 	LastUsedAt      *time.Time
 	UseCount        int
@@ -48,6 +45,7 @@ type MemoryLink struct {
 
 // MemoryLinkRow is a live link plus the memory at the other end.
 type MemoryLinkRow struct {
+	ID       uuid.UUID
 	FromID   uuid.UUID
 	ToID     uuid.UUID
 	Relation string
@@ -57,10 +55,8 @@ type MemoryLinkRow struct {
 // MemoryInsert is the data needed to insert a memory.
 type MemoryInsert struct {
 	ID              uuid.UUID
-	Subject         string
 	Content         string
 	Tags            []string
-	Confirmed       bool
 	SourceCaptureID *uuid.UUID
 	ClientTime      time.Time
 }
@@ -68,11 +64,8 @@ type MemoryInsert struct {
 // MemoryUpdate is a full write of the mutable memory fields.
 type MemoryUpdate struct {
 	ID         uuid.UUID
-	Subject    string
 	Content    string
 	Tags       []string
-	Confirmed  bool
-	Pinned     bool
 	ClientTime time.Time
 	Reembed    bool
 }
@@ -95,15 +88,14 @@ func (s *Store) GetMemory(ctx context.Context, id uuid.UUID) (Memory, error) {
 	return m, nil
 }
 
-// ListMemories returns live memories, newest first, optionally filtered.
-func (s *Store) ListMemories(ctx context.Context, confirmed *bool) ([]Memory, error) {
+// ListMemories returns live memories, newest first.
+func (s *Store) ListMemories(ctx context.Context) ([]Memory, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT `+memoryColumns+`
 		FROM memories
 		WHERE deleted_at IS NULL
-		  AND ($1::boolean IS NULL OR confirmed = $1)
 		ORDER BY updated_at DESC, id
-	`, confirmed)
+	`)
 	if err != nil {
 		return nil, fmt.Errorf("list memories: %w", err)
 	}
@@ -112,35 +104,19 @@ func (s *Store) ListMemories(ctx context.Context, confirmed *bool) ([]Memory, er
 }
 
 // ListMemoriesLimited returns live memories for an empty search, newest first.
-func (s *Store) ListMemoriesLimited(ctx context.Context, confirmed *bool, limit int) ([]Memory, error) {
+func (s *Store) ListMemoriesLimited(ctx context.Context, limit int) ([]Memory, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT `+memoryColumns+`
 		FROM memories
 		WHERE deleted_at IS NULL
-		  AND ($1::boolean IS NULL OR confirmed = $1)
 		ORDER BY updated_at DESC, id
-		LIMIT $2
-	`, confirmed, limit)
+		LIMIT $1
+	`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list memories for search: %w", err)
 	}
 
 	return scanMemories(rows, "list memories for search")
-}
-
-// ListPinnedMemories returns live pinned memories, oldest first.
-func (s *Store) ListPinnedMemories(ctx context.Context) ([]Memory, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT `+memoryColumns+`
-		FROM memories
-		WHERE deleted_at IS NULL AND pinned
-		ORDER BY created_at, id
-	`)
-	if err != nil {
-		return nil, fmt.Errorf("list pinned memories: %w", err)
-	}
-
-	return scanMemories(rows, "list pinned memories")
 }
 
 // LoadMemoriesByIDs returns live memories in the given id order.
@@ -178,13 +154,103 @@ func (s *Store) LoadMemoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]Memor
 	return out, nil
 }
 
+// CloseMemoryQuery finds live memories close to a new fact.
+type CloseMemoryQuery struct {
+	Content   string
+	Text      string
+	Vector    []float32
+	Model     string
+	MinCosine float64
+	Limit     int
+}
+
+// ListCloseMemoryIDs returns live memories that match content, full text, or a close vector.
+func (s *Store) ListCloseMemoryIDs(ctx context.Context, q CloseMemoryQuery) ([]uuid.UUID, error) {
+	content := strings.TrimSpace(q.Content)
+	text := strings.TrimSpace(q.Text)
+
+	if content == "" {
+		return []uuid.UUID{}, nil
+	}
+
+	if q.Limit <= 0 {
+		q.Limit = 15
+	}
+
+	if q.MinCosine <= 0 {
+		q.MinCosine = 0.85
+	}
+
+	if len(q.Vector) == 0 {
+		return s.closeMemoryIDsFullText(ctx, content, text, q.Limit)
+	}
+
+	rows, err := s.db.Query(ctx, `
+		SELECT id
+		FROM memories
+		WHERE deleted_at IS NULL
+		  AND (
+		    lower(btrim(content)) = lower(btrim($1))
+		    OR ($2 <> '' AND search @@ websearch_to_tsquery('english', $2))
+		    OR (
+		      embedding IS NOT NULL
+		      AND ($4 = '' OR embedding_model = $4)
+		      AND (1 - (embedding <=> $3::vector)) >= $5
+		    )
+		  )
+		ORDER BY
+		  (lower(btrim(content)) = lower(btrim($1))) DESC,
+		  CASE
+		    WHEN embedding IS NOT NULL AND ($4 = '' OR embedding_model = $4)
+		    THEN embedding <=> $3::vector
+		    ELSE 1
+		  END,
+		  CASE
+		    WHEN $2 <> '' THEN ts_rank(search, websearch_to_tsquery('english', $2))
+		    ELSE 0
+		  END DESC,
+		  id
+		LIMIT $6
+	`, content, text, encodeVector(q.Vector), q.Model, q.MinCosine, q.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("list close memories: %w", err)
+	}
+
+	return collectUUIDs(rows, "list close memories")
+}
+
+func (s *Store) closeMemoryIDsFullText(ctx context.Context, content, text string, limit int) ([]uuid.UUID, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT id
+		FROM memories
+		WHERE deleted_at IS NULL
+		  AND (
+		    lower(btrim(content)) = lower(btrim($1))
+		    OR ($2 <> '' AND search @@ websearch_to_tsquery('english', $2))
+		  )
+		ORDER BY
+		  (lower(btrim(content)) = lower(btrim($1))) DESC,
+		  CASE
+		    WHEN $2 <> '' THEN ts_rank(search, websearch_to_tsquery('english', $2))
+		    ELSE 0
+		  END DESC,
+		  id
+		LIMIT $3
+	`, content, text, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list close memories: %w", err)
+	}
+
+	return collectUUIDs(rows, "list close memories")
+}
+
 // InsertMemory inserts a memory row.
 func (s *Store) InsertMemory(ctx context.Context, in MemoryInsert) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO memories (
-			id, subject, content, tags, pinned, confirmed, source_capture_id, client_time
-		) VALUES ($1, $2, $3, $4, false, $5, $6, $7)
-	`, in.ID, in.Subject, in.Content, in.Tags, in.Confirmed, in.SourceCaptureID, in.ClientTime)
+			id, content, tags, source_capture_id, client_time
+		) VALUES ($1, $2, $3, $4, $5)
+	`, in.ID, in.Content, in.Tags, in.SourceCaptureID, in.ClientTime)
 	if err != nil {
 		return fmt.Errorf("insert memory: %w", err)
 	}
@@ -198,17 +264,17 @@ func (s *Store) UpdateMemory(ctx context.Context, in MemoryUpdate) error {
 	if in.Reembed {
 		_, err = s.db.Exec(ctx, `
 			UPDATE memories
-			SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
-			    client_time = $7, updated_at = now(), embedding = NULL, embedding_model = NULL
+			SET content = $2, tags = $3,
+			    client_time = $4, updated_at = now(), embedding = NULL, embedding_model = NULL
 			WHERE id = $1 AND deleted_at IS NULL
-		`, in.ID, in.Subject, in.Content, in.Tags, in.Confirmed, in.Pinned, in.ClientTime)
+		`, in.ID, in.Content, in.Tags, in.ClientTime)
 	} else {
 		_, err = s.db.Exec(ctx, `
 			UPDATE memories
-			SET subject = $2, content = $3, tags = $4, confirmed = $5, pinned = $6,
-			    client_time = $7, updated_at = now()
+			SET content = $2, tags = $3,
+			    client_time = $4, updated_at = now()
 			WHERE id = $1 AND deleted_at IS NULL
-		`, in.ID, in.Subject, in.Content, in.Tags, in.Confirmed, in.Pinned, in.ClientTime)
+		`, in.ID, in.Content, in.Tags, in.ClientTime)
 	}
 
 	if err != nil {
@@ -250,7 +316,7 @@ func (s *Store) DeleteMemoryLinks(ctx context.Context, id uuid.UUID) error {
 func (s *Store) TouchMemories(ctx context.Context, ids []uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE memories
-		SET last_used_at = now(), use_count = use_count + 1, updated_at = now()
+		SET last_used_at = now(), use_count = use_count + 1
 		WHERE id = ANY($1) AND deleted_at IS NULL
 	`, ids)
 	if err != nil {
@@ -267,7 +333,7 @@ func (s *Store) ListMemoryLinks(ctx context.Context, ids []uuid.UUID) ([]MemoryL
 	}
 
 	rows, err := s.db.Query(ctx, `
-		SELECT l.from_id, l.to_id, l.relation, `+qualify(memoryColumns, "m")+`
+		SELECT l.id, l.from_id, l.to_id, l.relation, `+qualify(memoryColumns, "m")+`
 		FROM memory_links l
 		JOIN memories m ON m.id = CASE WHEN l.from_id = ANY($1) THEN l.to_id ELSE l.from_id END
 		WHERE l.deleted_at IS NULL
@@ -328,11 +394,47 @@ func (s *Store) GetMemoryLinkByID(ctx context.Context, id uuid.UUID) (MemoryLink
 		&link.ID, &link.FromID, &link.ToID, &link.Relation,
 		&link.CreatedAt, &link.UpdatedAt, &link.Seq, &link.DeletedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MemoryLink{}, ErrNotFound
+	}
+
 	if err != nil {
 		return MemoryLink{}, fmt.Errorf("read memory link: %w", err)
 	}
 
 	return link, nil
+}
+
+// GetLiveMemoryLinkByID returns a live link by ID.
+func (s *Store) GetLiveMemoryLinkByID(ctx context.Context, id uuid.UUID) (MemoryLink, error) {
+	link, err := s.GetMemoryLinkByID(ctx, id)
+	if err != nil {
+		return MemoryLink{}, err
+	}
+
+	if link.DeletedAt != nil {
+		return MemoryLink{}, ErrNotFound
+	}
+
+	return link, nil
+}
+
+// DeleteMemoryLink tombstones one live link.
+func (s *Store) DeleteMemoryLink(ctx context.Context, id uuid.UUID) error {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE memory_links
+		SET deleted_at = now(), updated_at = now()
+		WHERE id = $1 AND deleted_at IS NULL
+	`, id)
+	if err != nil {
+		return fmt.Errorf("delete memory link: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
 }
 
 // InvalidateMemoryEmbeddings drops every stored vector.
@@ -352,7 +454,6 @@ func (s *Store) InvalidateMemoryEmbeddings(ctx context.Context) error {
 // MemoryEmbedText is the text used to embed one memory.
 type MemoryEmbedText struct {
 	ID      uuid.UUID
-	Subject string
 	Content string
 	Tags    []string
 }
@@ -362,10 +463,10 @@ func (s *Store) GetMemoryEmbedText(ctx context.Context, id uuid.UUID) (MemoryEmb
 	var row MemoryEmbedText
 
 	err := s.db.QueryRow(ctx, `
-		SELECT subject, content, tags
+		SELECT content, tags
 		FROM memories
 		WHERE id = $1 AND deleted_at IS NULL
-	`, id).Scan(&row.Subject, &row.Content, &row.Tags)
+	`, id).Scan(&row.Content, &row.Tags)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MemoryEmbedText{}, false, nil
 	}
@@ -396,7 +497,7 @@ func (s *Store) StoreMemoryEmbedding(ctx context.Context, id uuid.UUID, vector, 
 // ListMemoriesToEmbed returns live memories that lack the current model.
 func (s *Store) ListMemoriesToEmbed(ctx context.Context, model string, limit int) ([]MemoryEmbedText, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, subject, content, tags
+		SELECT id, content, tags
 		FROM memories
 		WHERE deleted_at IS NULL
 		  AND (embedding IS NULL OR embedding_model IS DISTINCT FROM $1)
@@ -408,7 +509,7 @@ func (s *Store) ListMemoriesToEmbed(ctx context.Context, model string, limit int
 	}
 
 	return collectScan(rows, "list memories to embed", func(row *MemoryEmbedText) []any {
-		return []any{&row.ID, &row.Subject, &row.Content, &row.Tags}
+		return []any{&row.ID, &row.Content, &row.Tags}
 	}, nil)
 }
 
@@ -433,7 +534,7 @@ func scanMemory(row rowScanner) (Memory, error) {
 	var m Memory
 
 	err := row.Scan(
-		&m.ID, &m.Subject, &m.Content, &m.Tags, &m.Pinned, &m.Confirmed, &m.SourceCaptureID,
+		&m.ID, &m.Content, &m.Tags, &m.SourceCaptureID,
 		&m.LastUsedAt, &m.UseCount, &m.ClientTime, &m.CreatedAt, &m.UpdatedAt, &m.Seq, &m.DeletedAt,
 	)
 	if err != nil {
@@ -451,8 +552,8 @@ func scanMemoryLinkRow(row rowScanner) (MemoryLinkRow, error) {
 	var rec MemoryLinkRow
 
 	err := row.Scan(
-		&rec.FromID, &rec.ToID, &rec.Relation,
-		&rec.Linked.ID, &rec.Linked.Subject, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.Pinned, &rec.Linked.Confirmed, &rec.Linked.SourceCaptureID,
+		&rec.ID, &rec.FromID, &rec.ToID, &rec.Relation,
+		&rec.Linked.ID, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.SourceCaptureID,
 		&rec.Linked.LastUsedAt, &rec.Linked.UseCount, &rec.Linked.ClientTime, &rec.Linked.CreatedAt, &rec.Linked.UpdatedAt, &rec.Linked.Seq, &rec.Linked.DeletedAt,
 	)
 	if err != nil {

@@ -27,7 +27,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
 
-func TestMemoryCreateRunsUnpromptedAndStaysUnconfirmed(t *testing.T) {
+func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
@@ -42,11 +42,11 @@ func TestMemoryCreateRunsUnpromptedAndStaysUnconfirmed(t *testing.T) {
 	require.NoError(t, err)
 
 	chat := &inference.FakeChat{Responses: []inference.ChatResponse{
-		{Raw: `{"kind":"plan","calls":[{"server":"memory","tool":"memory_create","arguments":"{\"subject\":\"Priya\",\"content\":\"Friend from university.\"}","summary":"Remember Priya"}],"summary":"Remember Priya"}`},
+		{Raw: `{"kind":"plan","calls":[{"server":"memory","tool":"memory_create","arguments":"{\"content\":\"Priya is a friend from university.\"}","summary":"Remember Priya"}],"summary":"Remember Priya"}`},
 		{Raw: doneTurn("Remembered Priya.")},
 	}}
 
-	mem := memory.New(pool, memory.Options{TopK: 15, PinnedTokenBudget: 1500})
+	mem := memory.New(pool, memory.Options{TopK: 15})
 	httpSrv := httptest.NewServer(mem.Handler())
 	t.Cleanup(httpSrv.Close)
 
@@ -69,17 +69,16 @@ func TestMemoryCreateRunsUnpromptedAndStaysUnconfirmed(t *testing.T) {
 	planSvc.SetCatalogue(cat)
 
 	runner := agent.New(agent.Options{
-		Captures:          svc,
-		Plans:             planSvc,
-		Clarifications:    clarifySvc,
-		Attachments:       attSvc,
-		Images:            media.NewCache(1024),
-		Store:             store.New(pool),
-		Reader:            cat.Reader(),
-		Chat:              func() inference.Chat { return chat },
-		Model:             func() string { return "fake-model" },
-		MaxRounds:         10,
-		PinnedTokenBudget: 1500,
+		Captures:       svc,
+		Plans:          planSvc,
+		Clarifications: clarifySvc,
+		Attachments:    attSvc,
+		Images:         media.NewCache(1024),
+		Store:          store.New(pool),
+		Reader:         cat.Reader(),
+		Chat:           func() inference.Chat { return chat },
+		Model:          func() string { return "fake-model" },
+		MaxRounds:      10,
 	})
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
@@ -137,8 +136,7 @@ func TestMemoryCreateRunsUnpromptedAndStaysUnconfirmed(t *testing.T) {
 	listed, err := mem.List(ctx, memory.Query{})
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
-	assert.Equal(t, "Priya", listed[0].Subject)
-	assert.False(t, listed[0].Confirmed)
+	assert.Equal(t, "Priya is a friend from university.", listed[0].Content)
 }
 
 func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {

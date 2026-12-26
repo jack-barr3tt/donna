@@ -13,13 +13,12 @@ import (
 )
 
 // ListMemories returns memories for the Memory screen. A query uses the same
-// search as memory_search; otherwise every live memory is listed.
+// search as memory_search without recording a use; otherwise every live memory
+// is listed, newest edit first.
 func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 	if s.memory == nil {
 		return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
-			Memories:          []apitypes.Memory{},
-			PinnedTokens:      0,
-			PinnedTokenBudget: 0,
+			Memories: []apitypes.Memory{},
 		})
 	}
 
@@ -28,20 +27,60 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 		q.Text = *params.Query
 	}
 
-	if params.Confirmed != nil {
-		q.Confirmed = params.Confirmed
-	}
+	out := make([]apitypes.Memory, 0)
 
-	var (
-		items []memory.Memory
-		err   error
-	)
 	if q.Text != "" {
-		items, err = s.memory.Search(c.Context(), q)
+		hits, err := s.memory.Search(c.Context(), q)
+		if err != nil {
+			if errors.Is(err, memory.ErrInvalid) {
+				return fiber.NewError(http.StatusBadRequest, err.Error())
+			}
+
+			return err
+		}
+
+		for _, hit := range hits {
+			out = append(out, toAPIMemory(hit.Memory))
+		}
 	} else {
-		items, err = s.memory.List(c.Context(), q)
+		listed, err := s.memory.List(c.Context(), q)
+		if err != nil {
+			if errors.Is(err, memory.ErrInvalid) {
+				return fiber.NewError(http.StatusBadRequest, err.Error())
+			}
+
+			return err
+		}
+
+		for _, item := range listed {
+			out = append(out, toAPIMemory(item))
+		}
 	}
 
+	return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
+		Memories: out,
+	})
+}
+
+// CreateMemory stores a memory with the same create path as memory_create.
+func (s *Server) CreateMemory(c fiber.Ctx) error {
+	if s.memory == nil {
+		return fiber.NewError(http.StatusInternalServerError, "memory is not configured")
+	}
+
+	var req apitypes.CreateMemoryRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
+	}
+
+	in := memory.CreateInput{Content: req.Content}
+	if req.Tags != nil {
+		in.Tags = *req.Tags
+	}
+
+	force := req.Force != nil && *req.Force
+
+	created, candidates, err := s.memory.CreateChecked(c.Context(), in, force)
 	if err != nil {
 		if errors.Is(err, memory.ErrInvalid) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
@@ -50,21 +89,24 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 		return err
 	}
 
-	usage, err := s.memory.Usage(c.Context())
+	if len(candidates) > 0 {
+		out := make([]apitypes.Memory, 0, len(candidates))
+		for _, item := range candidates {
+			out = append(out, toAPIMemory(item))
+		}
+
+		return c.Status(http.StatusConflict).JSON(apitypes.MemoryCloseMatches{
+			Error:      "Matching memories already exist.",
+			Candidates: out,
+		})
+	}
+
+	item, err := s.memory.Get(c.Context(), created.ID)
 	if err != nil {
 		return err
 	}
 
-	out := make([]apitypes.Memory, 0, len(items))
-	for _, item := range items {
-		out = append(out, toAPIMemory(item))
-	}
-
-	return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
-		Memories:          out,
-		PinnedTokens:      usage.Tokens,
-		PinnedTokenBudget: usage.Budget,
-	})
+	return c.Status(http.StatusCreated).JSON(toAPIMemory(item))
 }
 
 // GetMemory returns one memory and its links.
@@ -94,14 +136,13 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 		}
 
 		linked = append(linked, apitypes.LinkedMemory{
-			Id:          openapi_types.UUID(link.ID),
-			Subject:     link.Subject,
-			Content:     link.Content,
-			Tags:        tags,
-			Pinned:      link.Pinned,
-			Confirmed:   link.Confirmed,
-			Unconfirmed: !link.Confirmed,
-			Relation:    link.Relation,
+			Id:       openapi_types.UUID(link.ID),
+			LinkId:   openapi_types.UUID(link.LinkID),
+			Content:  link.Content,
+			Tags:     tags,
+			Relation: link.Relation,
+			FromId:   openapi_types.UUID(link.FromID),
+			ToId:     openapi_types.UUID(link.ToID),
 		})
 	}
 
@@ -111,17 +152,13 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 	}
 
 	out := apitypes.Memory{
-		Id:          openapi_types.UUID(item.ID),
-		Subject:     item.Subject,
-		Content:     item.Content,
-		Tags:        tags,
-		Pinned:      item.Pinned,
-		Confirmed:   item.Confirmed,
-		Unconfirmed: !item.Confirmed,
-		Linked:      linked,
-		UseCount:    item.UseCount,
-		CreatedAt:   item.CreatedAt,
-		UpdatedAt:   item.UpdatedAt,
+		Id:        openapi_types.UUID(item.ID),
+		Content:   item.Content,
+		Tags:      tags,
+		Linked:    linked,
+		UseCount:  item.UseCount,
+		CreatedAt: item.CreatedAt,
+		UpdatedAt: item.UpdatedAt,
 	}
 	if item.SourceCaptureID != nil {
 		id := openapi_types.UUID(*item.SourceCaptureID)

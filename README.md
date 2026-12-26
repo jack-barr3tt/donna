@@ -1,5 +1,3 @@
 # Donna
 
-Building an automatic capture and triage system. You can quickly write or dictate things you need to 
-remember or act upon, and the system will use your tools (e.g calendar, notes, tasks) to take 
-action for you. A lot of this leans on AI. Chat and embeddings use an OpenAI-compatible URL set in Settings. The rest of the system is open-source and self-hosted.
+I'm trying to build a tool which helps you be more present as a human. It's meant to be a one-stop "dump information here" tool which removes the mental effort of figuring out which system you should use to remember something. "Should I make a calendar event for this? Should I add it to my to-do list? Should I write this in my notes?" Donna has a scratchpad where you can quickly capture imperfect notes while you're in the moment, and then behind-the-scenes it's agent will use your tools (MCP servers) to triage that information. For anything which needs your approval (which can be as much or as little as you're comfortable with), there is a dedicated review queue which you can work through in a focused session. Everything is open-source and self-hosted. It can use any OpenAI-API compatible service for its inference, so you can use your local models to keep control of your data.

@@ -34,19 +34,43 @@ type SearchQuery struct {
 	Model      string
 	Limit      int
 	Candidates int
+	MinCosine  float64
 	Filter     string
 	FilterArgs []any
 }
 
+// SearchHit is one ranked search result. Hybrid Score is cosine similarity.
+// Full-text Score is ts_rank.
+type SearchHit struct {
+	ID    uuid.UUID
+	Score float64
+}
+
 // SearchIDs returns the top ids. A nil or empty Vector runs full-text only.
 func (s *Store) SearchIDs(ctx context.Context, q SearchQuery) ([]uuid.UUID, error) {
+	hits, err := s.SearchHits(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := make([]uuid.UUID, len(hits))
+	for i, hit := range hits {
+		ids[i] = hit.ID
+	}
+
+	return ids, nil
+}
+
+// SearchHits returns the top hits with scores. A nil or empty Vector runs
+// full-text only. MinCosine drops vector candidates below that cosine similarity.
+func (s *Store) SearchHits(ctx context.Context, q SearchQuery) ([]SearchHit, error) {
 	if err := q.Table.validate(); err != nil {
 		return nil, err
 	}
 
 	text := strings.TrimSpace(q.Text)
 	if text == "" {
-		return []uuid.UUID{}, nil
+		return []SearchHit{}, nil
 	}
 
 	if q.Limit <= 0 {
@@ -66,7 +90,7 @@ func (s *Store) SearchIDs(ctx context.Context, q SearchQuery) ([]uuid.UUID, erro
 	textArg := len(args)
 
 	if len(q.Vector) == 0 {
-		return s.fullTextIDs(ctx, q.Table, filter, args, textArg, q.Limit)
+		return s.fullTextHits(ctx, q.Table, filter, args, textArg, q.Limit)
 	}
 
 	args = append(args, encodeVector(q.Vector))
@@ -76,6 +100,16 @@ func (s *Store) SearchIDs(ctx context.Context, q SearchQuery) ([]uuid.UUID, erro
 	args = append(args, q.Candidates, q.Limit)
 	candArg := len(args) - 1
 	limitArg := len(args)
+
+	minCosineSQL := ""
+
+	if q.MinCosine > 0 {
+		args = append(args, q.MinCosine)
+		minCosineSQL = fmt.Sprintf(
+			" AND (1 - (%s <=> $%d::vector)) >= $%d",
+			q.Table.VectorColumn, vectorArg, len(args),
+		)
+	}
 
 	sql := fmt.Sprintf(`
 		WITH fts AS (
@@ -96,7 +130,7 @@ func (s *Store) SearchIDs(ctx context.Context, q SearchQuery) ([]uuid.UUID, erro
 			FROM %[3]s
 			WHERE %[4]s
 			  AND %[6]s IS NOT NULL
-			  AND ($%[9]d = '' OR %[10]s = $%[9]d)
+			  AND ($%[9]d = '' OR %[10]s = $%[9]d)%[13]s
 			ORDER BY %[6]s <=> $%[7]d::vector, %[1]s
 			LIMIT $%[8]d
 		),
@@ -109,8 +143,16 @@ func (s *Store) SearchIDs(ctx context.Context, q SearchQuery) ([]uuid.UUID, erro
 			) ranked
 			GROUP BY id
 		)
-		SELECT id FROM fused
-		ORDER BY score DESC, id
+		SELECT fused.id,
+		       COALESCE((
+		         SELECT 1 - (%[6]s <=> $%[7]d::vector)
+		         FROM %[3]s
+		         WHERE %[1]s = fused.id
+		           AND %[6]s IS NOT NULL
+		           AND ($%[9]d = '' OR %[10]s = $%[9]d)
+		       ), 0) AS score
+		FROM fused
+		ORDER BY fused.score DESC, fused.id
 		LIMIT $%[12]d
 	`,
 		q.Table.IDColumn,
@@ -125,25 +167,26 @@ func (s *Store) SearchIDs(ctx context.Context, q SearchQuery) ([]uuid.UUID, erro
 		q.Table.ModelColumn,
 		searchRRFK,
 		limitArg,
+		minCosineSQL,
 	)
 
-	return s.scanSearchIDs(ctx, sql, args)
+	return s.scanSearchHits(ctx, sql, args)
 }
 
-func (s *Store) fullTextIDs(ctx context.Context, table SearchTable, filter string, args []any, textArg, limit int) ([]uuid.UUID, error) {
+func (s *Store) fullTextHits(ctx context.Context, table SearchTable, filter string, args []any, textArg, limit int) ([]SearchHit, error) {
 	args = append(args, limit)
 	limitArg := len(args)
 
 	sql := fmt.Sprintf(`
-		SELECT %s
+		SELECT %s, ts_rank(%s, websearch_to_tsquery('english', $%d))
 		FROM %s
 		WHERE %s
 		  AND %s @@ websearch_to_tsquery('english', $%d)
 		ORDER BY ts_rank(%s, websearch_to_tsquery('english', $%d)) DESC, %s
 		LIMIT $%d
-	`, table.IDColumn, table.Name, filter, table.TextColumn, textArg, table.TextColumn, textArg, table.IDColumn, limitArg)
+	`, table.IDColumn, table.TextColumn, textArg, table.Name, filter, table.TextColumn, textArg, table.TextColumn, textArg, table.IDColumn, limitArg)
 
-	return s.scanSearchIDs(ctx, sql, args)
+	return s.scanSearchHits(ctx, sql, args)
 }
 
 func (q SearchQuery) filterSQL() (string, []any) {
@@ -181,13 +224,20 @@ func (t SearchTable) validate() error {
 	return nil
 }
 
-func (s *Store) scanSearchIDs(ctx context.Context, sql string, args []any) ([]uuid.UUID, error) {
+func (s *Store) scanSearchHits(ctx context.Context, sql string, args []any) ([]SearchHit, error) {
 	rows, err := s.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
 
-	return collectUUIDs(rows, "search")
+	return collect(rows, "search", func(row rowScanner) (SearchHit, error) {
+		var hit SearchHit
+		if err := row.Scan(&hit.ID, &hit.Score); err != nil {
+			return SearchHit{}, err
+		}
+
+		return hit, nil
+	})
 }
 
 // EncodeVector formats v as a pgvector literal.

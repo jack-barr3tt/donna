@@ -73,6 +73,41 @@ func TestSearchIDsMissingEmbeddingStillMatchesFullText(t *testing.T) {
 	assert.Contains(t, ids, plain)
 }
 
+func TestSearchHitsDropsWeakVectorNeighbours(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+
+	setupDocs(t, pool)
+
+	strong := insertDoc(t, pool, "semantic match", unit(0), true)
+	weak := insertDoc(t, pool, "unrelated leftover", unit(1), true)
+	keyword := insertDoc(t, pool, "dentist appointment Thursday", unit(1), true)
+
+	hits, err := store.New(pool).SearchHits(ctx, store.SearchQuery{
+		Table:     docsTable(),
+		Text:      "dentist",
+		Vector:    unit(0),
+		Model:     "test-model",
+		MinCosine: 0.3,
+		Limit:     10,
+	})
+	require.NoError(t, err)
+
+	ids := make([]uuid.UUID, len(hits))
+	byID := map[uuid.UUID]store.SearchHit{}
+
+	for i, hit := range hits {
+		ids[i] = hit.ID
+		byID[hit.ID] = hit
+	}
+
+	assert.Contains(t, ids, strong)
+	assert.Contains(t, ids, keyword)
+	assert.NotContains(t, ids, weak)
+	assert.InDelta(t, 1.0, byID[strong].Score, 0.001)
+	assert.InDelta(t, 0.0, byID[keyword].Score, 0.001)
+}
+
 func TestSearchIDsIgnoresOtherEmbeddingModel(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()

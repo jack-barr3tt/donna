@@ -1026,6 +1026,16 @@ type CreateCaptureRequestTranscriptSource string
 // CreateCaptureRequestTrust Defaults to untrusted when omitted. The web app sends trusted.
 type CreateCaptureRequestTrust string
 
+// CreateMemoryRequest defines model for CreateMemoryRequest.
+type CreateMemoryRequest struct {
+	// Content One or two sentences that name who or what the memory is about
+	Content string `json:"content"`
+
+	// Force Store the memory even when close matches exist
+	Force *bool     `json:"force,omitempty"`
+	Tags  *[]string `json:"tags,omitempty"`
+}
+
 // CreateRobotRequest defines model for CreateRobotRequest.
 type CreateRobotRequest struct {
 	Endpoints []string `json:"endpoints"`
@@ -1126,35 +1136,41 @@ type InferenceSettings struct {
 
 // LinkedMemory defines model for LinkedMemory.
 type LinkedMemory struct {
-	Confirmed   bool               `json:"confirmed"`
-	Content     string             `json:"content"`
-	Id          openapi_types.UUID `json:"id"`
-	Pinned      bool               `json:"pinned"`
-	Relation    string             `json:"relation"`
-	Subject     string             `json:"subject"`
-	Tags        []string           `json:"tags"`
-	Unconfirmed bool               `json:"unconfirmed"`
+	Content  string             `json:"content"`
+	FromId   openapi_types.UUID `json:"from_id"`
+	Id       openapi_types.UUID `json:"id"`
+	LinkId   openapi_types.UUID `json:"link_id"`
+	Relation string             `json:"relation"`
+	Tags     []string           `json:"tags"`
+	ToId     openapi_types.UUID `json:"to_id"`
 }
 
 // Memory defines model for Memory.
 type Memory struct {
-	Confirmed       bool                `json:"confirmed"`
 	Content         string              `json:"content"`
 	CreatedAt       time.Time           `json:"created_at"`
 	Id              openapi_types.UUID  `json:"id"`
 	LastUsedAt      *time.Time          `json:"last_used_at"`
 	Linked          []LinkedMemory      `json:"linked"`
-	Pinned          bool                `json:"pinned"`
 	SourceCaptureId *openapi_types.UUID `json:"source_capture_id"`
-	Subject         string              `json:"subject"`
 	Tags            []string            `json:"tags"`
-	Unconfirmed     bool                `json:"unconfirmed"`
 	UpdatedAt       time.Time           `json:"updated_at"`
 	UseCount        int                 `json:"use_count"`
 }
 
+// MemoryCloseMatches defines model for MemoryCloseMatches.
+type MemoryCloseMatches struct {
+	Candidates []Memory `json:"candidates"`
+	Error      string   `json:"error"`
+}
+
 // MemoryDeletePayload defines model for MemoryDeletePayload.
 type MemoryDeletePayload struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// MemoryLinkDeletePayload defines model for MemoryLinkDeletePayload.
+type MemoryLinkDeletePayload struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
@@ -1176,30 +1192,19 @@ type MemoryLinkSyncRecordType string
 
 // MemoryList defines model for MemoryList.
 type MemoryList struct {
-	Memories          []Memory `json:"memories"`
-	PinnedTokenBudget int      `json:"pinned_token_budget"`
-	PinnedTokens      int      `json:"pinned_tokens"`
-}
-
-// MemoryPinPayload defines model for MemoryPinPayload.
-type MemoryPinPayload struct {
-	Id     openapi_types.UUID `json:"id"`
-	Pinned bool               `json:"pinned"`
+	Memories []Memory `json:"memories"`
 }
 
 // MemorySyncRecord defines model for MemorySyncRecord.
 type MemorySyncRecord struct {
 	ClientTime      time.Time            `json:"client_time"`
-	Confirmed       bool                 `json:"confirmed"`
 	Content         string               `json:"content"`
 	CreatedAt       time.Time            `json:"created_at"`
 	DeletedAt       *time.Time           `json:"deleted_at"`
 	Id              openapi_types.UUID   `json:"id"`
 	LastUsedAt      *time.Time           `json:"last_used_at"`
-	Pinned          bool                 `json:"pinned"`
 	Seq             int64                `json:"seq"`
 	SourceCaptureId *openapi_types.UUID  `json:"source_capture_id"`
-	Subject         string               `json:"subject"`
 	Tags            []string             `json:"tags"`
 	Type            MemorySyncRecordType `json:"type"`
 	UpdatedAt       time.Time            `json:"updated_at"`
@@ -1211,11 +1216,9 @@ type MemorySyncRecordType string
 
 // MemoryUpdatePayload defines model for MemoryUpdatePayload.
 type MemoryUpdatePayload struct {
-	Confirmed *bool              `json:"confirmed,omitempty"`
-	Content   *string            `json:"content,omitempty"`
-	Id        openapi_types.UUID `json:"id"`
-	Subject   *string            `json:"subject,omitempty"`
-	Tags      *[]string          `json:"tags,omitempty"`
+	Content *string            `json:"content,omitempty"`
+	Id      openapi_types.UUID `json:"id"`
+	Tags    *[]string          `json:"tags,omitempty"`
 }
 
 // OAuthClientMetadata defines model for OAuthClientMetadata.
@@ -1405,7 +1408,7 @@ type SyncOp struct {
 	// Payload Op payload. Shape depends on type.
 	Payload SyncOp_Payload `json:"payload"`
 
-	// Type Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.pin and memory.delete.
+	// Type Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.delete and memory_link.delete.
 	Type string `json:"type"`
 }
 
@@ -1844,32 +1847,6 @@ func (t *SyncOp_Payload) MergeMemoryUpdatePayload(v MemoryUpdatePayload) error {
 	return err
 }
 
-// AsMemoryPinPayload returns the union data inside the SyncOp_Payload as a MemoryPinPayload
-func (t SyncOp_Payload) AsMemoryPinPayload() (MemoryPinPayload, error) {
-	var body MemoryPinPayload
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMemoryPinPayload overwrites any union data inside the SyncOp_Payload as the provided MemoryPinPayload
-func (t *SyncOp_Payload) FromMemoryPinPayload(v MemoryPinPayload) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMemoryPinPayload performs a merge with any union data inside the SyncOp_Payload, using the provided MemoryPinPayload
-func (t *SyncOp_Payload) MergeMemoryPinPayload(v MemoryPinPayload) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 // AsMemoryDeletePayload returns the union data inside the SyncOp_Payload as a MemoryDeletePayload
 func (t SyncOp_Payload) AsMemoryDeletePayload() (MemoryDeletePayload, error) {
 	var body MemoryDeletePayload
@@ -1886,6 +1863,32 @@ func (t *SyncOp_Payload) FromMemoryDeletePayload(v MemoryDeletePayload) error {
 
 // MergeMemoryDeletePayload performs a merge with any union data inside the SyncOp_Payload, using the provided MemoryDeletePayload
 func (t *SyncOp_Payload) MergeMemoryDeletePayload(v MemoryDeletePayload) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMemoryLinkDeletePayload returns the union data inside the SyncOp_Payload as a MemoryLinkDeletePayload
+func (t SyncOp_Payload) AsMemoryLinkDeletePayload() (MemoryLinkDeletePayload, error) {
+	var body MemoryLinkDeletePayload
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMemoryLinkDeletePayload overwrites any union data inside the SyncOp_Payload as the provided MemoryLinkDeletePayload
+func (t *SyncOp_Payload) FromMemoryLinkDeletePayload(v MemoryLinkDeletePayload) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMemoryLinkDeletePayload performs a merge with any union data inside the SyncOp_Payload, using the provided MemoryLinkDeletePayload
+func (t *SyncOp_Payload) MergeMemoryLinkDeletePayload(v MemoryLinkDeletePayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -2300,71 +2303,72 @@ func (t *SyncRecord) UnmarshalJSON(b []byte) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
