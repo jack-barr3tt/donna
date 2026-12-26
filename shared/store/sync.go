@@ -41,7 +41,6 @@ type AgentRunSync struct {
 	CaptureID     uuid.UUID
 	Round         int
 	Trigger       string
-	UndoCallID    *uuid.UUID
 	Model         *string
 	PromptName    *string
 	PromptVersion *string
@@ -138,7 +137,7 @@ func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]
 // PullAgentRuns returns agent run rows with seq > since.
 func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]AgentRunSync, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, capture_id, round, trigger, undo_call_id, model, prompt_name, prompt_version,
+		SELECT id, capture_id, round, trigger, model, prompt_name, prompt_version,
 		       outcome, summary, tainted, latency_ms, created_at, seq, deleted_at
 		FROM agent_runs
 		WHERE `+VisibleSeqSQL+`
@@ -151,7 +150,7 @@ func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]Ag
 
 	return collectScan(rows, "pull agent runs", func(rec *AgentRunSync) []any {
 		return []any{
-			&rec.ID, &rec.CaptureID, &rec.Round, &rec.Trigger, &rec.UndoCallID, &rec.Model, &rec.PromptName,
+			&rec.ID, &rec.CaptureID, &rec.Round, &rec.Trigger, &rec.Model, &rec.PromptName,
 			&rec.PromptVersion, &rec.Outcome, &rec.Summary, &rec.Tainted, &rec.LatencyMS, &rec.CreatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)

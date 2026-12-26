@@ -188,7 +188,6 @@ CREATE TABLE agent_runs (
   capture_id uuid NOT NULL REFERENCES captures (id),
   round integer NOT NULL,
   trigger text NOT NULL,
-  undo_call_id uuid,
   model text,
   prompt_name text,
   prompt_version text,

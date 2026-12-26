@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,7 +23,7 @@ type ProposedCall struct {
 
 // StorePlanTx inserts a plan, applies approval rules and starts execution when
 // every call is already decided. awaiting is true when the user still needs to decide.
-func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, summary, trigger string, calls []ProposedCall) (bool, error) {
+func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
 	st := s.db.Using(tx)
 	planID := uuid.New()
 
@@ -55,7 +54,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 		ids = append(ids, id)
 	}
 
-	forceManual, err := s.forceManual(ctx, captureID, trigger)
+	forceManual, err := s.forceManual(ctx, captureID)
 	if err != nil {
 		return false, err
 	}
@@ -110,11 +109,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 	return false, nil
 }
 
-func (s *Service) forceManual(ctx context.Context, captureID uuid.UUID, trigger string) (bool, error) {
-	if trigger == triggerUndo {
-		return true, nil
-	}
-
+func (s *Service) forceManual(ctx context.Context, captureID uuid.UUID) (bool, error) {
 	tainted, err := s.EffectiveTaint(ctx, captureID)
 	if err != nil {
 		return false, err
@@ -205,40 +200,4 @@ func (s *Service) CountDoneImpureCalls(ctx context.Context, captureID uuid.UUID)
 	}
 
 	return n, nil
-}
-
-// UndoTx reopens a resolved capture and starts a round that reverses one done call.
-func (s *Service) UndoTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID) error {
-	if callID == uuid.Nil {
-		return fmt.Errorf("%w: id is required", ErrInvalid)
-	}
-
-	st := s.db.Using(tx)
-
-	peek, err := getCall(ctx, st, callID)
-	if err != nil {
-		return err
-	}
-
-	cap, err := lockCapture(ctx, st, peek.CaptureID)
-	if err != nil {
-		return err
-	}
-
-	call, err := lockCall(ctx, st, callID)
-	if err != nil {
-		return err
-	}
-
-	if call.Status != callDone || !cap.Status.Final() {
-		return ErrInvalidState
-	}
-
-	if err := s.captures.ReopenTx(ctx, tx, cap.ID); err != nil {
-		return err
-	}
-
-	id := call.ID
-
-	return s.captures.EnqueueAgentUndoTx(ctx, tx, cap.ID, triggerUndo, &id)
 }

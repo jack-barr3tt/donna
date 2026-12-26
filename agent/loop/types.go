@@ -19,8 +19,6 @@ type Thread struct {
 	Tainted     bool
 	Status      string
 	Trigger     string
-	UndoCallID  *uuid.UUID
-	UndoCall    *Call
 	Parent      *Thread
 	Rounds      []Round
 	Notes       []Question
@@ -105,7 +103,6 @@ type Call struct {
 // RoundOutcome is one finished round to store.
 type RoundOutcome struct {
 	Trigger          string
-	UndoCallID       *uuid.UUID
 	Model            string
 	PromptName       string
 	PromptVersion    string

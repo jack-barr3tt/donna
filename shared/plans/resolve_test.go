@@ -106,18 +106,6 @@ func TestPlanResolution(t *testing.T) {
 			wantCap:    captures.StatusAwaitingApproval,
 		},
 		{
-			name:    "undo",
-			trust:   "trusted",
-			trigger: "undo",
-			rules:   map[string]string{testserver.ToolAdd: "auto"},
-			calls: []plans.ProposedCall{
-				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
-			},
-			wantStatus: []string{"proposed"},
-			wantBy:     []string{""},
-			wantCap:    captures.StatusAwaitingApproval,
-		},
-		{
 			name:    "pure only",
 			trust:   "trusted",
 			trigger: "capture",
@@ -181,7 +169,7 @@ func TestPlanResolution(t *testing.T) {
 
 			tx, err := env.pool.Begin(ctx)
 			require.NoError(t, err)
-			awaiting, err := env.plans.StorePlanTx(ctx, tx, runID, id, "Do the work", tc.trigger, tc.calls)
+			awaiting, err := env.plans.StorePlanTx(ctx, tx, runID, id, "Do the work", tc.calls)
 			require.NoError(t, err)
 
 			if awaiting {
@@ -238,7 +226,7 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 	id, runID := seedTriaging(t, env, "trusted", "capture", false, false, false)
 	tx, err := env.pool.Begin(ctx)
 	require.NoError(t, err)
-	awaiting, err := env.plans.StorePlanTx(ctx, tx, runID, id, "Add and remove", "capture", []plans.ProposedCall{
+	awaiting, err := env.plans.StorePlanTx(ctx, tx, runID, id, "Add and remove", []plans.ProposedCall{
 		{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
 		{Server: testserver.ServerName, Tool: testserver.ToolRemove, Arguments: json.RawMessage(`{"name":"Bea"}`), Summary: "Remove Bea"},
 	})

@@ -340,10 +340,6 @@ export interface CallRejectPayload {
   reason?: string;
 }
 
-export interface CallUndoPayload {
-  id: string;
-}
-
 export interface ClarificationAnswerPayload {
   id: string;
   clarification_id: string;
@@ -370,11 +366,11 @@ export interface MemoryLinkDeletePayload {
 
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, call.undo, followup.cancel, memory.update, memory.delete and memory_link.delete. */
+  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | CallUndoPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
+  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -518,8 +514,6 @@ export interface AgentRunSyncRecord {
   capture_id: string;
   round: number;
   trigger: string;
-  /** @nullable */
-  undo_call_id?: string | null;
   /** @nullable */
   model?: string | null;
   /** @nullable */

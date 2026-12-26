@@ -9,17 +9,6 @@ const callStatusLabels: Record<string, string> = {
   unknown: "Unknown",
 };
 
-const outcomeLabels: Record<string, string> = {
-  plan: "Plan",
-  questions: "Needs answer",
-  done: "Done",
-  invalid: "Invalid",
-};
-
 export function callStatusLabel(status: string): string {
   return callStatusLabels[status] ?? status;
-}
-
-export function outcomeLabel(outcome: string): string {
-  return outcomeLabels[outcome] ?? outcome;
 }

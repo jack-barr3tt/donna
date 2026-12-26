@@ -52,7 +52,6 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 		CaptureID:        captureID,
 		Round:            round,
 		Trigger:          out.Trigger,
-		UndoCallID:       out.UndoCallID,
 		Model:            out.Model,
 		PromptName:       out.PromptName,
 		PromptVersion:    out.PromptVersion,
@@ -85,7 +84,7 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		awaiting, err := r.plans.StorePlanTx(ctx, tx, runID, captureID, out.Plan.Summary, out.Trigger, proposedCalls(*out.Plan))
+		awaiting, err := r.plans.StorePlanTx(ctx, tx, runID, captureID, out.Plan.Summary, proposedCalls(*out.Plan))
 		if err != nil {
 			return err
 		}

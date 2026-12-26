@@ -27,9 +27,6 @@ When a tool argument is an attachment ID, pass the ID from this capture's attach
 ## Memory
 Search memory before asking who someone is or where something is. When a fact has changed, update the existing memory rather than creating a duplicate. If memory_create returns matching memories, update one of them; set force only when the new fact is different.
 
-## Undo
-When the trigger is undo, reverse only the named call. Check current state first. If it cannot be reversed, say so in done.
-
 ## Follow-ups
 When something should be checked later, plan followup_schedule with at or after and an instruction. When a follow-up fires, use the parent thread and pure tools to check current state before deciding.
 
