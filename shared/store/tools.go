@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ToolServer is one stored external MCP server.
+// ToolServer is one stored MCP server.
 type ToolServer struct {
 	Name     string
 	URL      string
@@ -16,6 +16,7 @@ type ToolServer struct {
 	Trust    string
 	Note     string
 	Enabled  bool
+	Own      bool
 	Template *string
 }
 
@@ -27,10 +28,10 @@ type ToolServerTool struct {
 	Enabled  bool
 }
 
-// ListToolServers returns every stored external server, ordered by name.
+// ListToolServers returns every stored server, ordered by name.
 func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT name, url, auth, trust, note, enabled, template
+		SELECT name, url, auth, trust, note, enabled, own, template
 		FROM tool_servers
 		ORDER BY name
 	`)
@@ -44,7 +45,7 @@ func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 // GetToolServer returns one stored server. ok is false when no row exists.
 func (s *Store) GetToolServer(ctx context.Context, name string) (ToolServer, bool, error) {
 	rec, err := scanToolServer(s.db.QueryRow(ctx, `
-		SELECT name, url, auth, trust, note, enabled, template
+		SELECT name, url, auth, trust, note, enabled, own, template
 		FROM tool_servers
 		WHERE name = $1
 	`, name))
@@ -62,9 +63,9 @@ func (s *Store) GetToolServer(ctx context.Context, name string) (ToolServer, boo
 // InsertToolServer inserts a new server.
 func (s *Store) InsertToolServer(ctx context.Context, rec ToolServer) error {
 	_, err := s.db.Exec(ctx, `
-		INSERT INTO tool_servers (name, url, auth, trust, note, enabled, template, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
-	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Enabled, rec.Template)
+		INSERT INTO tool_servers (name, url, auth, trust, note, enabled, own, template, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), now())
+	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Enabled, rec.Own, rec.Template)
 	if err != nil {
 		return fmt.Errorf("store tool server %s: %w", rec.Name, err)
 	}
@@ -76,9 +77,9 @@ func (s *Store) InsertToolServer(ctx context.Context, rec ToolServer) error {
 func (s *Store) UpdateToolServer(ctx context.Context, rec ToolServer) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE tool_servers
-		SET url = $2, auth = $3, trust = $4, note = $5, enabled = $6, template = $7, updated_at = now()
+		SET url = $2, auth = $3, trust = $4, note = $5, enabled = $6, own = $7, template = $8, updated_at = now()
 		WHERE name = $1
-	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Enabled, rec.Template)
+	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Enabled, rec.Own, rec.Template)
 	if err != nil {
 		return fmt.Errorf("store tool server %s: %w", rec.Name, err)
 	}
@@ -132,6 +133,20 @@ func (s *Store) ReplaceToolServerTools(ctx context.Context, server string, tools
 	return nil
 }
 
+// InsertToolServerTool stores a tool when it is not already saved.
+func (s *Store) InsertToolServerTool(ctx context.Context, server string, tool ToolServerTool) error {
+	_, err := s.db.Exec(ctx, `
+		INSERT INTO tool_server_tools (server, tool, access, approval, enabled)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (server, tool) DO NOTHING
+	`, server, tool.Name, tool.Access, tool.Approval, tool.Enabled)
+	if err != nil {
+		return fmt.Errorf("store tool %s/%s: %w", server, tool.Name, err)
+	}
+
+	return nil
+}
+
 // DiscoverToolServerTool inserts a newly published tool as disabled when it is not stored yet.
 func (s *Store) DiscoverToolServerTool(ctx context.Context, server, tool string) error {
 	_, err := s.db.Exec(ctx, `
@@ -148,67 +163,32 @@ func (s *Store) DiscoverToolServerTool(ctx context.Context, server, tool string)
 
 func scanToolServer(row rowScanner) (ToolServer, error) {
 	var rec ToolServer
-	if err := row.Scan(&rec.Name, &rec.URL, &rec.Auth, &rec.Trust, &rec.Note, &rec.Enabled, &rec.Template); err != nil {
+	if err := row.Scan(&rec.Name, &rec.URL, &rec.Auth, &rec.Trust, &rec.Note, &rec.Enabled, &rec.Own, &rec.Template); err != nil {
 		return ToolServer{}, err
 	}
 
 	return rec, nil
 }
 
-// ToolRule is the user's approval setting for one impure tool.
-type ToolRule struct {
-	Server string
-	Tool   string
-	Mode   string
-}
-
-// ListToolRules returns every stored approval rule.
-func (s *Store) ListToolRules(ctx context.Context) ([]ToolRule, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT server, tool, mode FROM tool_rules ORDER BY server, tool
-	`)
+// SetToolServerToolApproval stores the approval mode for one tool.
+func (s *Store) SetToolServerToolApproval(ctx context.Context, server, tool, approval string) error {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE tool_server_tools
+		SET approval = $3
+		WHERE server = $1 AND tool = $2
+	`, server, tool, approval)
 	if err != nil {
-		return nil, fmt.Errorf("list tool rules: %w", err)
+		return fmt.Errorf("store tool approval %s/%s: %w", server, tool, err)
 	}
 
-	return collectScan(rows, "list tool rules", func(rule *ToolRule) []any {
-		return []any{&rule.Server, &rule.Tool, &rule.Mode}
-	}, nil)
-}
-
-// GetToolRule returns the stored mode for a tool. ok is false when no row exists.
-func (s *Store) GetToolRule(ctx context.Context, server, tool string) (string, bool, error) {
-	var mode string
-
-	err := s.db.QueryRow(ctx, `
-		SELECT mode FROM tool_rules WHERE server = $1 AND tool = $2
-	`, server, tool).Scan(&mode)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
-	}
-
-	if err != nil {
-		return "", false, fmt.Errorf("get tool rule: %w", err)
-	}
-
-	return mode, true, nil
-}
-
-// UpsertToolRule stores the approval mode for an impure tool.
-func (s *Store) UpsertToolRule(ctx context.Context, server, tool, mode string) error {
-	_, err := s.db.Exec(ctx, `
-		INSERT INTO tool_rules (server, tool, mode, updated_at)
-		VALUES ($1, $2, $3, now())
-		ON CONFLICT (server, tool) DO UPDATE SET mode = EXCLUDED.mode, updated_at = now()
-	`, server, tool, mode)
-	if err != nil {
-		return fmt.Errorf("store tool rule: %w", err)
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("tool %s/%s is not stored", server, tool)
 	}
 
 	return nil
 }
 
-// GetToolServerTool returns the stored classification of one external tool.
+// GetToolServerTool returns the stored classification of one tool.
 func (s *Store) GetToolServerTool(ctx context.Context, server, tool string) (ToolServerTool, bool, error) {
 	var rec ToolServerTool
 

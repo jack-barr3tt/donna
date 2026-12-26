@@ -282,4 +282,25 @@ export const theme = createTheme({
     },
     tabpanel: "pt-2",
   },
+  tooltip: {
+    target: "w-fit",
+    animation: "transition-opacity",
+    arrow: {
+      base: "absolute z-30 h-2.5 w-2.5 rotate-45 text-[0] leading-none",
+      style: {
+        dark: "bg-[#1c1915]",
+        light: "border-b border-r border-[#c4bbae] bg-[#fffdf8]",
+        auto: "border-b border-r border-[#c4bbae] bg-[#fffdf8]",
+      },
+      placement: "-6px",
+    },
+    base: "absolute z-10 inline-block max-w-[18rem] rounded-none px-2 py-1 text-sm font-normal shadow-none",
+    hidden: "invisible opacity-0",
+    style: {
+      dark: "bg-[#1c1915] text-[#f4f0e8]",
+      light: "border border-[#c4bbae] bg-[#fffdf8] text-[#1c1915]",
+      auto: "border border-[#c4bbae] bg-[#fffdf8] text-[#1c1915]",
+    },
+    content: "relative z-20 leading-snug",
+  },
 });

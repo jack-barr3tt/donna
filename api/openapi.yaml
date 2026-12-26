@@ -535,7 +535,7 @@ paths:
     get:
       operationId: listTools
       summary: List tool servers
-      description: Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+      description: Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
       responses:
         "200":
           description: Tool servers and their tools

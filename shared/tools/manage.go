@@ -53,6 +53,19 @@ func (c *Catalogue) Update(ctx context.Context, name string, in SaveServer) (Sav
 		return SavedServer{}, fmt.Errorf("tool server store is not configured")
 	}
 
+	got, exists, err := c.opt.Store.Get(ctx, name)
+	if err != nil {
+		return SavedServer{}, err
+	}
+
+	if !exists {
+		return SavedServer{}, fmt.Errorf("%w: %s", ErrNotFound, name)
+	}
+
+	if got.Own {
+		return SavedServer{}, fmt.Errorf("%w: %s is reserved", ErrInvalid, name)
+	}
+
 	rec, err := c.opt.Store.Update(ctx, name, in)
 	if err != nil {
 		return SavedServer{}, err
@@ -91,6 +104,10 @@ func (c *Catalogue) Saved(ctx context.Context, name string) (SavedServer, error)
 
 	if !ok {
 		return SavedServer{}, fmt.Errorf("%w: %s", ErrNotFound, name)
+	}
+
+	if rec.Own {
+		return SavedServer{}, fmt.Errorf("%w: %s is reserved", ErrInvalid, name)
 	}
 
 	return c.savedFromRecord(ctx, rec)

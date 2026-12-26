@@ -207,8 +207,6 @@ func TestSetToolRuleRejectsPureAndUnknown(t *testing.T) {
 
 	require.NotNil(t, add.Approval)
 	assert.Equal(t, apitypes.ToolInfoApprovalAuto, *add.Approval)
-	require.NotNil(t, add.ApprovalSource)
-	assert.Equal(t, apitypes.Rule, *add.ApprovalSource)
 }
 
 func startToolsAPI(t *testing.T, persist bool) (*fiber.App, string, *tools.Catalogue, *httptest.Server) {

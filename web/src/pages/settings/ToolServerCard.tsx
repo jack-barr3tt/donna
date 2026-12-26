@@ -1,4 +1,5 @@
-import { Alert, Button } from "flowbite-react";
+import { Alert, Button, Tooltip } from "flowbite-react";
+import { HiOutlineCheck, HiOutlineXMark } from "react-icons/hi2";
 import type { ToolServer } from "../../api/generated";
 import { authLabel, isExternalServer } from "../../lib/tools";
 import { ToolRuleSelect } from "./ToolRuleSelect";
@@ -19,18 +20,35 @@ export function ToolServerCard({
   onRule?: (tool: string, mode: "auto" | "manual") => void;
 }) {
   const external = isExternalServer(server);
+  const HealthIcon = server.healthy ? HiOutlineCheck : HiOutlineXMark;
 
   return (
     <article className="mb-6 border border-[#d9d0c1] p-3">
-      <h3 className="mb-1 text-[1.1rem]">{server.name}</h3>
-      <p className="mb-2">
-        {server.healthy ? "Healthy" : "Unhealthy"}
-        {server.enabled ? "" : " · disabled"}
-        {server.trust ? ` · ${server.trust}` : ""}
-        {` · ${authLabel(server.auth)}`}
-        {server.token_set ? " · connected" : ""}
-      </p>
-      {server.url ? <p className="mb-2">{server.url}</p> : null}
+      <div className="mb-1 flex items-center gap-2">
+        <Tooltip
+          content={server.healthy ? "Healthy" : (server.error ?? "Unhealthy")}
+          placement="top"
+          style="light"
+        >
+          <button type="button" className="inline-flex border-0 bg-transparent p-0" aria-label={server.healthy ? "Healthy" : "Unhealthy"}>
+            <HealthIcon className={`h-5 w-5 ${server.healthy ? "text-[#1c1915]" : "text-[#8b3a3a]"}`} aria-hidden />
+          </button>
+        </Tooltip>
+        <h3 className="m-0 text-[1.1rem]">{server.name}</h3>
+      </div>
+      {!server.enabled || external ? (
+        <p className="mb-2">
+          {[
+            !server.enabled ? "disabled" : "",
+            external ? server.trust : "",
+            external && server.auth ? authLabel(server.auth) : "",
+            external && server.token_set ? "connected" : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : null}
+      {external && server.url ? <p className="mb-2">{server.url}</p> : null}
       {server.error ? (
         <Alert className="mb-2" color="failure" role="status">
           {server.error}
@@ -47,7 +65,6 @@ export function ToolServerCard({
               {tool.enabled ? "" : " · disabled"}
               {` · ${tool.access}`}
               {tool.approval ? ` · ${tool.approval}` : ""}
-              {tool.approval_source ? ` (${tool.approval_source})` : ""}
               {tool.description ? ` — ${tool.description}` : ""}
               {onRule ? (
                 <ToolRuleSelect
@@ -70,9 +87,7 @@ export function ToolServerCard({
             Remove
           </Button>
         </div>
-      ) : (
-        <p className="mt-3 mb-0">Donna's own server. Classification is set in code. Approval can still be changed.</p>
-      )}
+      ) : null}
     </article>
   );
 }

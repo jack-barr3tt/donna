@@ -19,7 +19,7 @@ type ProposedCall struct {
 	Summary   string
 }
 
-// StorePlan inserts a plan, applies approval rules and starts execution when
+// StorePlan inserts a plan, applies stored approval and starts execution when
 // every call is already decided. awaiting is true when the user still needs to decide.
 func (s *Service) StorePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
 	return store.InTx(ctx, s.db, func(st *store.Store) (bool, error) {
@@ -132,21 +132,6 @@ func (s *Service) isPure(server, tool string) bool {
 }
 
 func (s *Service) effectiveMode(ctx context.Context, server, tool string) (string, error) {
-	mode, ok, err := s.db.GetToolRule(ctx, server, tool)
-	if err != nil {
-		return "", err
-	}
-
-	if ok {
-		return mode, nil
-	}
-
-	if s.catalogue != nil {
-		if mode, found := s.catalogue.DefaultApproval(server, tool); found {
-			return mode, nil
-		}
-	}
-
 	stored, found, err := s.db.GetToolServerTool(ctx, server, tool)
 	if err != nil {
 		return "", err
@@ -154,6 +139,12 @@ func (s *Service) effectiveMode(ctx context.Context, server, tool string) (strin
 
 	if found && stored.Access == string(tools.AccessImpure) && (stored.Approval == "auto" || stored.Approval == "manual") {
 		return stored.Approval, nil
+	}
+
+	if s.catalogue != nil {
+		if mode, ok := s.catalogue.DefaultApproval(server, tool); ok {
+			return mode, nil
+		}
 	}
 
 	return "manual", nil

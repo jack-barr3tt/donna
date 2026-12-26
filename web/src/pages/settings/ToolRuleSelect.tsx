@@ -32,7 +32,6 @@ export function ToolRuleSelect({
       </Select>
       <p className="m-0 text-sm text-[#5c5348]">
         {tool.approved_count} approved · {tool.rejected_count} rejected
-        {tool.approval_source ? ` · ${tool.approval_source}` : ""}
       </p>
     </div>
   );

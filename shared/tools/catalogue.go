@@ -141,6 +141,106 @@ func classifyOwn(tools map[string]Allow) map[string]classified {
 	return out
 }
 
+func ownToolRecords(tools map[string]Allow) []ToolRecord {
+	out := make([]ToolRecord, 0, len(tools))
+	for name, allow := range tools {
+		approval := allow.Approval
+		if approval != "auto" && approval != "manual" {
+			approval = "manual"
+		}
+
+		out = append(out, ToolRecord{
+			Name: name, Access: allow.Access, Approval: approval, Enabled: true,
+		})
+	}
+
+	return out
+}
+
+func applyStoredApproval(allow map[string]classified, stored []ToolRecord) {
+	for _, tool := range stored {
+		class, ok := allow[tool.Name]
+		if !ok || class.access != AccessImpure {
+			continue
+		}
+
+		if tool.Approval == "auto" || tool.Approval == "manual" {
+			class.approval = tool.Approval
+			class.approvalSource = "stored"
+			allow[tool.Name] = class
+		}
+	}
+}
+
+func persistOwn(store *Store, own OwnHTTPServer, trust Trust) ([]ToolRecord, error) {
+	ctx := context.Background()
+	enabled := true
+	in := SaveServer{
+		Name:    own.Name,
+		URL:     own.URL,
+		Auth:    "none",
+		Trust:   string(trust),
+		Note:    own.Note,
+		Enabled: &enabled,
+		Own:     true,
+		Tools:   ownToolRecords(own.Tools),
+	}
+
+	rec, exists, err := store.Get(ctx, own.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	if !exists {
+		created, err := store.Create(ctx, in)
+		if err == nil {
+			return created.Tools, nil
+		}
+
+		if !errors.Is(err, ErrExists) {
+			return nil, err
+		}
+
+		rec, exists, err = store.Get(ctx, own.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		if !exists {
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, own.Name)
+		}
+	}
+
+	if rec.URL != own.URL || rec.Auth != "none" || rec.Trust != string(trust) || rec.Note != own.Note || !rec.Enabled {
+		in.Tools = nil
+		if _, err := store.Update(ctx, own.Name, in); err != nil {
+			return nil, err
+		}
+	}
+
+	have := make(map[string]struct{}, len(rec.Tools))
+	for _, tool := range rec.Tools {
+		have[tool.Name] = struct{}{}
+	}
+
+	for _, tool := range ownToolRecords(own.Tools) {
+		if _, ok := have[tool.Name]; ok {
+			continue
+		}
+
+		if err := store.InsertTool(ctx, own.Name, tool); err != nil {
+			return nil, err
+		}
+	}
+
+	got, _, err := store.Get(ctx, own.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	return got.Tools, nil
+}
+
 func classifyStored(tools []ToolRecord) map[string]classified {
 	out := make(map[string]classified, len(tools))
 	for _, tool := range tools {
@@ -222,13 +322,24 @@ func (c *Catalogue) RegisterHTTP(own OwnHTTPServer) error {
 		return fmt.Errorf("tool server %s is already registered", own.Name)
 	}
 
+	allow := classifyOwn(own.Tools)
+	if c.opt.Store != nil {
+		stored, err := persistOwn(c.opt.Store, own, trust)
+		if err != nil {
+			c.mu.Unlock()
+			return err
+		}
+
+		applyStoredApproval(allow, stored)
+	}
+
 	s := &server{
 		name:      own.Name,
 		enabled:   true,
 		own:       true,
 		trust:     trust,
 		note:      own.Note,
-		allow:     classifyOwn(own.Tools),
+		allow:     allow,
 		transport: "http",
 		url:       own.URL,
 		tools:     make(map[string]listedTool),
@@ -333,6 +444,10 @@ func (c *Catalogue) loadExternalLocked(ctx context.Context) error {
 	keep := make(map[string]struct{}, len(records))
 
 	for _, rec := range records {
+		if rec.Own {
+			continue
+		}
+
 		keep[rec.Name] = struct{}{}
 		if existing, ok := c.servers[rec.Name]; ok {
 			if existing.own {
@@ -776,8 +891,6 @@ func (c *Catalogue) Status() []ServerStatus {
 	servers := c.snapshotServers()
 	c.mu.Unlock()
 
-	rules := c.ruleMap()
-
 	out := make([]ServerStatus, 0, len(servers))
 	for _, s := range servers {
 		s.mu.Lock()
@@ -800,12 +913,6 @@ func (c *Catalogue) Status() []ServerStatus {
 				Approval:       class.approval,
 				ApprovalSource: class.approvalSource,
 				Enabled:        class.enabled,
-			}
-			if class.access == AccessImpure {
-				if mode, ok := rules[s.name+"/"+name]; ok {
-					item.Approval = mode
-					item.ApprovalSource = "rule"
-				}
 			}
 
 			if tool, ok := s.tools[name]; ok {
@@ -841,7 +948,7 @@ func (c *Catalogue) Status() []ServerStatus {
 	return out
 }
 
-// DefaultApproval returns the stored or code default for an impure tool, without a user rule.
+// DefaultApproval returns the stored or code approval for an impure tool, without a user override.
 func (c *Catalogue) DefaultApproval(server, tool string) (string, bool) {
 	c.mu.Lock()
 	s, ok := c.servers[server]
@@ -887,18 +994,29 @@ func (c *Catalogue) LookupTool(server, tool string) (Access, bool) {
 	return class.access, true
 }
 
-// SetRule stores the user's approval mode for an impure tool.
+// SetRule stores the approval mode for an impure tool.
 func (c *Catalogue) SetRule(ctx context.Context, server, tool, mode string) error {
 	if mode != "auto" && mode != "manual" {
 		return fmt.Errorf("%w: mode must be auto or manual", ErrInvalid)
 	}
 
-	access, ok := c.LookupTool(server, tool)
+	c.mu.Lock()
+	s, ok := c.servers[server]
+	c.mu.Unlock()
+
 	if !ok {
 		return fmt.Errorf("%w: unknown tool %s/%s", ErrInvalid, server, tool)
 	}
 
-	if access != AccessImpure {
+	s.mu.Lock()
+	class, found := s.allow[tool]
+	s.mu.Unlock()
+
+	if !found {
+		return fmt.Errorf("%w: unknown tool %s/%s", ErrInvalid, server, tool)
+	}
+
+	if class.access != AccessImpure {
 		return fmt.Errorf("%w: %s/%s is pure", ErrInvalid, server, tool)
 	}
 
@@ -906,26 +1024,17 @@ func (c *Catalogue) SetRule(ctx context.Context, server, tool, mode string) erro
 		return fmt.Errorf("%w: tool store is not configured", ErrInvalid)
 	}
 
-	return c.opt.Store.UpsertRule(ctx, server, tool, mode)
-}
-
-func (c *Catalogue) ruleMap() map[string]string {
-	out := map[string]string{}
-	if c.opt.Store == nil {
-		return out
+	if err := c.opt.Store.SetApproval(ctx, server, tool, mode); err != nil {
+		return err
 	}
 
-	rules, err := c.opt.Store.ListRules(context.Background())
-	if err != nil {
-		slog.Warn("load tool rules", "err", err)
-		return out
-	}
+	s.mu.Lock()
+	class.approval = mode
+	class.approvalSource = "stored"
+	s.allow[tool] = class
+	s.mu.Unlock()
 
-	for _, rule := range rules {
-		out[rule.Server+"/"+rule.Tool] = rule.Mode
-	}
-
-	return out
+	return nil
 }
 
 // Call runs a tool. Prefer Reader.Call, which refuses impure tools, and Executor.Call.

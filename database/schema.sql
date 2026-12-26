@@ -156,6 +156,7 @@ CREATE TABLE tool_servers (
   trust text NOT NULL,
   note text NOT NULL DEFAULT '',
   enabled boolean NOT NULL DEFAULT true,
+  own boolean NOT NULL DEFAULT false,
   template text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -172,15 +173,6 @@ CREATE TABLE tool_server_tools (
   PRIMARY KEY (server, tool),
   CONSTRAINT tool_server_tools_access_check CHECK (access IN ('pure', 'impure')),
   CONSTRAINT tool_server_tools_approval_check CHECK (approval IN ('auto', 'manual'))
-);
-
-CREATE TABLE tool_rules (
-  server text NOT NULL,
-  tool text NOT NULL,
-  mode text NOT NULL,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (server, tool),
-  CONSTRAINT tool_rules_mode_check CHECK (mode IN ('auto', 'manual'))
 );
 
 CREATE TABLE agent_runs (
