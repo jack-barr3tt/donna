@@ -12,8 +12,6 @@ import { requestError } from "../../api/errors";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { EndpointPicker } from "./EndpointPicker";
 
-const defaultEndpoints = ["CreateCapture", "GetCapture"];
-
 export function RobotSettings({
   enabled,
   onGoToTools,
@@ -27,7 +25,7 @@ export function RobotSettings({
   const create = useCreateRobot();
   const revoke = useRevokeRobot();
   const [name, setName] = useState("");
-  const [selected, setSelected] = useState<string[]>(defaultEndpoints);
+  const [selected, setSelected] = useState<string[]>([]);
   const [credential, setCredential] = useState("");
   const [createdName, setCreatedName] = useState("");
   const [error, setError] = useState("");
@@ -36,7 +34,6 @@ export function RobotSettings({
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   const grantable = useMemo(() => endpoints.data ?? [], [endpoints.data]);
-  const grantableIds = useMemo(() => new Set(grantable.map((item) => item.id)), [grantable]);
 
   function toggle(list: string[], id: string, checked: boolean) {
     if (checked) {
@@ -53,7 +50,7 @@ export function RobotSettings({
       setCredential(created.credential);
       setCreatedName(created.name);
       setName("");
-      setSelected(defaultEndpoints.filter((id) => grantableIds.has(id)));
+      setSelected([]);
       setShowCreateForm(false);
       await queryClient.invalidateQueries({ queryKey: getListRobotsQueryKey() });
     } catch (err) {
