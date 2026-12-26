@@ -47,7 +47,8 @@ type Hit struct {
 	Score float64
 }
 
-// Query is a search or list request.
+// Query is a search or list request. Touch records agent retrieval on matching
+// memories; Memory-screen queries leave it unset.
 type Query struct {
 	Text  string
 	Limit int

@@ -111,7 +111,7 @@ type writeOut struct {
 const closeMatchNote = "Matching memories already exist. Update one with memory_update, or call memory_create again with force true if this is a different fact."
 
 func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, searchOut, error) {
-	found, err := s.Search(ctx, Query{Text: in.Query, Limit: s.topK})
+	found, err := s.Search(ctx, Query{Text: in.Query, Limit: s.topK, Touch: true})
 	if err != nil {
 		return toolError(err), searchOut{}, nil
 	}

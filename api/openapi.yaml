@@ -444,7 +444,7 @@ paths:
     get:
       operationId: listMemories
       summary: List or search memories
-      description: Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
+      description: Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
       parameters:
         - name: query
           in: query

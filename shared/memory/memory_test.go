@@ -17,6 +17,68 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
+func TestSearchRecordsUseWithoutChangingUpdatedAt(t *testing.T) {
+	svc := startMemory(t, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	older, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+
+	newer, err := svc.Create(ctx, memory.CreateInput{
+		Content: "The user lives in Manchester.",
+	})
+	require.NoError(t, err)
+
+	before, err := svc.List(ctx, memory.Query{})
+	require.NoError(t, err)
+	require.Len(t, before, 2)
+
+	found, err := svc.Search(ctx, memory.Query{Text: "Priya", Touch: true})
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	assert.Equal(t, older.ID, found[0].ID)
+
+	got, err := svc.Get(ctx, older.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.UseCount)
+	require.NotNil(t, got.LastUsedAt)
+	assert.True(t, got.UpdatedAt.Equal(older.UpdatedAt))
+
+	untouched, err := svc.Get(ctx, newer.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, untouched.UseCount)
+	assert.Nil(t, untouched.LastUsedAt)
+	assert.True(t, untouched.UpdatedAt.Equal(newer.UpdatedAt))
+
+	after, err := svc.List(ctx, memory.Query{})
+	require.NoError(t, err)
+	require.Len(t, after, 2)
+	assert.Equal(t, before[0].ID, after[0].ID)
+	assert.Equal(t, before[1].ID, after[1].ID)
+}
+
+func TestSearchWithoutTouchLeavesUseCount(t *testing.T) {
+	svc := startMemory(t, memory.Options{TopK: 15})
+	ctx := context.Background()
+
+	created, err := svc.Create(ctx, memory.CreateInput{
+		Content: "Priya is a friend from university.",
+	})
+	require.NoError(t, err)
+
+	found, err := svc.Search(ctx, memory.Query{Text: "Priya"})
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+
+	got, err := svc.Get(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, got.UseCount)
+	assert.Nil(t, got.LastUsedAt)
+	assert.True(t, got.UpdatedAt.Equal(created.UpdatedAt))
+}
+
 func TestSearchReturnsLinked(t *testing.T) {
 	svc := startMemory(t, memory.Options{TopK: 15})
 	ctx := context.Background()
@@ -149,6 +211,11 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 	require.NotNil(t, toolOut.Memories[0].Score)
 	assert.InDelta(t, found[0].Score, *toolOut.Memories[0].Score, 0.0001)
 	assert.Greater(t, found[0].Score, 0.0)
+
+	got, err := svc.Get(ctx, found[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.UseCount)
+	require.NotNil(t, got.LastUsedAt)
 }
 
 func TestCreateReturnsCloseMatches(t *testing.T) {

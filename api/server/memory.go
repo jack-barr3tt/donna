@@ -13,7 +13,8 @@ import (
 )
 
 // ListMemories returns memories for the Memory screen. A query uses the same
-// search as memory_search; otherwise every live memory is listed.
+// search as memory_search without recording a use; otherwise every live memory
+// is listed, newest edit first.
 func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 	if s.memory == nil {
 		return c.Status(http.StatusOK).JSON(apitypes.MemoryList{

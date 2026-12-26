@@ -54,14 +54,12 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Hit, error) {
 		q.Limit = s.topK
 	}
 
-	q.Touch = strings.TrimSpace(q.Text) != ""
-
 	found, err := s.searchMemories(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 
-	if q.Touch && len(found) > 0 {
+	if q.Touch && strings.TrimSpace(q.Text) != "" && len(found) > 0 {
 		ids := make([]uuid.UUID, len(found))
 		for i, hit := range found {
 			ids[i] = hit.ID

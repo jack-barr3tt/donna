@@ -48,4 +48,10 @@ func TestMemoryAPIMatchesSearch(t *testing.T) {
 	require.Len(t, list.Memories, 1)
 	assert.Equal(t, created.ID.String(), list.Memories[0].Id.String())
 	assert.Equal(t, found[0].Content, list.Memories[0].Content)
+
+	gotMemory, err := mem.Get(ctx, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, gotMemory.UseCount)
+	assert.Nil(t, gotMemory.LastUsedAt)
+	assert.True(t, gotMemory.UpdatedAt.Equal(created.UpdatedAt))
 }

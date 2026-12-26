@@ -315,7 +315,7 @@ func (s *Store) DeleteMemoryLinks(ctx context.Context, id uuid.UUID) error {
 func (s *Store) TouchMemories(ctx context.Context, ids []uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE memories
-		SET last_used_at = now(), use_count = use_count + 1, updated_at = now()
+		SET last_used_at = now(), use_count = use_count + 1
 		WHERE id = ANY($1) AND deleted_at IS NULL
 	`, ids)
 	if err != nil {

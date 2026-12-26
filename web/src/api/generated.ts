@@ -2621,7 +2621,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
  * @summary List or search memories
  */
 export const listMemories = (
@@ -2671,7 +2671,7 @@ export type ListMemoriesQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2685,7 +2685,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2699,7 +2699,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2707,7 +2707,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same full-text search as memory_search, including linked memories. Without a query, every live memory is listed.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
