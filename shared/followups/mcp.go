@@ -31,7 +31,7 @@ func MCP(svc Scheduler) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        followserver.ToolSchedule,
-		Description: "Schedule Donna to check back later. Provide at as an ISO datetime, or after as an ISO 8601 duration such as P2D or PT4H. Instruction says what to check and decide.",
+		Description: "Prompt Donna again after a delay. The user is not notified. Provide at as an ISO datetime, or after as an ISO 8601 duration such as P2D or PT4H. Instruction is the prompt for Donna when this fires.",
 	}, h.schedule)
 
 	return server
@@ -42,9 +42,9 @@ type mcpHandler struct {
 }
 
 type scheduleIn struct {
-	At          string `json:"at,omitempty" jsonschema:"ISO datetime to check back"`
+	At          string `json:"at,omitempty" jsonschema:"ISO datetime for Donna to run again"`
 	After       string `json:"after,omitempty" jsonschema:"ISO 8601 duration from now, such as P2D or PT4H"`
-	Instruction string `json:"instruction" jsonschema:"What to check and decide"`
+	Instruction string `json:"instruction" jsonschema:"Prompt for Donna when this follow-up fires"`
 }
 
 type scheduleOut struct {
