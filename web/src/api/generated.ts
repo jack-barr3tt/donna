@@ -3035,7 +3035,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
 
 
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export const listTools = (
@@ -3084,7 +3084,7 @@ export type ListToolsQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3098,7 +3098,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3112,7 +3112,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3120,7 +3120,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> }
 /**
- * Returns each tool server with its health, and each stored tool with access, approval mode, where that mode comes from, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
+ * Returns each tool server with its health, and each stored tool with access, approval mode, and approved and rejected counts. A discovered tool that is not enabled is included with enabled false. Bearer tokens are never returned.
  * @summary List tool servers
  */
 export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TError = ErrorType<UnauthorizedResponse>>(
