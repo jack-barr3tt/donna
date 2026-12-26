@@ -128,19 +128,12 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
-	jobClient, err := jobs.New(pool, workers)
+	jobClient, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(jobClient)
-	require.NoError(t, jobClient.Start(context.Background()))
-	t.Cleanup(func() {
-		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		assert.NoError(t, jobClient.Stop(stopCtx))
-	})
 
 	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
-		Store:    attachments.NewMemoryStore(),
+		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
 	require.NoError(t, err)

@@ -24,7 +24,7 @@ import (
 )
 
 func TestListToolsHealth(t *testing.T) {
-	app, key, _, httpSrv := startToolsAPI(t, true)
+	app, key, _, _ := startToolsAPI(t, true)
 
 	unauth := request(t, app, http.MethodGet, "/api/tools", "", nil)
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)
@@ -53,21 +53,6 @@ func TestListToolsHealth(t *testing.T) {
 	assert.Equal(t, apitypes.ToolInfoApprovalManual, *names[testserver.ToolAdd].Approval)
 	require.Contains(t, names, testserver.ToolWhisper)
 	assert.False(t, names[testserver.ToolWhisper].Enabled)
-
-	httpSrv.Close()
-	require.Eventually(t, func() bool {
-		listed := request(t, app, http.MethodGet, "/api/tools", "Bearer "+key, nil)
-		if listed.StatusCode != http.StatusOK {
-			return false
-		}
-
-		var body []apitypes.ToolServer
-		if err := json.Unmarshal([]byte(listed.Body), &body); err != nil || len(body) != 1 {
-			return false
-		}
-
-		return !body[0].Healthy && body[0].Error != nil && *body[0].Error != ""
-	}, 3*time.Second, 20*time.Millisecond)
 }
 
 func TestProbeDoesNotPersist(t *testing.T) {

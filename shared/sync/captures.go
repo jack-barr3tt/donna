@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -102,7 +101,7 @@ func RegisterCaptures(r *Registry, svc *captures.Service) {
 }
 
 func createHandler(svc *captures.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p createPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -140,7 +139,7 @@ func createHandler(svc *captures.Service) Handler {
 			})
 		}
 
-		if _, _, err := svc.CreateTx(ctx, tx, in); err != nil {
+		if _, _, err := svc.Using(st).Create(ctx, in); err != nil {
 			return mapCaptureErr(err)
 		}
 
@@ -149,7 +148,7 @@ func createHandler(svc *captures.Service) Handler {
 }
 
 func transcriptHandler(svc *captures.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p transcriptPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -159,7 +158,7 @@ func transcriptHandler(svc *captures.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.SetTranscriptTx(ctx, tx, p.ID, p.Body, p.TranscriptSource); err != nil {
+		if err := svc.Using(st).SetTranscript(ctx, p.ID, p.Body, p.TranscriptSource); err != nil {
 			return mapCaptureErr(err)
 		}
 
@@ -168,7 +167,7 @@ func transcriptHandler(svc *captures.Service) Handler {
 }
 
 func dismissHandler(svc *captures.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p idPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -178,7 +177,7 @@ func dismissHandler(svc *captures.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.DismissTx(ctx, tx, p.ID); err != nil {
+		if err := svc.Using(st).Dismiss(ctx, p.ID); err != nil {
 			return mapCaptureErr(err)
 		}
 
@@ -187,7 +186,7 @@ func dismissHandler(svc *captures.Service) Handler {
 }
 
 func requeueHandler(svc *captures.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p requeuePayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -197,7 +196,7 @@ func requeueHandler(svc *captures.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.RequeueTx(ctx, tx, p.ID, p.Note); err != nil {
+		if err := svc.Using(st).Requeue(ctx, p.ID, p.Note); err != nil {
 			return mapCaptureErr(err)
 		}
 
@@ -218,8 +217,8 @@ func mapCaptureErr(err error) (Result, error) {
 	}
 }
 
-func pullCaptures(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullCaptures(ctx, since, limit)
+func pullCaptures(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullCaptures(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}

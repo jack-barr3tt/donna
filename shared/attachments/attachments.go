@@ -175,72 +175,53 @@ func (s *Service) Upload(ctx context.Context, id, captureID uuid.UUID, contentTy
 	}
 	defer func() { _ = s.store.Delete(ctx, tmpKey) }()
 
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Attachment{}, fmt.Errorf("begin upload: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return store.WithTx(ctx, s.db, func(st *store.Store) (Attachment, error) {
+		att, err := s.getForUpdate(ctx, st, id)
+		if err != nil {
+			return Attachment{}, err
+		}
 
-	st := s.db.Using(tx)
+		if att.CaptureID != captureID {
+			return Attachment{}, ErrNotFound
+		}
 
-	att, err := s.getForUpdate(ctx, st, id)
-	if err != nil {
-		return Attachment{}, err
-	}
+		if att.PurgedAt != nil {
+			return Attachment{}, ErrPurged
+		}
 
-	if att.CaptureID != captureID {
-		return Attachment{}, ErrNotFound
-	}
-
-	if att.PurgedAt != nil {
-		return Attachment{}, ErrPurged
-	}
-
-	if att.UploadedAt != nil {
-		if att.SHA256 != nil && *att.SHA256 == sum {
-			if err := tx.Commit(ctx); err != nil {
-				return Attachment{}, fmt.Errorf("commit upload: %w", err)
+		if att.UploadedAt != nil {
+			if att.SHA256 != nil && *att.SHA256 == sum {
+				return att, nil
 			}
 
-			return att, nil
+			return Attachment{}, ErrConflict
 		}
 
-		return Attachment{}, ErrConflict
-	}
-
-	key := id.String()
-	if err := s.store.Copy(ctx, tmpKey, key); err != nil {
-		return Attachment{}, fmt.Errorf("store attachment: %w", err)
-	}
-
-	var width, height *int
-
-	if att.Kind == "image" {
-		if w, h, ok := s.imageSize(ctx, key); ok {
-			width, height = &w, &h
+		key := id.String()
+		if err := s.store.Copy(ctx, tmpKey, key); err != nil {
+			return Attachment{}, fmt.Errorf("store attachment: %w", err)
 		}
-	}
 
-	now := s.now()
-	if err := st.RecordAttachmentUpload(ctx, id, n, sum, width, height, key, now); err != nil {
-		_ = s.store.Delete(ctx, key)
-		return Attachment{}, err
-	}
+		var width, height *int
 
-	if err := s.captures.ReleaseAttachmentsTx(ctx, tx, captureID); err != nil {
-		return Attachment{}, err
-	}
+		if att.Kind == "image" {
+			if w, h, ok := s.imageSize(ctx, key); ok {
+				width, height = &w, &h
+			}
+		}
 
-	att, err = s.get(ctx, st, id)
-	if err != nil {
-		return Attachment{}, err
-	}
+		now := s.now()
+		if err := st.RecordAttachmentUpload(ctx, id, n, sum, width, height, key, now); err != nil {
+			_ = s.store.Delete(ctx, key)
+			return Attachment{}, err
+		}
 
-	if err := tx.Commit(ctx); err != nil {
-		return Attachment{}, fmt.Errorf("commit upload: %w", err)
-	}
+		if err := s.captures.Using(st).ReleaseAttachments(ctx, captureID); err != nil {
+			return Attachment{}, err
+		}
 
-	return att, nil
+		return s.get(ctx, st, id)
+	})
 }
 
 // Open returns the stored object for download. Missing or purged objects return ErrNotFound.

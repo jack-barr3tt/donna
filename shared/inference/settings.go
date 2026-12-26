@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -220,7 +221,7 @@ func (s *Store) migrateLegacyOpenAIKey(ctx context.Context) error {
 
 // ValidateSettings checks URLs and required model names.
 func ValidateSettings(s Settings) error {
-	if err := requireHTTPURL("chat_base_url", s.ChatBaseURL); err != nil {
+	if err := config.RequireHTTPURL("chat_base_url", s.ChatBaseURL); err != nil {
 		return err
 	}
 
@@ -228,33 +229,12 @@ func ValidateSettings(s Settings) error {
 		return fmt.Errorf("chat_model is required")
 	}
 
-	if err := requireHTTPURL("embedding_base_url", s.EmbeddingBaseURL); err != nil {
+	if err := config.RequireHTTPURL("embedding_base_url", s.EmbeddingBaseURL); err != nil {
 		return err
 	}
 
 	if strings.TrimSpace(s.EmbeddingModel) == "" {
 		return fmt.Errorf("embedding_model is required")
-	}
-
-	return nil
-}
-
-func requireHTTPURL(name, raw string) error {
-	if strings.TrimSpace(raw) == "" {
-		return fmt.Errorf("%s is required", name)
-	}
-
-	u, err := url.Parse(raw)
-	if err != nil {
-		return fmt.Errorf("%s is not a valid URL: %w", name, err)
-	}
-
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("%s must be an http or https URL", name)
-	}
-
-	if u.Host == "" {
-		return fmt.Errorf("%s must include a host", name)
 	}
 
 	return nil

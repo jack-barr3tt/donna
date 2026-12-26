@@ -12,11 +12,11 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("server.listen is required")
 	}
 
-	if err := requireHTTPURL("server.public_url", c.Server.PublicURL); err != nil {
+	if err := RequireHTTPURL("server.public_url", c.Server.PublicURL); err != nil {
 		return err
 	}
 
-	if err := requireHTTPURL("storage.endpoint", c.Storage.Endpoint); err != nil {
+	if err := RequireHTTPURL("storage.endpoint", c.Storage.Endpoint); err != nil {
 		return err
 	}
 
@@ -46,6 +46,10 @@ func (c *Config) Validate() error {
 
 	if err := requirePositive("inference.embedding.dimensions", c.Inference.Embedding.Dimensions); err != nil {
 		return err
+	}
+
+	if c.Jobs.FetchPollInterval <= 0 {
+		return fmt.Errorf("jobs.fetch_poll_interval must be greater than 0")
 	}
 
 	if err := requirePositive("agent.max_rounds", c.Agent.MaxRounds); err != nil {
@@ -86,11 +90,11 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("memory.listen is required")
 	}
 
-	if err := requireHTTPURL("memory.url", c.Memory.URL); err != nil {
+	if err := RequireHTTPURL("memory.url", c.Memory.URL); err != nil {
 		return err
 	}
 
-	if err := requireHTTPURL("js.url", c.JS.URL); err != nil {
+	if err := RequireHTTPURL("js.url", c.JS.URL); err != nil {
 		return err
 	}
 
@@ -118,7 +122,7 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("followups.listen is required")
 	}
 
-	if err := requireHTTPURL("followups.url", c.Followups.URL); err != nil {
+	if err := RequireHTTPURL("followups.url", c.Followups.URL); err != nil {
 		return err
 	}
 
@@ -141,7 +145,9 @@ func requirePositive(name string, n int) error {
 	return nil
 }
 
-func requireHTTPURL(name, raw string) error {
+// RequireHTTPURL checks that raw is an http or https URL with a host. name
+// identifies the setting in the error.
+func RequireHTTPURL(name, raw string) error {
 	if strings.TrimSpace(raw) == "" {
 		return fmt.Errorf("%s is required", name)
 	}

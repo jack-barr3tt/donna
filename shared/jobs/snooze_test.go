@@ -12,6 +12,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
@@ -62,7 +63,7 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 	workers := jobs.NewWorkers()
 	jobs.AddWorker(workers, &unavailableWorker{chat: chat, ran: ran})
 
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	require.NoError(t, client.Start(ctx))
 	t.Cleanup(func() {
@@ -72,10 +73,9 @@ func TestSnoozeIfUnavailable(t *testing.T) {
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
-	tx, err := pool.Begin(ctx)
-	require.NoError(t, err)
-	require.NoError(t, client.InsertTx(ctx, tx, unavailableArgs{Token: "snooze-me"}, nil))
-	require.NoError(t, tx.Commit(ctx))
+	require.NoError(t, store.New(pool).WithTx(ctx, func(st *store.Store) error {
+		return client.Insert(ctx, st, unavailableArgs{Token: "snooze-me"}, nil)
+	}))
 
 	select {
 	case err := <-ran:

@@ -1,13 +1,11 @@
 package plans
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -21,17 +19,22 @@ type ProposedCall struct {
 	Summary   string
 }
 
-// StorePlanTx inserts a plan, applies approval rules and starts execution when
+// StorePlan inserts a plan, applies approval rules and starts execution when
 // every call is already decided. awaiting is true when the user still needs to decide.
-func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
-	st := s.db.Using(tx)
+func (s *Service) StorePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
+	return store.InTx(ctx, s.db, func(st *store.Store) (bool, error) {
+		return s.Using(st).storePlan(ctx, runID, captureID, summary, calls)
+	})
+}
+
+func (s *Service) storePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
 	planID := uuid.New()
 
-	if err := st.InsertPlan(ctx, planID, runID, captureID, summary); err != nil {
+	if err := s.db.InsertPlan(ctx, planID, runID, captureID, summary); err != nil {
 		return false, err
 	}
 
-	start, err := st.CountToolCallsByRun(ctx, runID)
+	start, err := s.db.CountToolCallsByRun(ctx, runID)
 	if err != nil {
 		return false, err
 	}
@@ -44,7 +47,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 		}
 
 		id := uuid.New()
-		if err := st.InsertToolCall(ctx, store.ToolCall{
+		if err := s.db.InsertToolCall(ctx, store.ToolCall{
 			ID: id, RunID: runID, PlanID: planID, CaptureID: captureID, Position: start + i,
 			Server: call.Server, Tool: call.Tool, Arguments: args, Summary: call.Summary,
 		}); err != nil {
@@ -59,7 +62,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 		return false, err
 	}
 
-	unknown, err := st.ListUnknownCalls(ctx, captureID)
+	unknown, err := s.db.ListUnknownCalls(ctx, captureID)
 	if err != nil {
 		return false, err
 	}
@@ -68,7 +71,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 
 	for i, call := range calls {
 		if s.isPure(call.Server, call.Tool) {
-			if err := st.StoreCallDecision(ctx, ids[i], callApproved, decidedByRule, nil, now); err != nil {
+			if err := s.db.StoreCallDecision(ctx, ids[i], callApproved, decidedByRule, nil, now); err != nil {
 				return false, err
 			}
 
@@ -88,12 +91,12 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 			continue
 		}
 
-		if err := st.StoreCallDecision(ctx, ids[i], callApproved, decidedByRule, nil, now); err != nil {
+		if err := s.db.StoreCallDecision(ctx, ids[i], callApproved, decidedByRule, nil, now); err != nil {
 			return false, err
 		}
 	}
 
-	proposed, _, err := st.CountPlanDecisions(ctx, planID)
+	proposed, _, err := s.db.CountPlanDecisions(ctx, planID)
 	if err != nil {
 		return false, err
 	}
@@ -102,7 +105,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 		return true, nil
 	}
 
-	if err := s.startIfDecided(ctx, tx, planID, captureID); err != nil {
+	if err := s.startIfDecided(ctx, planID, captureID); err != nil {
 		return false, err
 	}
 
@@ -158,28 +161,12 @@ func (s *Service) effectiveMode(ctx context.Context, server, tool string) (strin
 
 func repeatsUnknown(call ProposedCall, previous []store.ToolCall) bool {
 	for _, prev := range previous {
-		if prev.Server == call.Server && prev.Tool == call.Tool && sameJSON(prev.Arguments, call.Arguments) {
+		if prev.Server == call.Server && prev.Tool == call.Tool && tools.SameJSON(prev.Arguments, call.Arguments) {
 			return true
 		}
 	}
 
 	return false
-}
-
-func sameJSON(a, b json.RawMessage) bool {
-	var left, right any
-	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
-		return bytes.Equal(bytes.TrimSpace(a), bytes.TrimSpace(b))
-	}
-
-	leftJSON, err1 := json.Marshal(left)
-
-	rightJSON, err2 := json.Marshal(right)
-	if err1 != nil || err2 != nil {
-		return false
-	}
-
-	return bytes.Equal(leftJSON, rightJSON)
 }
 
 // CountDoneImpureCalls counts successful impure calls on a capture.

@@ -238,44 +238,40 @@ func (s *Store) DiscoverDisabled(ctx context.Context, server, tool string) error
 }
 
 func (s *Store) write(ctx context.Context, rec ServerRecord, token, clientID, clientSecret string, creating bool) error {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin tool server write: %w", err)
-	}
-
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	st := s.db.Using(tx)
-
-	row := store.ToolServer{
-		Name: rec.Name, URL: rec.URL, Auth: rec.Auth, Trust: rec.Trust,
-		Note: rec.Note, Enabled: rec.Enabled, Template: rec.Template,
-	}
-	if creating {
-		err = st.InsertToolServer(ctx, row)
-	} else {
-		err = st.UpdateToolServer(ctx, row)
-	}
-
-	if err != nil {
-		return err
-	}
-
-	if rec.Tools != nil {
-		tools := make([]store.ToolServerTool, 0, len(rec.Tools))
-		for _, tool := range rec.Tools {
-			tools = append(tools, store.ToolServerTool{
-				Name: tool.Name, Access: tool.Access, Approval: tool.Approval, Enabled: tool.Enabled,
-			})
+	err := s.db.WithTx(ctx, func(st *store.Store) error {
+		row := store.ToolServer{
+			Name: rec.Name, URL: rec.URL, Auth: rec.Auth, Trust: rec.Trust,
+			Note: rec.Note, Enabled: rec.Enabled, Template: rec.Template,
 		}
 
-		if err := st.ReplaceToolServerTools(ctx, rec.Name, tools); err != nil {
+		var err error
+		if creating {
+			err = st.InsertToolServer(ctx, row)
+		} else {
+			err = st.UpdateToolServer(ctx, row)
+		}
+
+		if err != nil {
 			return err
 		}
-	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit tool server %s: %w", rec.Name, err)
+		if rec.Tools != nil {
+			tools := make([]store.ToolServerTool, 0, len(rec.Tools))
+			for _, tool := range rec.Tools {
+				tools = append(tools, store.ToolServerTool{
+					Name: tool.Name, Access: tool.Access, Approval: tool.Approval, Enabled: tool.Enabled,
+				})
+			}
+
+			if err := st.ReplaceToolServerTools(ctx, rec.Name, tools); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
 	if err := s.writeToken(ctx, rec, token, creating); err != nil {

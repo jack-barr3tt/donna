@@ -14,6 +14,8 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
 	"riverqueue.com/riverui"
+
+	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 const (
@@ -85,19 +87,28 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+// Options configures a River client.
+type Options struct {
+	FetchPollInterval time.Duration
+}
+
 // New constructs a River client that works every queue. Tests use this.
-func New(pool *pgxpool.Pool, workers *Workers, periodicJobs ...*PeriodicJob) (*Client, error) {
+func New(pool *pgxpool.Pool, workers *Workers, opt Options, periodicJobs ...*PeriodicJob) (*Client, error) {
 	return NewWithQueues(pool, workers, map[string]int{
 		QueueAgent:         1,
 		QueueEmbed:         defaultWorkers,
 		river.QueueDefault: defaultWorkers,
-	}, periodicJobs...)
+	}, opt, periodicJobs...)
 }
 
 // NewWithQueues constructs a River client that works only the named queues.
-func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, periodicJobs ...*PeriodicJob) (*Client, error) {
+func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, opt Options, periodicJobs ...*PeriodicJob) (*Client, error) {
 	if workers == nil {
 		workers = NewWorkers()
+	}
+
+	if opt.FetchPollInterval <= 0 {
+		opt.FetchPollInterval = time.Second
 	}
 
 	cfg := make(map[string]river.QueueConfig, len(queues))
@@ -110,6 +121,7 @@ func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, 
 		Workers:             workers,
 		Queues:              cfg,
 		PeriodicJobs:        periodicJobs,
+		FetchPollInterval:   opt.FetchPollInterval,
 		Logger:              slog.Default(),
 		SkipUnknownJobCheck: true,
 	})
@@ -123,14 +135,19 @@ func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, 
 // QueueDefault is River's default queue name.
 const QueueDefault = river.QueueDefault
 
-// InsertTx enqueues a job on tx so it commits or rolls back with the surrounding write.
-func (c *Client) InsertTx(ctx context.Context, tx pgx.Tx, args JobArgs, opts *InsertOpts) error {
-	_, err := c.InsertTxID(ctx, tx, args, opts)
+// Insert enqueues a job on st so it commits or rolls back with the surrounding write.
+func (c *Client) Insert(ctx context.Context, st *store.Store, args JobArgs, opts *InsertOpts) error {
+	_, err := c.InsertID(ctx, st, args, opts)
 	return err
 }
 
-// InsertTxID enqueues a job on tx and returns the River job ID.
-func (c *Client) InsertTxID(ctx context.Context, tx pgx.Tx, args JobArgs, opts *InsertOpts) (int64, error) {
+// InsertID enqueues a job on st and returns the River job ID.
+func (c *Client) InsertID(ctx context.Context, st *store.Store, args JobArgs, opts *InsertOpts) (int64, error) {
+	tx, err := st.RequireTx()
+	if err != nil {
+		return 0, err
+	}
+
 	res, err := c.inner.InsertTx(ctx, tx, args, opts)
 	if err != nil {
 		return 0, fmt.Errorf("insert job: %w", err)
@@ -139,8 +156,13 @@ func (c *Client) InsertTxID(ctx context.Context, tx pgx.Tx, args JobArgs, opts *
 	return res.Job.ID, nil
 }
 
-// CancelTx cancels a job on tx. A job that has already finished is left unchanged.
-func (c *Client) CancelTx(ctx context.Context, tx pgx.Tx, id int64) error {
+// Cancel cancels a job on st. A job that has already finished is left unchanged.
+func (c *Client) Cancel(ctx context.Context, st *store.Store, id int64) error {
+	tx, err := st.RequireTx()
+	if err != nil {
+		return err
+	}
+
 	if _, err := c.inner.JobCancelTx(ctx, tx, id); err != nil {
 		return fmt.Errorf("cancel job: %w", err)
 	}

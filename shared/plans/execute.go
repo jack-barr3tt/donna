@@ -3,12 +3,10 @@ package plans
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -18,6 +16,11 @@ import (
 var urlPattern = regexp.MustCompile(`https?://[^\s]+`)
 
 const unknownCrash = "outcome unknown after a crash; the call may already have taken effect"
+
+type executeStart struct {
+	started bool
+	call    Call
+}
 
 // ExecuteCall runs one approved call. A job that finds the call already
 // executing marks it unknown and does not send the tool again.
@@ -37,72 +40,56 @@ func (s *Service) ExecuteCall(ctx context.Context, callID uuid.UUID) error {
 }
 
 func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Call, error) {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return false, Call{}, fmt.Errorf("begin execute: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	got, err := store.WithTx(ctx, s.db, func(st *store.Store) (executeStart, error) {
+		peek, err := getCall(ctx, st, callID)
+		if err != nil {
+			if errors.Is(err, ErrCallNotFound) {
+				return executeStart{}, nil
+			}
 
-	st := s.db.Using(tx)
-
-	peek, err := getCall(ctx, st, callID)
-	if err != nil {
-		if errors.Is(err, ErrCallNotFound) {
-			return false, Call{}, nil
+			return executeStart{}, err
 		}
 
-		return false, Call{}, err
-	}
-
-	if _, err := lockCapture(ctx, st, peek.CaptureID); err != nil {
-		return false, Call{}, err
-	}
-
-	if _, err := lockPlan(ctx, st, peek.PlanID); err != nil {
-		return false, Call{}, err
-	}
-
-	call, err := lockCall(ctx, st, callID)
-	if err != nil {
-		return false, Call{}, err
-	}
-
-	switch call.Status {
-	case callExecuting:
-		msg := unknownCrash
-		if err := storeCallOutcome(ctx, st, call.ID, callUnknown, nil, &msg); err != nil {
-			return false, Call{}, err
+		if _, err := lockCapture(ctx, st, peek.CaptureID); err != nil {
+			return executeStart{}, err
 		}
 
-		if err := s.settlePlanTx(ctx, tx, call.PlanID, call.CaptureID); err != nil {
-			return false, Call{}, err
+		if _, err := lockPlan(ctx, st, peek.PlanID); err != nil {
+			return executeStart{}, err
 		}
 
-		if err := tx.Commit(ctx); err != nil {
-			return false, Call{}, fmt.Errorf("commit unknown call: %w", err)
+		call, err := lockCall(ctx, st, callID)
+		if err != nil {
+			return executeStart{}, err
 		}
 
-		return false, call, nil
-	case callApproved:
-		now := time.Now().UTC()
-		if err := st.MarkCallExecuting(ctx, call.ID, now); err != nil {
-			return false, Call{}, err
+		switch call.Status {
+		case callExecuting:
+			msg := unknownCrash
+			if err := storeCallOutcome(ctx, st, call.ID, callUnknown, nil, &msg); err != nil {
+				return executeStart{}, err
+			}
+
+			if err := s.Using(st).settlePlan(ctx, call.PlanID, call.CaptureID); err != nil {
+				return executeStart{}, err
+			}
+
+			return executeStart{call: call}, nil
+		case callApproved:
+			now := time.Now().UTC()
+			if err := st.MarkCallExecuting(ctx, call.ID, now); err != nil {
+				return executeStart{}, err
+			}
+
+			call.Status = callExecuting
+
+			return executeStart{started: true, call: call}, nil
+		default:
+			return executeStart{call: call}, nil
 		}
+	})
 
-		if err := tx.Commit(ctx); err != nil {
-			return false, Call{}, fmt.Errorf("commit executing: %w", err)
-		}
-
-		call.Status = callExecuting
-
-		return true, call, nil
-	default:
-		if err := tx.Commit(ctx); err != nil {
-			return false, Call{}, fmt.Errorf("commit skipped call: %w", err)
-		}
-
-		return false, call, nil
-	}
+	return got.started, got.call, err
 }
 
 func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *string, bool) {
@@ -170,57 +157,40 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 }
 
 func (s *Service) settleCall(ctx context.Context, call Call, status string, result, execErr *string, untrusted bool) error {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin settle call: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	st := s.db.Using(tx)
-	if _, err := lockCapture(ctx, st, call.CaptureID); err != nil {
-		return err
-	}
-
-	if _, err := lockPlan(ctx, st, call.PlanID); err != nil {
-		return err
-	}
-
-	current, err := lockCall(ctx, st, call.ID)
-	if err != nil {
-		return err
-	}
-
-	if current.Status != callExecuting {
-		if err := tx.Commit(ctx); err != nil {
-			return fmt.Errorf("commit already settled: %w", err)
-		}
-
-		return nil
-	}
-
-	if err := storeCallOutcome(ctx, st, current.ID, status, result, execErr); err != nil {
-		return err
-	}
-
-	if untrusted {
-		if err := st.MarkRunTainted(ctx, current.RunID); err != nil {
+	return s.db.WithTx(ctx, func(st *store.Store) error {
+		if _, err := lockCapture(ctx, st, call.CaptureID); err != nil {
 			return err
 		}
-	}
 
-	if err := s.settlePlanTx(ctx, tx, current.PlanID, current.CaptureID); err != nil {
-		return err
-	}
+		if _, err := lockPlan(ctx, st, call.PlanID); err != nil {
+			return err
+		}
 
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit settle call: %w", err)
-	}
+		current, err := lockCall(ctx, st, call.ID)
+		if err != nil {
+			return err
+		}
 
-	return nil
+		if current.Status != callExecuting {
+			return nil
+		}
+
+		if err := storeCallOutcome(ctx, st, current.ID, status, result, execErr); err != nil {
+			return err
+		}
+
+		if untrusted {
+			if err := st.MarkRunTainted(ctx, current.RunID); err != nil {
+				return err
+			}
+		}
+
+		return s.Using(st).settlePlan(ctx, current.PlanID, current.CaptureID)
+	})
 }
 
-func (s *Service) settlePlanTx(ctx context.Context, tx pgx.Tx, planID, captureID uuid.UUID) error {
-	pending, err := s.db.Using(tx).CountUnsettledCalls(ctx, planID)
+func (s *Service) settlePlan(ctx context.Context, planID, captureID uuid.UUID) error {
+	pending, err := s.db.CountUnsettledCalls(ctx, planID)
 	if err != nil {
 		return err
 	}
@@ -229,11 +199,11 @@ func (s *Service) settlePlanTx(ctx context.Context, tx pgx.Tx, planID, captureID
 		return nil
 	}
 
-	return s.finishPlanTx(ctx, tx, planID, captureID, planExecuting)
+	return s.finishPlan(ctx, planID, captureID, planExecuting)
 }
 
-func (s *Service) finishPlanTx(ctx context.Context, tx pgx.Tx, planID, captureID uuid.UUID, from string) error {
-	n, err := s.db.Using(tx).FinishPlan(ctx, planID, from)
+func (s *Service) finishPlan(ctx context.Context, planID, captureID uuid.UUID, from string) error {
+	n, err := s.db.FinishPlan(ctx, planID, from)
 	if err != nil {
 		return err
 	}
@@ -242,11 +212,11 @@ func (s *Service) finishPlanTx(ctx context.Context, tx pgx.Tx, planID, captureID
 		return nil
 	}
 
-	if err := s.captures.TransitionTx(ctx, tx, captureID, captures.StatusQueued, nil); err != nil {
+	if err := s.captures.Transition(ctx, captureID, captures.StatusQueued, nil); err != nil {
 		return err
 	}
 
-	return s.captures.EnqueueAgentTx(ctx, tx, captureID, triggerPlanFinished)
+	return s.captures.EnqueueAgent(ctx, captureID, triggerPlanFinished)
 }
 
 func storeCallOutcome(ctx context.Context, st *store.Store, id uuid.UUID, status string, result, execErr *string) error {

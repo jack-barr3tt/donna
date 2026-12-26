@@ -362,7 +362,7 @@ func validateRepeats(calls []turnCall, previous []Call) []string {
 
 	for i, call := range calls {
 		for _, prev := range previous {
-			if prev.Server != call.Server || prev.Tool != call.Tool || !sameJSON(prev.Arguments, call.Arguments) {
+			if prev.Server != call.Server || prev.Tool != call.Tool || !tools.SameJSON(prev.Arguments, call.Arguments) {
 				continue
 			}
 
@@ -423,20 +423,4 @@ func matchSchema(schema, args json.RawMessage) error {
 	}
 
 	return nil
-}
-
-func sameJSON(a, b json.RawMessage) bool {
-	var left, right any
-	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
-		return bytes.Equal(bytes.TrimSpace(a), bytes.TrimSpace(b))
-	}
-
-	leftJSON, err1 := json.Marshal(left)
-
-	rightJSON, err2 := json.Marshal(right)
-	if err1 != nil || err2 != nil {
-		return false
-	}
-
-	return bytes.Equal(leftJSON, rightJSON)
 }

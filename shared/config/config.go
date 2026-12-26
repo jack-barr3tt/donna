@@ -10,6 +10,7 @@ type Config struct {
 	Sync      Sync      `mapstructure:"sync"`
 	Inference Inference `mapstructure:"inference"`
 	Agent     Agent     `mapstructure:"agent"`
+	Jobs      Jobs      `mapstructure:"jobs"`
 	Memory    Memory    `mapstructure:"memory"`
 	JS        JS        `mapstructure:"js"`
 	Followups Followups `mapstructure:"followups"`
@@ -22,7 +23,7 @@ type Server struct {
 	PublicURL string `mapstructure:"public_url"`
 }
 
-// Storage holds RustFS / S3-compatible attachment storage settings.
+// Storage holds S3-compatible attachment storage settings.
 type Storage struct {
 	Endpoint string `mapstructure:"endpoint"`
 	Bucket   string `mapstructure:"bucket"`
@@ -50,6 +51,11 @@ type LLM struct {
 // Embedding holds static embedding settings. Base URL and model live in Settings.
 type Embedding struct {
 	Dimensions int `mapstructure:"dimensions"`
+}
+
+// Jobs holds River worker settings.
+type Jobs struct {
+	FetchPollInterval time.Duration `mapstructure:"fetch_poll_interval"`
 }
 
 // Agent holds agent loop limits.

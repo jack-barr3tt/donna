@@ -3,12 +3,10 @@ package memory
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -104,32 +102,28 @@ func (s *Service) CreateChecked(ctx context.Context, in CreateInput, force bool)
 	return m, nil, nil
 }
 
+// Using returns a service that runs on st.
+func (s *Service) Using(st *store.Store) *Service {
+	c := *s
+	c.db = st
+
+	return &c
+}
+
+func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
+	return s.db.InTx(ctx, func(st *store.Store) error {
+		return fn(s.Using(st))
+	})
+}
+
 // Create inserts a memory.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Memory, error) {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Memory{}, fmt.Errorf("begin create memory: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	m, err := s.create(ctx, tx, in)
-	if err != nil {
-		return Memory{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Memory{}, fmt.Errorf("commit create memory: %w", err)
-	}
-
-	return m, nil
+	return store.InTx(ctx, s.db, func(st *store.Store) (Memory, error) {
+		return s.Using(st).create(ctx, in)
+	})
 }
 
-// CreateTx inserts a memory on tx.
-func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory, error) {
-	return s.create(ctx, tx, in)
-}
-
-func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory, error) {
+func (s *Service) create(ctx context.Context, in CreateInput) (Memory, error) {
 	in.Content = strings.TrimSpace(in.Content)
 	in.Tags = cleanTags(in.Tags)
 
@@ -142,50 +136,29 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, in CreateInput) (Memory
 	}
 
 	id := uuid.New()
-	st := s.db.Using(tx)
 
-	if err := st.InsertMemory(ctx, store.MemoryInsert{
+	if err := s.db.InsertMemory(ctx, store.MemoryInsert{
 		ID: id, Content: in.Content, Tags: in.Tags,
 		SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
 	}); err != nil {
 		return Memory{}, err
 	}
 
-	if err := s.enqueueEmbed(ctx, tx, id); err != nil {
+	if err := s.enqueueEmbed(ctx, id); err != nil {
 		return Memory{}, err
 	}
 
-	return s.getMemory(ctx, st, id)
+	return s.getMemory(ctx, s.db, id)
 }
 
 // Update changes a memory. An older client_time is ignored.
 func (s *Service) Update(ctx context.Context, in UpdateInput) (Memory, error) {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Memory{}, fmt.Errorf("begin update memory: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	m, err := s.update(ctx, tx, in)
-	if err != nil {
-		return Memory{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Memory{}, fmt.Errorf("commit update memory: %w", err)
-	}
-
-	return m, nil
+	return store.InTx(ctx, s.db, func(st *store.Store) (Memory, error) {
+		return s.Using(st).update(ctx, in)
+	})
 }
 
-// UpdateTx changes a memory on tx.
-func (s *Service) UpdateTx(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory, error) {
-	return s.update(ctx, tx, in)
-}
-
-func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory, error) {
-	st := s.db.Using(tx)
-
+func (s *Service) update(ctx context.Context, in UpdateInput) (Memory, error) {
 	if in.ID == uuid.Nil {
 		return Memory{}, wrapInvalid("id is required")
 	}
@@ -194,7 +167,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 		return Memory{}, wrapInvalid("no fields to update")
 	}
 
-	current, err := s.getMemory(ctx, st, in.ID)
+	current, err := s.getMemory(ctx, s.db, in.ID)
 	if err != nil {
 		return Memory{}, err
 	}
@@ -204,7 +177,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 	}
 
 	if in.ClientTime.Before(current.ClientTime) {
-		if err := s.attachLinks(ctx, st, []*Memory{&current}); err != nil {
+		if err := s.attachLinks(ctx, s.db, []*Memory{&current}); err != nil {
 			return Memory{}, err
 		}
 
@@ -226,7 +199,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 
 	reembed := textChanged(in) && (content != current.Content || !sameTags(tags, current.Tags))
 
-	if err := st.UpdateMemory(ctx, store.MemoryUpdate{
+	if err := s.db.UpdateMemory(ctx, store.MemoryUpdate{
 		ID: in.ID, Content: content, Tags: tags,
 		ClientTime: in.ClientTime, Reembed: reembed,
 	}); err != nil {
@@ -234,17 +207,17 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 	}
 
 	if reembed {
-		if err := s.enqueueEmbed(ctx, tx, in.ID); err != nil {
+		if err := s.enqueueEmbed(ctx, in.ID); err != nil {
 			return Memory{}, err
 		}
 	}
 
-	m, err := s.getMemory(ctx, st, in.ID)
+	m, err := s.getMemory(ctx, s.db, in.ID)
 	if err != nil {
 		return Memory{}, err
 	}
 
-	if err := s.attachLinks(ctx, st, []*Memory{&m}); err != nil {
+	if err := s.attachLinks(ctx, s.db, []*Memory{&m}); err != nil {
 		return Memory{}, err
 	}
 
@@ -253,16 +226,13 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, in UpdateInput) (Memory
 
 // Delete tombstones a memory and its links. An older client_time is ignored.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID, clientTime time.Time) error {
-	return s.delete(ctx, s.db, id, clientTime)
+	return s.inTx(ctx, func(s *Service) error {
+		return s.delete(ctx, id, clientTime)
+	})
 }
 
-// DeleteTx tombstones a memory on tx.
-func (s *Service) DeleteTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, clientTime time.Time) error {
-	return s.delete(ctx, s.db.Using(tx), id, clientTime)
-}
-
-func (s *Service) delete(ctx context.Context, st *store.Store, id uuid.UUID, clientTime time.Time) error {
-	current, err := s.getMemory(ctx, st, id)
+func (s *Service) delete(ctx context.Context, id uuid.UUID, clientTime time.Time) error {
+	current, err := s.getMemory(ctx, s.db, id)
 	if err != nil {
 		return err
 	}
@@ -275,24 +245,21 @@ func (s *Service) delete(ctx context.Context, st *store.Store, id uuid.UUID, cli
 		return nil
 	}
 
-	if err := st.DeleteMemory(ctx, id, clientTime); err != nil {
+	if err := s.db.DeleteMemory(ctx, id, clientTime); err != nil {
 		return err
 	}
 
-	return st.DeleteMemoryLinks(ctx, id)
+	return s.db.DeleteMemoryLinks(ctx, id)
 }
 
 // Link records a typed relation. Linking the same pair and relation again is a no-op.
 func (s *Service) Link(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
-	return s.link(ctx, s.db, from, to, relation)
+	return store.InTx(ctx, s.db, func(st *store.Store) (Link, error) {
+		return s.Using(st).link(ctx, from, to, relation)
+	})
 }
 
-// LinkTx records a typed relation on tx.
-func (s *Service) LinkTx(ctx context.Context, tx pgx.Tx, from, to uuid.UUID, relation string) (Link, error) {
-	return s.link(ctx, s.db.Using(tx), from, to, relation)
-}
-
-func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID, relation string) (Link, error) {
+func (s *Service) link(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
 	relation = strings.TrimSpace(relation)
 
 	if from == uuid.Nil || to == uuid.Nil {
@@ -307,15 +274,15 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 		return Link{}, wrapInvalid("relation is required")
 	}
 
-	if _, err := s.getMemory(ctx, st, from); err != nil {
+	if _, err := s.getMemory(ctx, s.db, from); err != nil {
 		return Link{}, err
 	}
 
-	if _, err := s.getMemory(ctx, st, to); err != nil {
+	if _, err := s.getMemory(ctx, s.db, to); err != nil {
 		return Link{}, err
 	}
 
-	existing, ok, err := st.GetMemoryLink(ctx, from, to, relation)
+	existing, ok, err := s.db.GetMemoryLink(ctx, from, to, relation)
 	if err != nil {
 		return Link{}, err
 	}
@@ -325,11 +292,11 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 	}
 
 	id := uuid.New()
-	if err := st.InsertMemoryLink(ctx, id, from, to, relation); err != nil {
+	if err := s.db.InsertMemoryLink(ctx, id, from, to, relation); err != nil {
 		return Link{}, err
 	}
 
-	link, err := st.GetMemoryLinkByID(ctx, id)
+	link, err := s.db.GetMemoryLinkByID(ctx, id)
 	if err != nil {
 		return Link{}, err
 	}
@@ -339,25 +306,24 @@ func (s *Service) link(ctx context.Context, st *store.Store, from, to uuid.UUID,
 
 // Unlink tombstones one live link by ID.
 func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
-	return s.unlink(ctx, s.db, id)
-}
-
-// UnlinkTx tombstones one live link on tx.
-func (s *Service) UnlinkTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	return s.unlink(ctx, s.db.Using(tx), id)
+	return s.inTx(ctx, func(s *Service) error {
+		return s.unlink(ctx, id)
+	})
 }
 
 // UnlinkRelation tombstones the live link for a pair and relation.
 func (s *Service) UnlinkRelation(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
-	return s.unlinkRelation(ctx, s.db, from, to, relation)
+	return store.InTx(ctx, s.db, func(st *store.Store) (Link, error) {
+		return s.Using(st).unlinkRelation(ctx, from, to, relation)
+	})
 }
 
-func (s *Service) unlink(ctx context.Context, st *store.Store, id uuid.UUID) error {
+func (s *Service) unlink(ctx context.Context, id uuid.UUID) error {
 	if id == uuid.Nil {
 		return wrapInvalid("id is required")
 	}
 
-	if _, err := st.GetLiveMemoryLinkByID(ctx, id); err != nil {
+	if _, err := s.db.GetLiveMemoryLinkByID(ctx, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return ErrLinkNotFound
 		}
@@ -365,7 +331,7 @@ func (s *Service) unlink(ctx context.Context, st *store.Store, id uuid.UUID) err
 		return err
 	}
 
-	if err := st.DeleteMemoryLink(ctx, id); err != nil {
+	if err := s.db.DeleteMemoryLink(ctx, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return ErrLinkNotFound
 		}
@@ -376,7 +342,7 @@ func (s *Service) unlink(ctx context.Context, st *store.Store, id uuid.UUID) err
 	return nil
 }
 
-func (s *Service) unlinkRelation(ctx context.Context, st *store.Store, from, to uuid.UUID, relation string) (Link, error) {
+func (s *Service) unlinkRelation(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
 	relation = strings.TrimSpace(relation)
 
 	if from == uuid.Nil || to == uuid.Nil {
@@ -387,7 +353,7 @@ func (s *Service) unlinkRelation(ctx context.Context, st *store.Store, from, to 
 		return Link{}, wrapInvalid("relation is required")
 	}
 
-	existing, ok, err := st.GetMemoryLink(ctx, from, to, relation)
+	existing, ok, err := s.db.GetMemoryLink(ctx, from, to, relation)
 	if err != nil {
 		return Link{}, err
 	}
@@ -396,7 +362,7 @@ func (s *Service) unlinkRelation(ctx context.Context, st *store.Store, from, to 
 		return Link{}, ErrLinkNotFound
 	}
 
-	if err := s.unlink(ctx, st, existing.ID); err != nil {
+	if err := s.unlink(ctx, existing.ID); err != nil {
 		return Link{}, err
 	}
 

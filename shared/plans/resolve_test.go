@@ -167,16 +167,19 @@ func TestPlanResolution(t *testing.T) {
 
 			id, runID := seedTriaging(t, env, tc.trust, tc.trigger, tc.taintRun, tc.parentTaint, tc.unknown)
 
-			tx, err := env.pool.Begin(ctx)
-			require.NoError(t, err)
-			awaiting, err := env.plans.StorePlanTx(ctx, tx, runID, id, "Do the work", tc.calls)
-			require.NoError(t, err)
+			err := st.WithTx(ctx, func(st *store.Store) error {
+				awaiting, err := env.plans.Using(st).StorePlan(ctx, runID, id, "Do the work", tc.calls)
+				if err != nil {
+					return err
+				}
 
-			if awaiting {
-				require.NoError(t, env.captures.TransitionTx(ctx, tx, id, captures.StatusAwaitingApproval, nil))
-			}
+				if awaiting {
+					return env.captures.Using(st).Transition(ctx, id, captures.StatusAwaitingApproval, nil)
+				}
 
-			require.NoError(t, tx.Commit(ctx))
+				return nil
+			})
+			require.NoError(t, err)
 
 			if tc.wantCap == captures.StatusExecuting {
 				env.waitPlan(t, id, "finished")
@@ -224,16 +227,28 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 	require.NoError(t, store.New(env.pool).UpsertToolRule(ctx, testserver.ServerName, testserver.ToolAdd, "auto"))
 
 	id, runID := seedTriaging(t, env, "trusted", "capture", false, false, false)
-	tx, err := env.pool.Begin(ctx)
-	require.NoError(t, err)
-	awaiting, err := env.plans.StorePlanTx(ctx, tx, runID, id, "Add and remove", []plans.ProposedCall{
-		{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
-		{Server: testserver.ServerName, Tool: testserver.ToolRemove, Arguments: json.RawMessage(`{"name":"Bea"}`), Summary: "Remove Bea"},
+
+	var awaiting bool
+
+	err := store.New(env.pool).WithTx(ctx, func(st *store.Store) error {
+		var err error
+
+		awaiting, err = env.plans.Using(st).StorePlan(ctx, runID, id, "Add and remove", []plans.ProposedCall{
+			{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
+			{Server: testserver.ServerName, Tool: testserver.ToolRemove, Arguments: json.RawMessage(`{"name":"Bea"}`), Summary: "Remove Bea"},
+		})
+		if err != nil {
+			return err
+		}
+
+		if !awaiting {
+			return nil
+		}
+
+		return env.captures.Using(st).Transition(ctx, id, captures.StatusAwaitingApproval, nil)
 	})
 	require.NoError(t, err)
 	require.True(t, awaiting)
-	require.NoError(t, env.captures.TransitionTx(ctx, tx, id, captures.StatusAwaitingApproval, nil))
-	require.NoError(t, tx.Commit(ctx))
 
 	rounds, err := env.plans.RoundsByCapture(ctx, id)
 	require.NoError(t, err)

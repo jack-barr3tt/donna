@@ -19,6 +19,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("inference", "llm", "timeout"), 10*time.Minute)
 	v.SetDefault(key("inference", "embedding", "dimensions"), 768)
 
+	v.SetDefault(key("jobs", "fetch_poll_interval"), time.Second)
+
 	v.SetDefault(key("agent", "max_rounds"), 10)
 	v.SetDefault(key("agent", "max_calls_per_plan"), 10)
 	v.SetDefault(key("agent", "max_questions_per_round"), 4)

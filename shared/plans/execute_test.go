@@ -20,6 +20,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 	"github.com/jack-barr3tt/donna/shared/tools"
 	"github.com/jack-barr3tt/donna/shared/tools/mocks"
@@ -162,10 +163,9 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 	_, err = env.pool.Exec(context.Background(), `UPDATE captures SET status = 'executing' WHERE id = $1`, id)
 	require.NoError(t, err)
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, env.jobs.InsertTx(context.Background(), tx, jobs.ExecuteCallArgs{CallID: callIDs[0]}, jobs.ExecuteInsertOpts()))
-	require.NoError(t, tx.Commit(context.Background()))
+	require.NoError(t, store.New(env.pool).WithTx(context.Background(), func(st *store.Store) error {
+		return env.jobs.Insert(context.Background(), st, jobs.ExecuteCallArgs{CallID: callIDs[0]}, jobs.ExecuteInsertOpts())
+	}))
 
 	env.waitPlan(t, id, "finished")
 	env.waitAgentJobs(t, id, 1)
@@ -183,7 +183,7 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	env := startPlans(t, pond)
 
 	attSvc, err := attachments.New(env.pool, env.captures, attachments.Options{
-		Store:    attachments.NewMemoryStore(),
+		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
 	require.NoError(t, err)
@@ -291,10 +291,7 @@ func TestDismissCancelsUndecidedCalls(t *testing.T) {
 	id, callIDs := env.seedPlan(t, 2)
 	env.decide(t, callIDs[0], true, "")
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, env.plans.DismissTx(context.Background(), tx, id))
-	require.NoError(t, tx.Commit(context.Background()))
+	require.NoError(t, env.plans.Dismiss(context.Background(), id))
 
 	cap, err := env.captures.Get(context.Background(), id)
 	require.NoError(t, err)
@@ -313,11 +310,8 @@ func TestDismissRefusedWhileExecuting(t *testing.T) {
 	_, err := env.pool.Exec(context.Background(), `UPDATE captures SET status = 'executing' WHERE id = $1`, id)
 	require.NoError(t, err)
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	err = env.plans.DismissTx(context.Background(), tx, id)
+	err = env.plans.Dismiss(context.Background(), id)
 	require.ErrorIs(t, err, captures.ErrIllegalTransition)
-	require.NoError(t, tx.Rollback(context.Background()))
 }
 
 type planEnv struct {
@@ -340,7 +334,7 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
 	plans.AddWorker(workers, planSvc)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 	planSvc.SetJobs(client)
@@ -431,30 +425,15 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 func (e *planEnv) decide(t *testing.T, callID uuid.UUID, approve bool, reason string) {
 	t.Helper()
 
-	tx, err := e.pool.Begin(context.Background())
-	require.NoError(t, err)
-
 	if approve {
-		require.NoError(t, e.plans.ApproveTx(context.Background(), tx, callID))
+		require.NoError(t, e.plans.Approve(context.Background(), callID))
 	} else {
-		require.NoError(t, e.plans.RejectTx(context.Background(), tx, callID, reason))
+		require.NoError(t, e.plans.Reject(context.Background(), callID, reason))
 	}
-
-	require.NoError(t, tx.Commit(context.Background()))
 }
 
 func (e *planEnv) approve(callID uuid.UUID) error {
-	tx, err := e.pool.Begin(context.Background())
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-
-	if err := e.plans.ApproveTx(context.Background(), tx, callID); err != nil {
-		return err
-	}
-
-	return tx.Commit(context.Background())
+	return e.plans.Approve(context.Background(), callID)
 }
 
 func (e *planEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) {

@@ -12,6 +12,9 @@ sync:
   push_batch_limit: 100
   pull_limit: 500
 
+jobs:
+  fetch_poll_interval: 1s      # River backup poll; new jobs also wake workers immediately
+
 inference:
   llm:
     timeout: 10m

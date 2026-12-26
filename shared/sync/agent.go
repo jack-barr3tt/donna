@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -76,8 +75,8 @@ func RegisterAgent(r *Registry) {
 	r.RegisterPull(pullToolCalls)
 }
 
-func pullAgentRuns(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullAgentRuns(ctx, since, limit)
+func pullAgentRuns(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullAgentRuns(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -96,8 +95,8 @@ func pullAgentRuns(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Re
 	return out, nil
 }
 
-func pullPlans(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullPlans(ctx, since, limit)
+func pullPlans(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullPlans(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -115,8 +114,8 @@ func pullPlans(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record
 	return out, nil
 }
 
-func pullToolCalls(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullToolCalls(ctx, since, limit)
+func pullToolCalls(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullToolCalls(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}

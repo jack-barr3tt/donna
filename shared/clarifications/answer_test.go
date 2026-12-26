@@ -14,6 +14,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
@@ -50,14 +51,11 @@ func TestEmptyAnswerWithoutSkippedIsRejected(t *testing.T) {
 	env := startClarify(t)
 	_, questions := env.seedRound(t, "free_text")
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	err = env.svc.AnswerTx(context.Background(), tx, clarifications.AnswerInput{
+	err := env.svc.Answer(context.Background(), clarifications.AnswerInput{
 		ID:              uuid.New(),
 		ClarificationID: questions[0].ID,
 	})
 	require.ErrorIs(t, err, clarifications.ErrInvalid)
-	require.NoError(t, tx.Rollback(context.Background()))
 }
 
 func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
@@ -75,24 +73,12 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 
-			tx, err := env.pool.Begin(context.Background())
-			if err != nil {
-				errs[i] = err
-				return
-			}
-			defer func() { _ = tx.Rollback(context.Background()) }()
-
-			if err := env.svc.AnswerTx(context.Background(), tx, clarifications.AnswerInput{
+			errs[i] = env.svc.Answer(context.Background(), clarifications.AnswerInput{
 				ID:              uuid.New(),
 				ClarificationID: questionID,
 				Text:            texts[i],
 				AnsweredAt:      time.Now().UTC(),
-			}); err != nil {
-				errs[i] = err
-				return
-			}
-
-			errs[i] = tx.Commit(context.Background())
+			})
 		}(i)
 	}
 
@@ -151,7 +137,7 @@ func startClarify(t *testing.T) *clarifyEnv {
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 
@@ -188,14 +174,17 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 		}
 	}
 
-	tx, err := e.pool.Begin(ctx)
+	err = store.New(e.pool).WithTx(ctx, func(st *store.Store) error {
+		if err := e.svc.Using(st).StoreQuestions(ctx, runID, id, []clarifications.ProposedQuestion{
+			question,
+			{ID: "q2", Prompt: "Anything to add?", Kind: "free_text"},
+		}); err != nil {
+			return err
+		}
+
+		return e.captures.Using(st).Transition(ctx, id, captures.StatusClarifying, nil)
+	})
 	require.NoError(t, err)
-	require.NoError(t, e.svc.StoreQuestionsTx(ctx, tx, runID, id, []clarifications.ProposedQuestion{
-		question,
-		{ID: "q2", Prompt: "Anything to add?", Kind: "free_text"},
-	}))
-	require.NoError(t, e.captures.TransitionTx(ctx, tx, id, captures.StatusClarifying, nil))
-	require.NoError(t, tx.Commit(ctx))
 
 	questions, err := e.svc.ByRun(ctx, runID)
 	require.NoError(t, err)
@@ -210,8 +199,5 @@ func (e *clarifyEnv) answer(t *testing.T, in clarifications.AnswerInput) {
 		in.AnsweredAt = time.Now().UTC()
 	}
 
-	tx, err := e.pool.Begin(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, e.svc.AnswerTx(context.Background(), tx, in))
-	require.NoError(t, tx.Commit(context.Background()))
+	require.NoError(t, e.svc.Answer(context.Background(), in))
 }

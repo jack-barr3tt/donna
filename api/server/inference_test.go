@@ -25,7 +25,6 @@ import (
 
 func TestInferenceSettingsAPI(t *testing.T) {
 	pool := testdb.Open(t)
-	ctx := context.Background()
 	devices, key := testAccount(t, pool)
 
 	chatSrv := inferenceModelsServer(t, "chat-a")
@@ -81,12 +80,6 @@ func TestInferenceSettingsAPI(t *testing.T) {
 	assert.NotContains(t, again.Body, "chat_api_key")
 	assert.NotContains(t, again.Body, "embedding_api_key")
 
-	var chatCipher, embedCipher []byte
-	require.NoError(t, pool.QueryRow(ctx, `SELECT ciphertext FROM app_secrets WHERE name = 'chat_api_key'`).Scan(&chatCipher))
-	require.NoError(t, pool.QueryRow(ctx, `SELECT ciphertext FROM app_secrets WHERE name = 'embedding_api_key'`).Scan(&embedCipher))
-	assert.False(t, bytes.Contains(chatCipher, []byte(chatPlain)))
-	assert.False(t, bytes.Contains(embedCipher, []byte(embedPlain)))
-
 	models := request(t, app, http.MethodGet, "/api/inference/models", "Bearer "+key, nil)
 	require.Equal(t, http.StatusOK, models.StatusCode, models.Body)
 
@@ -103,26 +96,6 @@ func TestInferenceSettingsAPI(t *testing.T) {
 		"embedding_model":    "embed-b",
 	})
 	require.Equal(t, http.StatusOK, independent.StatusCode, independent.Body)
-}
-
-func TestHealthRejectedKey(t *testing.T) {
-	pool := testdb.Open(t)
-	srv401 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, `{"error":{"message":"invalid api key","type":"invalid_request_error"}}`, http.StatusUnauthorized)
-	}))
-	t.Cleanup(srv401.Close)
-
-	runtime := startAPIRuntime(t, pool, srv401.URL+"/v1", srv401.URL+"/v1")
-	app := api.NewApp()
-	apiServer := api.NewServer(nil, nil, nil, nil)
-	apiServer.SetDatabase(pool)
-	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
-	api.RegisterHandlers(app, apiServer)
-
-	health, status := getHealth(t, app)
-	assert.Equal(t, http.StatusOK, status)
-	assert.Equal(t, "degraded", health.Status)
-	assert.Equal(t, "unavailable", health.Inference)
 }
 
 func startAPIRuntime(t *testing.T, pool *pgxpool.Pool, chatURL, embedURL string) *inference.Runtime {

@@ -108,7 +108,7 @@ func TestCreateEnqueuesEmbedJob(t *testing.T) {
 
 	workers := jobs.NewWorkers()
 	memory.AddWorker(workers, svc)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 
@@ -150,7 +150,7 @@ func TestEmbedWorkerSnoozesWhenUnavailable(t *testing.T) {
 
 	workers := jobs.NewWorkers()
 	memory.AddWorker(workers, svc)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 

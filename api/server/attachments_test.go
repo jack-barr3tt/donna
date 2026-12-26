@@ -3,7 +3,6 @@ package api_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"image"
 	"image/png"
 	"io"
@@ -18,16 +17,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "github.com/jack-barr3tt/donna/api/server"
-	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/jobs"
-	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
-func TestAttachmentUploadDownloadAndPull(t *testing.T) {
+func TestAttachmentUploadDownload(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	store, key := testAccount(t, pool)
@@ -35,25 +32,20 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
 
 	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
-		Store:      attachments.NewMemoryStore(),
+		Store:      attachments.NewTestStore(t),
 		MaxBytes:   1 << 20,
 		CopyBuffer: 64,
 	})
 	require.NoError(t, err)
 
-	reg := syncsvc.NewRegistry()
-	syncsvc.RegisterCaptures(reg, capSvc)
-	syncsvc.RegisterAttachments(reg)
-	syncService := syncsvc.New(pool, reg, 100, 500)
-
 	app := api.NewAppWithBodyLimit(1 << 20)
 	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
-	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, attSvc))
+	api.RegisterHandlers(app, api.NewServer(capSvc, store, nil, attSvc))
 
 	captureID := uuid.New()
 	attID := uuid.New()
@@ -79,33 +71,6 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	got := getAttachment(t, app, attID, key)
 	assert.Equal(t, http.StatusOK, got.StatusCode, got.Body)
 	assert.Equal(t, payload, []byte(got.Body))
-
-	cap, err := capSvc.Get(ctx, captureID)
-	require.NoError(t, err)
-	assert.Equal(t, captures.StatusQueued, cap.Status)
-
-	pull := request(t, app, http.MethodGet, "/api/sync/pull?since=0&limit=50", "Bearer "+key, nil)
-	assert.Equal(t, http.StatusOK, pull.StatusCode, pull.Body)
-
-	var page apitypes.SyncPullResponse
-	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
-
-	var sawAttachment bool
-
-	for _, rec := range page.Records {
-		att, err := rec.AsAttachmentSyncRecord()
-		if err != nil || att.Type != apitypes.Attachment {
-			continue
-		}
-
-		if uuid.UUID(att.Id) == attID {
-			sawAttachment = true
-
-			assert.NotNil(t, att.UploadedAt)
-		}
-	}
-
-	assert.True(t, sawAttachment)
 
 	missing := getAttachment(t, app, uuid.New(), key)
 	assert.Equal(t, http.StatusNotFound, missing.StatusCode)

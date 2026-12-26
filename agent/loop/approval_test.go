@@ -34,7 +34,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	planSvc.SetClarifications(clarifySvc)
 
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
-		Store:    attachments.NewMemoryStore(),
+		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
 	require.NoError(t, err)
@@ -81,7 +81,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
 	plans.AddWorker(workers, planSvc)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 	planSvc.SetJobs(client)

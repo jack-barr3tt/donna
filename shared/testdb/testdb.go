@@ -1,4 +1,4 @@
-// Package testdb starts one pgvector container per test package, or uses TEST_DATABASE_URL, and clones a migrated template database for each test.
+// Package testdb starts one pgvector container per test package, or uses TEST_DATABASE_URL when that variable is set, and clones a migrated template database for each test.
 package testdb
 
 import (

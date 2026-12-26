@@ -2,6 +2,7 @@ package jobs_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -9,8 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
+
+var errRollback = errors.New("rollback")
 
 type pingArgs struct {
 	Token string `json:"token"`
@@ -28,7 +32,7 @@ func (w *pingWorker) Work(_ context.Context, job *jobs.Job[pingArgs]) error {
 	return nil
 }
 
-func TestInsertTxRollbackAndCommit(t *testing.T) {
+func TestInsertRollbackAndCommit(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 
@@ -36,7 +40,7 @@ func TestInsertTxRollbackAndCommit(t *testing.T) {
 	workers := jobs.NewWorkers()
 	jobs.AddWorker(workers, &pingWorker{got: got})
 
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	require.NoError(t, client.Start(ctx))
 	t.Cleanup(func() {
@@ -46,19 +50,23 @@ func TestInsertTxRollbackAndCommit(t *testing.T) {
 		assert.NoError(t, client.Stop(stopCtx))
 	})
 
-	tx, err := pool.Begin(ctx)
-	require.NoError(t, err)
-	require.NoError(t, client.InsertTx(ctx, tx, pingArgs{Token: "rolled-back"}, nil))
-	require.NoError(t, tx.Rollback(ctx))
+	st := store.New(pool)
+	err = st.WithTx(ctx, func(st *store.Store) error {
+		if err := client.Insert(ctx, st, pingArgs{Token: "rolled-back"}, nil); err != nil {
+			return err
+		}
+
+		return errRollback
+	})
+	require.ErrorIs(t, err, errRollback)
 
 	var n int
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE args->>'token' = 'rolled-back'`).Scan(&n))
 	assert.Equal(t, 0, n)
 
-	tx, err = pool.Begin(ctx)
-	require.NoError(t, err)
-	require.NoError(t, client.InsertTx(ctx, tx, pingArgs{Token: "committed"}, nil))
-	require.NoError(t, tx.Commit(ctx))
+	require.NoError(t, st.WithTx(ctx, func(st *store.Store) error {
+		return client.Insert(ctx, st, pingArgs{Token: "committed"}, nil)
+	}))
 
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE args->>'token' = 'committed'`).Scan(&n))
 	assert.Equal(t, 1, n)

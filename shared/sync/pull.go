@@ -2,8 +2,9 @@ package sync
 
 import (
 	"context"
-	"fmt"
 	"sort"
+
+	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 // PullPage is a cursor page of typed records.
@@ -26,45 +27,43 @@ func (s *Service) Pull(ctx context.Context, since int64, limit int) (PullPage, e
 		limit = s.pullMax
 	}
 
-	tx, err := s.db.BeginRepeatableRead(ctx)
-	if err != nil {
-		return PullPage{}, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	var page PullPage
 
-	fetch := limit + 1
+	err := s.db.WithRepeatableRead(ctx, func(st *store.Store) error {
+		fetch := limit + 1
 
-	var merged []Record
+		var merged []Record
 
-	for _, pull := range s.registry.pulls {
-		rows, err := pull(ctx, tx, since, fetch)
-		if err != nil {
-			return PullPage{}, err
+		for _, pull := range s.registry.pulls {
+			rows, err := pull(ctx, st, since, fetch)
+			if err != nil {
+				return err
+			}
+
+			merged = append(merged, rows...)
 		}
 
-		merged = append(merged, rows...)
-	}
+		sort.Slice(merged, func(i, j int) bool { return merged[i].Seq < merged[j].Seq })
 
-	sort.Slice(merged, func(i, j int) bool { return merged[i].Seq < merged[j].Seq })
-
-	hasMore := len(merged) > limit
-	if hasMore {
-		merged = merged[:limit]
-	}
-
-	next := since
-
-	records := make([]any, 0, len(merged))
-	for _, rec := range merged {
-		records = append(records, rec.Body)
-		if rec.Seq > next {
-			next = rec.Seq
+		hasMore := len(merged) > limit
+		if hasMore {
+			merged = merged[:limit]
 		}
-	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return PullPage{}, fmt.Errorf("commit pull: %w", err)
-	}
+		next := since
 
-	return PullPage{Records: records, Next: next, HasMore: hasMore}, nil
+		records := make([]any, 0, len(merged))
+		for _, rec := range merged {
+			records = append(records, rec.Body)
+			if rec.Seq > next {
+				next = rec.Seq
+			}
+		}
+
+		page = PullPage{Records: records, Next: next, HasMore: hasMore}
+
+		return nil
+	})
+
+	return page, err
 }
