@@ -283,7 +283,7 @@ export const theme = createTheme({
     tabpanel: "pt-2",
   },
   tooltip: {
-    target: "w-fit",
+    target: "inline-flex w-fit items-center",
     animation: "transition-opacity",
     arrow: {
       base: "absolute z-30 h-2.5 w-2.5 rotate-45 text-[0] leading-none",

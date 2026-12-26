@@ -1,4 +1,4 @@
-import { Label, Select } from "flowbite-react";
+import { Select } from "flowbite-react";
 import type { ToolInfo } from "../../api/generated";
 
 export function ToolRuleSelect({
@@ -19,20 +19,16 @@ export function ToolRuleSelect({
   const id = `rule-${server}-${tool.name}`;
 
   return (
-    <div className="mt-2 grid max-w-xs gap-1.5">
-      <Label htmlFor={id}>Approval</Label>
-      <Select
-        id={id}
-        value={tool.approval}
-        disabled={busy}
-        onChange={(event) => onChange(event.target.value as "auto" | "manual")}
-      >
-        <option value="manual">Ask first</option>
-        <option value="auto">Run automatically</option>
-      </Select>
-      <p className="m-0 text-sm text-[#5c5348]">
-        {tool.approved_count} approved · {tool.rejected_count} rejected
-      </p>
-    </div>
+    <Select
+      id={id}
+      aria-label={`Approval for ${tool.name}`}
+      className="w-full sm:w-28 [&_select]:min-w-0 [&_select]:py-1.5"
+      value={tool.approval}
+      disabled={busy}
+      onChange={(event) => onChange(event.target.value as "auto" | "manual")}
+    >
+      <option value="manual">Manual</option>
+      <option value="auto">Auto</option>
+    </Select>
   );
 }

@@ -1,10 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, HRText } from "flowbite-react";
 import { useState } from "react";
-import type { ToolServer } from "../../api/generated";
-import { getListToolsQueryKey, useDeleteToolServer, useListTools, useSetToolRule } from "../../api/generated";
+import type { SaveToolClassification, ToolServer } from "../../api/generated";
+import {
+  getListToolsQueryKey,
+  startToolOAuth,
+  useDeleteToolServer,
+  useListTools,
+  useSetToolRule,
+  useUpdateToolServer,
+} from "../../api/generated";
 import { requestError } from "../../api/errors";
-import { isExternalServer } from "../../lib/tools";
+import {
+  classificationsFromListed,
+  isExternalServer,
+  updateFromServer,
+} from "../../lib/tools";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
@@ -20,18 +31,64 @@ export function ToolSettings({
   const tools = useListTools({ query: { enabled } });
   const remove = useDeleteToolServer();
   const setRule = useSetToolRule();
-  const [wizard, setWizard] = useState<{ mode: "add" } | { mode: "edit"; name: string } | null>(null);
+  const update = useUpdateToolServer();
+  const [wizard, setWizard] = useState(false);
   const [removing, setRemoving] = useState("");
   const [pendingRemove, setPendingRemove] = useState("");
   const [error, setError] = useState("");
+  const busy = setRule.isPending || update.isPending;
+
+  async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
+  }
 
   async function onRule(server: string, tool: string, mode: "auto" | "manual") {
     setError("");
     try {
       await setRule.mutateAsync({ server, tool, data: { mode } });
-      await queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
+      await refresh();
     } catch (err) {
       setError(requestError(err, "Could not save the approval rule."));
+    }
+  }
+
+  async function onUpdate(
+    server: ToolServer,
+    patch: {
+      url?: string;
+      trust?: "trusted" | "untrusted";
+      tools?: SaveToolClassification[];
+    },
+    fallback: string,
+  ) {
+    setError("");
+    try {
+      await update.mutateAsync({ name: server.name, data: updateFromServer(server, patch) });
+      await refresh();
+    } catch (err) {
+      setError(requestError(err, fallback));
+    }
+  }
+
+  async function onTool(
+    server: ToolServer,
+    name: string,
+    patch: Partial<SaveToolClassification>,
+    fallback: string,
+  ) {
+    const tools = classificationsFromListed(server.tools).map((tool) =>
+      tool.name === name ? { ...tool, ...patch } : tool,
+    );
+    await onUpdate(server, { tools }, fallback);
+  }
+
+  async function onConnect(name: string) {
+    setError("");
+    try {
+      const started = await startToolOAuth({ server: name });
+      window.location.assign(started.authorization_url);
+    } catch (err) {
+      setError(requestError(err, "Could not start OAuth."));
     }
   }
 
@@ -44,10 +101,7 @@ export function ToolSettings({
     setError("");
     try {
       await remove.mutateAsync({ name });
-      await queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
-      if (wizard?.mode === "edit" && wizard.name === name) {
-        setWizard(null);
-      }
+      await refresh();
       setPendingRemove("");
     } catch (err) {
       setError(requestError(err, "Could not remove the tool server."));
@@ -65,14 +119,38 @@ export function ToolSettings({
   const donnaServers = servers.filter((server) => !isExternalServer(server));
 
   function serverCard(server: ToolServer) {
+    const external = isExternalServer(server);
     return (
       <ToolServerCard
         key={server.name}
         server={server}
+        busy={busy}
         removing={removing === server.name}
-        onEdit={() => setWizard({ mode: "edit", name: server.name })}
         onRemove={() => setPendingRemove(server.name)}
-        ruleBusy={setRule.isPending}
+        onConnect={external ? () => void onConnect(server.name) : undefined}
+        onUrl={external ? (url) => void onUpdate(server, { url }, "Could not save the MCP URL.") : undefined}
+        onTrust={
+          external
+            ? (trust) => void onUpdate(server, { trust }, "Could not save the trust setting.")
+            : undefined
+        }
+        onEnabled={
+          external
+            ? (tool, enabled) =>
+                void onTool(server, tool, { enabled }, "Could not save whether the tool is enabled.")
+            : undefined
+        }
+        onAccess={
+          external
+            ? (tool, access) =>
+                void onTool(
+                  server,
+                  tool,
+                  { access, approval: toolApproval(server, tool) },
+                  "Could not save the tool access.",
+                )
+            : undefined
+        }
         onRule={(tool, mode) => void onRule(server.name, tool, mode)}
       />
     );
@@ -86,12 +164,12 @@ export function ToolSettings({
       </p>
       {oauth === "ok" ? (
         <Alert className="mb-4" color="success" role="status">
-          OAuth connected. Re-open the server to classify any newly discovered tools.
+          OAuth connected. Newly discovered tools appear disabled until you enable them.
         </Alert>
       ) : null}
       {oauth === "error" ? (
         <Alert className="mb-4" color="failure" role="status">
-          OAuth did not finish. Re-open the server and try connecting again.
+          OAuth did not finish. Use Connect on the server and try again.
         </Alert>
       ) : null}
       {tools.isError ? (
@@ -106,16 +184,14 @@ export function ToolSettings({
       ) : null}
       {wizard ? (
         <ToolWizard
-          mode={wizard.mode}
-          serverName={wizard.mode === "edit" ? wizard.name : undefined}
           onClose={() => {
-            setWizard(null);
-            void queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
+            setWizard(false);
+            void refresh();
           }}
         />
       ) : (
         <div className="mb-4">
-          <Button type="button" onClick={() => setWizard({ mode: "add" })}>
+          <Button type="button" onClick={() => setWizard(true)}>
             Add server
           </Button>
         </div>
@@ -142,4 +218,9 @@ export function ToolSettings({
       />
     </section>
   );
+}
+
+function toolApproval(server: ToolServer, name: string): "auto" | "manual" {
+  const tool = server.tools.find((item) => item.name === name);
+  return tool?.approval === "auto" ? "auto" : "manual";
 }
