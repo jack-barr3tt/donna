@@ -5,8 +5,8 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { Root } from "./Root";
-import { Activity } from "./pages/activity";
 import { CaptureDetail } from "./pages/capture";
+import { History } from "./pages/history";
 import { Followups } from "./pages/followups";
 import { Login } from "./pages/login";
 import { Memory } from "./pages/memory";
@@ -81,10 +81,18 @@ const approvalsRoute = createRoute({
   },
 });
 
-const activityRoute = createRoute({
+const historyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/history",
+  component: History,
+});
+
+const activityRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/activity",
-  component: Activity,
+  beforeLoad: () => {
+    throw redirect({ to: "/history" });
+  },
 });
 
 const followupsRoute = createRoute({
@@ -134,7 +142,8 @@ const routeTree = rootRoute.addChildren([
   inboxCaptureRedirectRoute,
   reviewRoute,
   approvalsRoute,
-  activityRoute,
+  historyRoute,
+  activityRedirectRoute,
   followupsRoute,
   clarificationsRoute,
   clarificationRoute,

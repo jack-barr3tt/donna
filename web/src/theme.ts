@@ -187,4 +187,42 @@ export const theme = createTheme({
       gray: field,
     },
   },
+  accordion: {
+    root: {
+      base: "divide-y divide-[#d7d0c4] border-[#d7d0c4]",
+      flush: {
+        off: "rounded-none border",
+        on: "border-b",
+      },
+    },
+    content: {
+      base: "p-3 first:rounded-none last:rounded-none",
+    },
+    title: {
+      arrow: {
+        base: "h-5 w-5 shrink-0",
+        open: {
+          off: "",
+          on: "rotate-180",
+        },
+      },
+      base: "flex w-full items-center justify-between px-3 py-2 text-left font-normal text-[#1c1915] first:rounded-none last:rounded-none",
+      flush: {
+        off: "hover:bg-[#efeae1] focus:ring-2 focus:ring-[#1c1915]/30",
+        on: "bg-transparent",
+      },
+      heading: "m-0 font-normal",
+      open: {
+        off: "text-[#1c1915]",
+        on: "bg-[#efeae1] text-[#1c1915]",
+      },
+    },
+  },
+  hr: {
+    text: {
+      base: "relative mb-4 inline-flex w-full items-center justify-center",
+      hrLine: "my-4 h-px w-full border-0 bg-[#d7d0c4]",
+      text: "absolute left-1/2 -translate-x-1/2 bg-[#f4f0e8] px-3 text-sm text-[#5c5348]",
+    },
+  },
 });

@@ -75,9 +75,9 @@ func TestCaptureAPIAuthAndIdempotency(t *testing.T) {
 	first := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusCreated, first.StatusCode, first.Body)
 
-	var created apitypes.Capture
+	var created apitypes.CaptureID
 	require.NoError(t, json.Unmarshal([]byte(first.Body), &created))
-	assert.Equal(t, "untrusted", created.Trust)
+	assert.Equal(t, id, uuid.UUID(created.Id))
 	second := request(t, app, http.MethodPost, "/api/captures", "Bearer "+key, body)
 	assert.Equal(t, http.StatusOK, second.StatusCode, second.Body)
 
@@ -158,6 +158,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(listed.Body), &got))
 	require.Len(t, got, 1)
 	assert.Equal(t, newID, uuid.UUID(got[0].Id))
+	assert.Empty(t, got[0].Rounds)
 
 	all := request(t, app, http.MethodGet, "/api/captures", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, all.StatusCode, all.Body)
@@ -165,6 +166,7 @@ func TestListCapturesDateFilter(t *testing.T) {
 	require.Len(t, got, 2)
 	assert.Equal(t, oldID, uuid.UUID(got[0].Id))
 	assert.Equal(t, newID, uuid.UUID(got[1].Id))
+	assert.Empty(t, got[0].Rounds)
 
 	bad := request(t, app, http.MethodGet, "/api/captures?since="+until+"&until="+since, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, bad.StatusCode, bad.Body)

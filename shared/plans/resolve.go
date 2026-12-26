@@ -164,7 +164,7 @@ func sameJSON(a, b json.RawMessage) bool {
 	return bytes.Equal(leftJSON, rightJSON)
 }
 
-// ActivityCall is a settled call shown on the activity page.
+// ActivityCall is a settled call with its capture text.
 type ActivityCall struct {
 	Call
 	CaptureBody   string

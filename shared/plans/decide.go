@@ -226,7 +226,7 @@ func lockCapture(ctx context.Context, st *store.Store, id uuid.UUID) (lockedCapt
 	}
 
 	return lockedCapture{
-		ID:     row.Id,
+		ID:     row.ID,
 		Status: captures.Status(row.Status),
 		Trust:  row.Trust,
 		Body:   row.Body,

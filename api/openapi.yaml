@@ -147,7 +147,7 @@ paths:
     get:
       operationId: listCaptures
       summary: List captures
-      description: Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata. Omit a bound to leave that side open.
+      description: Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's plan, tool calls, questions and answers. Omit a bound to leave that side open.
       parameters:
         - name: since
           in: query
@@ -179,7 +179,7 @@ paths:
     post:
       operationId: createCapture
       summary: Create a capture
-      description: Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. Optional trust is trusted or untrusted; omitted trust is untrusted.
+      description: Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. The response is the capture ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
       requestBody:
         required: true
         content:
@@ -192,13 +192,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/Capture"
+                $ref: "schemas.yaml#/components/schemas/CaptureID"
         "201":
           description: Capture created
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/Capture"
+                $ref: "schemas.yaml#/components/schemas/CaptureID"
         "400":
           description: Invalid request
           content:
@@ -220,7 +220,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/CaptureDetail"
+                $ref: "schemas.yaml#/components/schemas/Capture"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -229,6 +229,7 @@ paths:
     post:
       operationId: retryCapture
       summary: Retry a failed capture
+      description: Requeues a failed capture and returns its ID.
       parameters:
         - $ref: "#/components/parameters/CaptureId"
       responses:
@@ -237,7 +238,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/Capture"
+                $ref: "schemas.yaml#/components/schemas/CaptureID"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":

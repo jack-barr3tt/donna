@@ -95,6 +95,10 @@ components:
         - status
         - created_at
         - updated_at
+        - rounds
+        - tainted
+        - notes
+        - followups
       properties:
         id:
           type: string
@@ -139,30 +143,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AttachmentMeta"
-    CaptureDetail:
-      allOf:
-        - $ref: "#/components/schemas/Capture"
-        - type: object
-          required:
-            - rounds
-            - tainted
-            - notes
-            - followups
-          properties:
-            tainted:
-              type: boolean
-            rounds:
-              type: array
-              items:
-                $ref: "#/components/schemas/AgentRound"
-            notes:
-              type: array
-              items:
-                $ref: "#/components/schemas/Clarification"
-            followups:
-              type: array
-              items:
-                $ref: "#/components/schemas/Followup"
+        tainted:
+          type: boolean
+        rounds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentRound"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Clarification"
+        followups:
+          type: array
+          items:
+            $ref: "#/components/schemas/Followup"
+    CaptureID:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: uuid
     AgentRound:
       type: object
       required:

@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -215,19 +214,10 @@ func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Capture,
 
 	out := make([]Capture, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, fromAPI(row))
+		out = append(out, fromStore(row))
 	}
 
 	return out, nil
-}
-
-// ListAPI returns captures in the HTTP schema, oldest first.
-func (s *Service) ListAPI(ctx context.Context, since, until *time.Time) ([]apitypes.Capture, error) {
-	if since != nil && until != nil && !since.Before(*until) {
-		return nil, fmt.Errorf("%w: since must be before until", ErrInvalid)
-	}
-
-	return s.store.ListCaptures(ctx, since, until)
 }
 
 // Transition moves a capture to to, enforcing the capture state machine.
@@ -567,7 +557,7 @@ func getTx(ctx context.Context, st *store.Store, id uuid.UUID) (Capture, error) 
 		return Capture{}, err
 	}
 
-	return fromAPI(row), nil
+	return fromStore(row), nil
 }
 
 func getForUpdate(ctx context.Context, st *store.Store, id uuid.UUID) (Capture, error) {
@@ -580,20 +570,20 @@ func getForUpdate(ctx context.Context, st *store.Store, id uuid.UUID) (Capture, 
 		return Capture{}, err
 	}
 
-	return fromAPI(row), nil
+	return fromStore(row), nil
 }
 
-func fromAPI(cap apitypes.Capture) Capture {
+func fromStore(cap store.Capture) Capture {
 	return Capture{
-		ID:               cap.Id,
+		ID:               cap.ID,
 		Source:           cap.Source,
 		Body:             cap.Body,
 		TranscriptSource: cap.TranscriptSource,
 		CapturedAt:       cap.CapturedAt,
-		CapturedTZ:       cap.CapturedTz,
+		CapturedTZ:       cap.CapturedTZ,
 		Metadata:         cap.Metadata,
 		Trust:            cap.Trust,
-		ParentCaptureID:  cap.ParentCaptureId,
+		ParentCaptureID:  cap.ParentCaptureID,
 		Status:           Status(cap.Status),
 		StatusReason:     cap.StatusReason,
 		ResolvedAt:       cap.ResolvedAt,

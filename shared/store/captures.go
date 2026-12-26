@@ -9,8 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/jack-barr3tt/donna/shared/apitypes"
 )
 
 // ErrNotFound is returned when a row does not exist.
@@ -21,6 +19,24 @@ const captureSelect = `
 	       trust, parent_capture_id, status, status_reason, resolved_at, created_at, updated_at
 	FROM captures
 `
+
+// Capture is a row from the captures table.
+type Capture struct {
+	ID               uuid.UUID
+	Source           string
+	Body             string
+	TranscriptSource *string
+	CapturedAt       time.Time
+	CapturedTZ       string
+	Metadata         map[string]any
+	Trust            string
+	ParentCaptureID  *uuid.UUID
+	Status           string
+	StatusReason     *string
+	ResolvedAt       *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
 
 // CaptureInsert is the data needed to insert a capture row.
 type CaptureInsert struct {
@@ -48,17 +64,17 @@ type rowScanner interface {
 }
 
 // GetCapture returns a live capture by ID.
-func (s *Store) GetCapture(ctx context.Context, id uuid.UUID) (apitypes.Capture, error) {
+func (s *Store) GetCapture(ctx context.Context, id uuid.UUID) (Capture, error) {
 	return scanCapture(s.db.QueryRow(ctx, captureSelect+` WHERE id = $1 AND deleted_at IS NULL`, id))
 }
 
 // GetCaptureForUpdate returns a live capture by ID and locks the row.
-func (s *Store) GetCaptureForUpdate(ctx context.Context, id uuid.UUID) (apitypes.Capture, error) {
+func (s *Store) GetCaptureForUpdate(ctx context.Context, id uuid.UUID) (Capture, error) {
 	return scanCapture(s.db.QueryRow(ctx, captureSelect+` WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id))
 }
 
 // ListCaptures returns captures whose captured_at is in [since, until), oldest first.
-func (s *Store) ListCaptures(ctx context.Context, since, until *time.Time) ([]apitypes.Capture, error) {
+func (s *Store) ListCaptures(ctx context.Context, since, until *time.Time) ([]Capture, error) {
 	rows, err := s.db.Query(ctx, captureSelect+`
 		WHERE deleted_at IS NULL
 		  AND ($1::timestamptz IS NULL OR captured_at >= $1)
@@ -158,29 +174,27 @@ func (s *Store) CountPendingCaptureImages(ctx context.Context, captureID uuid.UU
 	return pending, nil
 }
 
-func scanCapture(row rowScanner) (apitypes.Capture, error) {
+func scanCapture(row rowScanner) (Capture, error) {
 	var (
-		cap    apitypes.Capture
-		meta   []byte
-		status string
+		cap  Capture
+		meta []byte
 	)
 
 	err := row.Scan(
-		&cap.Id, &cap.Source, &cap.Body, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTz, &meta,
-		&cap.Trust, &cap.ParentCaptureId, &status, &cap.StatusReason, &cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
+		&cap.ID, &cap.Source, &cap.Body, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTZ, &meta,
+		&cap.Trust, &cap.ParentCaptureID, &cap.Status, &cap.StatusReason, &cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apitypes.Capture{}, ErrNotFound
+			return Capture{}, ErrNotFound
 		}
 
-		return apitypes.Capture{}, fmt.Errorf("scan capture: %w", err)
+		return Capture{}, fmt.Errorf("scan capture: %w", err)
 	}
 
-	cap.Status = status
 	if len(meta) > 0 {
 		if err := json.Unmarshal(meta, &cap.Metadata); err != nil {
-			return apitypes.Capture{}, fmt.Errorf("decode metadata: %w", err)
+			return Capture{}, fmt.Errorf("decode metadata: %w", err)
 		}
 	}
 
