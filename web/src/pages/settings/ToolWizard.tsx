@@ -114,7 +114,6 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
           auth,
           trust,
           note: note.trim(),
-          enabled: true,
           tools: classificationsFromDrafts(tools),
           ...(auth === "bearer" && token.trim() ? { token: token.trim() } : {}),
           ...(auth === "oauth" && clientId.trim() ? { client_id: clientId.trim() } : {}),

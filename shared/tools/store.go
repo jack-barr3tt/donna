@@ -50,7 +50,6 @@ type ServerRecord struct {
 	Auth     string
 	Trust    string
 	Note     string
-	Enabled  bool
 	Own      bool
 	Template *string
 	Tools    []ToolRecord
@@ -74,7 +73,6 @@ type SaveServer struct {
 	ClientSecret string
 	Trust        string
 	Note         string
-	Enabled      *bool
 	Own          bool
 	Template     *string
 	Tools        []ToolRecord
@@ -260,7 +258,7 @@ func (s *Store) write(ctx context.Context, rec ServerRecord, token, clientID, cl
 	err := s.db.WithTx(ctx, func(st *store.Store) error {
 		row := store.ToolServer{
 			Name: rec.Name, URL: rec.URL, Auth: rec.Auth, Trust: rec.Trust,
-			Note: rec.Note, Enabled: rec.Enabled, Own: rec.Own, Template: rec.Template,
+			Note: rec.Note, Own: rec.Own, Template: rec.Template,
 		}
 
 		var err error
@@ -470,7 +468,7 @@ func (s *Store) listTools(ctx context.Context, server string) ([]ToolRecord, err
 func fromStoreServer(rec store.ToolServer) ServerRecord {
 	return ServerRecord{
 		Name: rec.Name, URL: rec.URL, Auth: rec.Auth, Trust: rec.Trust,
-		Note: rec.Note, Enabled: rec.Enabled, Own: rec.Own, Template: rec.Template,
+		Note: rec.Note, Own: rec.Own, Template: rec.Template,
 	}
 }
 
@@ -513,11 +511,6 @@ func normalizeSave(in SaveServer, creating bool) (ServerRecord, error) {
 		return ServerRecord{}, fmt.Errorf("%w: trust must be trusted or untrusted", ErrInvalid)
 	}
 
-	enabled := true
-	if in.Enabled != nil {
-		enabled = *in.Enabled
-	}
-
 	tools, err := normalizeTools(in.Tools)
 	if err != nil {
 		return ServerRecord{}, err
@@ -533,7 +526,6 @@ func normalizeSave(in SaveServer, creating bool) (ServerRecord, error) {
 		Auth:     auth,
 		Trust:    trust,
 		Note:     strings.TrimSpace(in.Note),
-		Enabled:  enabled,
 		Own:      in.Own,
 		Template: in.Template,
 		Tools:    tools,

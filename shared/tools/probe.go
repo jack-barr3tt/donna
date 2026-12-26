@@ -45,7 +45,6 @@ func (c *Catalogue) Probe(ctx context.Context, rawURL, token string) (ProbeResul
 
 	s := &server{
 		name:      "probe",
-		enabled:   true,
 		transport: "http",
 		url:       rawURL,
 		authType:  "none",

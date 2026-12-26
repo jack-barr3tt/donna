@@ -15,7 +15,6 @@ type ToolServer struct {
 	Auth     string
 	Trust    string
 	Note     string
-	Enabled  bool
 	Own      bool
 	Template *string
 }
@@ -31,7 +30,7 @@ type ToolServerTool struct {
 // ListToolServers returns every stored server, ordered by name.
 func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT name, url, auth, trust, note, enabled, own, template
+		SELECT name, url, auth, trust, note, own, template
 		FROM tool_servers
 		ORDER BY name
 	`)
@@ -45,7 +44,7 @@ func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 // GetToolServer returns one stored server. ok is false when no row exists.
 func (s *Store) GetToolServer(ctx context.Context, name string) (ToolServer, bool, error) {
 	rec, err := scanToolServer(s.db.QueryRow(ctx, `
-		SELECT name, url, auth, trust, note, enabled, own, template
+		SELECT name, url, auth, trust, note, own, template
 		FROM tool_servers
 		WHERE name = $1
 	`, name))
@@ -63,9 +62,9 @@ func (s *Store) GetToolServer(ctx context.Context, name string) (ToolServer, boo
 // InsertToolServer inserts a new server.
 func (s *Store) InsertToolServer(ctx context.Context, rec ToolServer) error {
 	_, err := s.db.Exec(ctx, `
-		INSERT INTO tool_servers (name, url, auth, trust, note, enabled, own, template, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), now())
-	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Enabled, rec.Own, rec.Template)
+		INSERT INTO tool_servers (name, url, auth, trust, note, own, template, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
+	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Own, rec.Template)
 	if err != nil {
 		return fmt.Errorf("store tool server %s: %w", rec.Name, err)
 	}
@@ -77,9 +76,9 @@ func (s *Store) InsertToolServer(ctx context.Context, rec ToolServer) error {
 func (s *Store) UpdateToolServer(ctx context.Context, rec ToolServer) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE tool_servers
-		SET url = $2, auth = $3, trust = $4, note = $5, enabled = $6, own = $7, template = $8, updated_at = now()
+		SET url = $2, auth = $3, trust = $4, note = $5, own = $6, template = $7, updated_at = now()
 		WHERE name = $1
-	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Enabled, rec.Own, rec.Template)
+	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Own, rec.Template)
 	if err != nil {
 		return fmt.Errorf("store tool server %s: %w", rec.Name, err)
 	}
@@ -163,7 +162,7 @@ func (s *Store) DiscoverToolServerTool(ctx context.Context, server, tool string)
 
 func scanToolServer(row rowScanner) (ToolServer, error) {
 	var rec ToolServer
-	if err := row.Scan(&rec.Name, &rec.URL, &rec.Auth, &rec.Trust, &rec.Note, &rec.Enabled, &rec.Own, &rec.Template); err != nil {
+	if err := row.Scan(&rec.Name, &rec.URL, &rec.Auth, &rec.Trust, &rec.Note, &rec.Own, &rec.Template); err != nil {
 		return ToolServer{}, err
 	}
 

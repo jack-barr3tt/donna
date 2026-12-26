@@ -44,7 +44,6 @@ type Result struct {
 // ServerStatus is one server as GET /tools reports it.
 type ServerStatus struct {
 	Name     string
-	Enabled  bool
 	Healthy  bool
 	Error    string
 	Trust    Trust

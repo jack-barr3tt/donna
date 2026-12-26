@@ -533,8 +533,6 @@ func newStoredCatalogue(t *testing.T, opt tools.Options) (*tools.Catalogue, *too
 }
 
 func saveExt(name string, server extServer) tools.SaveServer {
-	enabled := true
-
 	auth := server.Auth
 	if auth == "" {
 		auth = "none"
@@ -557,7 +555,6 @@ func saveExt(name string, server extServer) tools.SaveServer {
 		Token:   server.Token,
 		Trust:   server.Trust,
 		Note:    server.Note,
-		Enabled: &enabled,
 		Tools:   toolsList,
 	}
 }

@@ -814,7 +814,6 @@ export interface ToolInfo {
 
 export interface ToolServer {
   name: string;
-  enabled: boolean;
   healthy: boolean;
   /** True for Donna's built-in MCP servers; false for servers added in Settings. */
   own: boolean;
@@ -908,7 +907,6 @@ export interface SaveToolServerRequest {
   client_secret?: string;
   trust?: SaveToolServerRequestTrust;
   note?: string;
-  enabled?: boolean;
   /** @nullable */
   template?: string | null;
   tools?: SaveToolClassification[];
@@ -942,7 +940,6 @@ export interface UpdateToolServerRequest {
   client_secret?: string;
   trust?: UpdateToolServerRequestTrust;
   note?: string;
-  enabled?: boolean;
   /** @nullable */
   template?: string | null;
   tools?: SaveToolClassification[];
@@ -971,7 +968,6 @@ export interface SavedToolServer {
   auth: SavedToolServerAuth;
   trust: SavedToolServerTrust;
   note?: string;
-  enabled: boolean;
   /** @nullable */
   template?: string | null;
   token_set: boolean;
