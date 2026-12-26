@@ -8,16 +8,21 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-// AnswerTx stores an answer. The first answer received wins. When every
+// Answer stores an answer. The first answer received wins. When every
 // question of the round is answered or skipped, the capture is queued and a
 // run with trigger answer is enqueued.
-func (s *Service) AnswerTx(ctx context.Context, tx pgx.Tx, in AnswerInput) error {
+func (s *Service) Answer(ctx context.Context, in AnswerInput) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.answer(ctx, in)
+	})
+}
+
+func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 	if in.ID == uuid.Nil || in.ClarificationID == uuid.Nil {
 		return fmt.Errorf("%w: id is required", ErrInvalid)
 	}
@@ -30,19 +35,17 @@ func (s *Service) AnswerTx(ctx context.Context, tx pgx.Tx, in AnswerInput) error
 		return fmt.Errorf("%w: answer is empty", ErrInvalid)
 	}
 
-	st := s.db.Using(tx)
-
-	question, err := lockQuestion(ctx, st, in.ClarificationID)
+	question, err := lockQuestion(ctx, s.db, in.ClarificationID)
 	if err != nil {
 		return err
 	}
 
-	cap, err := lockCapture(ctx, st, question.CaptureID)
+	cap, err := lockCapture(ctx, s.db, question.CaptureID)
 	if err != nil {
 		return err
 	}
 
-	if existing, err := st.ClarificationAnswerExists(ctx, in.ID); err != nil {
+	if existing, err := s.db.ClarificationAnswerExists(ctx, in.ID); err != nil {
 		return err
 	} else if existing {
 		return nil
@@ -70,7 +73,7 @@ func (s *Service) AnswerTx(ctx context.Context, tx pgx.Tx, in AnswerInput) error
 		text = &in.Text
 	}
 
-	if err := insertAnswer(ctx, st, Answer{
+	if err := insertAnswer(ctx, s.db, Answer{
 		ID:              in.ID,
 		ClarificationID: in.ClarificationID,
 		OptionIDs:       in.OptionIDs,
@@ -92,15 +95,15 @@ func (s *Service) AnswerTx(ctx context.Context, tx pgx.Tx, in AnswerInput) error
 		next = statusSkipped
 	}
 
-	if err := st.UpdateClarificationStatus(ctx, question.ID, next); err != nil {
+	if err := s.db.UpdateClarificationStatus(ctx, question.ID, next); err != nil {
 		return err
 	}
 
-	return s.resumeIfComplete(ctx, tx, question, cap.ID)
+	return s.resumeIfComplete(ctx, question, cap.ID)
 }
 
-func (s *Service) resumeIfComplete(ctx context.Context, tx pgx.Tx, question Question, captureID uuid.UUID) error {
-	open, err := s.db.Using(tx).CountOpenClarifications(ctx, captureID, question.RunID)
+func (s *Service) resumeIfComplete(ctx context.Context, question Question, captureID uuid.UUID) error {
+	open, err := s.db.CountOpenClarifications(ctx, captureID, question.RunID)
 	if err != nil {
 		return err
 	}
@@ -109,11 +112,11 @@ func (s *Service) resumeIfComplete(ctx context.Context, tx pgx.Tx, question Ques
 		return nil
 	}
 
-	if err := s.captures.TransitionTx(ctx, tx, captureID, captures.StatusQueued, nil); err != nil {
+	if err := s.captures.Transition(ctx, captureID, captures.StatusQueued, nil); err != nil {
 		return err
 	}
 
-	return s.captures.EnqueueAgentTx(ctx, tx, captureID, "answer")
+	return s.captures.EnqueueAgent(ctx, captureID, "answer")
 }
 
 func validateAnswer(question Question, in AnswerInput) error {

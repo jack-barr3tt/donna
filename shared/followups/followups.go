@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
@@ -87,30 +86,40 @@ func (s *Service) SetJobs(jobsClient *jobs.Client) {
 	s.jobs = jobsClient
 }
 
-// Schedule inserts a follow-up and a River job for run_at in one transaction.
-func (s *Service) Schedule(ctx context.Context, in ScheduleInput) (Followup, error) {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return Followup{}, fmt.Errorf("begin schedule: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+// Using returns a service that runs on st.
+func (s *Service) Using(st *store.Store) *Service {
+	c := *s
+	c.store = st
 
-	item, err := s.ScheduleTx(ctx, tx, in)
-	if err != nil {
-		return Followup{}, err
+	if c.captures != nil {
+		c.captures = c.captures.Using(st)
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return Followup{}, fmt.Errorf("commit schedule: %w", err)
-	}
-
-	return item, nil
+	return &c
 }
 
-// ScheduleTx inserts a follow-up and its fire job on tx.
-func (s *Service) ScheduleTx(ctx context.Context, tx pgx.Tx, in ScheduleInput) (Followup, error) {
-	st := s.store.Using(tx)
+func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
+	return s.store.InTx(ctx, func(st *store.Store) error {
+		return fn(s.Using(st))
+	})
+}
 
+// Schedule inserts a follow-up and a River job for run_at in one transaction.
+func (s *Service) Schedule(ctx context.Context, in ScheduleInput) (Followup, error) {
+	var item Followup
+
+	err := s.inTx(ctx, func(s *Service) error {
+		var err error
+
+		item, err = s.schedule(ctx, in)
+
+		return err
+	})
+
+	return item, err
+}
+
+func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, error) {
 	in.Instruction = strings.TrimSpace(in.Instruction)
 	if in.ParentCaptureID == uuid.Nil {
 		return Followup{}, fmt.Errorf("%w: capture is required", ErrInvalid)
@@ -124,7 +133,7 @@ func (s *Service) ScheduleTx(ctx context.Context, tx pgx.Tx, in ScheduleInput) (
 		return Followup{}, fmt.Errorf("%w: instruction is required", ErrInvalid)
 	}
 
-	existing, err := st.GetFollowupByCallID(ctx, in.CallID)
+	existing, err := s.store.GetFollowupByCallID(ctx, in.CallID)
 	if err == nil {
 		return existing, nil
 	}
@@ -147,7 +156,7 @@ func (s *Service) ScheduleTx(ctx context.Context, tx pgx.Tx, in ScheduleInput) (
 		return Followup{}, err
 	}
 
-	depth, err := s.chainDepth(ctx, st, parent)
+	depth, err := s.chainDepth(ctx, s.store, parent)
 	if err != nil {
 		return Followup{}, err
 	}
@@ -157,7 +166,7 @@ func (s *Service) ScheduleTx(ctx context.Context, tx pgx.Tx, in ScheduleInput) (
 	}
 
 	id := uuid.New()
-	if err := st.InsertFollowup(ctx, store.FollowupInsert{
+	if err := s.store.InsertFollowup(ctx, store.FollowupInsert{
 		ID:              id,
 		ParentCaptureID: parent.ID,
 		CallID:          in.CallID,
@@ -172,42 +181,32 @@ func (s *Service) ScheduleTx(ctx context.Context, tx pgx.Tx, in ScheduleInput) (
 		return Followup{}, fmt.Errorf("jobs client is not configured")
 	}
 
+	tx, err := s.store.RequireTx()
+	if err != nil {
+		return Followup{}, err
+	}
+
 	jobID, err := s.jobs.InsertTxID(ctx, tx, jobs.FollowupArgs{FollowupID: id}, jobs.FollowupInsertOpts(runAt))
 	if err != nil {
 		return Followup{}, err
 	}
 
-	if err := st.SetFollowupJobID(ctx, id, jobID); err != nil {
+	if err := s.store.SetFollowupJobID(ctx, id, jobID); err != nil {
 		return Followup{}, err
 	}
 
-	return st.GetFollowup(ctx, id)
+	return s.store.GetFollowup(ctx, id)
 }
 
 // Fire creates the follow-up capture and marks the row fired, once.
 func (s *Service) Fire(ctx context.Context, id uuid.UUID) error {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin fire: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := s.FireTx(ctx, tx, id); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit fire: %w", err)
-	}
-
-	return nil
+	return s.inTx(ctx, func(s *Service) error {
+		return s.fire(ctx, id)
+	})
 }
 
-// FireTx creates the follow-up capture on tx and marks the row fired.
-func (s *Service) FireTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	st := s.store.Using(tx)
-
-	item, err := st.GetFollowupForUpdate(ctx, id)
+func (s *Service) fire(ctx context.Context, id uuid.UUID) error {
+	item, err := s.store.GetFollowupForUpdate(ctx, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return ErrNotFound
@@ -232,7 +231,7 @@ func (s *Service) FireTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 
 	now := s.now()
 
-	cap, _, err := s.captures.CreateTx(ctx, tx, captures.CreateInput{
+	cap, _, err := s.captures.Create(ctx, captures.CreateInput{
 		Source:          "followup",
 		Body:            item.Instruction,
 		CapturedAt:      now,
@@ -244,33 +243,18 @@ func (s *Service) FireTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 		return err
 	}
 
-	return st.MarkFollowupFired(ctx, item.ID, cap.ID)
+	return s.store.MarkFollowupFired(ctx, item.ID, cap.ID)
 }
 
 // Cancel marks a scheduled follow-up cancelled and cancels its River job.
 func (s *Service) Cancel(ctx context.Context, id uuid.UUID) error {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin cancel: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := s.CancelTx(ctx, tx, id); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit cancel: %w", err)
-	}
-
-	return nil
+	return s.inTx(ctx, func(s *Service) error {
+		return s.cancel(ctx, id)
+	})
 }
 
-// CancelTx cancels a scheduled follow-up on tx.
-func (s *Service) CancelTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	st := s.store.Using(tx)
-
-	item, err := st.GetFollowupForUpdate(ctx, id)
+func (s *Service) cancel(ctx context.Context, id uuid.UUID) error {
+	item, err := s.store.GetFollowupForUpdate(ctx, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return ErrNotFound
@@ -290,12 +274,17 @@ func (s *Service) CancelTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	}
 
 	if item.JobID != nil && s.jobs != nil {
+		tx, err := s.store.RequireTx()
+		if err != nil {
+			return err
+		}
+
 		if err := s.jobs.CancelTx(ctx, tx, *item.JobID); err != nil {
 			return err
 		}
 	}
 
-	return st.MarkFollowupCancelled(ctx, item.ID)
+	return s.store.MarkFollowupCancelled(ctx, item.ID)
 }
 
 // Get returns one live follow-up.

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -32,8 +31,8 @@ func RegisterAttachments(r *Registry) {
 	r.RegisterPull(pullAttachments)
 }
 
-func pullAttachments(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullAttachments(ctx, since, limit)
+func pullAttachments(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullAttachments(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}

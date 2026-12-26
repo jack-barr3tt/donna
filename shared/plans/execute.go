@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -74,7 +73,7 @@ func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Cal
 			return false, Call{}, err
 		}
 
-		if err := s.settlePlanTx(ctx, tx, call.PlanID, call.CaptureID); err != nil {
+		if err := s.Using(st).settlePlan(ctx, call.PlanID, call.CaptureID); err != nil {
 			return false, Call{}, err
 		}
 
@@ -208,7 +207,7 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 		}
 	}
 
-	if err := s.settlePlanTx(ctx, tx, current.PlanID, current.CaptureID); err != nil {
+	if err := s.Using(st).settlePlan(ctx, current.PlanID, current.CaptureID); err != nil {
 		return err
 	}
 
@@ -219,8 +218,8 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 	return nil
 }
 
-func (s *Service) settlePlanTx(ctx context.Context, tx pgx.Tx, planID, captureID uuid.UUID) error {
-	pending, err := s.db.Using(tx).CountUnsettledCalls(ctx, planID)
+func (s *Service) settlePlan(ctx context.Context, planID, captureID uuid.UUID) error {
+	pending, err := s.db.CountUnsettledCalls(ctx, planID)
 	if err != nil {
 		return err
 	}
@@ -229,11 +228,11 @@ func (s *Service) settlePlanTx(ctx context.Context, tx pgx.Tx, planID, captureID
 		return nil
 	}
 
-	return s.finishPlanTx(ctx, tx, planID, captureID, planExecuting)
+	return s.finishPlan(ctx, planID, captureID, planExecuting)
 }
 
-func (s *Service) finishPlanTx(ctx context.Context, tx pgx.Tx, planID, captureID uuid.UUID, from string) error {
-	n, err := s.db.Using(tx).FinishPlan(ctx, planID, from)
+func (s *Service) finishPlan(ctx context.Context, planID, captureID uuid.UUID, from string) error {
+	n, err := s.db.FinishPlan(ctx, planID, from)
 	if err != nil {
 		return err
 	}
@@ -242,11 +241,11 @@ func (s *Service) finishPlanTx(ctx context.Context, tx pgx.Tx, planID, captureID
 		return nil
 	}
 
-	if err := s.captures.TransitionTx(ctx, tx, captureID, captures.StatusQueued, nil); err != nil {
+	if err := s.captures.Transition(ctx, captureID, captures.StatusQueued, nil); err != nil {
 		return err
 	}
 
-	return s.captures.EnqueueAgentTx(ctx, tx, captureID, triggerPlanFinished)
+	return s.captures.EnqueueAgent(ctx, captureID, triggerPlanFinished)
 }
 
 func storeCallOutcome(ctx context.Context, st *store.Store, id uuid.UUID, status string, result, execErr *string) error {

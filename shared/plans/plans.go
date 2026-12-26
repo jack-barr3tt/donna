@@ -91,6 +91,28 @@ func (s *Service) SetCatalogue(catalogue *tools.Catalogue) {
 	s.catalogue = catalogue
 }
 
+// Using returns a service that runs on st.
+func (s *Service) Using(st *store.Store) *Service {
+	c := *s
+	c.db = st
+
+	if c.captures != nil {
+		c.captures = c.captures.Using(st)
+	}
+
+	if c.clarifications != nil {
+		c.clarifications = c.clarifications.Using(st)
+	}
+
+	return &c
+}
+
+func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
+	return s.db.InTx(ctx, func(st *store.Store) error {
+		return fn(s.Using(st))
+	})
+}
+
 // EffectiveTaint reports whether the capture is tainted.
 func (s *Service) EffectiveTaint(ctx context.Context, captureID uuid.UUID) (bool, error) {
 	cap, err := s.captures.Get(ctx, captureID)

@@ -291,10 +291,7 @@ func TestDismissCancelsUndecidedCalls(t *testing.T) {
 	id, callIDs := env.seedPlan(t, 2)
 	env.decide(t, callIDs[0], true, "")
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, env.plans.DismissTx(context.Background(), tx, id))
-	require.NoError(t, tx.Commit(context.Background()))
+	require.NoError(t, env.plans.Dismiss(context.Background(), id))
 
 	cap, err := env.captures.Get(context.Background(), id)
 	require.NoError(t, err)
@@ -313,11 +310,8 @@ func TestDismissRefusedWhileExecuting(t *testing.T) {
 	_, err := env.pool.Exec(context.Background(), `UPDATE captures SET status = 'executing' WHERE id = $1`, id)
 	require.NoError(t, err)
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	err = env.plans.DismissTx(context.Background(), tx, id)
+	err = env.plans.Dismiss(context.Background(), id)
 	require.ErrorIs(t, err, captures.ErrIllegalTransition)
-	require.NoError(t, tx.Rollback(context.Background()))
 }
 
 type planEnv struct {
@@ -431,30 +425,15 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 func (e *planEnv) decide(t *testing.T, callID uuid.UUID, approve bool, reason string) {
 	t.Helper()
 
-	tx, err := e.pool.Begin(context.Background())
-	require.NoError(t, err)
-
 	if approve {
-		require.NoError(t, e.plans.ApproveTx(context.Background(), tx, callID))
+		require.NoError(t, e.plans.Approve(context.Background(), callID))
 	} else {
-		require.NoError(t, e.plans.RejectTx(context.Background(), tx, callID, reason))
+		require.NoError(t, e.plans.Reject(context.Background(), callID, reason))
 	}
-
-	require.NoError(t, tx.Commit(context.Background()))
 }
 
 func (e *planEnv) approve(callID uuid.UUID) error {
-	tx, err := e.pool.Begin(context.Background())
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
-
-	if err := e.plans.ApproveTx(context.Background(), tx, callID); err != nil {
-		return err
-	}
-
-	return tx.Commit(context.Background())
+	return e.plans.Approve(context.Background(), callID)
 }
 
 func (e *planEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) {

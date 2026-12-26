@@ -227,7 +227,7 @@ func (s *Service) Upload(ctx context.Context, id, captureID uuid.UUID, contentTy
 		return Attachment{}, err
 	}
 
-	if err := s.captures.ReleaseAttachmentsTx(ctx, tx, captureID); err != nil {
+	if err := s.captures.Using(st).ReleaseAttachments(ctx, captureID); err != nil {
 		return Attachment{}, err
 	}
 

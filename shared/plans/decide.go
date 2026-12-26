@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -24,23 +23,31 @@ var (
 	ErrInvalid = errors.New("invalid decision")
 )
 
-// ApproveTx marks a proposed call approved. The last decision starts execution
+// Approve marks a proposed call approved. The last decision starts execution
 // or, if every call was rejected, the next round.
-func (s *Service) ApproveTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID) error {
-	return s.decideTx(ctx, tx, callID, true, "")
+func (s *Service) Approve(ctx context.Context, callID uuid.UUID) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.decide(ctx, callID, true, "")
+	})
 }
 
-// RejectTx marks a proposed call rejected with an optional reason.
-func (s *Service) RejectTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID, reason string) error {
-	return s.decideTx(ctx, tx, callID, false, reason)
+// Reject marks a proposed call rejected with an optional reason.
+func (s *Service) Reject(ctx context.Context, callID uuid.UUID, reason string) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.decide(ctx, callID, false, reason)
+	})
 }
 
-// DismissTx cancels undecided calls and dismisses the capture. Execution in
+// Dismiss cancels undecided calls and dismisses the capture. Execution in
 // progress is refused.
-func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, captureID uuid.UUID) error {
-	st := s.db.Using(tx)
+func (s *Service) Dismiss(ctx context.Context, captureID uuid.UUID) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.dismiss(ctx, captureID)
+	})
+}
 
-	cap, err := lockCapture(ctx, st, captureID)
+func (s *Service) dismiss(ctx context.Context, captureID uuid.UUID) error {
+	cap, err := lockCapture(ctx, s.db, captureID)
 	if err != nil {
 		return err
 	}
@@ -49,46 +56,44 @@ func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, captureID uuid.UUID)
 		return fmt.Errorf("%w: dismiss refused while executing", captures.ErrIllegalTransition)
 	}
 
-	if err := st.CancelOpenToolCalls(ctx, captureID); err != nil {
+	if err := s.db.CancelOpenToolCalls(ctx, captureID); err != nil {
 		return err
 	}
 
-	if err := st.CancelAwaitingPlans(ctx, captureID); err != nil {
+	if err := s.db.CancelAwaitingPlans(ctx, captureID); err != nil {
 		return err
 	}
 
 	if s.clarifications != nil {
-		if err := s.clarifications.SupersedeOpenTx(ctx, tx, captureID); err != nil {
+		if err := s.clarifications.SupersedeOpen(ctx, captureID); err != nil {
 			return err
 		}
 	}
 
-	return s.captures.DismissTx(ctx, tx, captureID)
+	return s.captures.Dismiss(ctx, captureID)
 }
 
-func (s *Service) decideTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID, approve bool, reason string) error {
+func (s *Service) decide(ctx context.Context, callID uuid.UUID, approve bool, reason string) error {
 	if callID == uuid.Nil {
 		return fmt.Errorf("%w: id is required", ErrInvalid)
 	}
 
-	st := s.db.Using(tx)
-
-	peek, err := getCall(ctx, st, callID)
+	peek, err := getCall(ctx, s.db, callID)
 	if err != nil {
 		return err
 	}
 
-	cap, err := lockCapture(ctx, st, peek.CaptureID)
+	cap, err := lockCapture(ctx, s.db, peek.CaptureID)
 	if err != nil {
 		return err
 	}
 
-	plan, err := lockPlan(ctx, st, peek.PlanID)
+	plan, err := lockPlan(ctx, s.db, peek.PlanID)
 	if err != nil {
 		return err
 	}
 
-	call, err := lockCall(ctx, st, callID)
+	call, err := lockCall(ctx, s.db, callID)
 	if err != nil {
 		return err
 	}
@@ -116,17 +121,15 @@ func (s *Service) decideTx(ctx context.Context, tx pgx.Tx, callID uuid.UUID, app
 		rejectReason = trimmed
 	}
 
-	if err := st.StoreCallDecision(ctx, callID, status, decidedByUser, rejectReason, now); err != nil {
+	if err := s.db.StoreCallDecision(ctx, callID, status, decidedByUser, rejectReason, now); err != nil {
 		return err
 	}
 
-	return s.startIfDecided(ctx, tx, plan.ID, cap.ID)
+	return s.startIfDecided(ctx, plan.ID, cap.ID)
 }
 
-func (s *Service) startIfDecided(ctx context.Context, tx pgx.Tx, planID, captureID uuid.UUID) error {
-	st := s.db.Using(tx)
-
-	proposed, approved, err := st.CountPlanDecisions(ctx, planID)
+func (s *Service) startIfDecided(ctx context.Context, planID, captureID uuid.UUID) error {
+	proposed, approved, err := s.db.CountPlanDecisions(ctx, planID)
 	if err != nil {
 		return err
 	}
@@ -136,22 +139,27 @@ func (s *Service) startIfDecided(ctx context.Context, tx pgx.Tx, planID, capture
 	}
 
 	if approved == 0 {
-		return s.finishPlanTx(ctx, tx, planID, captureID, planAwaiting)
+		return s.finishPlan(ctx, planID, captureID, planAwaiting)
 	}
 
 	if s.jobs == nil {
 		return fmt.Errorf("jobs client is not configured")
 	}
 
-	if err := st.UpdatePlanStatus(ctx, planID, planExecuting); err != nil {
+	if err := s.db.UpdatePlanStatus(ctx, planID, planExecuting); err != nil {
 		return err
 	}
 
-	if err := s.captures.TransitionTx(ctx, tx, captureID, captures.StatusExecuting, nil); err != nil {
+	if err := s.captures.Transition(ctx, captureID, captures.StatusExecuting, nil); err != nil {
 		return err
 	}
 
-	ids, err := st.ListApprovedCallIDs(ctx, planID)
+	ids, err := s.db.ListApprovedCallIDs(ctx, planID)
+	if err != nil {
+		return err
+	}
+
+	tx, err := s.db.RequireTx()
 	if err != nil {
 		return err
 	}

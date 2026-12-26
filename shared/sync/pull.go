@@ -32,12 +32,13 @@ func (s *Service) Pull(ctx context.Context, since int64, limit int) (PullPage, e
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	st := s.db.Using(tx)
 	fetch := limit + 1
 
 	var merged []Record
 
 	for _, pull := range s.registry.pulls {
-		rows, err := pull(ctx, tx, since, fetch)
+		rows, err := pull(ctx, st, since, fetch)
 		if err != nil {
 			return PullPage{}, err
 		}

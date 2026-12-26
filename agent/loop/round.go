@@ -15,18 +15,16 @@ import (
 
 // StoreRound writes the round and applies the capture status for its outcome.
 func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundOutcome) error {
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin store round: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return r.db.WithTx(ctx, func(st *store.Store) error {
+		return r.storeRound(ctx, st, captureID, out)
+	})
+}
 
-	cap, err := r.captures.Get(ctx, captureID)
+func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid.UUID, out RoundOutcome) error {
+	cap, err := r.captures.Using(st).Get(ctx, captureID)
 	if err != nil {
 		return err
 	}
-
-	st := r.db.Using(tx)
 
 	round, err := st.NextAgentRound(ctx, captureID)
 	if err != nil {
@@ -84,7 +82,7 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		awaiting, err := r.plans.StorePlanTx(ctx, tx, runID, captureID, out.Plan.Summary, proposedCalls(*out.Plan))
+		awaiting, err := r.plans.Using(st).StorePlan(ctx, runID, captureID, out.Plan.Summary, proposedCalls(*out.Plan))
 		if err != nil {
 			return err
 		}
@@ -101,7 +99,7 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 			return fmt.Errorf("questions outcome requires questions")
 		}
 
-		if err := r.clarifications.StoreQuestionsTx(ctx, tx, runID, captureID, proposedQuestions(out.Questions)); err != nil {
+		if err := r.clarifications.Using(st).StoreQuestions(ctx, runID, captureID, proposedQuestions(out.Questions)); err != nil {
 			return err
 		}
 
@@ -111,7 +109,7 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		n, err := r.plans.CountDoneImpureCalls(ctx, captureID)
+		n, err := r.plans.Using(st).CountDoneImpureCalls(ctx, captureID)
 		if err != nil {
 			return err
 		}
@@ -130,13 +128,9 @@ func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundO
 	}
 
 	if next != "" {
-		if err := r.captures.TransitionTx(ctx, tx, captureID, next, reason); err != nil {
+		if err := r.captures.Using(st).Transition(ctx, captureID, next, reason); err != nil {
 			return err
 		}
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit store round: %w", err)
 	}
 
 	return nil

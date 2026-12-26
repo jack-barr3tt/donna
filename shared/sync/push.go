@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -52,7 +51,9 @@ func (s *Service) applyOne(ctx context.Context, op Op) (Result, error) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	stored, found, err := lookupOp(ctx, s.db.Using(tx), op.OpID)
+	st := s.db.Using(tx)
+
+	stored, found, err := lookupOp(ctx, st, op.OpID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -65,7 +66,7 @@ func (s *Service) applyOne(ctx context.Context, op Op) (Result, error) {
 		return Result{Status: StatusDuplicate, Original: &stored}, nil
 	}
 
-	res, err := s.runHandler(ctx, tx, op)
+	res, err := s.runHandler(ctx, st, op)
 	if err != nil {
 		return Result{}, err
 	}
@@ -75,7 +76,7 @@ func (s *Service) applyOne(ctx context.Context, op Op) (Result, error) {
 		return Result{}, fmt.Errorf("encode op result: %w", err)
 	}
 
-	err = s.db.Using(tx).InsertAppliedOp(ctx, op.OpID, op.Type, raw)
+	err = st.InsertAppliedOp(ctx, op.OpID, op.Type, raw)
 	if err != nil {
 		_ = tx.Rollback(ctx)
 		return s.duplicateAfterConflict(ctx, op.OpID, err)
@@ -88,7 +89,7 @@ func (s *Service) applyOne(ctx context.Context, op Op) (Result, error) {
 	return res, nil
 }
 
-func (s *Service) runHandler(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+func (s *Service) runHandler(ctx context.Context, st *store.Store, op Op) (Result, error) {
 	if op.Type == "" {
 		return Rejected(ReasonValidation), nil
 	}
@@ -98,7 +99,7 @@ func (s *Service) runHandler(ctx context.Context, tx pgx.Tx, op Op) (Result, err
 		return Rejected(ReasonValidation), nil
 	}
 
-	res, err := h(ctx, tx, op)
+	res, err := h(ctx, st, op)
 	if err != nil {
 		return Result{}, err
 	}

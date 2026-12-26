@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
@@ -107,47 +106,71 @@ func New(pool *pgxpool.Pool, svc *captures.Service) *Service {
 	return &Service{pool: pool, db: store.New(pool), captures: svc}
 }
 
-// StoreQuestionsTx inserts the agent's questions on tx.
-func (s *Service) StoreQuestionsTx(ctx context.Context, tx pgx.Tx, runID, captureID uuid.UUID, questions []ProposedQuestion) error {
-	for i, question := range questions {
-		if err := insertQuestion(ctx, s.db.Using(tx), Question{
-			ID:        uuid.New(),
-			RunID:     &runID,
-			CaptureID: captureID,
-			Position:  i,
-			Prompt:    question.Prompt,
-			Kind:      question.Kind,
-			Options:   question.Options,
-			Status:    statusOpen,
-		}); err != nil {
-			return err
-		}
+// Using returns a service that runs on st.
+func (s *Service) Using(st *store.Store) *Service {
+	c := *s
+	c.db = st
+
+	if c.captures != nil {
+		c.captures = c.captures.Using(st)
 	}
 
-	return nil
+	return &c
 }
 
-// StoreRequeueNoteTx stores note as an answered synthetic free-text question.
-func (s *Service) StoreRequeueNoteTx(ctx context.Context, tx pgx.Tx, captureID uuid.UUID, note string) error {
+func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
+	return s.db.InTx(ctx, func(st *store.Store) error {
+		return fn(s.Using(st))
+	})
+}
+
+// StoreQuestions inserts the agent's questions.
+func (s *Service) StoreQuestions(ctx context.Context, runID, captureID uuid.UUID, questions []ProposedQuestion) error {
+	return s.inTx(ctx, func(s *Service) error {
+		for i, question := range questions {
+			if err := insertQuestion(ctx, s.db, Question{
+				ID:        uuid.New(),
+				RunID:     &runID,
+				CaptureID: captureID,
+				Position:  i,
+				Prompt:    question.Prompt,
+				Kind:      question.Kind,
+				Options:   question.Options,
+				Status:    statusOpen,
+			}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// StoreRequeueNote stores note as an answered synthetic free-text question.
+func (s *Service) StoreRequeueNote(ctx context.Context, captureID uuid.UUID, note string) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.storeRequeueNote(ctx, captureID, note)
+	})
+}
+
+func (s *Service) storeRequeueNote(ctx context.Context, captureID uuid.UUID, note string) error {
 	note = strings.TrimSpace(note)
 	if note == "" {
 		return nil
 	}
 
-	st := s.db.Using(tx)
-
-	runID, err := st.LatestAgentRunID(ctx, captureID)
+	runID, err := s.db.LatestAgentRunID(ctx, captureID)
 	if err != nil {
 		return err
 	}
 
-	position, err := st.NextClarificationPosition(ctx, captureID, runID)
+	position, err := s.db.NextClarificationPosition(ctx, captureID, runID)
 	if err != nil {
 		return err
 	}
 
 	questionID := uuid.New()
-	if err := insertQuestion(ctx, st, Question{
+	if err := insertQuestion(ctx, s.db, Question{
 		ID:        questionID,
 		RunID:     runID,
 		CaptureID: captureID,
@@ -161,7 +184,7 @@ func (s *Service) StoreRequeueNoteTx(ctx context.Context, tx pgx.Tx, captureID u
 
 	now := time.Now().UTC()
 
-	return insertAnswer(ctx, st, Answer{
+	return insertAnswer(ctx, s.db, Answer{
 		ID:              uuid.New(),
 		ClarificationID: questionID,
 		Text:            &note,
@@ -170,37 +193,22 @@ func (s *Service) StoreRequeueNoteTx(ctx context.Context, tx pgx.Tx, captureID u
 	})
 }
 
-// RequeueTx continues a capture and stores an optional note as a synthetic answer.
-func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, captureID uuid.UUID, note string) error {
-	if err := s.captures.RequeueTx(ctx, tx, captureID, note); err != nil {
-		return err
-	}
-
-	return s.StoreRequeueNoteTx(ctx, tx, captureID, note)
-}
-
 // Requeue continues a capture and stores an optional note as a synthetic answer.
 func (s *Service) Requeue(ctx context.Context, captureID uuid.UUID, note string) error {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin requeue: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return s.inTx(ctx, func(s *Service) error {
+		if err := s.captures.Requeue(ctx, captureID, note); err != nil {
+			return err
+		}
 
-	if err := s.RequeueTx(ctx, tx, captureID, note); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit requeue: %w", err)
-	}
-
-	return nil
+		return s.storeRequeueNote(ctx, captureID, note)
+	})
 }
 
-// SupersedeOpenTx marks open questions on a capture as superseded.
-func (s *Service) SupersedeOpenTx(ctx context.Context, tx pgx.Tx, captureID uuid.UUID) error {
-	return s.db.Using(tx).SupersedeOpenClarifications(ctx, captureID)
+// SupersedeOpen marks open questions on a capture as superseded.
+func (s *Service) SupersedeOpen(ctx context.Context, captureID uuid.UUID) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.db.SupersedeOpenClarifications(ctx, captureID)
+	})
 }
 
 // ByCapture returns questions for a capture, oldest first, with the winning answer.

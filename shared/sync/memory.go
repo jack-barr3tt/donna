@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -65,7 +64,7 @@ func RegisterMemory(r *Registry, svc *memory.Service) {
 }
 
 func memoryUpdateHandler(svc *memory.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p memoryUpdatePayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -80,7 +79,7 @@ func memoryUpdateHandler(svc *memory.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if _, err := svc.UpdateTx(ctx, tx, memory.UpdateInput{
+		if _, err := svc.Using(st).Update(ctx, memory.UpdateInput{
 			ID:         p.ID,
 			Content:    p.Content,
 			Tags:       p.Tags,
@@ -94,7 +93,7 @@ func memoryUpdateHandler(svc *memory.Service) Handler {
 }
 
 func memoryDeleteHandler(svc *memory.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p memoryDeletePayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -109,7 +108,7 @@ func memoryDeleteHandler(svc *memory.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.DeleteTx(ctx, tx, p.ID, clientTime); err != nil {
+		if err := svc.Using(st).Delete(ctx, p.ID, clientTime); err != nil {
 			return mapMemoryErr(err)
 		}
 
@@ -118,7 +117,7 @@ func memoryDeleteHandler(svc *memory.Service) Handler {
 }
 
 func memoryLinkDeleteHandler(svc *memory.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p memoryLinkDeletePayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -128,7 +127,7 @@ func memoryLinkDeleteHandler(svc *memory.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.UnlinkTx(ctx, tx, p.ID); err != nil {
+		if err := svc.Using(st).Unlink(ctx, p.ID); err != nil {
 			return mapMemoryErr(err)
 		}
 
@@ -161,8 +160,8 @@ func parseClientTime(raw string) (time.Time, error) {
 	return t.UTC(), nil
 }
 
-func pullMemories(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullMemories(ctx, since, limit)
+func pullMemories(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullMemories(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -185,8 +184,8 @@ func pullMemories(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Rec
 	return out, nil
 }
 
-func pullMemoryLinks(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullMemoryLinks(ctx, since, limit)
+func pullMemoryLinks(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullMemoryLinks(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}

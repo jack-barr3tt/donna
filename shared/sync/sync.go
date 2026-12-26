@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -52,9 +51,9 @@ func Rejected(reason string) Result {
 	return Result{Status: StatusRejected, Reason: reason}
 }
 
-// Handler applies one op on tx. A non-nil error is an unexpected failure and
+// Handler applies one op on st. A non-nil error is an unexpected failure and
 // rolls the op back; a rejected Result is committed with the applied_ops row.
-type Handler func(ctx context.Context, tx pgx.Tx, op Op) (Result, error)
+type Handler func(ctx context.Context, st *store.Store, op Op) (Result, error)
 
 // Record is one pulled row. Body is the typed OpenAPI record, including type.
 type Record struct {
@@ -64,7 +63,7 @@ type Record struct {
 
 // PullFunc returns up to limit rows with seq > since, including tombstones,
 // that are safe to expose (see VisibleSeqSQL).
-type PullFunc func(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error)
+type PullFunc func(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error)
 
 // Registry maps op types and pull sources. Callers register without
 // editing push or pull.

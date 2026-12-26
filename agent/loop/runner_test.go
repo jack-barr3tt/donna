@@ -509,10 +509,7 @@ func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
 	t.Helper()
 
 	for _, call := range calls {
-		tx, err := e.pool.Begin(context.Background())
-		require.NoError(t, err)
-		require.NoError(t, e.plans.ApproveTx(context.Background(), tx, call.ID))
-		require.NoError(t, tx.Commit(context.Background()))
+		require.NoError(t, e.plans.Approve(context.Background(), call.ID))
 	}
 }
 
@@ -719,15 +716,12 @@ func (e *agentEnv) answerAll(t *testing.T, questions []clarifications.Question, 
 	t.Helper()
 
 	for _, question := range questions {
-		tx, err := e.pool.Begin(context.Background())
-		require.NoError(t, err)
-		require.NoError(t, e.clarifications.AnswerTx(context.Background(), tx, clarifications.AnswerInput{
+		require.NoError(t, e.clarifications.Answer(context.Background(), clarifications.AnswerInput{
 			ID:              uuid.New(),
 			ClarificationID: question.ID,
 			Text:            text,
 			AnsweredAt:      time.Now().UTC(),
 		}))
-		require.NoError(t, tx.Commit(context.Background()))
 	}
 }
 

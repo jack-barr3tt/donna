@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
@@ -65,7 +64,7 @@ func RegisterClarifications(r *Registry, svc *clarifications.Service) {
 }
 
 func answerHandler(svc *clarifications.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p answerPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -75,7 +74,7 @@ func answerHandler(svc *clarifications.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.AnswerTx(ctx, tx, clarifications.AnswerInput{
+		if err := svc.Using(st).Answer(ctx, clarifications.AnswerInput{
 			ID:              p.ID,
 			ClarificationID: p.ClarificationID,
 			OptionIDs:       p.OptionIDs,
@@ -92,7 +91,7 @@ func answerHandler(svc *clarifications.Service) Handler {
 }
 
 func requeueNoteHandler(svc *clarifications.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p requeuePayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -102,7 +101,7 @@ func requeueNoteHandler(svc *clarifications.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.RequeueTx(ctx, tx, p.ID, p.Note); err != nil {
+		if err := svc.Using(st).Requeue(ctx, p.ID, p.Note); err != nil {
 			return mapCaptureErr(err)
 		}
 
@@ -123,8 +122,8 @@ func mapClarificationErr(err error) (Result, error) {
 	}
 }
 
-func pullClarifications(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullClarifications(ctx, since, limit)
+func pullClarifications(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullClarifications(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -150,8 +149,8 @@ func pullClarifications(ctx context.Context, tx pgx.Tx, since int64, limit int) 
 	return out, nil
 }
 
-func pullClarificationAnswers(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullClarificationAnswers(ctx, since, limit)
+func pullClarificationAnswers(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullClarificationAnswers(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}

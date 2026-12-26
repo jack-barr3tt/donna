@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -40,7 +39,7 @@ func RegisterFollowups(r *Registry, svc *followups.Service) {
 }
 
 func followupCancelHandler(svc *followups.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p followupCancelPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -50,7 +49,7 @@ func followupCancelHandler(svc *followups.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.CancelTx(ctx, tx, p.ID); err != nil {
+		if err := svc.Using(st).Cancel(ctx, p.ID); err != nil {
 			return mapFollowupErr(err)
 		}
 
@@ -71,8 +70,8 @@ func mapFollowupErr(err error) (Result, error) {
 	}
 }
 
-func pullFollowups(ctx context.Context, tx pgx.Tx, since int64, limit int) ([]Record, error) {
-	rows, err := store.FromTx(tx).PullFollowups(ctx, since, limit)
+func pullFollowups(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullFollowups(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}

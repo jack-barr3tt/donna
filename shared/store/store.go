@@ -68,18 +68,33 @@ func (s *Store) WithTx(ctx context.Context, fn func(*Store) error) error {
 	return nil
 }
 
+// InTx runs fn on a store bound to a transaction. If s is already in a
+// transaction, fn uses s.
+func (s *Store) InTx(ctx context.Context, fn func(*Store) error) error {
+	if s.Tx() != nil {
+		return fn(s)
+	}
+
+	return s.WithTx(ctx, fn)
+}
+
 // Tx returns the current transaction, or nil when the store is using the pool.
 func (s *Store) Tx() pgx.Tx {
 	tx, _ := s.db.(pgx.Tx)
 	return tx
 }
 
+// RequireTx returns the current transaction.
+func (s *Store) RequireTx() (pgx.Tx, error) {
+	tx := s.Tx()
+	if tx == nil {
+		return nil, fmt.Errorf("transaction required")
+	}
+
+	return tx, nil
+}
+
 // Using returns a store that runs queries on tx.
 func (s *Store) Using(tx pgx.Tx) *Store {
 	return &Store{pool: s.pool, db: tx}
-}
-
-// FromTx returns a store that runs queries on tx.
-func FromTx(tx pgx.Tx) *Store {
-	return &Store{db: tx}
 }

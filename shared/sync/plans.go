@@ -5,10 +5,10 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/captures"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 type callPayload struct {
@@ -24,7 +24,7 @@ func RegisterPlans(r *Registry, svc *plans.Service) {
 }
 
 func approveHandler(svc *plans.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p callPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -34,7 +34,7 @@ func approveHandler(svc *plans.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.ApproveTx(ctx, tx, p.ID); err != nil {
+		if err := svc.Using(st).Approve(ctx, p.ID); err != nil {
 			return mapPlanErr(err)
 		}
 
@@ -43,7 +43,7 @@ func approveHandler(svc *plans.Service) Handler {
 }
 
 func rejectHandler(svc *plans.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p callPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -53,7 +53,7 @@ func rejectHandler(svc *plans.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.RejectTx(ctx, tx, p.ID, p.Reason); err != nil {
+		if err := svc.Using(st).Reject(ctx, p.ID, p.Reason); err != nil {
 			return mapPlanErr(err)
 		}
 
@@ -62,7 +62,7 @@ func rejectHandler(svc *plans.Service) Handler {
 }
 
 func dismissPlanHandler(svc *plans.Service) Handler {
-	return func(ctx context.Context, tx pgx.Tx, op Op) (Result, error) {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p idPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
@@ -72,7 +72,7 @@ func dismissPlanHandler(svc *plans.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.DismissTx(ctx, tx, p.ID); err != nil {
+		if err := svc.Using(st).Dismiss(ctx, p.ID); err != nil {
 			return mapCaptureErr(err)
 		}
 

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -172,20 +171,17 @@ func (s *Service) needsEmbedding(ctx context.Context) (bool, error) {
 	return n > 0, nil
 }
 
-func (s *Service) enqueueEmbed(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+func (s *Service) enqueueEmbed(ctx context.Context, id uuid.UUID) error {
 	if s.jobs == nil {
 		return nil
 	}
 
-	if tx == nil {
-		return fmt.Errorf("embed job requires a transaction")
-	}
-
-	if err := s.jobs.InsertTx(ctx, tx, EmbedArgs{MemoryID: id}, jobs.EmbedInsertOpts()); err != nil {
+	tx, err := s.db.RequireTx()
+	if err != nil {
 		return err
 	}
 
-	return nil
+	return s.jobs.InsertTx(ctx, tx, EmbedArgs{MemoryID: id}, jobs.EmbedInsertOpts())
 }
 
 func (s *Service) enqueueReembed(ctx context.Context) error {
@@ -193,21 +189,14 @@ func (s *Service) enqueueReembed(ctx context.Context) error {
 		return s.Reembed(ctx)
 	}
 
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin re-embed enqueue: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return s.inTx(ctx, func(s *Service) error {
+		tx, err := s.db.RequireTx()
+		if err != nil {
+			return err
+		}
 
-	if err := s.jobs.InsertTx(ctx, tx, ReembedArgs{}, jobs.ReembedInsertOpts()); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit re-embed enqueue: %w", err)
-	}
-
-	return nil
+		return s.jobs.InsertTx(ctx, tx, ReembedArgs{}, jobs.ReembedInsertOpts())
+	})
 }
 
 func (s *Service) currentEmbedder() inference.Embedder {

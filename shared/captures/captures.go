@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -80,35 +79,44 @@ func NewStore(st *store.Store, jobsClient *jobs.Client) *Service {
 	return &Service{store: st, jobs: jobsClient}
 }
 
+// Using returns a service that runs on st.
+func (s *Service) Using(st *store.Store) *Service {
+	c := *s
+	c.store = st
+
+	return &c
+}
+
 // SetJobs attaches the River client used to enqueue the agent.
 func (s *Service) SetJobs(jobsClient *jobs.Client) {
 	s.jobs = jobsClient
 }
 
-// Create inserts a capture, then waits or enqueues the agent. Creation is idempotent on ID.
-func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, error) {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return Capture{}, false, fmt.Errorf("begin create: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	cap, created, err := s.CreateTx(ctx, tx, in)
-	if err != nil {
-		return Capture{}, false, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Capture{}, false, fmt.Errorf("commit create: %w", err)
-	}
-
-	return cap, created, nil
+func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
+	return s.store.InTx(ctx, func(st *store.Store) error {
+		return fn(s.Using(st))
+	})
 }
 
-// CreateTx inserts a capture on tx. Creation is idempotent on ID.
-func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capture, bool, error) {
-	st := s.store.Using(tx)
+// Create inserts a capture, then waits or enqueues the agent. Creation is idempotent on ID.
+func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, error) {
+	var (
+		cap     Capture
+		created bool
+	)
 
+	err := s.inTx(ctx, func(s *Service) error {
+		var err error
+
+		cap, created, err = s.create(ctx, in)
+
+		return err
+	})
+
+	return cap, created, err
+}
+
+func (s *Service) create(ctx context.Context, in CreateInput) (Capture, bool, error) {
 	if err := validateCreate(in); err != nil {
 		return Capture{}, false, err
 	}
@@ -125,7 +133,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 		in.Metadata = map[string]any{}
 	}
 
-	existing, err := getTx(ctx, st, in.ID)
+	existing, err := getCapture(ctx, s.store, in.ID)
 	if err == nil {
 		return existing, false, nil
 	}
@@ -134,7 +142,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 		return Capture{}, false, err
 	}
 
-	if err := st.InsertCapture(ctx, store.CaptureInsert{
+	if err := s.store.InsertCapture(ctx, store.CaptureInsert{
 		ID:               in.ID,
 		Source:           in.Source,
 		Body:             in.Body,
@@ -162,7 +170,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 			return Capture{}, false, fmt.Errorf("%w: attachment content_type", ErrInvalid)
 		}
 
-		if err := st.InsertCaptureAttachment(ctx, in.ID, store.AttachmentInsert{
+		if err := s.store.InsertCaptureAttachment(ctx, in.ID, store.AttachmentInsert{
 			ID:          att.ID,
 			Kind:        att.Kind,
 			ContentType: att.ContentType,
@@ -172,7 +180,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 	}
 
 	next := nextAfterCreate(in)
-	if err := s.transitionTx(ctx, st, in.ID, next, nil, kindNormal); err != nil {
+	if err := s.transition(ctx, in.ID, next, nil, kindNormal); err != nil {
 		return Capture{}, false, err
 	}
 
@@ -182,12 +190,12 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 			trigger = "followup"
 		}
 
-		if err := s.EnqueueAgentTx(ctx, tx, in.ID, trigger); err != nil {
+		if err := s.EnqueueAgent(ctx, in.ID, trigger); err != nil {
 			return Capture{}, false, err
 		}
 	}
 
-	cap, err := getTx(ctx, st, in.ID)
+	cap, err := getCapture(ctx, s.store, in.ID)
 	if err != nil {
 		return Capture{}, false, err
 	}
@@ -197,7 +205,7 @@ func (s *Service) CreateTx(ctx context.Context, tx pgx.Tx, in CreateInput) (Capt
 
 // Get returns a capture by ID.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Capture, error) {
-	return getTx(ctx, s.store, id)
+	return getCapture(ctx, s.store, id)
 }
 
 // List returns captures whose captured_at is in [since, until), oldest first.
@@ -222,121 +230,52 @@ func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Capture,
 
 // Transition moves a capture to to, enforcing the capture state machine.
 func (s *Service) Transition(ctx context.Context, id uuid.UUID, to Status, reason *string) error {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin transition: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := s.TransitionTx(ctx, tx, id, to, reason); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit transition: %w", err)
-	}
-
-	return nil
-}
-
-// TransitionTx moves a capture to to on tx, enforcing the capture state machine.
-func (s *Service) TransitionTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, to Status, reason *string) error {
-	return s.transitionTx(ctx, s.store.Using(tx), id, to, reason, kindNormal)
+	return s.inTx(ctx, func(s *Service) error {
+		return s.transition(ctx, id, to, reason, kindNormal)
+	})
 }
 
 // Dismiss marks a non-final capture dismissed.
 func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin dismiss: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := s.DismissTx(ctx, tx, id); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit dismiss: %w", err)
-	}
-
-	return nil
-}
-
-// DismissTx marks a non-final capture dismissed on tx.
-func (s *Service) DismissTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	return s.transitionTx(ctx, s.store.Using(tx), id, StatusDismissed, nil, kindDismiss)
+	return s.inTx(ctx, func(s *Service) error {
+		return s.transition(ctx, id, StatusDismissed, nil, kindDismiss)
+	})
 }
 
 // Requeue sends any capture back to queued. The note is stored by clarifications.
 func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin requeue: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := s.RequeueTx(ctx, tx, id, note); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit requeue: %w", err)
-	}
-
-	return nil
+	return s.inTx(ctx, func(s *Service) error {
+		return s.requeue(ctx, id, note)
+	})
 }
 
-// RequeueTx sends any capture back to queued on tx. note is ignored here;
-// clarifications stores it as a synthetic answered question.
-func (s *Service) RequeueTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, note string) error {
-	st := s.store.Using(tx)
-
-	cap, err := getForUpdate(ctx, st, id)
+func (s *Service) requeue(ctx context.Context, id uuid.UUID, note string) error {
+	cap, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
 
 	if cap.Status != StatusQueued {
-		if err := s.transitionTx(ctx, st, id, StatusQueued, nil, kindRequeue); err != nil {
+		if err := s.transition(ctx, id, StatusQueued, nil, kindRequeue); err != nil {
 			return err
 		}
 	} else if cap.ResolvedAt != nil {
-		if err := st.ClearCaptureResolvedAt(ctx, id); err != nil {
+		if err := s.store.ClearCaptureResolvedAt(ctx, id); err != nil {
 			return err
 		}
 	}
 
-	if err := s.EnqueueAgentTx(ctx, tx, id, "requeue"); err != nil {
-		return err
-	}
-
-	return nil
+	return s.EnqueueAgent(ctx, id, "requeue")
 }
 
 // SetTranscript stores a device transcript and queues the capture for the agent.
 func (s *Service) SetTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin transcript: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := s.SetTranscriptTx(ctx, tx, id, body, transcriptSource); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit transcript: %w", err)
-	}
-
-	return nil
+	return s.inTx(ctx, func(s *Service) error {
+		return s.setTranscript(ctx, id, body, transcriptSource)
+	})
 }
 
-// SetTranscriptTx stores a device transcript on tx and queues the capture for the agent.
-func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, body, transcriptSource string) error {
-	st := s.store.Using(tx)
-
+func (s *Service) setTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
 	body = strings.TrimSpace(body)
 	if body == "" {
 		return fmt.Errorf("%w: body is required", ErrInvalid)
@@ -350,7 +289,7 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		return fmt.Errorf("%w: transcript_source", ErrInvalid)
 	}
 
-	cap, err := getForUpdate(ctx, st, id)
+	cap, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
@@ -359,23 +298,27 @@ func (s *Service) SetTranscriptTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		return fmt.Errorf("%w: transcript requires awaiting_transcript, got %s", ErrIllegalTransition, cap.Status)
 	}
 
-	if err := st.UpdateCaptureTranscript(ctx, id, body, transcriptSource); err != nil {
+	if err := s.store.UpdateCaptureTranscript(ctx, id, body, transcriptSource); err != nil {
 		return err
 	}
 
-	if err := s.transitionTx(ctx, st, id, StatusQueued, nil, kindNormal); err != nil {
+	if err := s.transition(ctx, id, StatusQueued, nil, kindNormal); err != nil {
 		return err
 	}
 
-	return s.EnqueueAgentTx(ctx, tx, id, "capture")
+	return s.EnqueueAgent(ctx, id, "capture")
 }
 
-// ReleaseAttachmentsTx moves a capture from awaiting_attachments to queued and
+// ReleaseAttachments moves a capture from awaiting_attachments to queued and
 // enqueues the agent when every image has been uploaded. It is a no-op otherwise.
-func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	st := s.store.Using(tx)
+func (s *Service) ReleaseAttachments(ctx context.Context, id uuid.UUID) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.releaseAttachments(ctx, id)
+	})
+}
 
-	cap, err := getForUpdate(ctx, st, id)
+func (s *Service) releaseAttachments(ctx context.Context, id uuid.UUID) error {
+	cap, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
@@ -384,7 +327,7 @@ func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.U
 		return nil
 	}
 
-	pending, err := st.CountPendingCaptureImages(ctx, id)
+	pending, err := s.store.CountPendingCaptureImages(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -393,24 +336,30 @@ func (s *Service) ReleaseAttachmentsTx(ctx context.Context, tx pgx.Tx, id uuid.U
 		return nil
 	}
 
-	if err := s.transitionTx(ctx, st, id, StatusQueued, nil, kindNormal); err != nil {
+	if err := s.transition(ctx, id, StatusQueued, nil, kindNormal); err != nil {
 		return err
 	}
 
-	return s.EnqueueAgentTx(ctx, tx, id, "capture")
+	return s.EnqueueAgent(ctx, id, "capture")
 }
 
 // Retry requeues a failed capture.
 func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
-	tx, err := s.store.Begin(ctx)
-	if err != nil {
-		return Capture{}, fmt.Errorf("begin retry: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	var cap Capture
 
-	st := s.store.Using(tx)
+	err := s.inTx(ctx, func(s *Service) error {
+		var err error
 
-	cap, err := getForUpdate(ctx, st, id)
+		cap, err = s.retry(ctx, id)
+
+		return err
+	})
+
+	return cap, err
+}
+
+func (s *Service) retry(ctx context.Context, id uuid.UUID) (Capture, error) {
+	cap, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return Capture{}, err
 	}
@@ -419,28 +368,19 @@ func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
 		return Capture{}, fmt.Errorf("%w: retry requires failed, got %s", ErrIllegalTransition, cap.Status)
 	}
 
-	if err := s.transitionTx(ctx, st, id, StatusQueued, nil, kindNormal); err != nil {
+	if err := s.transition(ctx, id, StatusQueued, nil, kindNormal); err != nil {
 		return Capture{}, err
 	}
 
-	if err := s.EnqueueAgentTx(ctx, tx, id, "retry"); err != nil {
+	if err := s.EnqueueAgent(ctx, id, "retry"); err != nil {
 		return Capture{}, err
 	}
 
-	cap, err = getTx(ctx, st, id)
-	if err != nil {
-		return Capture{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Capture{}, fmt.Errorf("commit retry: %w", err)
-	}
-
-	return cap, nil
+	return getCapture(ctx, s.store, id)
 }
 
-func (s *Service) transitionTx(ctx context.Context, st *store.Store, id uuid.UUID, to Status, reason *string, kind transitionKind) error {
-	cap, err := getForUpdate(ctx, st, id)
+func (s *Service) transition(ctx context.Context, id uuid.UUID, to Status, reason *string, kind transitionKind) error {
+	cap, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
@@ -454,24 +394,21 @@ func (s *Service) transitionTx(ctx context.Context, st *store.Store, id uuid.UUI
 		resolved = time.Now().UTC()
 	}
 
-	if err := st.UpdateCaptureStatus(ctx, id, string(to), reason, resolved); err != nil {
-		return err
-	}
-
-	return nil
+	return s.store.UpdateCaptureStatus(ctx, id, string(to), reason, resolved)
 }
 
-// EnqueueAgentTx inserts an agent job on tx.
-func (s *Service) EnqueueAgentTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, trigger string) error {
+// EnqueueAgent inserts an agent job in the current transaction.
+func (s *Service) EnqueueAgent(ctx context.Context, id uuid.UUID, trigger string) error {
 	if s.jobs == nil {
 		return fmt.Errorf("jobs client is not configured")
 	}
 
-	if err := s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts()); err != nil {
+	tx, err := s.store.RequireTx()
+	if err != nil {
 		return err
 	}
 
-	return nil
+	return s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts())
 }
 
 func nextAfterCreate(in CreateInput) Status {
@@ -516,7 +453,7 @@ func validateCreate(in CreateInput) error {
 	return nil
 }
 
-func getTx(ctx context.Context, st *store.Store, id uuid.UUID) (Capture, error) {
+func getCapture(ctx context.Context, st *store.Store, id uuid.UUID) (Capture, error) {
 	row, err := st.GetCapture(ctx, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
