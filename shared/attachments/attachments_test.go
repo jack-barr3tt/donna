@@ -225,7 +225,7 @@ func TestRetentionFakeClock(t *testing.T) {
 	require.ErrorIs(t, err, attachments.ErrNotFound)
 }
 
-func start(t *testing.T, opt attachments.Options) (*attachments.Service, *captures.Service, *pgxpool.Pool, *attachments.MemoryStore) {
+func start(t *testing.T, opt attachments.Options) (*attachments.Service, *captures.Service, *pgxpool.Pool, *attachments.S3Store) {
 	t.Helper()
 	pool := testdb.Open(t)
 	capSvc := captures.New(pool, nil)
@@ -235,7 +235,7 @@ func start(t *testing.T, opt attachments.Options) (*attachments.Service, *captur
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
 
-	store := attachments.NewMemoryStore()
+	store := attachments.NewTestStore(t)
 	if opt.Store == nil {
 		opt.Store = store
 	}
@@ -292,13 +292,13 @@ func jobCount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) int {
 	return n
 }
 
-func assertPurged(t *testing.T, pool *pgxpool.Pool, store *attachments.MemoryStore, id uuid.UUID, want bool) {
+func assertPurged(t *testing.T, pool *pgxpool.Pool, store *attachments.S3Store, id uuid.UUID, want bool) {
 	t.Helper()
 
 	var purged *time.Time
 	require.NoError(t, pool.QueryRow(context.Background(), `SELECT purged_at FROM attachments WHERE id = $1`, id).Scan(&purged))
 
-	present := store.Has(id.String())
+	present := objectPresent(t, store, id.String())
 	if want {
 		assert.NotNilf(t, purged, "%s", id)
 		assert.Falsef(t, present, "%s", id)
@@ -310,7 +310,21 @@ func assertPurged(t *testing.T, pool *pgxpool.Pool, store *attachments.MemorySto
 	assert.Truef(t, present, "%s", id)
 }
 
-func readObject(t *testing.T, store *attachments.MemoryStore, key string) []byte {
+func objectPresent(t *testing.T, store *attachments.S3Store, key string) bool {
+	t.Helper()
+
+	body, err := store.Get(context.Background(), key)
+	if err != nil {
+		require.ErrorIs(t, err, attachments.ErrNotFound)
+		return false
+	}
+
+	assert.NoError(t, body.Close())
+
+	return true
+}
+
+func readObject(t *testing.T, store *attachments.S3Store, key string) []byte {
 	t.Helper()
 
 	body, err := store.Get(context.Background(), key)

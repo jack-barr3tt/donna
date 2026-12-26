@@ -15,7 +15,7 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-// S3Config is the RustFS (or other S3-compatible) connection.
+// S3Config is the S3-compatible connection.
 type S3Config struct {
 	Endpoint  string
 	Region    string

@@ -140,7 +140,7 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 	})
 
 	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
-		Store:    attachments.NewMemoryStore(),
+		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
 	require.NoError(t, err)

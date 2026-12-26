@@ -34,7 +34,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	planSvc.SetClarifications(clarifySvc)
 
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
-		Store:    attachments.NewMemoryStore(),
+		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
 	require.NoError(t, err)

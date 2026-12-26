@@ -183,7 +183,7 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	env := startPlans(t, pond)
 
 	attSvc, err := attachments.New(env.pool, env.captures, attachments.Options{
-		Store:    attachments.NewMemoryStore(),
+		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
 	require.NoError(t, err)

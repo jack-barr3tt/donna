@@ -22,7 +22,7 @@ type Server struct {
 	PublicURL string `mapstructure:"public_url"`
 }
 
-// Storage holds RustFS / S3-compatible attachment storage settings.
+// Storage holds S3-compatible attachment storage settings.
 type Storage struct {
 	Endpoint string `mapstructure:"endpoint"`
 	Bucket   string `mapstructure:"bucket"`

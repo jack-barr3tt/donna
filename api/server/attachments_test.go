@@ -40,7 +40,7 @@ func TestAttachmentUploadDownloadAndPull(t *testing.T) {
 	capSvc.SetJobs(client)
 
 	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
-		Store:      attachments.NewMemoryStore(),
+		Store:      attachments.NewTestStore(t),
 		MaxBytes:   1 << 20,
 		CopyBuffer: 64,
 	})
