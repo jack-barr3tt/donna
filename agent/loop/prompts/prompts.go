@@ -121,7 +121,6 @@ type PlanData struct {
 
 // CallData is one tool call on an earlier round.
 type CallData struct {
-	Planned      bool
 	Server       string
 	Tool         string
 	Status       string

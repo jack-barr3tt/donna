@@ -359,7 +359,6 @@ func threadQuestions(questions []clarifications.Question) []Question {
 
 func threadCall(call plans.Call) Call {
 	item := Call{
-		PlanID:    call.PlanID,
 		Server:    call.Server,
 		Tool:      call.Tool,
 		Arguments: call.Arguments,

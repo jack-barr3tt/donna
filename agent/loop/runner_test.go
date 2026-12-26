@@ -136,15 +136,15 @@ func TestPurePlanThenImpurePlan(t *testing.T) {
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "plan", rounds[0].Run.Outcome)
 	require.NotNil(t, rounds[0].Plan)
-	require.Len(t, rounds[0].Plan.Calls, 1)
-	assert.Equal(t, testserver.ToolSearch, rounds[0].Plan.Calls[0].Tool)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
-	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "found Ada")
+	require.Len(t, rounds[0].Calls, 1)
+	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	require.NotNil(t, rounds[0].Calls[0].Result)
+	assert.Contains(t, *rounds[0].Calls[0].Result, "found Ada")
 	require.NotNil(t, rounds[1].Plan)
-	require.Len(t, rounds[1].Plan.Calls, 1)
-	assert.Equal(t, testserver.ToolAdd, rounds[1].Plan.Calls[0].Tool)
-	assert.Equal(t, "proposed", rounds[1].Plan.Calls[0].Status)
+	require.Len(t, rounds[1].Calls, 1)
+	assert.Equal(t, testserver.ToolAdd, rounds[1].Calls[0].Tool)
+	assert.Equal(t, "proposed", rounds[1].Calls[0].Status)
 	assert.Empty(t, env.pond.Ducks())
 }
 
@@ -164,7 +164,7 @@ func TestPurePlanThenDone(t *testing.T) {
 	assert.Equal(t, "Looked up Ada.", rounds[1].Run.Summary)
 	require.Len(t, rounds[0].Calls, 1)
 	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
-	require.NotNil(t, rounds[0].Calls[0].PlanID)
+	assert.Equal(t, rounds[0].Plan.ID, rounds[0].Calls[0].PlanID)
 	assert.Equal(t, "done", rounds[0].Calls[0].Status)
 }
 
@@ -180,14 +180,14 @@ func TestMixedPlanHoldsUntilImpureDecided(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
-	require.Len(t, rounds[0].Plan.Calls, 2)
-	assert.Equal(t, testserver.ToolSearch, rounds[0].Plan.Calls[0].Tool)
-	assert.Equal(t, "approved", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, testserver.ToolAdd, rounds[0].Plan.Calls[1].Tool)
-	assert.Equal(t, "proposed", rounds[0].Plan.Calls[1].Status)
+	require.Len(t, rounds[0].Calls, 2)
+	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
+	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
+	assert.Equal(t, testserver.ToolAdd, rounds[0].Calls[1].Tool)
+	assert.Equal(t, "proposed", rounds[0].Calls[1].Status)
 	assert.Empty(t, env.pond.Ducks())
 
-	env.approveAll(t, rounds[0].Plan.Calls[1:])
+	env.approveAll(t, rounds[0].Calls[1:])
 	env.waitStatus(t, id, captures.StatusActioned)
 	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
 }
@@ -293,12 +293,12 @@ func TestThreeCallPlanRunsNothingUntilDecided(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds[0].Plan.Calls, 3)
-	env.approveAll(t, rounds[0].Plan.Calls[:2])
+	require.Len(t, rounds[0].Calls, 3)
+	env.approveAll(t, rounds[0].Calls[:2])
 	time.Sleep(200 * time.Millisecond)
 	assert.Empty(t, env.pond.Ducks())
 
-	env.approveAll(t, rounds[0].Plan.Calls[2:])
+	env.approveAll(t, rounds[0].Calls[2:])
 	env.waitRounds(t, id, 2)
 	env.waitStatus(t, id, captures.StatusActioned)
 	assert.ElementsMatch(t, []string{"Ada", "Bea", "Cyd"}, env.pond.Ducks())
@@ -317,7 +317,7 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
-	env.approveAll(t, rounds[0].Plan.Calls)
+	env.approveAll(t, rounds[0].Calls)
 
 	env.waitRounds(t, id, 2)
 	env.waitStatus(t, id, captures.StatusAwaitingApproval)
@@ -325,13 +325,13 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "plan_finished", rounds[1].Run.Trigger)
-	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
-	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "duck-1")
+	require.NotNil(t, rounds[0].Calls[0].Result)
+	assert.Contains(t, *rounds[0].Calls[0].Result, "duck-1")
 	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
 	assert.Contains(t, env.chat.Requests[1].Messages[1].Text, "duck-1")
-	assert.Contains(t, string(rounds[1].Plan.Calls[0].Arguments), "duck-1")
+	assert.Contains(t, string(rounds[1].Calls[0].Arguments), "duck-1")
 
-	env.approveAll(t, rounds[1].Plan.Calls)
+	env.approveAll(t, rounds[1].Calls)
 	env.waitStatus(t, id, captures.StatusActioned)
 	assert.Equal(t, []string{"Ada", "Bea-after-duck-1"}, env.pond.Ducks())
 }
@@ -349,7 +349,7 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 
-	callID := rounds[0].Plan.Calls[0].ID
+	callID := rounds[0].Calls[0].ID
 	_, err = env.pool.Exec(context.Background(), `
 		UPDATE tool_calls SET status = 'unknown', error = 'outcome unknown after a crash' WHERE id = $1
 	`, callID)
@@ -365,7 +365,7 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 2)
 	assert.Contains(t, env.chat.Requests[len(env.chat.Requests)-1].Messages[1].Text, "outcome unknown")
-	assert.Equal(t, "proposed", rounds[len(rounds)-1].Plan.Calls[0].Status)
+	assert.Equal(t, "proposed", rounds[len(rounds)-1].Calls[0].Status)
 }
 
 func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {

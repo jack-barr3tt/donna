@@ -46,7 +46,7 @@ func (s *Service) StorePlanTx(ctx context.Context, tx pgx.Tx, runID, captureID u
 
 		id := uuid.New()
 		if err := st.InsertToolCall(ctx, store.ToolCall{
-			ID: id, RunID: runID, PlanID: &planID, CaptureID: captureID, Position: start + i,
+			ID: id, RunID: runID, PlanID: planID, CaptureID: captureID, Position: start + i,
 			Server: call.Server, Tool: call.Tool, Arguments: args, Summary: call.Summary,
 		}); err != nil {
 			return false, err
@@ -185,36 +185,6 @@ func sameJSON(a, b json.RawMessage) bool {
 	}
 
 	return bytes.Equal(leftJSON, rightJSON)
-}
-
-// ActivityCall is a settled call with its capture text.
-type ActivityCall struct {
-	Call
-	CaptureBody   string
-	CaptureStatus string
-}
-
-// ListActivity returns settled calls, newest first.
-func (s *Service) ListActivity(ctx context.Context) ([]ActivityCall, error) {
-	rows, err := s.db.ListActivityCalls(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]ActivityCall, 0, len(rows))
-	for _, row := range rows {
-		if s.isPure(row.Server, row.Tool) {
-			continue
-		}
-
-		out = append(out, ActivityCall{
-			Call:          row.ToolCall,
-			CaptureBody:   row.CaptureBody,
-			CaptureStatus: row.CaptureStatus,
-		})
-	}
-
-	return out, nil
 }
 
 // CountDoneImpureCalls counts successful impure calls on a capture.

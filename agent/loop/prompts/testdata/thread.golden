@@ -22,6 +22,7 @@ Round 1 (capture, done)
 - pond.ducks_search [done] pond.ducks_search
   arguments: {"name":"Ada"}
   result: found Ada
+  this call succeeded. Do not repeat the same tool and arguments.
 Summary: Looked it up.
 
 ## Trigger
@@ -33,6 +34,7 @@ Round 1 (capture, plan)
 - pond.ducks_search [done] pond.ducks_search
   arguments: {"name":"Ada"}
   result: found Ada
+  this call succeeded. Do not repeat the same tool and arguments.
 - pond.ducks_add [rejected] Add Ada to the pond
   arguments: {"name":"Ada"}
   result: ok

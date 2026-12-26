@@ -242,7 +242,7 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 	}
 
 	if round.Plan != nil {
-		plan := toAPIPlan(*round.Plan)
+		plan := toAPIRoundPlan(*round.Plan)
 		out.Plan = &plan
 	}
 
@@ -279,13 +279,19 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 	}
 }
 
-func toAPIToolCall(call plans.Call) apitypes.ToolCall {
-	var planID openapi_types.UUID
-
-	if call.PlanID != nil {
-		planID = openapi_types.UUID(*call.PlanID)
+func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
+	return apitypes.RoundPlan{
+		CaptureId: openapi_types.UUID(plan.CaptureID),
+		CreatedAt: plan.CreatedAt,
+		Id:        openapi_types.UUID(plan.ID),
+		RunId:     openapi_types.UUID(plan.RunID),
+		Status:    plan.Status,
+		Summary:   plan.Summary,
+		UpdatedAt: plan.UpdatedAt,
 	}
+}
 
+func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 	return apitypes.ToolCall{
 		Arguments:    decodeArgs(call.Arguments),
 		CaptureId:    openapi_types.UUID(call.CaptureID),
@@ -295,7 +301,7 @@ func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 		Error:        call.Error,
 		ExecutedAt:   call.ExecutedAt,
 		Id:           openapi_types.UUID(call.ID),
-		PlanId:       planID,
+		PlanId:       openapi_types.UUID(call.PlanID),
 		Position:     call.Position,
 		RejectReason: call.RejectReason,
 		Result:       call.Result,

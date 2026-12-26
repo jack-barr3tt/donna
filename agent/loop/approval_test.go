@@ -128,10 +128,10 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, rounds)
 	require.NotNil(t, rounds[0].Plan)
-	require.Len(t, rounds[0].Plan.Calls, 1)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[0].DecidedBy)
-	assert.Equal(t, "rule", *rounds[0].Plan.Calls[0].DecidedBy)
+	require.Len(t, rounds[0].Calls, 1)
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	require.NotNil(t, rounds[0].Calls[0].DecidedBy)
+	assert.Equal(t, "rule", *rounds[0].Calls[0].DecidedBy)
 
 	listed, err := mem.List(ctx, memory.Query{})
 	require.NoError(t, err)
@@ -158,13 +158,13 @@ func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	env.approveAll(t, rounds[0].Plan.Calls)
+	env.approveAll(t, rounds[0].Calls)
 	env.waitStatus(t, id, captures.StatusActioned)
 	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
 
 	tx, err := env.pool.Begin(context.Background())
 	require.NoError(t, err)
-	require.NoError(t, env.plans.UndoTx(context.Background(), tx, rounds[0].Plan.Calls[0].ID))
+	require.NoError(t, env.plans.UndoTx(context.Background(), tx, rounds[0].Calls[0].ID))
 	require.NoError(t, tx.Commit(context.Background()))
 
 	env.waitStatus(t, id, captures.StatusAwaitingApproval)
@@ -185,9 +185,9 @@ func TestUndoCreatedTaskNeedsApprovalToDelete(t *testing.T) {
 
 	undo := rounds[len(rounds)-1]
 	require.NotNil(t, undo.Plan)
-	require.Len(t, undo.Plan.Calls, 1)
-	assert.Equal(t, testserver.ToolRemove, undo.Plan.Calls[0].Tool)
-	assert.Equal(t, "proposed", undo.Plan.Calls[0].Status)
+	require.Len(t, undo.Calls, 1)
+	assert.Equal(t, testserver.ToolRemove, undo.Calls[0].Tool)
+	assert.Equal(t, "proposed", undo.Calls[0].Status)
 	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
 
 	require.NotEmpty(t, env.chat.Requests)

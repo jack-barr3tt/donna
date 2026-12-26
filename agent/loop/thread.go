@@ -81,7 +81,6 @@ func roundData(rounds []Round) []prompts.RoundData {
 		}
 		for _, call := range round.Calls {
 			item.Calls = append(item.Calls, prompts.CallData{
-				Planned:      true,
 				Server:       call.Server,
 				Tool:         call.Tool,
 				Status:       call.Status,

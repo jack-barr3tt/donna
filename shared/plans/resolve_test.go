@@ -204,11 +204,11 @@ func TestPlanResolution(t *testing.T) {
 			rounds, err := env.plans.RoundsByCapture(ctx, id)
 			require.NoError(t, err)
 			require.NotEmpty(t, rounds)
-			plan := rounds[len(rounds)-1].Plan
-			require.NotNil(t, plan)
-			require.Len(t, plan.Calls, len(tc.wantStatus))
+			round := rounds[len(rounds)-1]
+			require.NotNil(t, round.Plan)
+			require.Len(t, round.Calls, len(tc.wantStatus))
 
-			for i, call := range plan.Calls {
+			for i, call := range round.Calls {
 				if tc.wantCap == captures.StatusExecuting {
 					assert.Equal(t, "done", call.Status)
 					require.NotNil(t, call.DecidedBy)
@@ -249,18 +249,18 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(ctx, id)
 	require.NoError(t, err)
-	require.Len(t, rounds[0].Plan.Calls, 2)
-	assert.Equal(t, "approved", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, "proposed", rounds[0].Plan.Calls[1].Status)
+	require.Len(t, rounds[0].Calls, 2)
+	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
+	assert.Equal(t, "proposed", rounds[0].Calls[1].Status)
 	assert.Empty(t, env.pond.Ducks())
 
-	env.decide(t, rounds[0].Plan.Calls[0].ID, false, "keep Ada out")
+	env.decide(t, rounds[0].Calls[0].ID, false, "keep Ada out")
 	cap, err := env.captures.Get(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, captures.StatusAwaitingApproval, cap.Status)
 	assert.Empty(t, env.pond.Ducks())
 
-	env.decide(t, rounds[0].Plan.Calls[1].ID, false, "leave Bea")
+	env.decide(t, rounds[0].Calls[1].ID, false, "leave Bea")
 	env.waitStatus(t, id, captures.StatusQueued)
 	assert.Empty(t, env.pond.Ducks())
 }

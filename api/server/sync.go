@@ -241,14 +241,6 @@ func toAPIPlanSync(rec syncsvc.PlanRecord) apitypes.PlanSyncRecord {
 	}
 }
 
-func planIDValue(id *uuid.UUID) openapi_types.UUID {
-	if id == nil {
-		return openapi_types.UUID{}
-	}
-
-	return openapi_types.UUID(*id)
-}
-
 func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 	args := rec.Arguments
 	if args == nil {
@@ -265,7 +257,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 		Error:        rec.Error,
 		ExecutedAt:   rec.ExecutedAt,
 		Id:           openapi_types.UUID(rec.ID),
-		PlanId:       planIDValue(rec.PlanID),
+		PlanId:       openapi_types.UUID(rec.PlanID),
 		Position:     rec.Position,
 		RunId:        openapi_types.UUID(rec.RunID),
 		RejectReason: rec.RejectReason,

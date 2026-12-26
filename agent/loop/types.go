@@ -92,7 +92,6 @@ type Plan struct {
 
 // Call is one tool call on an earlier round.
 type Call struct {
-	PlanID       *uuid.UUID
 	Server       string
 	Tool         string
 	Arguments    json.RawMessage

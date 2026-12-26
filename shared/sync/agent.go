@@ -50,7 +50,7 @@ type ToolCallRecord struct {
 	Type         string         `json:"type"`
 	ID           uuid.UUID      `json:"id"`
 	RunID        uuid.UUID      `json:"run_id"`
-	PlanID       *uuid.UUID     `json:"plan_id"`
+	PlanID       uuid.UUID      `json:"plan_id"`
 	CaptureID    uuid.UUID      `json:"capture_id"`
 	Position     int            `json:"position"`
 	Server       string         `json:"server"`

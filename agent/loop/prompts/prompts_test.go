@@ -87,7 +87,6 @@ func TestRenderGolden(t *testing.T) {
 				Arguments: `{"name":"Ada"}`,
 				Result:    "found Ada",
 			}, {
-				Planned:      true,
 				Server:       "pond",
 				Tool:         "ducks_add",
 				Status:       "rejected",

@@ -73,11 +73,11 @@ func TestPlanWaitsUntilAllDecidedThenRunsApprovedConcurrently(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	require.NotNil(t, rounds[0].Plan)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[1].Status)
-	assert.Equal(t, "rejected", rounds[0].Plan.Calls[2].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[2].RejectReason)
-	assert.Equal(t, "leave this one", *rounds[0].Plan.Calls[2].RejectReason)
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	assert.Equal(t, "done", rounds[0].Calls[1].Status)
+	assert.Equal(t, "rejected", rounds[0].Calls[2].Status)
+	require.NotNil(t, rounds[0].Calls[2].RejectReason)
+	assert.Equal(t, "leave this one", *rounds[0].Calls[2].RejectReason)
 }
 
 func TestAllRejectedStartsExactlyOneRound(t *testing.T) {
@@ -144,7 +144,7 @@ func TestFailedCallStillFinishesPlan(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 
-	statuses := []string{rounds[0].Plan.Calls[0].Status, rounds[0].Plan.Calls[1].Status}
+	statuses := []string{rounds[0].Calls[0].Status, rounds[0].Calls[1].Status}
 	assert.Contains(t, statuses, "failed")
 	assert.Contains(t, statuses, "done")
 }
@@ -172,9 +172,9 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
-	assert.Equal(t, "unknown", rounds[0].Plan.Calls[0].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[0].Error)
-	assert.Contains(t, *rounds[0].Plan.Calls[0].Error, "crash")
+	assert.Equal(t, "unknown", rounds[0].Calls[0].Status)
+	require.NotNil(t, rounds[0].Calls[0].Error)
+	assert.Contains(t, *rounds[0].Calls[0].Error, "crash")
 	env.executor.AssertNotCalled(t, "Call", mock.Anything, mock.Anything)
 }
 
@@ -267,12 +267,12 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), captureID)
 	require.NoError(t, err)
 	require.NotNil(t, rounds[0].Plan)
-	assert.Equal(t, "done", rounds[0].Plan.Calls[0].Status)
-	require.NotNil(t, rounds[0].Plan.Calls[0].Result)
-	assert.Contains(t, *rounds[0].Plan.Calls[0].Result, "22 byte photo")
-	assert.NotContains(t, *rounds[0].Plan.Calls[0].Result, "/uploads/")
-	assert.NotContains(t, *rounds[0].Plan.Calls[0].Result, "a longer photo payload")
-	assert.JSONEq(t, args, string(rounds[0].Plan.Calls[0].Arguments))
+	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	require.NotNil(t, rounds[0].Calls[0].Result)
+	assert.Contains(t, *rounds[0].Calls[0].Result, "22 byte photo")
+	assert.NotContains(t, *rounds[0].Calls[0].Result, "/uploads/")
+	assert.NotContains(t, *rounds[0].Calls[0].Result, "a longer photo payload")
+	assert.JSONEq(t, args, string(rounds[0].Calls[0].Arguments))
 	require.Len(t, pond.Photos(), 1)
 	assert.Equal(t, payload, pond.Photos()[0])
 }
@@ -303,8 +303,8 @@ func TestDismissCancelsUndecidedCalls(t *testing.T) {
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
-	assert.Equal(t, "cancelled", rounds[0].Plan.Calls[0].Status)
-	assert.Equal(t, "cancelled", rounds[0].Plan.Calls[1].Status)
+	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
+	assert.Equal(t, "cancelled", rounds[0].Calls[1].Status)
 }
 
 func TestDismissRefusedWhileExecuting(t *testing.T) {

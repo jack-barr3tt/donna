@@ -58,12 +58,7 @@ func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Cal
 		return false, Call{}, err
 	}
 
-	planID, err := callPlanID(peek)
-	if err != nil {
-		return false, Call{}, err
-	}
-
-	if _, err := lockPlan(ctx, st, planID); err != nil {
+	if _, err := lockPlan(ctx, st, peek.PlanID); err != nil {
 		return false, Call{}, err
 	}
 
@@ -79,7 +74,7 @@ func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Cal
 			return false, Call{}, err
 		}
 
-		if err := s.settlePlanTx(ctx, tx, planID, call.CaptureID); err != nil {
+		if err := s.settlePlanTx(ctx, tx, call.PlanID, call.CaptureID); err != nil {
 			return false, Call{}, err
 		}
 
@@ -186,12 +181,7 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 		return err
 	}
 
-	planID, err := callPlanID(call)
-	if err != nil {
-		return err
-	}
-
-	if _, err := lockPlan(ctx, st, planID); err != nil {
+	if _, err := lockPlan(ctx, st, call.PlanID); err != nil {
 		return err
 	}
 
@@ -218,7 +208,7 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 		}
 	}
 
-	if err := s.settlePlanTx(ctx, tx, planID, current.CaptureID); err != nil {
+	if err := s.settlePlanTx(ctx, tx, current.PlanID, current.CaptureID); err != nil {
 		return err
 	}
 
