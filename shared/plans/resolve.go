@@ -1,7 +1,6 @@
 package plans
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"time"
@@ -162,28 +161,12 @@ func (s *Service) effectiveMode(ctx context.Context, server, tool string) (strin
 
 func repeatsUnknown(call ProposedCall, previous []store.ToolCall) bool {
 	for _, prev := range previous {
-		if prev.Server == call.Server && prev.Tool == call.Tool && sameJSON(prev.Arguments, call.Arguments) {
+		if prev.Server == call.Server && prev.Tool == call.Tool && tools.SameJSON(prev.Arguments, call.Arguments) {
 			return true
 		}
 	}
 
 	return false
-}
-
-func sameJSON(a, b json.RawMessage) bool {
-	var left, right any
-	if json.Unmarshal(a, &left) != nil || json.Unmarshal(b, &right) != nil {
-		return bytes.Equal(bytes.TrimSpace(a), bytes.TrimSpace(b))
-	}
-
-	leftJSON, err1 := json.Marshal(left)
-
-	rightJSON, err2 := json.Marshal(right)
-	if err1 != nil || err2 != nil {
-		return false
-	}
-
-	return bytes.Equal(leftJSON, rightJSON)
 }
 
 // CountDoneImpureCalls counts successful impure calls on a capture.
