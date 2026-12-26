@@ -106,17 +106,9 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 
 // Schedule inserts a follow-up and a River job for run_at in one transaction.
 func (s *Service) Schedule(ctx context.Context, in ScheduleInput) (Followup, error) {
-	var item Followup
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		item, err = s.schedule(ctx, in)
-
-		return err
+	return store.InTx(ctx, s.store, func(st *store.Store) (Followup, error) {
+		return s.Using(st).schedule(ctx, in)
 	})
-
-	return item, err
 }
 
 func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, error) {
@@ -181,12 +173,7 @@ func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, err
 		return Followup{}, fmt.Errorf("jobs client is not configured")
 	}
 
-	tx, err := s.store.RequireTx()
-	if err != nil {
-		return Followup{}, err
-	}
-
-	jobID, err := s.jobs.InsertTxID(ctx, tx, jobs.FollowupArgs{FollowupID: id}, jobs.FollowupInsertOpts(runAt))
+	jobID, err := s.jobs.InsertID(ctx, s.store, jobs.FollowupArgs{FollowupID: id}, jobs.FollowupInsertOpts(runAt))
 	if err != nil {
 		return Followup{}, err
 	}
@@ -274,12 +261,7 @@ func (s *Service) cancel(ctx context.Context, id uuid.UUID) error {
 	}
 
 	if item.JobID != nil && s.jobs != nil {
-		tx, err := s.store.RequireTx()
-		if err != nil {
-			return err
-		}
-
-		if err := s.jobs.CancelTx(ctx, tx, *item.JobID); err != nil {
+		if err := s.jobs.Cancel(ctx, s.store, *item.JobID); err != nil {
 			return err
 		}
 	}

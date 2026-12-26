@@ -69,6 +69,11 @@ type Service struct {
 	jobs  *jobs.Client
 }
 
+type createResult struct {
+	cap     Capture
+	created bool
+}
+
 // New returns a captures service. jobsClient may be set later with SetJobs.
 func New(pool *pgxpool.Pool, jobsClient *jobs.Client) *Service {
 	return NewStore(store.New(pool), jobsClient)
@@ -100,20 +105,12 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 
 // Create inserts a capture, then waits or enqueues the agent. Creation is idempotent on ID.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Capture, bool, error) {
-	var (
-		cap     Capture
-		created bool
-	)
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		cap, created, err = s.create(ctx, in)
-
-		return err
+	got, err := store.InTx(ctx, s.store, func(st *store.Store) (createResult, error) {
+		cap, created, err := s.Using(st).create(ctx, in)
+		return createResult{cap: cap, created: created}, err
 	})
 
-	return cap, created, err
+	return got.cap, got.created, err
 }
 
 func (s *Service) create(ctx context.Context, in CreateInput) (Capture, bool, error) {
@@ -345,17 +342,9 @@ func (s *Service) releaseAttachments(ctx context.Context, id uuid.UUID) error {
 
 // Retry requeues a failed capture.
 func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Capture, error) {
-	var cap Capture
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		cap, err = s.retry(ctx, id)
-
-		return err
+	return store.InTx(ctx, s.store, func(st *store.Store) (Capture, error) {
+		return s.Using(st).retry(ctx, id)
 	})
-
-	return cap, err
 }
 
 func (s *Service) retry(ctx context.Context, id uuid.UUID) (Capture, error) {
@@ -403,12 +392,7 @@ func (s *Service) EnqueueAgent(ctx context.Context, id uuid.UUID, trigger string
 		return fmt.Errorf("jobs client is not configured")
 	}
 
-	tx, err := s.store.RequireTx()
-	if err != nil {
-		return err
-	}
-
-	return s.jobs.InsertTx(ctx, tx, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts())
+	return s.jobs.Insert(ctx, s.store, jobs.AgentArgs{CaptureID: id, Trigger: trigger}, jobs.AgentInsertOpts())
 }
 
 func nextAfterCreate(in CreateInput) Status {

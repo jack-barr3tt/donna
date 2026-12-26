@@ -159,13 +159,8 @@ func (s *Service) startIfDecided(ctx context.Context, planID, captureID uuid.UUI
 		return err
 	}
 
-	tx, err := s.db.RequireTx()
-	if err != nil {
-		return err
-	}
-
 	for _, id := range ids {
-		if err := s.jobs.InsertTx(ctx, tx, jobs.ExecuteCallArgs{CallID: id}, jobs.ExecuteInsertOpts()); err != nil {
+		if err := s.jobs.Insert(ctx, s.db, jobs.ExecuteCallArgs{CallID: id}, jobs.ExecuteInsertOpts()); err != nil {
 			return err
 		}
 	}

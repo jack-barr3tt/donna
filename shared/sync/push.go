@@ -45,45 +45,41 @@ func (s *Service) applyOne(ctx context.Context, op Op) (Result, error) {
 		return Rejected(ReasonValidation), nil
 	}
 
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Result{}, fmt.Errorf("begin push: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	var insertErr error
 
-	st := s.db.Using(tx)
-
-	stored, found, err := lookupOp(ctx, st, op.OpID)
-	if err != nil {
-		return Result{}, err
-	}
-
-	if found {
-		if err := tx.Commit(ctx); err != nil {
-			return Result{}, fmt.Errorf("commit duplicate: %w", err)
+	res, err := store.WithTx(ctx, s.db, func(st *store.Store) (Result, error) {
+		stored, found, err := lookupOp(ctx, st, op.OpID)
+		if err != nil {
+			return Result{}, err
 		}
 
-		return Result{Status: StatusDuplicate, Original: &stored}, nil
+		if found {
+			return Result{Status: StatusDuplicate, Original: &stored}, nil
+		}
+
+		res, err := s.runHandler(ctx, st, op)
+		if err != nil {
+			return Result{}, err
+		}
+
+		raw, err := json.Marshal(res)
+		if err != nil {
+			return Result{}, fmt.Errorf("encode op result: %w", err)
+		}
+
+		if err := st.InsertAppliedOp(ctx, op.OpID, op.Type, raw); err != nil {
+			insertErr = err
+			return Result{}, err
+		}
+
+		return res, nil
+	})
+	if insertErr != nil {
+		return s.duplicateAfterConflict(ctx, op.OpID, insertErr)
 	}
 
-	res, err := s.runHandler(ctx, st, op)
 	if err != nil {
 		return Result{}, err
-	}
-
-	raw, err := json.Marshal(res)
-	if err != nil {
-		return Result{}, fmt.Errorf("encode op result: %w", err)
-	}
-
-	err = st.InsertAppliedOp(ctx, op.OpID, op.Type, raw)
-	if err != nil {
-		_ = tx.Rollback(ctx)
-		return s.duplicateAfterConflict(ctx, op.OpID, err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Result{}, fmt.Errorf("commit push: %w", err)
 	}
 
 	return res, nil
@@ -126,24 +122,16 @@ func lookupOp(ctx context.Context, st *store.Store, id uuid.UUID) (Result, bool,
 }
 
 func (s *Service) duplicateAfterConflict(ctx context.Context, id uuid.UUID, insertErr error) (Result, error) {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Result{}, fmt.Errorf("begin duplicate lookup: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return store.WithTx(ctx, s.db, func(st *store.Store) (Result, error) {
+		stored, found, err := lookupOp(ctx, st, id)
+		if err != nil {
+			return Result{}, err
+		}
 
-	stored, found, err := lookupOp(ctx, s.db.Using(tx), id)
-	if err != nil {
-		return Result{}, err
-	}
+		if !found {
+			return Result{}, fmt.Errorf("insert applied op: %w", insertErr)
+		}
 
-	if !found {
-		return Result{}, fmt.Errorf("insert applied op: %w", insertErr)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Result{}, fmt.Errorf("commit duplicate lookup: %w", err)
-	}
-
-	return Result{Status: StatusDuplicate, Original: &stored}, nil
+		return Result{Status: StatusDuplicate, Original: &stored}, nil
+	})
 }

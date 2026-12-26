@@ -119,31 +119,17 @@ func (s *Service) Setup(ctx context.Context, password string) (Tokens, error) {
 		return Tokens{}, err
 	}
 
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Tokens{}, fmt.Errorf("begin setup: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return store.WithTx(ctx, s.db, func(st *store.Store) (Tokens, error) {
+		if err := st.InsertAccount(ctx, uuid.New(), hash); err != nil {
+			if store.IsUniqueViolation(err) {
+				return Tokens{}, ErrAccountExists
+			}
 
-	st := s.db.Using(tx)
-	if err := st.InsertAccount(ctx, uuid.New(), hash); err != nil {
-		if store.IsUniqueViolation(err) {
-			return Tokens{}, ErrAccountExists
+			return Tokens{}, err
 		}
 
-		return Tokens{}, err
-	}
-
-	tokens, err := s.insertSession(ctx, st)
-	if err != nil {
-		return Tokens{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Tokens{}, fmt.Errorf("commit setup: %w", err)
-	}
-
-	return tokens, nil
+		return s.insertSession(ctx, st)
+	})
 }
 
 // Login checks the password and returns a new token pair.
@@ -161,22 +147,9 @@ func (s *Service) Login(ctx context.Context, password string) (Tokens, error) {
 		return Tokens{}, ErrInvalidPassword
 	}
 
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Tokens{}, fmt.Errorf("begin login: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	tokens, err := s.insertSession(ctx, s.db.Using(tx))
-	if err != nil {
-		return Tokens{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Tokens{}, fmt.Errorf("commit login: %w", err)
-	}
-
-	return tokens, nil
+	return store.WithTx(ctx, s.db, func(st *store.Store) (Tokens, error) {
+		return s.insertSession(ctx, st)
+	})
 }
 
 // Refresh rotates the refresh token and returns a new pair. The previous refresh token stops working.
@@ -186,42 +159,32 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, err
 		return Tokens{}, ErrInvalidToken
 	}
 
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return Tokens{}, fmt.Errorf("begin refresh: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	return store.WithTx(ctx, s.db, func(st *store.Store) (Tokens, error) {
+		sess, err := st.GetSessionByRefreshHash(ctx, hashToken(refreshToken))
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return Tokens{}, ErrInvalidToken
+			}
 
-	st := s.db.Using(tx)
+			return Tokens{}, err
+		}
 
-	sess, err := st.GetSessionByRefreshHash(ctx, hashToken(refreshToken))
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
+		now := time.Now()
+		if sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
 			return Tokens{}, ErrInvalidToken
 		}
 
-		return Tokens{}, err
-	}
+		tokens, refreshHash, err := s.issueTokens(sess.ID, now)
+		if err != nil {
+			return Tokens{}, err
+		}
 
-	now := time.Now()
-	if sess.RevokedAt != nil || !sess.ExpiresAt.After(now) {
-		return Tokens{}, ErrInvalidToken
-	}
+		if err := st.RotateSession(ctx, sess.ID, refreshHash, now.Add(s.refreshTTL), now); err != nil {
+			return Tokens{}, err
+		}
 
-	tokens, refreshHash, err := s.issueTokens(sess.ID, now)
-	if err != nil {
-		return Tokens{}, err
-	}
-
-	if err := st.RotateSession(ctx, sess.ID, refreshHash, now.Add(s.refreshTTL), now); err != nil {
-		return Tokens{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Tokens{}, fmt.Errorf("commit refresh: %w", err)
-	}
-
-	return tokens, nil
+		return tokens, nil
+	})
 }
 
 // Logout revokes the session for refreshToken.

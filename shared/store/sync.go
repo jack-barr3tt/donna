@@ -66,6 +66,25 @@ func (s *Store) BeginRepeatableRead(ctx context.Context) (pgx.Tx, error) {
 	return tx, nil
 }
 
+// WithRepeatableRead runs fn in a read-only repeatable-read transaction.
+func (s *Store) WithRepeatableRead(ctx context.Context, fn func(*Store) error) error {
+	tx, err := s.BeginRepeatableRead(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := fn(s.Using(tx)); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+
+	return nil
+}
+
 // LookupAppliedOp returns a stored push result. found is false when none exists.
 func (s *Store) LookupAppliedOp(ctx context.Context, id uuid.UUID) ([]byte, bool, error) {
 	var raw []byte

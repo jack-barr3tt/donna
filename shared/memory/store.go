@@ -118,17 +118,9 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 
 // Create inserts a memory.
 func (s *Service) Create(ctx context.Context, in CreateInput) (Memory, error) {
-	var m Memory
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		m, err = s.create(ctx, in)
-
-		return err
+	return store.InTx(ctx, s.db, func(st *store.Store) (Memory, error) {
+		return s.Using(st).create(ctx, in)
 	})
-
-	return m, err
 }
 
 func (s *Service) create(ctx context.Context, in CreateInput) (Memory, error) {
@@ -161,17 +153,9 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Memory, error) {
 
 // Update changes a memory. An older client_time is ignored.
 func (s *Service) Update(ctx context.Context, in UpdateInput) (Memory, error) {
-	var m Memory
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		m, err = s.update(ctx, in)
-
-		return err
+	return store.InTx(ctx, s.db, func(st *store.Store) (Memory, error) {
+		return s.Using(st).update(ctx, in)
 	})
-
-	return m, err
 }
 
 func (s *Service) update(ctx context.Context, in UpdateInput) (Memory, error) {
@@ -270,17 +254,9 @@ func (s *Service) delete(ctx context.Context, id uuid.UUID, clientTime time.Time
 
 // Link records a typed relation. Linking the same pair and relation again is a no-op.
 func (s *Service) Link(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
-	var link Link
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		link, err = s.link(ctx, from, to, relation)
-
-		return err
+	return store.InTx(ctx, s.db, func(st *store.Store) (Link, error) {
+		return s.Using(st).link(ctx, from, to, relation)
 	})
-
-	return link, err
 }
 
 func (s *Service) link(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
@@ -337,17 +313,9 @@ func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
 
 // UnlinkRelation tombstones the live link for a pair and relation.
 func (s *Service) UnlinkRelation(ctx context.Context, from, to uuid.UUID, relation string) (Link, error) {
-	var link Link
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		link, err = s.unlinkRelation(ctx, from, to, relation)
-
-		return err
+	return store.InTx(ctx, s.db, func(st *store.Store) (Link, error) {
+		return s.Using(st).unlinkRelation(ctx, from, to, relation)
 	})
-
-	return link, err
 }
 
 func (s *Service) unlink(ctx context.Context, id uuid.UUID) error {

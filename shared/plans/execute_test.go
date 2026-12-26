@@ -20,6 +20,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 	"github.com/jack-barr3tt/donna/shared/tools"
 	"github.com/jack-barr3tt/donna/shared/tools/mocks"
@@ -162,10 +163,9 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 	_, err = env.pool.Exec(context.Background(), `UPDATE captures SET status = 'executing' WHERE id = $1`, id)
 	require.NoError(t, err)
 
-	tx, err := env.pool.Begin(context.Background())
-	require.NoError(t, err)
-	require.NoError(t, env.jobs.InsertTx(context.Background(), tx, jobs.ExecuteCallArgs{CallID: callIDs[0]}, jobs.ExecuteInsertOpts()))
-	require.NoError(t, tx.Commit(context.Background()))
+	require.NoError(t, store.New(env.pool).WithTx(context.Background(), func(st *store.Store) error {
+		return env.jobs.Insert(context.Background(), st, jobs.ExecuteCallArgs{CallID: callIDs[0]}, jobs.ExecuteInsertOpts())
+	}))
 
 	env.waitPlan(t, id, "finished")
 	env.waitAgentJobs(t, id, 1)

@@ -176,12 +176,7 @@ func (s *Service) enqueueEmbed(ctx context.Context, id uuid.UUID) error {
 		return nil
 	}
 
-	tx, err := s.db.RequireTx()
-	if err != nil {
-		return err
-	}
-
-	return s.jobs.InsertTx(ctx, tx, EmbedArgs{MemoryID: id}, jobs.EmbedInsertOpts())
+	return s.jobs.Insert(ctx, s.db, EmbedArgs{MemoryID: id}, jobs.EmbedInsertOpts())
 }
 
 func (s *Service) enqueueReembed(ctx context.Context) error {
@@ -190,12 +185,7 @@ func (s *Service) enqueueReembed(ctx context.Context) error {
 	}
 
 	return s.inTx(ctx, func(s *Service) error {
-		tx, err := s.db.RequireTx()
-		if err != nil {
-			return err
-		}
-
-		return s.jobs.InsertTx(ctx, tx, ReembedArgs{}, jobs.ReembedInsertOpts())
+		return s.jobs.Insert(ctx, s.db, ReembedArgs{}, jobs.ReembedInsertOpts())
 	})
 }
 

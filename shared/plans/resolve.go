@@ -23,17 +23,9 @@ type ProposedCall struct {
 // StorePlan inserts a plan, applies approval rules and starts execution when
 // every call is already decided. awaiting is true when the user still needs to decide.
 func (s *Service) StorePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
-	var awaiting bool
-
-	err := s.inTx(ctx, func(s *Service) error {
-		var err error
-
-		awaiting, err = s.storePlan(ctx, runID, captureID, summary, calls)
-
-		return err
+	return store.InTx(ctx, s.db, func(st *store.Store) (bool, error) {
+		return s.Using(st).storePlan(ctx, runID, captureID, summary, calls)
 	})
-
-	return awaiting, err
 }
 
 func (s *Service) storePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
