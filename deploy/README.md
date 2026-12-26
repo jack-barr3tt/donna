@@ -22,7 +22,7 @@ On the host, install:
 
 Open only 80 and 443 to the internet. Postgres, RustFS, the JavaScript MCP server, the memory MCP server and the api process stay on the Compose network and do not bind host ports.
 
-`deploy_user` must be able to run Docker and write `deploy_path`. `DONNA_PORT` (default `8080`) must be free on localhost for the reverse proxy.
+`deploy_user` must be able to run Docker, write `deploy_path`, and read and write `.env`. The deploy rewrites `IMAGE_TAG` in `.env`. `DONNA_PORT` (default `8080`) must be free on localhost for the reverse proxy.
 
 ## Host layout
 
@@ -36,7 +36,7 @@ Open only 80 and 443 to the internet. Postgres, RustFS, the JavaScript MCP serve
   config.yaml          # copy of config.example.yaml, edited
 ```
 
-The Go containers run as uid 1000, so `config.yaml` and `.env` must be readable by that user (`chmod 644` is enough if the files are not secret from other local users; otherwise `chown 1000` and `chmod 600`).
+The Go containers run as uid 1000, so `config.yaml` and `.env` must be readable by that user. Own both files as `deploy_user`. `chmod 644` is enough when other local users cannot enter `deploy_path`. `chown 1000` and `chmod 600` works only when `deploy_user` is uid 1000.
 
 ## Postgres
 
