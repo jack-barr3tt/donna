@@ -5,7 +5,7 @@ const (
 	// ServerName is the catalogue name of the follow-ups MCP server.
 	ServerName = "followups"
 	// ServerNote tells the agent how to use the server.
-	ServerNote = "Schedule Donna to check back later. Use at for a clock time, or after for a delay such as P2D or PT4H. The instruction says what to check and decide."
+	ServerNote = "Prompt Donna again after a delay. The user is not notified. Use at for a clock time, or after for a delay such as P2D or PT4H. The instruction is the prompt for Donna when the follow-up fires."
 	// ToolSchedule schedules a follow-up.
 	ToolSchedule = "followup_schedule"
 	// DefaultURL is the local streamable HTTP endpoint.
