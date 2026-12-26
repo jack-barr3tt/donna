@@ -225,4 +225,61 @@ export const theme = createTheme({
       text: "absolute left-1/2 -translate-x-1/2 bg-[#f4f0e8] px-3 text-sm text-[#5c5348]",
     },
   },
+  tabs: {
+    base: "flex flex-col gap-4",
+    tablist: {
+      base: "flex text-center",
+      variant: {
+        default: "flex-wrap border-b border-[#d7d0c4]",
+        underline: "-mb-px flex-wrap gap-x-6 border-b border-[#d7d0c4]",
+        pills: "flex-wrap gap-2 text-base font-normal text-[#5c5348]",
+        fullWidth:
+          "grid w-full grid-flow-col divide-x divide-[#d7d0c4] rounded-none text-base font-normal",
+      },
+      tabitem: {
+        base: "flex items-center justify-center rounded-none border-0 bg-transparent px-0 py-3 text-base font-normal shadow-none ring-0 first:ml-0 hover:bg-transparent focus:outline-none focus:ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:text-[#5c5348]/60",
+        variant: {
+          default: {
+            base: "me-6 last:me-0",
+            active: {
+              on: "text-[#1c1915] underline underline-offset-4",
+              off: "text-[#5c5348] hover:text-[#1c1915]",
+            },
+          },
+          underline: {
+            base: "-mb-px rounded-none border-b-2 border-transparent",
+            active: {
+              on: "rounded-none border-[#1c1915] text-[#1c1915]",
+              off: "rounded-none text-[#5c5348] hover:border-[#c4bbae] hover:text-[#1c1915]",
+            },
+          },
+          pills: {
+            base: "",
+            active: {
+              on: "rounded-none border border-[#1c1915] bg-[#1c1915] text-[#f4f0e8]",
+              off: "rounded-none border border-transparent hover:bg-[#efeae1] hover:text-[#1c1915]",
+            },
+          },
+          fullWidth: {
+            base: "ml-0 flex w-full rounded-none first:ml-0",
+            active: {
+              on: "rounded-none bg-[#efeae1] p-4 text-[#1c1915]",
+              off: "rounded-none bg-transparent hover:bg-[#efeae1] hover:text-[#1c1915]",
+            },
+          },
+        },
+        icon: "me-2 h-5 w-5",
+      },
+    },
+    tabitemcontainer: {
+      base: "",
+      variant: {
+        default: "",
+        underline: "",
+        pills: "",
+        fullWidth: "",
+      },
+    },
+    tabpanel: "pt-2",
+  },
 });

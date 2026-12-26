@@ -98,17 +98,11 @@ export function RobotSettings({ enabled }: { enabled: boolean }) {
   }
 
   if (!enabled) {
-    return (
-      <section className="mt-10">
-        <h2 className="mb-2 text-[1.25rem]">Robots</h2>
-        <p>Log in to manage robots.</p>
-      </section>
-    );
+    return <p>Log in to manage robots.</p>;
   }
 
   return (
-    <section className="mt-10">
-      <h2 className="mb-2 text-[1.25rem]">Robots</h2>
+    <section>
       <p className="mb-4">
         A robot exchanges its credential for a short-lived token and can call only the operations you
         allow. Capture trust comes from the request body and defaults to untrusted.

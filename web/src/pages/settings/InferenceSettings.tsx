@@ -105,17 +105,11 @@ export function InferenceSettings({ enabled }: { enabled: boolean }) {
   }
 
   if (!enabled) {
-    return (
-      <section className="mt-10">
-        <h2 className="mb-2 text-[1.25rem]">Inference</h2>
-        <p>Log in to change chat and embedding settings.</p>
-      </section>
-    );
+    return <p>Log in to change chat and embedding settings.</p>;
   }
 
   return (
-    <section className="mt-10">
-      <h2 className="mb-2 text-[1.25rem]">Inference</h2>
+    <section>
       <p className="mb-4">
         Chat and embeddings are independent. Point each URL at an
         OpenAI-compatible server, or at <code>https://api.openai.com/v1</code>.

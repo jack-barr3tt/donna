@@ -55,17 +55,11 @@ export function ToolSettings({
   }
 
   if (!enabled) {
-    return (
-      <section className="mt-10">
-        <h2 className="mb-2 text-[1.25rem]">Tools</h2>
-        <p>Log in to see tool servers.</p>
-      </section>
-    );
+    return <p>Log in to see tool servers.</p>;
   }
 
   return (
-    <section className="mt-10">
-      <h2 className="mb-2 text-[1.25rem]">Tools</h2>
+    <section>
       <p className="mb-4">
         Add an external MCP server with the setup wizard. Donna's own servers appear here and skip
         the wizard.
