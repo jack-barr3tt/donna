@@ -48,6 +48,10 @@ func (c *Config) Validate() error {
 		return err
 	}
 
+	if c.Jobs.FetchPollInterval <= 0 {
+		return fmt.Errorf("jobs.fetch_poll_interval must be greater than 0")
+	}
+
 	if err := requirePositive("agent.max_rounds", c.Agent.MaxRounds); err != nil {
 		return err
 	}

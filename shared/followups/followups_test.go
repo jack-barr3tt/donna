@@ -202,7 +202,7 @@ func startFollowups(t *testing.T, opt followups.Options) *followEnv {
 
 	workers := jobs.NewWorkers()
 	followups.AddWorker(workers, svc)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 
 	capSvc.SetJobs(client)

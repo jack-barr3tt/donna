@@ -87,19 +87,28 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+// Options configures a River client.
+type Options struct {
+	FetchPollInterval time.Duration
+}
+
 // New constructs a River client that works every queue. Tests use this.
-func New(pool *pgxpool.Pool, workers *Workers, periodicJobs ...*PeriodicJob) (*Client, error) {
+func New(pool *pgxpool.Pool, workers *Workers, opt Options, periodicJobs ...*PeriodicJob) (*Client, error) {
 	return NewWithQueues(pool, workers, map[string]int{
 		QueueAgent:         1,
 		QueueEmbed:         defaultWorkers,
 		river.QueueDefault: defaultWorkers,
-	}, periodicJobs...)
+	}, opt, periodicJobs...)
 }
 
 // NewWithQueues constructs a River client that works only the named queues.
-func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, periodicJobs ...*PeriodicJob) (*Client, error) {
+func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, opt Options, periodicJobs ...*PeriodicJob) (*Client, error) {
 	if workers == nil {
 		workers = NewWorkers()
+	}
+
+	if opt.FetchPollInterval <= 0 {
+		opt.FetchPollInterval = time.Second
 	}
 
 	cfg := make(map[string]river.QueueConfig, len(queues))
@@ -112,6 +121,7 @@ func NewWithQueues(pool *pgxpool.Pool, workers *Workers, queues map[string]int, 
 		Workers:             workers,
 		Queues:              cfg,
 		PeriodicJobs:        periodicJobs,
+		FetchPollInterval:   opt.FetchPollInterval,
 		Logger:              slog.Default(),
 		SkipUnknownJobCheck: true,
 	})

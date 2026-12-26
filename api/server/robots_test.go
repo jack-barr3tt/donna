@@ -25,7 +25,7 @@ func TestRobotAPI(t *testing.T) {
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 
@@ -116,7 +116,6 @@ func TestRobotAPI(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, updated.StatusCode, updated.Body)
 	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/captures/"+uuid.UUID(robotCap.Id).String(), "Bearer "+token.AccessToken, nil).StatusCode)
-
 
 	inbox := request(t, app, http.MethodGet, "/api/captures", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, inbox.StatusCode, inbox.Body)

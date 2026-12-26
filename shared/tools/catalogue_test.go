@@ -113,7 +113,10 @@ func TestTimeoutUnknownAndRefusedNeverSent(t *testing.T) {
 	refusedURL := closed.URL
 	closed.Close()
 
-	down, store := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour})
+	down, store := newStoredCatalogue(t, tools.Options{
+		CallTimeout:    200 * time.Millisecond,
+		ReconnectEvery: time.Hour,
+	})
 	_, err = store.Create(ctx, saveExt(testserver.ServerName, extServer{
 		URL: refusedURL,
 		Tools: map[string]testserver.Allow{

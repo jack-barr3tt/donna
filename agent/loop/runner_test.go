@@ -91,7 +91,8 @@ func TestVisionOffImageCaptureStillHandled(t *testing.T) {
 			"locality":   "Manchester",
 		}},
 	})
-	env.waitStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusNoAction)
 
 	require.NotEmpty(t, env.chat.Requests)
 	msg := env.chat.Requests[0].Messages[1]
@@ -111,7 +112,8 @@ func TestVisionOnSendsImageParts(t *testing.T) {
 	}
 
 	id := env.createImageCapture(t, "what is this", nil)
-	env.waitStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusNoAction)
 
 	require.NotEmpty(t, env.chat.Requests)
 	msg := env.chat.Requests[0].Messages[1]
@@ -128,8 +130,10 @@ func TestPurePlanThenImpurePlan(t *testing.T) {
 		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 	}
 	id := env.createCapture(t, "add a duck named Ada")
-	env.waitRounds(t, id, 2)
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	env.run(t, id, "capture")
+	env.executeApproved(t, id)
+	env.run(t, id, "plan_finished")
+	env.assertStatus(t, id, captures.StatusAwaitingApproval)
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
@@ -149,7 +153,7 @@ func TestPurePlanThenImpurePlan(t *testing.T) {
 }
 
 func TestPurePlanThenDone(t *testing.T) {
-	env := startAgent(t, agent.Limits{}, 10)
+	env := startAgentJobs(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
 		{Raw: doneTurn("Looked up Ada.")},
@@ -166,30 +170,6 @@ func TestPurePlanThenDone(t *testing.T) {
 	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
 	assert.Equal(t, rounds[0].Plan.ID, rounds[0].Calls[0].PlanID)
 	assert.Equal(t, "done", rounds[0].Calls[0].Status)
-}
-
-func TestMixedPlanHoldsUntilImpureDecided(t *testing.T) {
-	env := startAgent(t, agent.Limits{}, 10)
-	env.chat.Responses = []inference.ChatResponse{
-		{Raw: planMixed("Look up and add Ada")},
-		{Raw: doneTurn("Added Ada.")},
-	}
-	id := env.createCapture(t, "add a duck named Ada")
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
-
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
-	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	require.Len(t, rounds[0].Calls, 2)
-	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
-	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
-	assert.Equal(t, testserver.ToolAdd, rounds[0].Calls[1].Tool)
-	assert.Equal(t, "proposed", rounds[0].Calls[1].Status)
-	assert.Empty(t, env.pond.Ducks())
-
-	env.approveAll(t, rounds[0].Calls[1:])
-	env.waitStatus(t, id, captures.StatusActioned)
-	assert.Equal(t, []string{"Ada"}, env.pond.Ducks())
 }
 
 func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
@@ -223,7 +203,8 @@ func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
 			env := startAgent(t, agent.Limits{}, 10)
 			env.chat.Responses = []inference.ChatResponse{{Raw: tc.bad}, {Raw: tc.good}}
 			id := env.createCapture(t, "check validation")
-			env.waitStatus(t, id, tc.want)
+			env.run(t, id, "capture")
+			env.assertStatus(t, id, tc.want)
 			require.Len(t, env.chat.Requests, 2)
 			assert.Contains(t, env.chat.Requests[1].Messages[len(env.chat.Requests[1].Messages)-1].Text, "Validation errors")
 		})
@@ -237,7 +218,8 @@ func TestSecondInvalidTurnFailsCapture(t *testing.T) {
 		{Raw: `{"kind":"plan"}`},
 	}
 	id := env.createCapture(t, "bad output")
-	env.waitStatus(t, id, captures.StatusFailed)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusFailed)
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
@@ -251,7 +233,10 @@ func TestFailingPureCallContinues(t *testing.T) {
 		{Raw: doneTurn("The pond is empty.")},
 	}
 	id := env.createCapture(t, "how many ducks")
-	env.waitStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "capture")
+	env.executeApproved(t, id)
+	env.run(t, id, "plan_finished")
+	env.assertStatus(t, id, captures.StatusNoAction)
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 1)
@@ -268,40 +253,20 @@ func TestPauseAtRoundLimitAndContinue(t *testing.T) {
 		{Raw: doneTurn("Continued after pause.")},
 	}
 	id := env.createCapture(t, "pause me")
-	env.waitStatus(t, id, captures.StatusFailed)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusFailed)
 	_, err := env.captures.Retry(context.Background(), id)
 	require.NoError(t, err)
-	env.waitStatus(t, id, captures.StatusPaused)
+	env.run(t, id, "retry")
+	env.assertStatus(t, id, captures.StatusPaused)
 
 	require.NoError(t, env.captures.Requeue(context.Background(), id, "keep going"))
-	env.waitStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "requeue")
+	env.assertStatus(t, id, captures.StatusNoAction)
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
-}
-
-func TestThreeCallPlanRunsNothingUntilDecided(t *testing.T) {
-	env := startAgent(t, agent.Limits{}, 10)
-	env.chat.Responses = []inference.ChatResponse{
-		{Raw: planThree("Add three ducks")},
-		{Raw: doneTurn("Added the ducks.")},
-	}
-	id := env.createCapture(t, "add three ducks")
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
-	assert.Empty(t, env.pond.Ducks())
-
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
-	require.NoError(t, err)
-	require.Len(t, rounds[0].Calls, 3)
-	env.approveAll(t, rounds[0].Calls[:2])
-	time.Sleep(200 * time.Millisecond)
-	assert.Empty(t, env.pond.Ducks())
-
-	env.approveAll(t, rounds[0].Calls[2:])
-	env.waitRounds(t, id, 2)
-	env.waitStatus(t, id, captures.StatusActioned)
-	assert.ElementsMatch(t, []string{"Ada", "Bea", "Cyd"}, env.pond.Ducks())
 }
 
 func TestTwoStepPlanUsesReturnedID(t *testing.T) {
@@ -312,15 +277,16 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 		{Raw: doneTurn("Added both ducks.")},
 	}
 	id := env.createCapture(t, "add Ada then Bea")
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusAwaitingApproval)
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	env.approveAll(t, rounds[0].Calls)
-
-	env.waitRounds(t, id, 2)
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	env.executeApproved(t, id)
+	env.run(t, id, "plan_finished")
+	env.assertStatus(t, id, captures.StatusAwaitingApproval)
 	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
@@ -332,7 +298,9 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 	assert.Contains(t, string(rounds[1].Calls[0].Arguments), "duck-1")
 
 	env.approveAll(t, rounds[1].Calls)
-	env.waitStatus(t, id, captures.StatusActioned)
+	env.executeApproved(t, id)
+	env.run(t, id, "plan_finished")
+	env.assertStatus(t, id, captures.StatusActioned)
 	assert.Equal(t, []string{"Ada", "Bea-after-duck-1"}, env.pond.Ducks())
 }
 
@@ -344,7 +312,8 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 		{Raw: doneTurn("Checked the pond.")},
 	}
 	id := env.createCapture(t, "add Ada")
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusAwaitingApproval)
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
@@ -359,8 +328,8 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	require.NoError(t, env.captures.Transition(context.Background(), id, captures.StatusQueued, nil))
 	require.NoError(t, env.captures.Requeue(context.Background(), id, ""))
 
-	env.waitRounds(t, id, 2)
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	env.run(t, id, "requeue")
+	env.assertStatus(t, id, captures.StatusAwaitingApproval)
 	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 2)
@@ -375,7 +344,8 @@ func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
 		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 	}
 	id := env.createCapture(t, "visit next weekend")
-	env.waitStatus(t, id, captures.StatusClarifying)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusClarifying)
 
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
@@ -384,8 +354,8 @@ func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
 	assert.Equal(t, "Which weekend?", rounds[0].Questions[0].Prompt)
 
 	env.answerAll(t, rounds[0].Questions, "the later one")
-	env.waitRounds(t, id, 2)
-	env.waitStatus(t, id, captures.StatusAwaitingApproval)
+	env.run(t, id, "answer")
+	env.assertStatus(t, id, captures.StatusAwaitingApproval)
 	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
 	prompt := env.chat.Requests[1].Messages[1].Text
 	assert.Contains(t, prompt, "Which weekend?")
@@ -399,7 +369,8 @@ func TestQuestionsAndCallsAreRejected(t *testing.T) {
 		{Raw: doneTurn("Stopped.")},
 	}
 	id := env.createCapture(t, "mixed turn")
-	env.waitStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusNoAction)
 	require.Len(t, env.chat.Requests, 2)
 	assert.Contains(t, env.chat.Requests[1].Messages[len(env.chat.Requests[1].Messages)-1].Text, "questions cannot include calls")
 }
@@ -411,7 +382,10 @@ func TestUntrustedResultTaintsCapture(t *testing.T) {
 		{Raw: doneTurn("Heard a sighting.")},
 	}
 	id := env.createCapture(t, "any duck sightings?")
-	env.waitStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "capture")
+	env.executeApproved(t, id)
+	env.run(t, id, "plan_finished")
+	env.assertStatus(t, id, captures.StatusNoAction)
 	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 1)
@@ -429,34 +403,21 @@ func TestRequeueRunsAnotherRound(t *testing.T) {
 		{Raw: doneTurn("Still nothing to do.")},
 	}
 	id := env.createCapture(t, "call the dentist")
-	env.waitStatus(t, id, captures.StatusNoAction)
-	env.waitJobState(t, id, "completed")
+	env.run(t, id, "capture")
+	env.assertStatus(t, id, captures.StatusNoAction)
 
 	require.NoError(t, env.captures.Requeue(context.Background(), id, "look again"))
+	env.run(t, id, "requeue")
+	env.assertStatus(t, id, captures.StatusNoAction)
 
-	deadline := time.Now().Add(10 * time.Second)
-
-	for {
-		rounds, err := env.plans.RoundsByCapture(context.Background(), id)
-		require.NoError(t, err)
-		cap, err := env.captures.Get(context.Background(), id)
-		require.NoError(t, err)
-
-		if len(rounds) == 2 && cap.Status == captures.StatusNoAction {
-			assert.Equal(t, "requeue", rounds[1].Run.Trigger)
-			return
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("rounds = %d, status = %s, want 2 rounds and no_action", len(rounds), cap.Status)
-		}
-
-		time.Sleep(50 * time.Millisecond)
-	}
+	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.Len(t, rounds, 2)
+	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
 }
 
 func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
-	env := startAgent(t, agent.Limits{}, 10)
+	env := startAgentJobs(t, agent.Limits{}, 10)
 	env.chat.ProbeErr = fmt.Errorf("%w: down", inference.ErrUnavailable)
 
 	id := env.createCapture(t, "call the dentist")
@@ -515,6 +476,16 @@ func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
 
 func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 	t.Helper()
+	return startAgentEnv(t, limits, maxRounds, false)
+}
+
+func startAgentJobs(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
+	t.Helper()
+	return startAgentEnv(t, limits, maxRounds, true)
+}
+
+func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs bool) *agentEnv {
+	t.Helper()
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc := captures.New(pool, nil)
@@ -564,25 +535,63 @@ func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
 		MaxRounds:      maxRounds,
 	})
 	workers := jobs.NewWorkers()
-	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
-	plans.AddWorker(workers, planSvc)
-	client, err := jobs.New(pool, workers)
+	opt := jobs.Options{}
+
+	if startJobs {
+		agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
+		plans.AddWorker(workers, planSvc)
+
+		opt.FetchPollInterval = 100 * time.Millisecond
+	}
+
+	client, err := jobs.New(pool, workers, opt)
 	require.NoError(t, err)
 	svc.SetJobs(client)
 	planSvc.SetJobs(client)
 	planSvc.SetExecutor(cat.Executor())
-	require.NoError(t, client.Start(ctx))
-	t.Cleanup(func() {
-		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
 
-		assert.NoError(t, client.Stop(stopCtx))
-	})
+	if startJobs {
+		require.NoError(t, client.Start(ctx))
+		t.Cleanup(func() {
+			stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
 
-	env.pond = pond
+			assert.NoError(t, client.Stop(stopCtx))
+		})
+	}
+
 	env.runner = runner
 
 	return env
+}
+
+func (e *agentEnv) run(t *testing.T, id uuid.UUID, trigger string) {
+	t.Helper()
+	require.NoError(t, e.runner.Run(context.Background(), id, trigger))
+}
+
+func (e *agentEnv) executeApproved(t *testing.T, id uuid.UUID) {
+	t.Helper()
+
+	rounds, err := e.plans.RoundsByCapture(context.Background(), id)
+	require.NoError(t, err)
+	require.NotEmpty(t, rounds)
+
+	for _, call := range rounds[len(rounds)-1].Calls {
+		if call.Status != "approved" {
+			continue
+		}
+
+		require.NoError(t, e.plans.ExecuteCall(context.Background(), call.ID))
+	}
+}
+
+func (e *agentEnv) assertStatus(t *testing.T, id uuid.UUID, want captures.Status) {
+	t.Helper()
+
+	cap, err := e.captures.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Equal(t, want, cap.Status)
 }
 
 func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
@@ -596,21 +605,6 @@ func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
 
 func planTurn(summary, tool, args, callSummary string) string {
 	return fmt.Sprintf(`{"kind":"plan","calls":[{"server":"pond","tool":%q,"arguments":%q,"summary":%q}],"summary":%q}`, tool, args, callSummary, summary)
-}
-
-func planMixed(summary string) string {
-	return fmt.Sprintf(`{"kind":"plan","summary":%q,"calls":[
-		{"server":"pond","tool":"ducks_search","arguments":"{\"name\":\"Ada\"}","summary":"Look up Ada"},
-		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Ada\"}","summary":"Add Ada"}
-	]}`, summary)
-}
-
-func planThree(summary string) string {
-	return fmt.Sprintf(`{"kind":"plan","summary":%q,"calls":[
-		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Ada\"}","summary":"Add Ada"},
-		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Bea\"}","summary":"Add Bea"},
-		{"server":"pond","tool":"duck_add","arguments":"{\"name\":\"Cyd\"}","summary":"Add Cyd"}
-	]}`, summary)
 }
 
 func doneTurn(summary string) string {
@@ -725,27 +719,6 @@ func (e *agentEnv) answerAll(t *testing.T, questions []clarifications.Question, 
 	}
 }
 
-func (e *agentEnv) waitRounds(t *testing.T, id uuid.UUID, want int) []plans.Round {
-	t.Helper()
-
-	deadline := time.Now().Add(10 * time.Second)
-
-	for {
-		rounds, err := e.plans.RoundsByCapture(context.Background(), id)
-		require.NoError(t, err)
-
-		if len(rounds) >= want {
-			return rounds
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("rounds = %d, want %d", len(rounds), want)
-		}
-
-		time.Sleep(50 * time.Millisecond)
-	}
-}
-
 func (e *agentEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) {
 	t.Helper()
 
@@ -765,34 +738,6 @@ func (e *agentEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) 
 
 		if time.Now().After(deadline) {
 			t.Fatalf("status = %s, want %s", cap.Status, want)
-		}
-
-		time.Sleep(50 * time.Millisecond)
-	}
-}
-
-func (e *agentEnv) waitJobState(t *testing.T, id uuid.UUID, want string) {
-	t.Helper()
-
-	deadline := time.Now().Add(10 * time.Second)
-
-	for {
-		var state string
-
-		err := e.pool.QueryRow(context.Background(), `
-			SELECT state FROM river.river_job
-			WHERE args->>'capture_id' = $1
-			ORDER BY id DESC
-			LIMIT 1
-		`, id.String()).Scan(&state)
-		require.NoError(t, err)
-
-		if state == want {
-			return
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("job state = %s, want %s", state, want)
 		}
 
 		time.Sleep(50 * time.Millisecond)

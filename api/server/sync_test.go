@@ -26,7 +26,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	capSvc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
 

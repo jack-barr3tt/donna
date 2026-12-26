@@ -40,7 +40,7 @@ func TestInsertRollbackAndCommit(t *testing.T) {
 	workers := jobs.NewWorkers()
 	jobs.AddWorker(workers, &pingWorker{got: got})
 
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	require.NoError(t, client.Start(ctx))
 	t.Cleanup(func() {

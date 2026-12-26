@@ -89,7 +89,7 @@ func startService(t *testing.T, pool *pgxpool.Pool) (*captures.Service, *jobs.Cl
 	svc := captures.New(pool, nil)
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 

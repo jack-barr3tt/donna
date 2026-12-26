@@ -10,6 +10,7 @@ type Config struct {
 	Sync      Sync      `mapstructure:"sync"`
 	Inference Inference `mapstructure:"inference"`
 	Agent     Agent     `mapstructure:"agent"`
+	Jobs      Jobs      `mapstructure:"jobs"`
 	Memory    Memory    `mapstructure:"memory"`
 	JS        JS        `mapstructure:"js"`
 	Followups Followups `mapstructure:"followups"`
@@ -50,6 +51,11 @@ type LLM struct {
 // Embedding holds static embedding settings. Base URL and model live in Settings.
 type Embedding struct {
 	Dimensions int `mapstructure:"dimensions"`
+}
+
+// Jobs holds River worker settings.
+type Jobs struct {
+	FetchPollInterval time.Duration `mapstructure:"fetch_poll_interval"`
 }
 
 // Agent holds agent loop limits.

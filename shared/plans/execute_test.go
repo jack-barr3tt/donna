@@ -334,7 +334,7 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	workers := jobs.NewWorkers()
 	captures.AddWorker(workers)
 	plans.AddWorker(workers, planSvc)
-	client, err := jobs.New(pool, workers)
+	client, err := jobs.New(pool, workers, jobs.Options{FetchPollInterval: 100 * time.Millisecond})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 	planSvc.SetJobs(client)

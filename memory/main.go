@@ -87,7 +87,7 @@ func run() error {
 
 	jobClient, err := jobs.NewWithQueues(pool, workers, map[string]int{
 		jobs.QueueEmbed: 10,
-	})
+	}, jobs.Options{FetchPollInterval: cfg.Jobs.FetchPollInterval})
 	if err != nil {
 		return err
 	}
