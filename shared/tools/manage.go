@@ -12,7 +12,6 @@ type SavedServer struct {
 	Auth     string
 	Trust    Trust
 	Note     string
-	Enabled  bool
 	Template *string
 	TokenSet bool
 	Tools    []ToolRecord
@@ -151,7 +150,6 @@ func (c *Catalogue) savedFromRecord(ctx context.Context, rec ServerRecord) (Save
 		Auth:     rec.Auth,
 		Trust:    trust,
 		Note:     rec.Note,
-		Enabled:  rec.Enabled,
 		Template: rec.Template,
 		TokenSet: tokenSet,
 		Tools:    tools,

@@ -55,16 +55,6 @@ export function ToolServerCard({
           </Tooltip>
         ) : null}
       </div>
-      {!server.enabled || (external && server.token_set) ? (
-        <p className="mb-2">
-          {[
-            !server.enabled ? "disabled" : "",
-            external && server.token_set ? "connected" : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      ) : null}
       {external && onTrust ? (
         <div className="mb-2">
           <ToggleSwitch

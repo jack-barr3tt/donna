@@ -185,10 +185,9 @@ func (s *Server) DeleteToolServer(c fiber.Ctx, name string) error {
 
 func saveFromCreate(req apitypes.SaveToolServerRequest) tools.SaveServer {
 	in := tools.SaveServer{
-		Name:    req.Name,
-		URL:     req.Url,
-		Note:    deref(req.Note),
-		Enabled: req.Enabled,
+		Name: req.Name,
+		URL:  req.Url,
+		Note: deref(req.Note),
 	}
 	if req.Auth != nil {
 		in.Auth = string(*req.Auth)
@@ -223,9 +222,8 @@ func saveFromCreate(req apitypes.SaveToolServerRequest) tools.SaveServer {
 
 func saveFromUpdate(req apitypes.UpdateToolServerRequest) tools.SaveServer {
 	in := tools.SaveServer{
-		URL:     req.Url,
-		Note:    deref(req.Note),
-		Enabled: req.Enabled,
+		URL:  req.Url,
+		Note: deref(req.Note),
 	}
 	if req.Auth != nil {
 		in.Auth = string(*req.Auth)
@@ -286,7 +284,6 @@ func toAPISavedToolServer(srv tools.SavedServer) apitypes.SavedToolServer {
 		Url:      srv.URL,
 		Auth:     apitypes.SavedToolServerAuth(srv.Auth),
 		Trust:    apitypes.SavedToolServerTrust(srv.Trust),
-		Enabled:  srv.Enabled,
 		TokenSet: srv.TokenSet,
 		Tools:    make([]apitypes.SaveToolClassification, 0, len(srv.Tools)),
 	}
@@ -317,7 +314,6 @@ func toAPISavedToolServer(srv tools.SavedServer) apitypes.SavedToolServer {
 func toAPIToolServer(srv tools.ServerStatus) apitypes.ToolServer {
 	item := apitypes.ToolServer{
 		Name:    srv.Name,
-		Enabled: srv.Enabled,
 		Healthy: srv.Healthy,
 		Trust:   apitypes.ToolServerTrust(srv.Trust),
 		Own:     srv.Own,

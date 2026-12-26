@@ -72,7 +72,6 @@ type Catalogue struct {
 
 type server struct {
 	name      string
-	enabled   bool
 	own       bool
 	trust     Trust
 	note      string
@@ -174,16 +173,14 @@ func applyStoredApproval(allow map[string]classified, stored []ToolRecord) {
 
 func persistOwn(store *Store, own OwnHTTPServer, trust Trust) ([]ToolRecord, error) {
 	ctx := context.Background()
-	enabled := true
 	in := SaveServer{
-		Name:    own.Name,
-		URL:     own.URL,
-		Auth:    "none",
-		Trust:   string(trust),
-		Note:    own.Note,
-		Enabled: &enabled,
-		Own:     true,
-		Tools:   ownToolRecords(own.Tools),
+		Name:  own.Name,
+		URL:   own.URL,
+		Auth:  "none",
+		Trust: string(trust),
+		Note:  own.Note,
+		Own:   true,
+		Tools: ownToolRecords(own.Tools),
 	}
 
 	rec, exists, err := store.Get(ctx, own.Name)
@@ -211,7 +208,7 @@ func persistOwn(store *Store, own OwnHTTPServer, trust Trust) ([]ToolRecord, err
 		}
 	}
 
-	if rec.URL != own.URL || rec.Auth != "none" || rec.Trust != string(trust) || rec.Note != own.Note || !rec.Enabled {
+	if rec.URL != own.URL || rec.Auth != "none" || rec.Trust != string(trust) || rec.Note != own.Note {
 		in.Tools = nil
 		if _, err := store.Update(ctx, own.Name, in); err != nil {
 			return nil, err
@@ -284,7 +281,6 @@ func externalFromRecord(rec ServerRecord) *server {
 
 	s := &server{
 		name:      rec.Name,
-		enabled:   rec.Enabled,
 		trust:     trust,
 		note:      rec.Note,
 		allow:     classifyStored(rec.Tools),
@@ -292,9 +288,6 @@ func externalFromRecord(rec ServerRecord) *server {
 		url:       rec.URL,
 		authType:  rec.Auth,
 		tools:     make(map[string]listedTool),
-	}
-	if !rec.Enabled {
-		s.err = "disabled"
 	}
 
 	return s
@@ -335,7 +328,6 @@ func (c *Catalogue) RegisterHTTP(own OwnHTTPServer) error {
 
 	s := &server{
 		name:      own.Name,
-		enabled:   true,
 		own:       true,
 		trust:     trust,
 		note:      own.Note,
@@ -356,7 +348,7 @@ func (c *Catalogue) RegisterHTTP(own OwnHTTPServer) error {
 	return nil
 }
 
-// Start loads enabled external servers, connects to every enabled server and begins health checks.
+// Start loads external servers, connects to every server and begins health checks.
 func (c *Catalogue) Start(ctx context.Context) error {
 	c.mu.Lock()
 	if c.closed {
@@ -376,10 +368,6 @@ func (c *Catalogue) Start(ctx context.Context) error {
 	c.mu.Unlock()
 
 	for _, s := range servers {
-		if !s.enabled {
-			continue
-		}
-
 		c.connect(ctx, s)
 	}
 
@@ -412,16 +400,6 @@ func (c *Catalogue) Reload(ctx context.Context) error {
 
 	for _, s := range servers {
 		if s.own {
-			continue
-		}
-
-		if !s.enabled {
-			if err := s.closeSession(); err != nil {
-				slog.Warn("close tool server session", "server", s.name, "err", err)
-			}
-
-			s.markDown("disabled")
-
 			continue
 		}
 
@@ -534,10 +512,6 @@ func (c *Catalogue) watch(ctx context.Context) {
 			c.mu.Unlock()
 
 			for _, s := range servers {
-				if !s.enabled {
-					continue
-				}
-
 				c.check(ctx, s)
 			}
 		}
@@ -897,7 +871,6 @@ func (c *Catalogue) Status() []ServerStatus {
 
 		st := ServerStatus{
 			Name:    s.name,
-			Enabled: s.enabled,
 			Healthy: s.healthy,
 			Error:   s.err,
 			Trust:   s.trust,
@@ -1194,10 +1167,6 @@ func (c *Catalogue) lookup(serverName, toolName string) (*server, listedTool, er
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	if !s.enabled {
-		return nil, listedTool{}, &CallError{Kind: FailureNeverSent, Err: fmt.Errorf("server %s is disabled", serverName)}
-	}
 
 	if !s.healthy {
 		return nil, listedTool{}, &CallError{Kind: FailureNeverSent, Err: ErrServerDown}

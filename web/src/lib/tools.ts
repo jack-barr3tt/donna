@@ -117,7 +117,6 @@ export function updateFromServer(
     auth: server.auth,
     trust: patch.trust ?? server.trust,
     note: server.note ?? "",
-    enabled: server.enabled,
     ...(patch.tools ? { tools: patch.tools } : {}),
   };
 }

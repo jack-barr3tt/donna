@@ -155,7 +155,6 @@ CREATE TABLE tool_servers (
   auth text NOT NULL,
   trust text NOT NULL,
   note text NOT NULL DEFAULT '',
-  enabled boolean NOT NULL DEFAULT true,
   own boolean NOT NULL DEFAULT false,
   template text,
   created_at timestamptz NOT NULL DEFAULT now(),
