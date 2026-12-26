@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,7 +31,7 @@ func (s *Service) MCP() *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolSearch,
-		Description: "Search memories by words and meaning. Results include IDs and memories linked one hop. Search before asking who someone is.",
+		Description: "Search memories by words and meaning. Results include IDs, a score, and memories linked one hop. Hybrid score is cosine similarity; weak vector neighbours below the similarity floor are omitted. Search before asking who someone is.",
 	}, s.mcpSearch)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        memserver.ToolCreate,
@@ -79,7 +80,7 @@ type deleteIn struct {
 }
 
 type searchOut struct {
-	Memories []memoryJSON `json:"memories"`
+	Memories []searchHitJSON `json:"memories"`
 }
 
 type memoryJSON struct {
@@ -87,6 +88,11 @@ type memoryJSON struct {
 	Content string       `json:"content"`
 	Tags    []string     `json:"tags"`
 	Linked  []linkedJSON `json:"linked,omitempty"`
+}
+
+type searchHitJSON struct {
+	memoryJSON
+	Score *float64 `json:"score,omitempty"`
 }
 
 type linkedJSON struct {
@@ -110,9 +116,17 @@ func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in sear
 		return toolError(err), searchOut{}, nil
 	}
 
-	out := searchOut{Memories: make([]memoryJSON, 0, len(found))}
-	for _, m := range found {
-		out.Memories = append(out.Memories, toJSON(m))
+	out := searchOut{Memories: make([]searchHitJSON, 0, len(found))}
+	scored := strings.TrimSpace(in.Query) != ""
+
+	for _, hit := range found {
+		item := searchHitJSON{memoryJSON: toJSON(hit.Memory)}
+		if scored {
+			score := hit.Score
+			item.Score = &score
+		}
+
+		out.Memories = append(out.Memories, item)
 	}
 
 	return nil, out, nil
@@ -257,10 +271,14 @@ func timeZero() time.Time { return time.Time{} }
 
 // FormatHits is the JSON the MCP search tool returns, used by tests that
 // compare the API with the agent tools.
-func FormatHits(memories []Memory) string {
-	out := searchOut{Memories: make([]memoryJSON, 0, len(memories))}
-	for _, m := range memories {
-		out.Memories = append(out.Memories, toJSON(m))
+func FormatHits(hits []Hit) string {
+	out := searchOut{Memories: make([]searchHitJSON, 0, len(hits))}
+	for _, hit := range hits {
+		score := hit.Score
+		out.Memories = append(out.Memories, searchHitJSON{
+			memoryJSON: toJSON(hit.Memory),
+			Score:      &score,
+		})
 	}
 
 	b, err := json.Marshal(out)

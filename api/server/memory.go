@@ -26,27 +26,34 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 		q.Text = *params.Query
 	}
 
-	var (
-		items []memory.Memory
-		err   error
-	)
-	if q.Text != "" {
-		items, err = s.memory.Search(c.Context(), q)
-	} else {
-		items, err = s.memory.List(c.Context(), q)
-	}
+	out := make([]apitypes.Memory, 0)
 
-	if err != nil {
-		if errors.Is(err, memory.ErrInvalid) {
-			return fiber.NewError(http.StatusBadRequest, err.Error())
+	if q.Text != "" {
+		hits, err := s.memory.Search(c.Context(), q)
+		if err != nil {
+			if errors.Is(err, memory.ErrInvalid) {
+				return fiber.NewError(http.StatusBadRequest, err.Error())
+			}
+
+			return err
 		}
 
-		return err
-	}
+		for _, hit := range hits {
+			out = append(out, toAPIMemory(hit.Memory))
+		}
+	} else {
+		listed, err := s.memory.List(c.Context(), q)
+		if err != nil {
+			if errors.Is(err, memory.ErrInvalid) {
+				return fiber.NewError(http.StatusBadRequest, err.Error())
+			}
 
-	out := make([]apitypes.Memory, 0, len(items))
-	for _, item := range items {
-		out = append(out, toAPIMemory(item))
+			return err
+		}
+
+		for _, item := range listed {
+			out = append(out, toAPIMemory(item))
+		}
 	}
 
 	return c.Status(http.StatusOK).JSON(apitypes.MemoryList{

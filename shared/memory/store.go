@@ -49,7 +49,7 @@ func (s *Service) List(ctx context.Context, q Query) ([]Memory, error) {
 }
 
 // Search finds memories with the configured searcher, then attaches links.
-func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
+func (s *Service) Search(ctx context.Context, q Query) ([]Hit, error) {
 	if q.Limit <= 0 {
 		q.Limit = s.topK
 	}
@@ -63,8 +63,8 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
 
 	if q.Touch && len(found) > 0 {
 		ids := make([]uuid.UUID, len(found))
-		for i, m := range found {
-			ids[i] = m.ID
+		for i, hit := range found {
+			ids[i] = hit.ID
 		}
 
 		if err := s.touch(ctx, ids); err != nil {
@@ -74,7 +74,7 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Memory, error) {
 
 	ptrs := make([]*Memory, len(found))
 	for i := range found {
-		ptrs[i] = &found[i]
+		ptrs[i] = &found[i].Memory
 	}
 
 	if err := s.attachLinks(ctx, s.db, ptrs); err != nil {

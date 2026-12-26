@@ -137,14 +137,18 @@ func TestSearchMatchesToolJSON(t *testing.T) {
 
 	var toolOut struct {
 		Memories []struct {
-			ID      string `json:"id"`
-			Content string `json:"content"`
+			ID      string   `json:"id"`
+			Content string   `json:"content"`
+			Score   *float64 `json:"score"`
 		} `json:"memories"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(res.Text), &toolOut))
 	require.Len(t, toolOut.Memories, len(found))
 	assert.Equal(t, found[0].ID.String(), toolOut.Memories[0].ID)
 	assert.Equal(t, found[0].Content, toolOut.Memories[0].Content)
+	require.NotNil(t, toolOut.Memories[0].Score)
+	assert.InDelta(t, found[0].Score, *toolOut.Memories[0].Score, 0.0001)
+	assert.Greater(t, found[0].Score, 0.0)
 }
 
 func TestCreateReturnsCloseMatches(t *testing.T) {

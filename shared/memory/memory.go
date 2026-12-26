@@ -41,8 +41,10 @@ type Linked struct {
 type Link = store.MemoryLink
 
 // Hit is one search result, with memories linked one hop.
+// Score is cosine similarity for hybrid search and ts_rank for full-text.
 type Hit struct {
 	Memory
+	Score float64
 }
 
 // Query is a search or list request.

@@ -5,11 +5,16 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-const closeMatchMinCosine = 0.85
+const (
+	closeMatchMinCosine = 0.85
+	searchMinCosine     = 0.3
+)
 
 var memoriesTable = store.SearchTable{
 	Name:         "memories",
@@ -19,7 +24,7 @@ var memoriesTable = store.SearchTable{
 	ModelColumn:  "embedding_model",
 }
 
-func (s *Service) searchMemories(ctx context.Context, q Query) ([]Memory, error) {
+func (s *Service) searchMemories(ctx context.Context, q Query) ([]Hit, error) {
 	text := strings.TrimSpace(q.Text)
 	if q.Limit <= 0 {
 		q.Limit = 15
@@ -38,27 +43,23 @@ func (s *Service) searchMemories(ctx context.Context, q Query) ([]Memory, error)
 		q.Limit = s.topK
 	}
 
-	ids, err := s.db.SearchIDs(ctx, store.SearchQuery{
-		Table:  memoriesTable,
-		Text:   text,
-		Vector: vec,
-		Model:  s.currentModel(),
-		Limit:  q.Limit,
-		Filter: "deleted_at IS NULL",
+	hits, err := s.db.SearchHits(ctx, store.SearchQuery{
+		Table:     memoriesTable,
+		Text:      text,
+		Vector:    vec,
+		Model:     s.currentModel(),
+		Limit:     q.Limit,
+		MinCosine: searchMinCosine,
+		Filter:    "deleted_at IS NULL",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search memories: %w", err)
 	}
 
-	rows, err := s.db.LoadMemoriesByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-
-	return fromStoreList(rows), nil
+	return s.loadHits(ctx, hits)
 }
 
-func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Memory, error) {
+func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Hit, error) {
 	text := strings.TrimSpace(q.Text)
 	if q.Limit <= 0 {
 		q.Limit = 15
@@ -70,10 +71,15 @@ func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Memory, error)
 			return nil, err
 		}
 
-		return fromStoreList(rows), nil
+		out := make([]Hit, len(rows))
+		for i, row := range rows {
+			out[i] = Hit{Memory: fromStore(row)}
+		}
+
+		return out, nil
 	}
 
-	ids, err := s.db.SearchIDs(ctx, store.SearchQuery{
+	hits, err := s.db.SearchHits(ctx, store.SearchQuery{
 		Table:  memoriesTable,
 		Text:   text,
 		Limit:  q.Limit,
@@ -83,12 +89,29 @@ func (s *Service) fullTextSearch(ctx context.Context, q Query) ([]Memory, error)
 		return nil, fmt.Errorf("search memories: %w", err)
 	}
 
+	return s.loadHits(ctx, hits)
+}
+
+func (s *Service) loadHits(ctx context.Context, hits []store.SearchHit) ([]Hit, error) {
+	ids := make([]uuid.UUID, len(hits))
+	scores := make(map[uuid.UUID]float64, len(hits))
+
+	for i, hit := range hits {
+		ids[i] = hit.ID
+		scores[hit.ID] = hit.Score
+	}
+
 	rows, err := s.db.LoadMemoriesByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 
-	return fromStoreList(rows), nil
+	out := make([]Hit, len(rows))
+	for i, row := range rows {
+		out[i] = Hit{Memory: fromStore(row), Score: scores[row.ID]}
+	}
+
+	return out, nil
 }
 
 // CloseMatches returns live memories close to content, without recording a use.

@@ -45,10 +45,24 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	require.NoError(t, err)
 	setEmbedding(t, pool, gp.ID, queryVec[0], "fake-embed")
 
+	tea, err := svc.Create(ctx, memory.CreateInput{
+		Content: "The user drinks a large pot of tea every morning.",
+	})
+	require.NoError(t, err)
+
+	teaVec, err := fake.Embed(ctx, []string{tea.Content}, inference.KindDocument)
+	require.NoError(t, err)
+	setEmbedding(t, pool, tea.ID, teaVec[0], "fake-embed")
+
 	hybrid, err := svc.Search(ctx, memory.Query{Text: "Book a doctor's appointment"})
 	require.NoError(t, err)
 	require.NotEmpty(t, hybrid)
 	assert.Equal(t, gp.ID, hybrid[0].ID)
+	assert.Greater(t, hybrid[0].Score, 0.9)
+
+	for _, hit := range hybrid {
+		assert.NotEqual(t, tea.ID, hit.ID)
+	}
 
 	full := memory.New(pool, memory.Options{TopK: 15, Search: "fulltext"})
 	full.SetEmbedder(func() inference.Embedder { return fake }, func() string { return "fake-embed" })
@@ -228,6 +242,7 @@ func TestDoctorAppointmentFindsGP(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, found)
 	assert.Equal(t, gp.ID, found[0].ID)
+	assert.Greater(t, found[0].Score, 0.3)
 }
 
 func setEmbedding(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, vec []float32, model string) {
