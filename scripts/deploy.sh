@@ -47,7 +47,8 @@ export REGISTRY IMAGE_TAG
 
 if [ -n "${VERSION:-}" ] && [ -f .env ]; then
 	if grep -q '^IMAGE_TAG=' .env; then
-		tmp="$(mktemp)"
+		tmp="$(mktemp "${deploy_dir}/.env.XXXXXX")"
+		cp -p .env "$tmp"
 		sed "s/^IMAGE_TAG=.*/IMAGE_TAG=${IMAGE_TAG}/" .env > "$tmp"
 		mv "$tmp" .env
 	else
