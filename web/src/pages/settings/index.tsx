@@ -1,8 +1,8 @@
 import { useSearch } from "@tanstack/react-router";
 import { TabItem, Tabs, type TabsRef } from "flowbite-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { HiOutlineCheck, HiOutlineXMark } from "react-icons/hi2";
-import { testConnection } from "../../api/connection";
+import { useGetHealth, useSyncPull } from "../../api/generated";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { InferenceSettings } from "./InferenceSettings";
@@ -12,6 +12,8 @@ import { ToolSettings } from "./ToolSettings";
 type ConnectionState =
   | { phase: "testing" }
   | { phase: "done"; ok: boolean };
+
+const connectionStaleMs = 15_000;
 
 function BackendConnectionStatus({ state }: { state: ConnectionState }) {
   if (state.phase === "testing") {
@@ -42,31 +44,15 @@ export function Settings() {
   const auth = useAuth();
   const search = useSearch({ from: "/settings" });
   const tabsRef = useRef<TabsRef>(null);
-  const [connection, setConnection] = useState<ConnectionState>({ phase: "testing" });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function run() {
-      setConnection({ phase: "testing" });
-      try {
-        const result = await testConnection();
-        if (!cancelled) {
-          setConnection({ phase: "done", ok: result.ok });
-        }
-      } catch {
-        if (!cancelled) {
-          setConnection({ phase: "done", ok: false });
-        }
-      }
-    }
-
-    void run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [auth.loggedIn]);
+  const health = useGetHealth({ query: { staleTime: connectionStaleMs } });
+  const pull = useSyncPull(
+    { since: 0, limit: 1 },
+    { query: { enabled: auth.loggedIn, staleTime: connectionStaleMs } },
+  );
+  const connection: ConnectionState =
+    health.isPending || pull.isPending
+      ? { phase: "testing" }
+      : { phase: "done", ok: health.isSuccess && pull.isSuccess };
 
   return (
     <Page>
