@@ -33,6 +33,31 @@ export const theme = createTheme({
       info: "border-0 bg-transparent text-[#1c1915]",
     },
   },
+  clipboard: {
+    button: {
+      base: "inline-flex items-center justify-center rounded-none border border-[#1c1915] bg-transparent px-[0.8rem] py-[0.4rem] font-[inherit] text-[#1c1915] hover:bg-[#efeae1] focus:ring-2 focus:ring-[#1c1915]/30 disabled:cursor-not-allowed disabled:opacity-50",
+      label: "text-center text-base font-normal text-[#1c1915]",
+    },
+    withIcon: {
+      base: "static end-auto top-auto inline-flex translate-y-0 items-center justify-center rounded-none border border-[#1c1915] bg-transparent p-2 text-[#1c1915] hover:bg-[#efeae1] focus:ring-2 focus:ring-[#1c1915]/30 disabled:cursor-not-allowed disabled:opacity-50",
+      icon: {
+        defaultIcon: "h-4 w-4",
+        successIcon: "h-4 w-4 text-[#1c1915]",
+      },
+    },
+    withIconText: {
+      base: "static end-auto top-auto inline-flex translate-y-0 items-center justify-center rounded-none border border-[#1c1915] bg-transparent px-[0.8rem] py-[0.4rem] font-[inherit] text-[#1c1915] hover:bg-[#efeae1] focus:ring-2 focus:ring-[#1c1915]/30 disabled:cursor-not-allowed disabled:opacity-50",
+      icon: {
+        defaultIcon: "me-1.5 h-4 w-4",
+        successIcon: "me-1.5 h-4 w-4 text-[#1c1915]",
+      },
+      label: {
+        base: "inline-flex items-center",
+        defaultText: "text-base font-normal",
+        successText: "text-base font-normal text-[#1c1915]",
+      },
+    },
+  },
   button: {
     base: "rounded-none font-[inherit] focus:ring-2 focus:ring-[#1c1915]/30",
     size: {

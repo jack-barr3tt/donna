@@ -17,6 +17,7 @@ import {
   updateFromServer,
 } from "../../lib/tools";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { OAuthCallbackUrl } from "./OAuthCallbackUrl";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
 
@@ -162,6 +163,9 @@ export function ToolSettings({
         Add an external MCP server with the setup wizard. Donna's own servers appear here and skip
         the wizard.
       </p>
+      <div className="mb-4">
+        <OAuthCallbackUrl />
+      </div>
       {oauth === "ok" ? (
         <Alert className="mb-4" color="success" role="status">
           OAuth connected. Newly discovered tools appear disabled until you enable them.
