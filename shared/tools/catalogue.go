@@ -377,6 +377,82 @@ func (c *Catalogue) Start(ctx context.Context) error {
 	return nil
 }
 
+// syncFromStore reloads external servers when Settings changed them in another process.
+func (c *Catalogue) syncFromStore(ctx context.Context) {
+	if c.opt.Store == nil {
+		return
+	}
+
+	records, err := c.opt.Store.List(ctx)
+	if err != nil {
+		slog.Warn("load tool servers", "err", err)
+		return
+	}
+
+	if !c.externalStoreChanged(records) {
+		return
+	}
+
+	if err := c.Reload(ctx); err != nil {
+		slog.Warn("reload tool servers", "err", err)
+	}
+}
+
+func (c *Catalogue) externalStoreChanged(records []ServerRecord) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	want := make(map[string]ServerRecord, len(records))
+	for _, rec := range records {
+		if rec.Own {
+			continue
+		}
+
+		want[rec.Name] = rec
+	}
+
+	got := 0
+
+	for name, s := range c.servers {
+		if s.own {
+			continue
+		}
+
+		got++
+
+		rec, ok := want[name]
+		if !ok {
+			return true
+		}
+
+		if s.url != rec.URL || s.authType != rec.Auth || string(s.trust) != rec.Trust || s.note != rec.Note {
+			return true
+		}
+
+		if !sameAllow(s.allow, rec.Tools) {
+			return true
+		}
+	}
+
+	return got != len(want)
+}
+
+func sameAllow(allow map[string]classified, tools []ToolRecord) bool {
+	want := classifyStored(tools)
+	if len(allow) != len(want) {
+		return false
+	}
+
+	for name, class := range want {
+		got, ok := allow[name]
+		if !ok || got != class {
+			return false
+		}
+	}
+
+	return true
+}
+
 // Reload reconnects external servers from the store. Own servers stay as they are.
 func (c *Catalogue) Reload(ctx context.Context) error {
 	c.mu.Lock()
@@ -507,6 +583,8 @@ func (c *Catalogue) watch(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			c.syncFromStore(ctx)
+
 			c.mu.Lock()
 			servers := c.snapshotServers()
 			c.mu.Unlock()
@@ -826,6 +904,8 @@ func (s *server) closeSession() error {
 
 // List implements Reader. Tools on a down server are omitted.
 func (c *Catalogue) List() []Tool {
+	c.syncFromStore(context.Background())
+
 	c.mu.Lock()
 	servers := c.snapshotServers()
 	c.mu.Unlock()
@@ -861,6 +941,8 @@ func (c *Catalogue) List() []Tool {
 
 // Status returns every configured or registered server, including unhealthy ones.
 func (c *Catalogue) Status() []ServerStatus {
+	c.syncFromStore(context.Background())
+
 	c.mu.Lock()
 	servers := c.snapshotServers()
 	c.mu.Unlock()
@@ -1016,6 +1098,8 @@ func (c *Catalogue) Call(ctx context.Context, call Call) (Result, error) {
 }
 
 func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result, error) {
+	c.syncFromStore(ctx)
+
 	s, tool, err := c.lookup(call.Server, call.Tool)
 	if err != nil {
 		return Result{}, err

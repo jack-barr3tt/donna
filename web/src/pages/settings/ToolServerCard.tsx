@@ -103,7 +103,7 @@ export function ToolServerCard({
       )}
       {external ? (
         <div className="mt-3 flex flex-wrap gap-2.5">
-          {server.auth === "oauth" && onConnect ? (
+          {server.auth === "oauth" && onConnect && (!server.token_set || !server.healthy) ? (
             <Button color="light" type="button" onClick={onConnect} disabled={busy}>
               Connect
             </Button>

@@ -347,6 +347,57 @@ func TestSaveReloadAndDeleteWithoutRestart(t *testing.T) {
 	assert.Empty(t, cat.Reader().List())
 }
 
+func TestListPicksUpStoreChangesFromAnotherProcess(t *testing.T) {
+	ctx := context.Background()
+	srv := testserver.New()
+	httpSrv := httptest.NewServer(srv.Handler())
+	t.Cleanup(httpSrv.Close)
+
+	cat, store := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour, ResultMaxTokens: 2000})
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+	assert.Empty(t, cat.Reader().List())
+
+	allow := testserver.AllowList()
+	_, err := store.Create(ctx, saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: allow,
+	}))
+	require.NoError(t, err)
+
+	listed := map[string]tools.Tool{}
+	for _, tool := range cat.Reader().List() {
+		listed[tool.Name] = tool
+	}
+
+	require.Contains(t, listed, testserver.ToolSearch)
+
+	disabled := saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: allow,
+	})
+	for i, tool := range disabled.Tools {
+		if tool.Name == testserver.ToolSearch {
+			disabled.Tools[i].Enabled = false
+		}
+	}
+
+	_, err = store.Update(ctx, testserver.ServerName, disabled)
+	require.NoError(t, err)
+
+	listed = map[string]tools.Tool{}
+	for _, tool := range cat.Reader().List() {
+		listed[tool.Name] = tool
+	}
+
+	assert.NotContains(t, listed, testserver.ToolSearch)
+
+	require.NoError(t, store.Delete(ctx, testserver.ServerName))
+	assert.Empty(t, cat.Reader().List())
+}
+
 func TestNewlyPublishedToolStaysDisabled(t *testing.T) {
 	ctx := context.Background()
 	srv := testserver.New()
