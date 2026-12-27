@@ -551,7 +551,7 @@ paths:
     post:
       operationId: probeToolServer
       summary: Probe a candidate MCP server
-      description: Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A 401 whose protected-resource metadata names an authorization server is reported as oauth. A bearer token in the request is used only for this probe.
+      description: Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
       requestBody:
         required: true
         content:
