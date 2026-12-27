@@ -360,6 +360,27 @@ func StartOAuthMCP(inner http.Handler, auth *AuthServer) *httptest.Server {
 	return srv
 }
 
+// StartOpenOAuthMCP starts an MCP server that publishes OAuth protected-resource
+// metadata and answers MCP requests without credentials, matching servers that
+// only require a token for tools/call. Close the returned server.
+func StartOpenOAuthMCP(inner http.Handler, auth *AuthServer) *httptest.Server {
+	mux := http.NewServeMux()
+	srv := httptest.NewUnstartedServer(mux)
+
+	mux.HandleFunc("/.well-known/oauth-protected-resource", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"resource":              srv.URL,
+			"authorization_servers": []string{auth.URL()},
+		})
+	})
+	mux.Handle("/", inner)
+
+	srv.Start()
+
+	return srv
+}
+
 func writeOAuthError(w http.ResponseWriter, code string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)

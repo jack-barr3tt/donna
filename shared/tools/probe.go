@@ -134,6 +134,12 @@ func detectAuth(ctx context.Context, rawURL string, timeout time.Duration) (stri
 		return "bearer", true, nil
 	}
 
+	// MCP servers may publish OAuth metadata even when initialize succeeds
+	// without credentials.
+	if looksLikeOAuth(ctx, client, rawURL, resp.Header) {
+		return "oauth", true, nil
+	}
+
 	return "none", false, nil
 }
 

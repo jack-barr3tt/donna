@@ -3138,7 +3138,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
 
 
 /**
- * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A 401 whose protected-resource metadata names an authorization server is reported as oauth. A bearer token in the request is used only for this probe.
+ * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
  * @summary Probe a candidate MCP server
  */
 export const probeToolServer = (
@@ -3193,7 +3193,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ProbeToolServerMutationVariables = {data: BodyType<ProbeToolServerRequest>}
 
     /**
- * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A 401 whose protected-resource metadata names an authorization server is reported as oauth. A bearer token in the request is used only for this probe.
+ * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
  * @summary Probe a candidate MCP server
  */
 export const useProbeToolServer = <TError = ErrorType<Error | UnauthorizedResponse>,

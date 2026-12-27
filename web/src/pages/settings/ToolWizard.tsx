@@ -18,6 +18,7 @@ import {
   type ToolDraft,
   type ToolTrust,
 } from "../../lib/tools";
+import { OAuthCallbackUrl } from "./OAuthCallbackUrl";
 import { ToolClassifyList } from "./ToolClassifyList";
 
 type Step = "connect" | "auth" | "classify";
@@ -199,8 +200,10 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
             <>
               <p className="m-0">
                 Save the server, then the browser will open the authorization page. Enter a client ID
-                and secret only when the authorization server needs a pre-registered client.
+                and secret when the authorization server needs a pre-registered client, including
+                Google.
               </p>
+              <OAuthCallbackUrl hint="Add this redirect URI to the OAuth client, then paste the client ID and secret below." />
               <div className="grid gap-1.5">
                 <Label htmlFor="toolServerClientId">OAuth client ID</Label>
                 <TextInput
@@ -262,6 +265,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
           ) : null}
           {auth === "oauth" ? (
             <>
+              <OAuthCallbackUrl hint="Add this redirect URI to the OAuth client, then paste the client ID and secret below." />
               <div className="grid gap-1.5">
                 <Label htmlFor="toolServerClientId">OAuth client ID</Label>
                 <TextInput

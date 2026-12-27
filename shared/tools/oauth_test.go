@@ -59,6 +59,22 @@ func TestOAuthProbeAuthorizeAndList(t *testing.T) {
 	assertListed(t, cat, testserver.ServerName)
 }
 
+func TestOAuthProbeWhenInitializeSucceeds(t *testing.T) {
+	ctx := context.Background()
+	auth := testserver.StartAuth(testserver.AuthOptions{Dynamic: true})
+	t.Cleanup(auth.Close)
+
+	mcp := testserver.New()
+	httpSrv := testserver.StartOpenOAuthMCP(mcp.Handler(), auth)
+	t.Cleanup(httpSrv.Close)
+
+	cat := tools.New(tools.Options{CallTimeout: 5 * time.Second})
+	probe, err := cat.Probe(ctx, httpSrv.URL, "")
+	require.NoError(t, err)
+	assert.Equal(t, "oauth", probe.Auth)
+	assert.Empty(t, probe.Tools)
+}
+
 func TestOAuthRefreshAndRevokedToken(t *testing.T) {
 	ctx := context.Background()
 	auth := testserver.StartAuth(testserver.AuthOptions{
@@ -194,6 +210,10 @@ func authorizeCatalogue(t *testing.T, ctx context.Context, cat *tools.Catalogue,
 
 	authURL, err := cat.StartOAuth(ctx, name)
 	require.NoError(t, err)
+
+	parsed, err := url.Parse(authURL)
+	require.NoError(t, err)
+	assert.Equal(t, "offline", parsed.Query().Get("access_type"))
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse

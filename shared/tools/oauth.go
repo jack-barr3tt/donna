@@ -135,6 +135,7 @@ func (c *Catalogue) StartOAuth(ctx context.Context, name string) (string, error)
 	authURL := cfg.AuthCodeURL(state,
 		oauth2.S256ChallengeOption(verifier),
 		oauth2.SetAuthURLParam("resource", disc.Resource),
+		oauth2.SetAuthURLParam("access_type", "offline"),
 	)
 
 	c.oauthMu.Lock()
