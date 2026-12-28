@@ -14,17 +14,17 @@ import (
 
 	"github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/db"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/media"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/servers"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -130,23 +130,23 @@ func run() error {
 	}
 
 	planSvc := plans.New(pool, svc)
-	clarifySvc := clarifications.New(pool, svc)
-	planSvc.SetClarifications(clarifySvc)
+	clarifySvc := questions.New(pool, svc)
+	planSvc.SetQuestions(clarifySvc)
 	planSvc.SetCatalogue(catalogue)
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
-		Threads:       svc,
-		Plans:          planSvc,
-		Clarifications: clarifySvc,
-		Attachments:    attSvc,
-		Images:         media.NewCache(cfg.Agent.ImageMaxEdgePx),
-		Vision:         runtime.ChatVision,
-		Store:          store.New(pool),
-		Reader:         catalogue.Reader(),
-		Chat:           func() inference.Chat { return runtime.Chat() },
-		Model:          runtime.ChatModel,
-		MaxRounds:      cfg.Agent.MaxRounds,
+		Threads:     svc,
+		Plans:       planSvc,
+		Questions:   clarifySvc,
+		Attachments: attSvc,
+		Images:      media.NewCache(cfg.Agent.ImageMaxEdgePx),
+		Vision:      runtime.ChatVision,
+		Store:       store.New(pool),
+		Reader:      catalogue.Reader(),
+		Chat:        func() inference.Chat { return runtime.Chat() },
+		Model:       runtime.ChatModel,
+		MaxRounds:   cfg.Agent.MaxRounds,
 		Limits: agent.Limits{
 			MaxCallsPerPlan:      cfg.Agent.MaxCallsPerPlan,
 			MaxQuestionsPerRound: cfg.Agent.MaxQuestionsPerRound,

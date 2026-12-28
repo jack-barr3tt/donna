@@ -12,16 +12,16 @@ import (
 
 	"github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/media"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	memserver "github.com/jack-barr3tt/donna/shared/servers/memory"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -30,8 +30,8 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	ctx := context.Background()
 	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
-	clarifySvc := clarifications.New(pool, svc)
-	planSvc.SetClarifications(clarifySvc)
+	clarifySvc := questions.New(pool, svc)
+	planSvc.SetQuestions(clarifySvc)
 
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
 		Store:    attachments.NewTestStore(t),
@@ -67,16 +67,16 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	planSvc.SetCatalogue(cat)
 
 	runner := agent.New(agent.Options{
-		Threads:       svc,
-		Plans:          planSvc,
-		Clarifications: clarifySvc,
-		Attachments:    attSvc,
-		Images:         media.NewCache(1024),
-		Store:          store.New(pool),
-		Reader:         cat.Reader(),
-		Chat:           func() inference.Chat { return chat },
-		Model:          func() string { return "fake-model" },
-		MaxRounds:      10,
+		Threads:     svc,
+		Plans:       planSvc,
+		Questions:   clarifySvc,
+		Attachments: attSvc,
+		Images:      media.NewCache(1024),
+		Store:       store.New(pool),
+		Reader:      cat.Reader(),
+		Chat:        func() inference.Chat { return chat },
+		Model:       func() string { return "fake-model" },
+		MaxRounds:   10,
 	})
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })

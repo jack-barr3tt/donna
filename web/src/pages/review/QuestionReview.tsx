@@ -13,16 +13,16 @@ import { useAuth } from "../../components/useAuth";
 import { QuestionCard } from "../../components/QuestionCard";
 import {
   answerPayload,
-  clarificationRejection,
+  questionRejection,
   draftHasContent,
   emptyDraft,
   isAnythingElse,
   openQuestions,
   skipPayload,
   type AnswerDraft,
-} from "../../lib/clarifications";
+} from "../../lib/questions";
 
-export function ClarificationReview({
+export function QuestionReview({
   threadId,
   formId,
   onSubmitState,
@@ -64,7 +64,7 @@ export function ClarificationReview({
   async function pushAnswers(
     ops: {
       id: string;
-      clarification_id: string;
+      question_id: string;
       option_ids?: string[];
       value?: string;
       text?: string;
@@ -82,7 +82,7 @@ export function ClarificationReview({
         data: {
           ops: ops.map((payload) => ({
             op_id: crypto.randomUUID(),
-            type: "clarification.answer",
+            type: "question.answer",
             client_time: new Date().toISOString(),
             payload,
           })),
@@ -90,7 +90,7 @@ export function ClarificationReview({
       });
       const rejected = response.results.find((result) => result.status === "rejected");
       if (rejected) {
-        throw new Error(clarificationRejection(rejected.reason));
+        throw new Error(questionRejection(rejected.reason));
       }
       setDrafts({});
       await Promise.all([

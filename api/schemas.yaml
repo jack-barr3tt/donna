@@ -152,7 +152,7 @@ components:
         notes:
           type: array
           items:
-            $ref: "#/components/schemas/Clarification"
+            $ref: "#/components/schemas/Question"
         followups:
           type: array
           items:
@@ -216,7 +216,7 @@ components:
         questions:
           type: array
           items:
-            $ref: "#/components/schemas/Clarification"
+            $ref: "#/components/schemas/Question"
         validation_errors:
           type: array
           items:
@@ -377,7 +377,7 @@ components:
         mode:
           type: string
           enum: [auto, manual]
-    ClarificationOption:
+    QuestionOption:
       type: object
       required:
         - id
@@ -390,11 +390,11 @@ components:
         url:
           type: string
           nullable: true
-    ClarificationAnswer:
+    QuestionAnswer:
       type: object
       required:
         - id
-        - clarification_id
+        - question_id
         - option_ids
         - skipped
         - answered_at
@@ -403,7 +403,7 @@ components:
         id:
           type: string
           format: uuid
-        clarification_id:
+        question_id:
           type: string
           format: uuid
         option_ids:
@@ -424,7 +424,7 @@ components:
         received_at:
           type: string
           format: date-time
-    Clarification:
+    Question:
       type: object
       required:
         - id
@@ -455,11 +455,11 @@ components:
         options:
           type: array
           items:
-            $ref: "#/components/schemas/ClarificationOption"
+            $ref: "#/components/schemas/QuestionOption"
         status:
           type: string
         answer:
-          $ref: "#/components/schemas/ClarificationAnswer"
+          $ref: "#/components/schemas/QuestionAnswer"
         created_at:
           type: string
           format: date-time
@@ -528,7 +528,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
+          description: Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.reply, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
         client_time:
           type: string
           format: date-time
@@ -538,10 +538,10 @@ components:
             - $ref: "#/components/schemas/ThreadCreatePayload"
             - $ref: "#/components/schemas/ThreadTranscriptPayload"
             - $ref: "#/components/schemas/ThreadDismissPayload"
-            - $ref: "#/components/schemas/ThreadRequeuePayload"
+            - $ref: "#/components/schemas/ThreadReplyPayload"
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
-            - $ref: "#/components/schemas/ClarificationAnswerPayload"
+            - $ref: "#/components/schemas/QuestionAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
             - $ref: "#/components/schemas/MemoryDeletePayload"
             - $ref: "#/components/schemas/MemoryLinkDeletePayload"
@@ -597,7 +597,7 @@ components:
         id:
           type: string
           format: uuid
-    ThreadRequeuePayload:
+    ThreadReplyPayload:
       type: object
       required:
         - id
@@ -625,16 +625,16 @@ components:
           format: uuid
         reason:
           type: string
-    ClarificationAnswerPayload:
+    QuestionAnswerPayload:
       type: object
       required:
         - id
-        - clarification_id
+        - question_id
       properties:
         id:
           type: string
           format: uuid
-        clarification_id:
+        question_id:
           type: string
           format: uuid
         option_ids:
@@ -710,8 +710,8 @@ components:
         - $ref: "#/components/schemas/AgentRunSyncRecord"
         - $ref: "#/components/schemas/PlanSyncRecord"
         - $ref: "#/components/schemas/ToolCallSyncRecord"
-        - $ref: "#/components/schemas/ClarificationSyncRecord"
-        - $ref: "#/components/schemas/ClarificationAnswerSyncRecord"
+        - $ref: "#/components/schemas/QuestionSyncRecord"
+        - $ref: "#/components/schemas/QuestionAnswerSyncRecord"
         - $ref: "#/components/schemas/MemorySyncRecord"
         - $ref: "#/components/schemas/MemoryLinkSyncRecord"
         - $ref: "#/components/schemas/FollowupSyncRecord"
@@ -723,8 +723,8 @@ components:
           agent_run: "#/components/schemas/AgentRunSyncRecord"
           plan: "#/components/schemas/PlanSyncRecord"
           tool_call: "#/components/schemas/ToolCallSyncRecord"
-          clarification: "#/components/schemas/ClarificationSyncRecord"
-          clarification_answer: "#/components/schemas/ClarificationAnswerSyncRecord"
+          question: "#/components/schemas/QuestionSyncRecord"
+          question_answer: "#/components/schemas/QuestionAnswerSyncRecord"
           memory: "#/components/schemas/MemorySyncRecord"
           memory_link: "#/components/schemas/MemoryLinkSyncRecord"
           followup: "#/components/schemas/FollowupSyncRecord"
@@ -1021,7 +1021,7 @@ components:
           type: string
           format: date-time
           nullable: true
-    ClarificationSyncRecord:
+    QuestionSyncRecord:
       type: object
       required:
         - type
@@ -1037,7 +1037,7 @@ components:
       properties:
         type:
           type: string
-          enum: [clarification]
+          enum: [question]
         id:
           type: string
           format: uuid
@@ -1057,7 +1057,7 @@ components:
         options:
           type: array
           items:
-            $ref: "#/components/schemas/ClarificationOption"
+            $ref: "#/components/schemas/QuestionOption"
         status:
           type: string
         created_at:
@@ -1073,12 +1073,12 @@ components:
           type: string
           format: date-time
           nullable: true
-    ClarificationAnswerSyncRecord:
+    QuestionAnswerSyncRecord:
       type: object
       required:
         - type
         - id
-        - clarification_id
+        - question_id
         - option_ids
         - skipped
         - answered_at
@@ -1087,11 +1087,11 @@ components:
       properties:
         type:
           type: string
-          enum: [clarification_answer]
+          enum: [question_answer]
         id:
           type: string
           format: uuid
-        clarification_id:
+        question_id:
           type: string
           format: uuid
         option_ids:

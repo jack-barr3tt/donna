@@ -6,15 +6,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 const (
 	triggerThread = "thread"
-	triggerRetry   = "retry"
-	triggerRequeue = "requeue"
+	triggerRetry  = "retry"
+	triggerReply  = "reply"
 )
 
 // LoadThread marks a queued thread as triaging and returns its thread.
@@ -48,8 +48,8 @@ func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger str
 
 			return Thread{
 				ThreadID: cap.ID,
-				Status:    string(cap.Status),
-				Skip:      true,
+				Status:   string(cap.Status),
+				Skip:     true,
 			}, nil
 		}
 
@@ -68,7 +68,7 @@ func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger str
 
 func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger string, skip bool) (Thread, error) {
 	thread := Thread{
-		ThreadID:  cap.ID,
+		ThreadID:   cap.ID,
 		Source:     cap.Source,
 		Body:       cap.Body,
 		CapturedAt: cap.CapturedAt,
@@ -100,8 +100,8 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 		}
 	}
 
-	if r.clarifications != nil {
-		notes, err := r.clarifications.ThreadNotes(ctx, cap.ID)
+	if r.questions != nil {
+		notes, err := r.questions.ThreadNotes(ctx, cap.ID)
 		if err != nil {
 			return Thread{}, err
 		}
@@ -290,7 +290,7 @@ func threadRound(round plans.Round) Round {
 	return item
 }
 
-func threadQuestions(questions []clarifications.Question) []Question {
+func threadQuestions(questions []questions.Question) []Question {
 	out := make([]Question, 0, len(questions))
 	for _, question := range questions {
 		item := Question{
@@ -354,7 +354,7 @@ func threadCall(call plans.Call) Call {
 
 func resetsRoundCount(trigger string) bool {
 	switch trigger {
-	case triggerThread, triggerRequeue, "undo", "followup":
+	case triggerThread, triggerReply, "undo", "followup":
 		return true
 	default:
 		return false
@@ -366,7 +366,7 @@ func roundsSinceReset(rounds []plans.Round) int {
 
 	for i, round := range rounds {
 		switch round.Run.Trigger {
-		case triggerThread, triggerRequeue, "undo", "followup":
+		case triggerThread, triggerReply, "undo", "followup":
 			start = i
 		}
 	}

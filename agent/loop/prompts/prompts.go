@@ -94,7 +94,7 @@ type RoundData struct {
 	Questions []QuestionData
 }
 
-// QuestionData is one clarification as round.tmpl writes it.
+// QuestionData is one question as round.tmpl writes it.
 type QuestionData struct {
 	Prompt string
 	Kind   string

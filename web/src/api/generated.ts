@@ -156,16 +156,16 @@ export interface RoundPlan {
   updated_at: string;
 }
 
-export interface ClarificationOption {
+export interface QuestionOption {
   id: string;
   label: string;
   /** @nullable */
   url?: string | null;
 }
 
-export interface ClarificationAnswer {
+export interface QuestionAnswer {
   id: string;
-  clarification_id: string;
+  question_id: string;
   option_ids: string[];
   /** @nullable */
   value?: string | null;
@@ -176,7 +176,7 @@ export interface ClarificationAnswer {
   received_at: string;
 }
 
-export interface Clarification {
+export interface Question {
   id: string;
   /** @nullable */
   run_id?: string | null;
@@ -184,9 +184,9 @@ export interface Clarification {
   position: number;
   prompt: string;
   kind: string;
-  options?: ClarificationOption[];
+  options?: QuestionOption[];
   status: string;
-  answer?: ClarificationAnswer;
+  answer?: QuestionAnswer;
   created_at: string;
   updated_at: string;
 }
@@ -211,7 +211,7 @@ export interface AgentRound {
   tainted: boolean;
   calls: ToolCall[];
   plan?: RoundPlan;
-  questions: Clarification[];
+  questions: Question[];
   /** @nullable */
   validation_errors?: string[] | null;
   created_at: string;
@@ -253,7 +253,7 @@ export interface Thread {
   attachments?: AttachmentMeta[];
   tainted: boolean;
   rounds: AgentRound[];
-  notes: Clarification[];
+  notes: Question[];
   followups: Followup[];
 }
 
@@ -326,7 +326,7 @@ export interface ThreadDismissPayload {
   id: string;
 }
 
-export interface ThreadRequeuePayload {
+export interface ThreadReplyPayload {
   id: string;
   note?: string;
 }
@@ -340,9 +340,9 @@ export interface CallRejectPayload {
   reason?: string;
 }
 
-export interface ClarificationAnswerPayload {
+export interface QuestionAnswerPayload {
   id: string;
-  clarification_id: string;
+  question_id: string;
   option_ids?: string[];
   value?: string;
   text?: string;
@@ -366,11 +366,11 @@ export interface MemoryLinkDeletePayload {
 
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
+  /** Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.reply, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: ThreadCreatePayload | ThreadTranscriptPayload | ThreadDismissPayload | ThreadRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
+  payload: ThreadCreatePayload | ThreadTranscriptPayload | ThreadDismissPayload | ThreadReplyPayload | CallApprovePayload | CallRejectPayload | QuestionAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -594,15 +594,15 @@ export interface ToolCallSyncRecord {
   deleted_at?: string | null;
 }
 
-export type ClarificationSyncRecordType = typeof ClarificationSyncRecordType[keyof typeof ClarificationSyncRecordType];
+export type QuestionSyncRecordType = typeof QuestionSyncRecordType[keyof typeof QuestionSyncRecordType];
 
 
-export const ClarificationSyncRecordType = {
-  clarification: 'clarification',
+export const QuestionSyncRecordType = {
+  question: 'question',
 } as const;
 
-export interface ClarificationSyncRecord {
-  type: ClarificationSyncRecordType;
+export interface QuestionSyncRecord {
+  type: QuestionSyncRecordType;
   id: string;
   /** @nullable */
   run_id?: string | null;
@@ -610,7 +610,7 @@ export interface ClarificationSyncRecord {
   position: number;
   prompt: string;
   kind: string;
-  options?: ClarificationOption[];
+  options?: QuestionOption[];
   status: string;
   created_at: string;
   updated_at: string;
@@ -619,17 +619,17 @@ export interface ClarificationSyncRecord {
   deleted_at?: string | null;
 }
 
-export type ClarificationAnswerSyncRecordType = typeof ClarificationAnswerSyncRecordType[keyof typeof ClarificationAnswerSyncRecordType];
+export type QuestionAnswerSyncRecordType = typeof QuestionAnswerSyncRecordType[keyof typeof QuestionAnswerSyncRecordType];
 
 
-export const ClarificationAnswerSyncRecordType = {
-  clarification_answer: 'clarification_answer',
+export const QuestionAnswerSyncRecordType = {
+  question_answer: 'question_answer',
 } as const;
 
-export interface ClarificationAnswerSyncRecord {
-  type: ClarificationAnswerSyncRecordType;
+export interface QuestionAnswerSyncRecord {
+  type: QuestionAnswerSyncRecordType;
   id: string;
-  clarification_id: string;
+  question_id: string;
   option_ids: string[];
   /** @nullable */
   value?: string | null;
@@ -713,7 +713,7 @@ export interface FollowupSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = ThreadSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
+export type SyncRecord = ThreadSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | QuestionSyncRecord | QuestionAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -1930,7 +1930,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
 
 
 /**
- * Requeues a failed thread and returns its ID.
+ * Queues a failed thread for the agent again and returns its ID.
  * @summary Retry a failed thread
  */
 export const retryThread = (
@@ -1983,7 +1983,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RetryThreadMutationVariables = {id: string}
 
     /**
- * Requeues a failed thread and returns its ID.
+ * Queues a failed thread for the agent again and returns its ID.
  * @summary Retry a failed thread
  */
 export const useRetryThread = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>,

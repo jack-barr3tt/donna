@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 var (
@@ -64,8 +64,8 @@ func (s *Service) dismiss(ctx context.Context, threadID uuid.UUID) error {
 		return err
 	}
 
-	if s.clarifications != nil {
-		if err := s.clarifications.SupersedeOpen(ctx, threadID); err != nil {
+	if s.questions != nil {
+		if err := s.questions.SupersedeOpen(ctx, threadID); err != nil {
 			return err
 		}
 	}

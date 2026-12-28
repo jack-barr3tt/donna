@@ -21,8 +21,6 @@ import (
 	"github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/db"
 	"github.com/jack-barr3tt/donna/shared/followups"
@@ -30,9 +28,11 @@ import (
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/servers"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -139,8 +139,8 @@ func run() error {
 	}
 
 	planSvc := plans.New(pool, svc)
-	clarifySvc := clarifications.New(pool, svc)
-	planSvc.SetClarifications(clarifySvc)
+	clarifySvc := questions.New(pool, svc)
+	planSvc.SetQuestions(clarifySvc)
 	planSvc.SetCatalogue(catalogue)
 
 	workers := jobs.NewWorkers()
@@ -210,7 +210,7 @@ func run() error {
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
-	syncsvc.RegisterClarifications(reg, clarifySvc)
+	syncsvc.RegisterQuestions(reg, clarifySvc)
 	syncsvc.RegisterMemory(reg, memSvc)
 	syncsvc.RegisterFollowups(reg, followSvc)
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
@@ -226,7 +226,7 @@ func run() error {
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
 	apiServer.SetPlans(planSvc)
-	apiServer.SetClarifications(clarifySvc)
+	apiServer.SetQuestions(clarifySvc)
 	apiServer.SetTools(catalogue)
 	apiServer.SetMemory(memSvc)
 	apiServer.SetFollowups(followSvc)

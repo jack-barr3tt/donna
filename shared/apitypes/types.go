@@ -92,36 +92,6 @@ func (e AttachmentSyncRecordType) Valid() bool {
 	}
 }
 
-// Defines values for ClarificationAnswerSyncRecordType.
-const (
-	ClarificationAnswerSyncRecordTypeClarificationAnswer ClarificationAnswerSyncRecordType = "clarification_answer"
-)
-
-// Valid indicates whether the value is a known member of the ClarificationAnswerSyncRecordType enum.
-func (e ClarificationAnswerSyncRecordType) Valid() bool {
-	switch e {
-	case ClarificationAnswerSyncRecordTypeClarificationAnswer:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ClarificationSyncRecordType.
-const (
-	ClarificationSyncRecordTypeClarification ClarificationSyncRecordType = "clarification"
-)
-
-// Valid indicates whether the value is a known member of the ClarificationSyncRecordType enum.
-func (e ClarificationSyncRecordType) Valid() bool {
-	switch e {
-	case ClarificationSyncRecordTypeClarification:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CreateAttachmentKind.
 const (
 	CreateAttachmentKindAudio CreateAttachmentKind = "audio"
@@ -251,6 +221,36 @@ func (e ProbeToolServerResponseAuth) Valid() bool {
 	case ProbeToolServerResponseAuthNone:
 		return true
 	case ProbeToolServerResponseAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionAnswerSyncRecordType.
+const (
+	QuestionAnswerSyncRecordTypeQuestionAnswer QuestionAnswerSyncRecordType = "question_answer"
+)
+
+// Valid indicates whether the value is a known member of the QuestionAnswerSyncRecordType enum.
+func (e QuestionAnswerSyncRecordType) Valid() bool {
+	switch e {
+	case QuestionAnswerSyncRecordTypeQuestionAnswer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionSyncRecordType.
+const (
+	QuestionSyncRecordTypeQuestion QuestionSyncRecordType = "question"
+)
+
+// Valid indicates whether the value is a known member of the QuestionSyncRecordType enum.
+func (e QuestionSyncRecordType) Valid() bool {
+	switch e {
+	case QuestionSyncRecordTypeQuestion:
 		return true
 	default:
 		return false
@@ -679,7 +679,7 @@ type AgentRound struct {
 	Plan             *RoundPlan         `json:"plan,omitempty"`
 	PromptName       *string            `json:"prompt_name"`
 	PromptVersion    *string            `json:"prompt_version"`
-	Questions        []Clarification    `json:"questions"`
+	Questions        []Question         `json:"questions"`
 	Round            int                `json:"round"`
 	Summary          *string            `json:"summary"`
 	Tainted          bool               `json:"tainted"`
@@ -780,89 +780,6 @@ type CallRejectPayload struct {
 	Id     openapi_types.UUID `json:"id"`
 	Reason *string            `json:"reason,omitempty"`
 }
-
-// Clarification defines model for Clarification.
-type Clarification struct {
-	Answer    *ClarificationAnswer   `json:"answer,omitempty"`
-	CreatedAt time.Time              `json:"created_at"`
-	Id        openapi_types.UUID     `json:"id"`
-	Kind      string                 `json:"kind"`
-	Options   *[]ClarificationOption `json:"options,omitempty"`
-	Position  int                    `json:"position"`
-	Prompt    string                 `json:"prompt"`
-	RunId     *openapi_types.UUID    `json:"run_id"`
-	Status    string                 `json:"status"`
-	ThreadId  openapi_types.UUID     `json:"thread_id"`
-	UpdatedAt time.Time              `json:"updated_at"`
-}
-
-// ClarificationAnswer defines model for ClarificationAnswer.
-type ClarificationAnswer struct {
-	AnsweredAt      time.Time          `json:"answered_at"`
-	ClarificationId openapi_types.UUID `json:"clarification_id"`
-	Id              openapi_types.UUID `json:"id"`
-	OptionIds       []string           `json:"option_ids"`
-	ReceivedAt      time.Time          `json:"received_at"`
-	Skipped         bool               `json:"skipped"`
-	Text            *string            `json:"text"`
-	Value           *string            `json:"value"`
-}
-
-// ClarificationAnswerPayload defines model for ClarificationAnswerPayload.
-type ClarificationAnswerPayload struct {
-	AnsweredAt      *time.Time         `json:"answered_at,omitempty"`
-	ClarificationId openapi_types.UUID `json:"clarification_id"`
-	Id              openapi_types.UUID `json:"id"`
-	OptionIds       *[]string          `json:"option_ids,omitempty"`
-	Skipped         *bool              `json:"skipped,omitempty"`
-	Text            *string            `json:"text,omitempty"`
-	Value           *string            `json:"value,omitempty"`
-}
-
-// ClarificationAnswerSyncRecord defines model for ClarificationAnswerSyncRecord.
-type ClarificationAnswerSyncRecord struct {
-	AnsweredAt      time.Time                         `json:"answered_at"`
-	ClarificationId openapi_types.UUID                `json:"clarification_id"`
-	DeletedAt       *time.Time                        `json:"deleted_at"`
-	Id              openapi_types.UUID                `json:"id"`
-	OptionIds       []string                          `json:"option_ids"`
-	ReceivedAt      time.Time                         `json:"received_at"`
-	Seq             int64                             `json:"seq"`
-	Skipped         bool                              `json:"skipped"`
-	Text            *string                           `json:"text"`
-	Type            ClarificationAnswerSyncRecordType `json:"type"`
-	Value           *string                           `json:"value"`
-}
-
-// ClarificationAnswerSyncRecordType defines model for ClarificationAnswerSyncRecord.Type.
-type ClarificationAnswerSyncRecordType string
-
-// ClarificationOption defines model for ClarificationOption.
-type ClarificationOption struct {
-	Id    string  `json:"id"`
-	Label string  `json:"label"`
-	Url   *string `json:"url"`
-}
-
-// ClarificationSyncRecord defines model for ClarificationSyncRecord.
-type ClarificationSyncRecord struct {
-	CreatedAt time.Time                   `json:"created_at"`
-	DeletedAt *time.Time                  `json:"deleted_at"`
-	Id        openapi_types.UUID          `json:"id"`
-	Kind      string                      `json:"kind"`
-	Options   *[]ClarificationOption      `json:"options,omitempty"`
-	Position  int                         `json:"position"`
-	Prompt    string                      `json:"prompt"`
-	RunId     *openapi_types.UUID         `json:"run_id"`
-	Seq       int64                       `json:"seq"`
-	Status    string                      `json:"status"`
-	ThreadId  openapi_types.UUID          `json:"thread_id"`
-	Type      ClarificationSyncRecordType `json:"type"`
-	UpdatedAt time.Time                   `json:"updated_at"`
-}
-
-// ClarificationSyncRecordType defines model for ClarificationSyncRecord.Type.
-type ClarificationSyncRecordType string
 
 // CreateAttachment defines model for CreateAttachment.
 type CreateAttachment struct {
@@ -1157,6 +1074,89 @@ type ProbeToolServerResponse struct {
 // ProbeToolServerResponseAuth defines model for ProbeToolServerResponse.Auth.
 type ProbeToolServerResponseAuth string
 
+// Question defines model for Question.
+type Question struct {
+	Answer    *QuestionAnswer     `json:"answer,omitempty"`
+	CreatedAt time.Time           `json:"created_at"`
+	Id        openapi_types.UUID  `json:"id"`
+	Kind      string              `json:"kind"`
+	Options   *[]QuestionOption   `json:"options,omitempty"`
+	Position  int                 `json:"position"`
+	Prompt    string              `json:"prompt"`
+	RunId     *openapi_types.UUID `json:"run_id"`
+	Status    string              `json:"status"`
+	ThreadId  openapi_types.UUID  `json:"thread_id"`
+	UpdatedAt time.Time           `json:"updated_at"`
+}
+
+// QuestionAnswer defines model for QuestionAnswer.
+type QuestionAnswer struct {
+	AnsweredAt time.Time          `json:"answered_at"`
+	Id         openapi_types.UUID `json:"id"`
+	OptionIds  []string           `json:"option_ids"`
+	QuestionId openapi_types.UUID `json:"question_id"`
+	ReceivedAt time.Time          `json:"received_at"`
+	Skipped    bool               `json:"skipped"`
+	Text       *string            `json:"text"`
+	Value      *string            `json:"value"`
+}
+
+// QuestionAnswerPayload defines model for QuestionAnswerPayload.
+type QuestionAnswerPayload struct {
+	AnsweredAt *time.Time         `json:"answered_at,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+	OptionIds  *[]string          `json:"option_ids,omitempty"`
+	QuestionId openapi_types.UUID `json:"question_id"`
+	Skipped    *bool              `json:"skipped,omitempty"`
+	Text       *string            `json:"text,omitempty"`
+	Value      *string            `json:"value,omitempty"`
+}
+
+// QuestionAnswerSyncRecord defines model for QuestionAnswerSyncRecord.
+type QuestionAnswerSyncRecord struct {
+	AnsweredAt time.Time                    `json:"answered_at"`
+	DeletedAt  *time.Time                   `json:"deleted_at"`
+	Id         openapi_types.UUID           `json:"id"`
+	OptionIds  []string                     `json:"option_ids"`
+	QuestionId openapi_types.UUID           `json:"question_id"`
+	ReceivedAt time.Time                    `json:"received_at"`
+	Seq        int64                        `json:"seq"`
+	Skipped    bool                         `json:"skipped"`
+	Text       *string                      `json:"text"`
+	Type       QuestionAnswerSyncRecordType `json:"type"`
+	Value      *string                      `json:"value"`
+}
+
+// QuestionAnswerSyncRecordType defines model for QuestionAnswerSyncRecord.Type.
+type QuestionAnswerSyncRecordType string
+
+// QuestionOption defines model for QuestionOption.
+type QuestionOption struct {
+	Id    string  `json:"id"`
+	Label string  `json:"label"`
+	Url   *string `json:"url"`
+}
+
+// QuestionSyncRecord defines model for QuestionSyncRecord.
+type QuestionSyncRecord struct {
+	CreatedAt time.Time              `json:"created_at"`
+	DeletedAt *time.Time             `json:"deleted_at"`
+	Id        openapi_types.UUID     `json:"id"`
+	Kind      string                 `json:"kind"`
+	Options   *[]QuestionOption      `json:"options,omitempty"`
+	Position  int                    `json:"position"`
+	Prompt    string                 `json:"prompt"`
+	RunId     *openapi_types.UUID    `json:"run_id"`
+	Seq       int64                  `json:"seq"`
+	Status    string                 `json:"status"`
+	ThreadId  openapi_types.UUID     `json:"thread_id"`
+	Type      QuestionSyncRecordType `json:"type"`
+	UpdatedAt time.Time              `json:"updated_at"`
+}
+
+// QuestionSyncRecordType defines model for QuestionSyncRecord.Type.
+type QuestionSyncRecordType string
+
 // RefreshRequest defines model for RefreshRequest.
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
@@ -1286,7 +1286,7 @@ type SyncOp struct {
 	// Payload Op payload. Shape depends on type.
 	Payload SyncOp_Payload `json:"payload"`
 
-	// Type Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
+	// Type Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.reply, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
 	Type string `json:"type"`
 }
 
@@ -1353,7 +1353,7 @@ type Thread struct {
 	Followups        []Followup          `json:"followups"`
 	Id               openapi_types.UUID  `json:"id"`
 	Metadata         map[string]any      `json:"metadata"`
-	Notes            []Clarification     `json:"notes"`
+	Notes            []Question          `json:"notes"`
 	ParentThreadId   *openapi_types.UUID `json:"parent_thread_id"`
 	ResolvedAt       *time.Time          `json:"resolved_at"`
 	Rounds           []AgentRound        `json:"rounds"`
@@ -1391,8 +1391,8 @@ type ThreadID struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
-// ThreadRequeuePayload defines model for ThreadRequeuePayload.
-type ThreadRequeuePayload struct {
+// ThreadReplyPayload defines model for ThreadReplyPayload.
+type ThreadReplyPayload struct {
 	Id   openapi_types.UUID `json:"id"`
 	Note *string            `json:"note,omitempty"`
 }
@@ -1655,22 +1655,22 @@ func (t *SyncOp_Payload) MergeThreadDismissPayload(v ThreadDismissPayload) error
 	return err
 }
 
-// AsThreadRequeuePayload returns the union data inside the SyncOp_Payload as a ThreadRequeuePayload
-func (t SyncOp_Payload) AsThreadRequeuePayload() (ThreadRequeuePayload, error) {
-	var body ThreadRequeuePayload
+// AsThreadReplyPayload returns the union data inside the SyncOp_Payload as a ThreadReplyPayload
+func (t SyncOp_Payload) AsThreadReplyPayload() (ThreadReplyPayload, error) {
+	var body ThreadReplyPayload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromThreadRequeuePayload overwrites any union data inside the SyncOp_Payload as the provided ThreadRequeuePayload
-func (t *SyncOp_Payload) FromThreadRequeuePayload(v ThreadRequeuePayload) error {
+// FromThreadReplyPayload overwrites any union data inside the SyncOp_Payload as the provided ThreadReplyPayload
+func (t *SyncOp_Payload) FromThreadReplyPayload(v ThreadReplyPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeThreadRequeuePayload performs a merge with any union data inside the SyncOp_Payload, using the provided ThreadRequeuePayload
-func (t *SyncOp_Payload) MergeThreadRequeuePayload(v ThreadRequeuePayload) error {
+// MergeThreadReplyPayload performs a merge with any union data inside the SyncOp_Payload, using the provided ThreadReplyPayload
+func (t *SyncOp_Payload) MergeThreadReplyPayload(v ThreadReplyPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1733,22 +1733,22 @@ func (t *SyncOp_Payload) MergeCallRejectPayload(v CallRejectPayload) error {
 	return err
 }
 
-// AsClarificationAnswerPayload returns the union data inside the SyncOp_Payload as a ClarificationAnswerPayload
-func (t SyncOp_Payload) AsClarificationAnswerPayload() (ClarificationAnswerPayload, error) {
-	var body ClarificationAnswerPayload
+// AsQuestionAnswerPayload returns the union data inside the SyncOp_Payload as a QuestionAnswerPayload
+func (t SyncOp_Payload) AsQuestionAnswerPayload() (QuestionAnswerPayload, error) {
+	var body QuestionAnswerPayload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromClarificationAnswerPayload overwrites any union data inside the SyncOp_Payload as the provided ClarificationAnswerPayload
-func (t *SyncOp_Payload) FromClarificationAnswerPayload(v ClarificationAnswerPayload) error {
+// FromQuestionAnswerPayload overwrites any union data inside the SyncOp_Payload as the provided QuestionAnswerPayload
+func (t *SyncOp_Payload) FromQuestionAnswerPayload(v QuestionAnswerPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeClarificationAnswerPayload performs a merge with any union data inside the SyncOp_Payload, using the provided ClarificationAnswerPayload
-func (t *SyncOp_Payload) MergeClarificationAnswerPayload(v ClarificationAnswerPayload) error {
+// MergeQuestionAnswerPayload performs a merge with any union data inside the SyncOp_Payload, using the provided QuestionAnswerPayload
+func (t *SyncOp_Payload) MergeQuestionAnswerPayload(v QuestionAnswerPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -2017,31 +2017,31 @@ func (t *SyncRecord) MergeToolCallSyncRecord(v ToolCallSyncRecord) error {
 	return err
 }
 
-// AsClarificationSyncRecord returns the union data inside the SyncRecord as a ClarificationSyncRecord
-func (t SyncRecord) AsClarificationSyncRecord() (ClarificationSyncRecord, error) {
-	var body ClarificationSyncRecord
+// AsQuestionSyncRecord returns the union data inside the SyncRecord as a QuestionSyncRecord
+func (t SyncRecord) AsQuestionSyncRecord() (QuestionSyncRecord, error) {
+	var body QuestionSyncRecord
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromClarificationSyncRecord overwrites any union data inside the SyncRecord as the provided ClarificationSyncRecord
-func (t *SyncRecord) FromClarificationSyncRecord(v ClarificationSyncRecord) error {
+// FromQuestionSyncRecord overwrites any union data inside the SyncRecord as the provided QuestionSyncRecord
+func (t *SyncRecord) FromQuestionSyncRecord(v QuestionSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"clarification"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"question"}`))
 	t.union = b
 	return err
 }
 
-// MergeClarificationSyncRecord performs a merge with any union data inside the SyncRecord, using the provided ClarificationSyncRecord
-func (t *SyncRecord) MergeClarificationSyncRecord(v ClarificationSyncRecord) error {
+// MergeQuestionSyncRecord performs a merge with any union data inside the SyncRecord, using the provided QuestionSyncRecord
+func (t *SyncRecord) MergeQuestionSyncRecord(v QuestionSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"clarification"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"question"}`))
 	if err != nil {
 		return err
 	}
@@ -2051,31 +2051,31 @@ func (t *SyncRecord) MergeClarificationSyncRecord(v ClarificationSyncRecord) err
 	return err
 }
 
-// AsClarificationAnswerSyncRecord returns the union data inside the SyncRecord as a ClarificationAnswerSyncRecord
-func (t SyncRecord) AsClarificationAnswerSyncRecord() (ClarificationAnswerSyncRecord, error) {
-	var body ClarificationAnswerSyncRecord
+// AsQuestionAnswerSyncRecord returns the union data inside the SyncRecord as a QuestionAnswerSyncRecord
+func (t SyncRecord) AsQuestionAnswerSyncRecord() (QuestionAnswerSyncRecord, error) {
+	var body QuestionAnswerSyncRecord
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromClarificationAnswerSyncRecord overwrites any union data inside the SyncRecord as the provided ClarificationAnswerSyncRecord
-func (t *SyncRecord) FromClarificationAnswerSyncRecord(v ClarificationAnswerSyncRecord) error {
+// FromQuestionAnswerSyncRecord overwrites any union data inside the SyncRecord as the provided QuestionAnswerSyncRecord
+func (t *SyncRecord) FromQuestionAnswerSyncRecord(v QuestionAnswerSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"clarification_answer"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"question_answer"}`))
 	t.union = b
 	return err
 }
 
-// MergeClarificationAnswerSyncRecord performs a merge with any union data inside the SyncRecord, using the provided ClarificationAnswerSyncRecord
-func (t *SyncRecord) MergeClarificationAnswerSyncRecord(v ClarificationAnswerSyncRecord) error {
+// MergeQuestionAnswerSyncRecord performs a merge with any union data inside the SyncRecord, using the provided QuestionAnswerSyncRecord
+func (t *SyncRecord) MergeQuestionAnswerSyncRecord(v QuestionAnswerSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"clarification_answer"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"question_answer"}`))
 	if err != nil {
 		return err
 	}
@@ -2205,10 +2205,6 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return t.AsAgentRunSyncRecord()
 	case "attachment":
 		return t.AsAttachmentSyncRecord()
-	case "clarification":
-		return t.AsClarificationSyncRecord()
-	case "clarification_answer":
-		return t.AsClarificationAnswerSyncRecord()
 	case "followup":
 		return t.AsFollowupSyncRecord()
 	case "memory":
@@ -2217,6 +2213,10 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return t.AsMemoryLinkSyncRecord()
 	case "plan":
 		return t.AsPlanSyncRecord()
+	case "question":
+		return t.AsQuestionSyncRecord()
+	case "question_answer":
+		return t.AsQuestionAnswerSyncRecord()
 	case "thread":
 		return t.AsThreadSyncRecord()
 	case "tool_call":
@@ -2241,72 +2241,72 @@ func (t *SyncRecord) UnmarshalJSON(b []byte) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

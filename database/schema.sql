@@ -193,7 +193,7 @@ CREATE TABLE agent_runs (
   seq bigint NOT NULL,
   deleted_at timestamptz,
   CONSTRAINT agent_runs_trigger_check CHECK (
-    trigger IN ('thread', 'answer', 'plan_finished', 'requeue', 'undo', 'retry', 'followup')
+    trigger IN ('thread', 'answer', 'plan_finished', 'reply', 'undo', 'retry', 'followup')
   ),
   CONSTRAINT agent_runs_outcome_check CHECK (
     outcome IS NULL OR outcome IN ('plan', 'questions', 'done', 'invalid')
@@ -279,7 +279,7 @@ CREATE INDEX tool_calls_thread_id_idx ON tool_calls (thread_id);
 CREATE INDEX tool_calls_run_id_idx ON tool_calls (run_id);
 CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
 
-CREATE TABLE clarifications (
+CREATE TABLE questions (
   id uuid PRIMARY KEY,
   run_id uuid REFERENCES agent_runs (id),
   thread_id uuid NOT NULL REFERENCES threads (id),
@@ -292,26 +292,26 @@ CREATE TABLE clarifications (
   updated_at timestamptz NOT NULL DEFAULT now(),
   seq bigint NOT NULL,
   deleted_at timestamptz,
-  CONSTRAINT clarifications_kind_check CHECK (
+  CONSTRAINT questions_kind_check CHECK (
     kind IN ('single_choice', 'multi_choice', 'date', 'datetime', 'confirm', 'free_text')
   ),
-  CONSTRAINT clarifications_status_check CHECK (
+  CONSTRAINT questions_status_check CHECK (
     status IN ('open', 'answered', 'skipped', 'superseded')
   )
 );
 
-CREATE TRIGGER clarifications_set_sync_seq
-  BEFORE INSERT OR UPDATE ON clarifications
+CREATE TRIGGER questions_set_sync_seq
+  BEFORE INSERT OR UPDATE ON questions
   FOR EACH ROW
   EXECUTE FUNCTION set_sync_seq();
 
-CREATE INDEX clarifications_seq_idx ON clarifications (seq);
-CREATE INDEX clarifications_thread_id_idx ON clarifications (thread_id);
-CREATE INDEX clarifications_run_id_idx ON clarifications (run_id);
+CREATE INDEX questions_seq_idx ON questions (seq);
+CREATE INDEX questions_thread_id_idx ON questions (thread_id);
+CREATE INDEX questions_run_id_idx ON questions (run_id);
 
-CREATE TABLE clarification_answers (
+CREATE TABLE question_answers (
   id uuid PRIMARY KEY,
-  clarification_id uuid NOT NULL REFERENCES clarifications (id),
+  question_id uuid NOT NULL REFERENCES questions (id),
   option_ids text[] NOT NULL DEFAULT '{}',
   value text,
   text text,
@@ -320,7 +320,7 @@ CREATE TABLE clarification_answers (
   received_at timestamptz NOT NULL DEFAULT now(),
   seq bigint NOT NULL,
   deleted_at timestamptz,
-  CONSTRAINT clarification_answers_content_check CHECK (
+  CONSTRAINT question_answers_content_check CHECK (
     skipped
     OR cardinality(option_ids) > 0
     OR (value IS NOT NULL AND btrim(value) <> '')
@@ -328,13 +328,13 @@ CREATE TABLE clarification_answers (
   )
 );
 
-CREATE TRIGGER clarification_answers_set_sync_seq
-  BEFORE INSERT OR UPDATE ON clarification_answers
+CREATE TRIGGER question_answers_set_sync_seq
+  BEFORE INSERT OR UPDATE ON question_answers
   FOR EACH ROW
   EXECUTE FUNCTION set_sync_seq();
 
-CREATE INDEX clarification_answers_seq_idx ON clarification_answers (seq);
-CREATE INDEX clarification_answers_clarification_id_idx ON clarification_answers (clarification_id);
+CREATE INDEX question_answers_seq_idx ON question_answers (seq);
+CREATE INDEX question_answers_question_id_idx ON question_answers (question_id);
 
 CREATE TABLE followups (
   id uuid PRIMARY KEY,

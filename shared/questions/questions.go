@@ -1,5 +1,5 @@
-// Package clarifications owns questions and answers.
-package clarifications
+// Package questions owns questions and answers.
+package questions
 
 import (
 	"context"
@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 const (
@@ -29,14 +29,14 @@ const (
 	statusSkipped    = "skipped"
 	statusSuperseded = "superseded"
 
-	promptRequeueNote = "Requeue note"
+	promptReplyNote = "Reply"
 )
 
 var (
-	// ErrNotFound is returned when the clarification does not exist.
-	ErrNotFound = errors.New("clarification not found")
+	// ErrNotFound is returned when the question does not exist.
+	ErrNotFound = errors.New("question not found")
 	// ErrInvalidState is returned when a question cannot be answered.
-	ErrInvalidState = errors.New("invalid clarification state")
+	ErrInvalidState = errors.New("invalid question state")
 	// ErrInvalid is returned for a malformed answer.
 	ErrInvalid = errors.New("invalid answer")
 )
@@ -48,11 +48,11 @@ type Option struct {
 	URL   string `json:"url,omitempty"`
 }
 
-// Question is one stored clarification.
+// Question is one stored question.
 type Question struct {
 	ID        uuid.UUID
 	RunID     *uuid.UUID
-	ThreadID uuid.UUID
+	ThreadID  uuid.UUID
 	Position  int
 	Prompt    string
 	Kind      string
@@ -63,27 +63,27 @@ type Question struct {
 	Answer    *Answer
 }
 
-// Answer is one stored clarification answer.
+// Answer is one stored question answer.
 type Answer struct {
-	ID              uuid.UUID
-	ClarificationID uuid.UUID
-	OptionIDs       []string
-	Value           *string
-	Text            *string
-	Skipped         bool
-	AnsweredAt      time.Time
-	ReceivedAt      time.Time
+	ID         uuid.UUID
+	QuestionID uuid.UUID
+	OptionIDs  []string
+	Value      *string
+	Text       *string
+	Skipped    bool
+	AnsweredAt time.Time
+	ReceivedAt time.Time
 }
 
-// AnswerInput is one clarification.answer payload.
+// AnswerInput is one question.answer payload.
 type AnswerInput struct {
-	ID              uuid.UUID
-	ClarificationID uuid.UUID
-	OptionIDs       []string
-	Value           string
-	Text            string
-	Skipped         bool
-	AnsweredAt      time.Time
+	ID         uuid.UUID
+	QuestionID uuid.UUID
+	OptionIDs  []string
+	Value      string
+	Text       string
+	Skipped    bool
+	AnsweredAt time.Time
 }
 
 // ProposedQuestion is one question to store with a round.
@@ -94,14 +94,14 @@ type ProposedQuestion struct {
 	Options []Option
 }
 
-// Service reads and writes clarifications and answers.
+// Service reads and writes questions and answers.
 type Service struct {
-	pool     *pgxpool.Pool
-	db       *store.Store
+	pool    *pgxpool.Pool
+	db      *store.Store
 	threads *threads.Service
 }
 
-// New returns a clarifications service.
+// New returns a questions service.
 func New(pool *pgxpool.Pool, svc *threads.Service) *Service {
 	return &Service{pool: pool, db: store.New(pool), threads: svc}
 }
@@ -129,14 +129,14 @@ func (s *Service) StoreQuestions(ctx context.Context, runID, threadID uuid.UUID,
 	return s.inTx(ctx, func(s *Service) error {
 		for i, question := range questions {
 			if err := insertQuestion(ctx, s.db, Question{
-				ID:        uuid.New(),
-				RunID:     &runID,
+				ID:       uuid.New(),
+				RunID:    &runID,
 				ThreadID: threadID,
-				Position:  i,
-				Prompt:    question.Prompt,
-				Kind:      question.Kind,
-				Options:   question.Options,
-				Status:    statusOpen,
+				Position: i,
+				Prompt:   question.Prompt,
+				Kind:     question.Kind,
+				Options:  question.Options,
+				Status:   statusOpen,
 			}); err != nil {
 				return err
 			}
@@ -146,14 +146,14 @@ func (s *Service) StoreQuestions(ctx context.Context, runID, threadID uuid.UUID,
 	})
 }
 
-// StoreRequeueNote stores note as an answered synthetic free-text question.
-func (s *Service) StoreRequeueNote(ctx context.Context, threadID uuid.UUID, note string) error {
+// StoreReplyNote stores note as an answered synthetic free-text question.
+func (s *Service) StoreReplyNote(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.storeRequeueNote(ctx, threadID, note)
+		return s.storeReplyNote(ctx, threadID, note)
 	})
 }
 
-func (s *Service) storeRequeueNote(ctx context.Context, threadID uuid.UUID, note string) error {
+func (s *Service) storeReplyNote(ctx context.Context, threadID uuid.UUID, note string) error {
 	note = strings.TrimSpace(note)
 	if note == "" {
 		return nil
@@ -164,20 +164,20 @@ func (s *Service) storeRequeueNote(ctx context.Context, threadID uuid.UUID, note
 		return err
 	}
 
-	position, err := s.db.NextClarificationPosition(ctx, threadID, runID)
+	position, err := s.db.NextQuestionPosition(ctx, threadID, runID)
 	if err != nil {
 		return err
 	}
 
 	questionID := uuid.New()
 	if err := insertQuestion(ctx, s.db, Question{
-		ID:        questionID,
-		RunID:     runID,
+		ID:       questionID,
+		RunID:    runID,
 		ThreadID: threadID,
-		Position:  position,
-		Prompt:    promptRequeueNote,
-		Kind:      kindFreeText,
-		Status:    statusAnswered,
+		Position: position,
+		Prompt:   promptReplyNote,
+		Kind:     kindFreeText,
+		Status:   statusAnswered,
 	}); err != nil {
 		return err
 	}
@@ -185,29 +185,29 @@ func (s *Service) storeRequeueNote(ctx context.Context, threadID uuid.UUID, note
 	now := time.Now().UTC()
 
 	return insertAnswer(ctx, s.db, Answer{
-		ID:              uuid.New(),
-		ClarificationID: questionID,
-		Text:            &note,
-		AnsweredAt:      now,
-		ReceivedAt:      now,
+		ID:         uuid.New(),
+		QuestionID: questionID,
+		Text:       &note,
+		AnsweredAt: now,
+		ReceivedAt: now,
 	})
 }
 
-// Requeue continues a thread and stores an optional note as a synthetic answer.
-func (s *Service) Requeue(ctx context.Context, threadID uuid.UUID, note string) error {
+// Reply continues a thread and stores an optional note as a synthetic answer.
+func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		if err := s.threads.Requeue(ctx, threadID, note); err != nil {
+		if err := s.threads.Reply(ctx, threadID, note); err != nil {
 			return err
 		}
 
-		return s.storeRequeueNote(ctx, threadID, note)
+		return s.storeReplyNote(ctx, threadID, note)
 	})
 }
 
 // SupersedeOpen marks open questions on a thread as superseded.
 func (s *Service) SupersedeOpen(ctx context.Context, threadID uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.db.SupersedeOpenClarifications(ctx, threadID)
+		return s.db.SupersedeOpenQuestions(ctx, threadID)
 	})
 }
 
@@ -218,7 +218,7 @@ func (s *Service) ByThread(ctx context.Context, threadID uuid.UUID) ([]Question,
 
 // ByRun returns questions stored on one run.
 func (s *Service) ByRun(ctx context.Context, runID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.ListClarificationsByRun(ctx, runID)
+	rows, err := s.db.ListQuestionsByRun(ctx, runID)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (s *Service) ByRun(ctx context.Context, runID uuid.UUID) ([]Question, error
 	return s.attachAnswers(ctx, s.db, questions)
 }
 
-// ThreadNotes returns requeue notes that are not attached to a run.
+// ThreadNotes returns replies that are not attached to a run.
 func (s *Service) ThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
 	rows, err := s.db.ListThreadNotes(ctx, threadID)
 	if err != nil {
@@ -247,7 +247,7 @@ func (s *Service) ThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Questi
 }
 
 func (s *Service) byThread(ctx context.Context, st *store.Store, threadID uuid.UUID) ([]Question, error) {
-	rows, err := st.ListClarificationsByThread(ctx, threadID)
+	rows, err := st.ListQuestionsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (s *Service) byThread(ctx context.Context, st *store.Store, threadID uuid.U
 	return s.attachAnswers(ctx, st, questions)
 }
 
-func fromStoreQuestions(rows []store.Clarification) ([]Question, error) {
+func fromStoreQuestions(rows []store.Question) ([]Question, error) {
 	out := make([]Question, 0, len(rows))
 	for _, row := range rows {
 		question, err := fromStoreQuestion(row)
@@ -278,7 +278,7 @@ func fromStoreQuestions(rows []store.Clarification) ([]Question, error) {
 	return out, nil
 }
 
-func fromStoreQuestion(row store.Clarification) (Question, error) {
+func fromStoreQuestion(row store.Question) (Question, error) {
 	question := Question{
 		ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID, Position: row.Position,
 		Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
@@ -310,8 +310,8 @@ func (s *Service) attachAnswers(ctx context.Context, st *store.Store, questions 
 
 	byQuestion := make(map[uuid.UUID]Answer)
 	for _, row := range rows {
-		byQuestion[row.ClarificationID] = Answer{
-			ID: row.ID, ClarificationID: row.ClarificationID, OptionIDs: row.OptionIDs,
+		byQuestion[row.QuestionID] = Answer{
+			ID: row.ID, QuestionID: row.QuestionID, OptionIDs: row.OptionIDs,
 			Value: row.Value, Text: row.Text, Skipped: row.Skipped,
 			AnsweredAt: row.AnsweredAt, ReceivedAt: row.ReceivedAt,
 		}
@@ -339,7 +339,7 @@ func insertQuestion(ctx context.Context, st *store.Store, question Question) err
 		options = encoded
 	}
 
-	return st.InsertClarification(ctx, store.Clarification{
+	return st.InsertQuestion(ctx, store.Question{
 		ID: question.ID, RunID: question.RunID, ThreadID: question.ThreadID,
 		Position: question.Position, Prompt: question.Prompt, Kind: question.Kind,
 		Options: options, Status: question.Status,
@@ -347,8 +347,8 @@ func insertQuestion(ctx context.Context, st *store.Store, question Question) err
 }
 
 func insertAnswer(ctx context.Context, st *store.Store, answer Answer) error {
-	return st.InsertClarificationAnswer(ctx, store.ClarificationAnswer{
-		ID: answer.ID, ClarificationID: answer.ClarificationID, OptionIDs: answer.OptionIDs,
+	return st.InsertQuestionAnswer(ctx, store.QuestionAnswer{
+		ID: answer.ID, QuestionID: answer.QuestionID, OptionIDs: answer.OptionIDs,
 		Value: answer.Value, Text: answer.Text, Skipped: answer.Skipped,
 		AnsweredAt: answer.AnsweredAt, ReceivedAt: answer.ReceivedAt,
 	})

@@ -51,11 +51,11 @@ type transitionKind int
 const (
 	kindNormal transitionKind = iota
 	kindDismiss
-	kindRequeue
+	kindReply
 )
 
 func legalTransition(from, to Status, kind transitionKind) bool {
-	if kind == kindRequeue {
+	if kind == kindReply {
 		return to == StatusQueued
 	}
 

@@ -41,7 +41,7 @@ type Thread struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
-	ParentThreadID  *uuid.UUID
+	ParentThreadID   *uuid.UUID
 	Status           Status
 	StatusReason     *string
 	ResolvedAt       *time.Time
@@ -59,7 +59,7 @@ type CreateInput struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
-	ParentThreadID  *uuid.UUID
+	ParentThreadID   *uuid.UUID
 	Attachments      []Attachment
 }
 
@@ -148,7 +148,7 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Thread, bool, err
 		CapturedTZ:       in.CapturedTZ,
 		Metadata:         in.Metadata,
 		Trust:            in.Trust,
-		ParentThreadID:  in.ParentThreadID,
+		ParentThreadID:   in.ParentThreadID,
 		Status:           string(StatusReceived),
 	}); err != nil {
 		return Thread{}, false, err
@@ -239,21 +239,21 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-// Requeue sends any thread back to queued. The note is stored by clarifications.
-func (s *Service) Requeue(ctx context.Context, id uuid.UUID, note string) error {
+// Reply sends any thread back to queued. The note is stored by questions.
+func (s *Service) Reply(ctx context.Context, id uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.requeue(ctx, id, note)
+		return s.reply(ctx, id, note)
 	})
 }
 
-func (s *Service) requeue(ctx context.Context, id uuid.UUID, note string) error {
+func (s *Service) reply(ctx context.Context, id uuid.UUID, note string) error {
 	cap, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
 
 	if cap.Status != StatusQueued {
-		if err := s.transition(ctx, id, StatusQueued, nil, kindRequeue); err != nil {
+		if err := s.transition(ctx, id, StatusQueued, nil, kindReply); err != nil {
 			return err
 		}
 	} else if cap.ResolvedAt != nil {
@@ -262,7 +262,7 @@ func (s *Service) requeue(ctx context.Context, id uuid.UUID, note string) error 
 		}
 	}
 
-	return s.EnqueueAgent(ctx, id, "requeue")
+	return s.EnqueueAgent(ctx, id, "reply")
 }
 
 // SetTranscript stores a device transcript and queues the thread for the agent.
@@ -340,7 +340,7 @@ func (s *Service) releaseAttachments(ctx context.Context, id uuid.UUID) error {
 	return s.EnqueueAgent(ctx, id, "thread")
 }
 
-// Retry requeues a failed thread.
+// Retry queues a failed thread for the agent again.
 func (s *Service) Retry(ctx context.Context, id uuid.UUID) (Thread, error) {
 	return store.InTx(ctx, s.store, func(st *store.Store) (Thread, error) {
 		return s.Using(st).retry(ctx, id)
@@ -473,7 +473,7 @@ func fromStore(cap store.Thread) Thread {
 		CapturedTZ:       cap.CapturedTZ,
 		Metadata:         cap.Metadata,
 		Trust:            cap.Trust,
-		ParentThreadID:  cap.ParentThreadID,
+		ParentThreadID:   cap.ParentThreadID,
 		Status:           Status(cap.Status),
 		StatusReason:     cap.StatusReason,
 		ResolvedAt:       cap.ResolvedAt,

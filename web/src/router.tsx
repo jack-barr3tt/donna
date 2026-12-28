@@ -101,6 +101,22 @@ const followupsRoute = createRoute({
   component: Followups,
 });
 
+const questionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions",
+  beforeLoad: () => {
+    throw redirect({ to: "/review" });
+  },
+});
+
+const questionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/questions/$threadId",
+  beforeLoad: () => {
+    throw redirect({ to: "/review" });
+  },
+});
+
 const clarificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/clarifications",
@@ -145,6 +161,8 @@ const routeTree = rootRoute.addChildren([
   historyRoute,
   activityRedirectRoute,
   followupsRoute,
+  questionsRoute,
+  questionRoute,
   clarificationsRoute,
   clarificationRoute,
   memoryRoute,

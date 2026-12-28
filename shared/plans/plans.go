@@ -7,10 +7,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -52,18 +52,18 @@ type Round struct {
 	Run       Run
 	Calls     []Call
 	Plan      *Plan
-	Questions []clarifications.Question
+	Questions []questions.Question
 }
 
 // Service reads and writes runs, plans and tool calls.
 type Service struct {
-	pool           *pgxpool.Pool
-	db             *store.Store
-	threads       *threads.Service
-	clarifications *clarifications.Service
-	jobs           *jobs.Client
-	executor       tools.Executor
-	catalogue      *tools.Catalogue
+	pool      *pgxpool.Pool
+	db        *store.Store
+	threads   *threads.Service
+	questions *questions.Service
+	jobs      *jobs.Client
+	executor  tools.Executor
+	catalogue *tools.Catalogue
 }
 
 // New returns a plans service.
@@ -81,9 +81,9 @@ func (s *Service) SetExecutor(executor tools.Executor) {
 	s.executor = executor
 }
 
-// SetClarifications attaches the questions store used for rounds and dismiss.
-func (s *Service) SetClarifications(store *clarifications.Service) {
-	s.clarifications = store
+// SetQuestions attaches the questions store used for rounds and dismiss.
+func (s *Service) SetQuestions(store *questions.Service) {
+	s.questions = store
 }
 
 // SetCatalogue attaches the tool catalogue used to resolve approval defaults.
@@ -100,8 +100,8 @@ func (s *Service) Using(st *store.Store) *Service {
 		c.threads = c.threads.Using(st)
 	}
 
-	if c.clarifications != nil {
-		c.clarifications = c.clarifications.Using(st)
+	if c.questions != nil {
+		c.questions = c.questions.Using(st)
 	}
 
 	return &c
@@ -163,10 +163,10 @@ func (s *Service) RoundsByThread(ctx context.Context, threadID uuid.UUID) ([]Rou
 		return nil, err
 	}
 
-	questionsByRun := map[uuid.UUID][]clarifications.Question{}
+	questionsByRun := map[uuid.UUID][]questions.Question{}
 
-	if s.clarifications != nil {
-		all, err := s.clarifications.ByThread(ctx, threadID)
+	if s.questions != nil {
+		all, err := s.questions.ByThread(ctx, threadID)
 		if err != nil {
 			return nil, err
 		}
@@ -198,7 +198,7 @@ func (s *Service) RoundsByThread(ctx context.Context, threadID uuid.UUID) ([]Rou
 		}
 
 		if round.Questions == nil {
-			round.Questions = []clarifications.Question{}
+			round.Questions = []questions.Question{}
 		}
 
 		out = append(out, round)

@@ -10,12 +10,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/media"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -35,34 +35,34 @@ type Limits struct {
 
 // Runner works through one thread in turns.
 type Runner struct {
-	threads       *threads.Service
-	plans          *plans.Service
-	clarifications *clarifications.Service
-	attachments    *attachments.Service
-	images         *media.Cache
-	vision         func() bool
-	db             *store.Store
-	reader         tools.Reader
-	chat           ChatFunc
-	model          func() string
-	limits         Limits
-	maxRounds      int
+	threads     *threads.Service
+	plans       *plans.Service
+	questions   *questions.Service
+	attachments *attachments.Service
+	images      *media.Cache
+	vision      func() bool
+	db          *store.Store
+	reader      tools.Reader
+	chat        ChatFunc
+	model       func() string
+	limits      Limits
+	maxRounds   int
 }
 
 // Options configures a Runner.
 type Options struct {
-	Threads       *threads.Service
-	Plans          *plans.Service
-	Clarifications *clarifications.Service
-	Attachments    *attachments.Service
-	Images         *media.Cache
-	Vision         func() bool
-	Store          *store.Store
-	Reader         tools.Reader
-	Chat           ChatFunc
-	Model          func() string
-	Limits         Limits
-	MaxRounds      int
+	Threads     *threads.Service
+	Plans       *plans.Service
+	Questions   *questions.Service
+	Attachments *attachments.Service
+	Images      *media.Cache
+	Vision      func() bool
+	Store       *store.Store
+	Reader      tools.Reader
+	Chat        ChatFunc
+	Model       func() string
+	Limits      Limits
+	MaxRounds   int
 }
 
 // New returns a runner.
@@ -86,18 +86,18 @@ func New(opt Options) *Runner {
 	}
 
 	return &Runner{
-		threads:       opt.Threads,
-		plans:          opt.Plans,
-		clarifications: opt.Clarifications,
-		attachments:    opt.Attachments,
-		images:         opt.Images,
-		vision:         opt.Vision,
-		db:             opt.Store,
-		reader:         opt.Reader,
-		chat:           opt.Chat,
-		model:          opt.Model,
-		limits:         limits,
-		maxRounds:      maxRounds,
+		threads:     opt.Threads,
+		plans:       opt.Plans,
+		questions:   opt.Questions,
+		attachments: opt.Attachments,
+		images:      opt.Images,
+		vision:      opt.Vision,
+		db:          opt.Store,
+		reader:      opt.Reader,
+		chat:        opt.Chat,
+		model:       opt.Model,
+		limits:      limits,
+		maxRounds:   maxRounds,
 	}
 }
 

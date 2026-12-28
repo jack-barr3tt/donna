@@ -16,12 +16,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 	"github.com/jack-barr3tt/donna/shared/tools/mocks"
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
@@ -316,7 +316,7 @@ func TestDismissRefusedWhileExecuting(t *testing.T) {
 
 type planEnv struct {
 	pool     *pgxpool.Pool
-	threads *threads.Service
+	threads  *threads.Service
 	plans    *plans.Service
 	jobs     *jobs.Client
 	pond     *testserver.Server
@@ -329,7 +329,7 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	ctx := context.Background()
 	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
-	planSvc.SetClarifications(clarifications.New(pool, svc))
+	planSvc.SetQuestions(questions.New(pool, svc))
 
 	workers := jobs.NewWorkers()
 	threads.AddWorker(workers)

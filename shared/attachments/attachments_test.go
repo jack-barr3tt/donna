@@ -18,9 +18,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 func TestUploadIdempotentAndConflict(t *testing.T) {
@@ -192,24 +192,24 @@ func TestRetentionFakeClock(t *testing.T) {
 	_, err = svc.Upload(ctx, openAudio, openID, "audio/mp4", bytes.NewReader([]byte("open-audio")), int64(len("open-audio")))
 	require.NoError(t, err)
 
-	requeuedID := uuid.New()
-	requeuedAudio := uuid.New()
+	repliedID := uuid.New()
+	repliedAudio := uuid.New()
 	_, _, err = capSvc.Create(ctx, threads.CreateInput{
-		ID:         requeuedID,
+		ID:         repliedID,
 		Source:     "voice",
 		Body:       "try again",
 		CapturedAt: resolved,
 		CapturedTZ: "Europe/London",
 		Attachments: []threads.Attachment{{
-			ID: requeuedAudio, Kind: "audio", ContentType: "audio/mp4",
+			ID: repliedAudio, Kind: "audio", ContentType: "audio/mp4",
 		}},
 	})
 	require.NoError(t, err)
-	_, err = svc.Upload(ctx, requeuedAudio, requeuedID, "audio/mp4", bytes.NewReader([]byte("requeue-audio")), int64(len("requeue-audio")))
+	_, err = svc.Upload(ctx, repliedAudio, repliedID, "audio/mp4", bytes.NewReader([]byte("reply-audio")), int64(len("reply-audio")))
 	require.NoError(t, err)
-	_, err = pool.Exec(ctx, `UPDATE threads SET status = 'no_action', resolved_at = $2 WHERE id = $1`, requeuedID, resolved)
+	_, err = pool.Exec(ctx, `UPDATE threads SET status = 'no_action', resolved_at = $2 WHERE id = $1`, repliedID, resolved)
 	require.NoError(t, err)
-	require.NoError(t, capSvc.Requeue(ctx, requeuedID, "retry"))
+	require.NoError(t, capSvc.Reply(ctx, repliedID, "retry"))
 
 	clock = resolved.Add(7 * 24 * time.Hour)
 
@@ -219,7 +219,7 @@ func TestRetentionFakeClock(t *testing.T) {
 	assertPurged(t, pool, store, audioID, true)
 	assertPurged(t, pool, store, imageID, false)
 	assertPurged(t, pool, store, openAudio, false)
-	assertPurged(t, pool, store, requeuedAudio, false)
+	assertPurged(t, pool, store, repliedAudio, false)
 
 	_, _, err = svc.Open(ctx, audioID)
 	require.ErrorIs(t, err, attachments.ErrNotFound)

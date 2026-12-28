@@ -1,6 +1,6 @@
 import { Checkbox, Radio, TextInput } from "flowbite-react";
-import type { Clarification } from "../api/generated";
-import { type AnswerDraft, formatAnswer } from "../lib/clarifications";
+import type { Question } from "../api/generated";
+import { type AnswerDraft, formatAnswer } from "../lib/questions";
 
 export function QuestionCard({
   question,
@@ -8,7 +8,7 @@ export function QuestionCard({
   editable,
   onChange,
 }: {
-  question: Clarification;
+  question: Question;
   draft?: AnswerDraft;
   editable?: boolean;
   onChange?: (draft: AnswerDraft) => void;

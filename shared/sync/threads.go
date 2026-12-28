@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 // ThreadRecord is a thread row as returned by pull, including tombstones.
@@ -23,7 +23,7 @@ type ThreadRecord struct {
 	CapturedTZ       string         `json:"captured_tz"`
 	Metadata         map[string]any `json:"metadata"`
 	Trust            string         `json:"trust"`
-	ParentThreadID  *uuid.UUID     `json:"parent_thread_id"`
+	ParentThreadID   *uuid.UUID     `json:"parent_thread_id"`
 	Status           string         `json:"status"`
 	StatusReason     *string        `json:"status_reason"`
 	ResolvedAt       *time.Time     `json:"resolved_at"`
@@ -86,7 +86,7 @@ type idPayload struct {
 	ID uuid.UUID `json:"id"`
 }
 
-type requeuePayload struct {
+type replyPayload struct {
 	ID   uuid.UUID `json:"id"`
 	Note string    `json:"note"`
 }
@@ -96,7 +96,7 @@ func RegisterThreads(r *Registry, svc *threads.Service) {
 	r.RegisterOp("thread.create", createHandler(svc))
 	r.RegisterOp("thread.transcript", transcriptHandler(svc))
 	r.RegisterOp("thread.dismiss", dismissHandler(svc))
-	r.RegisterOp("thread.requeue", requeueHandler(svc))
+	r.RegisterOp("thread.reply", replyHandler(svc))
 	r.RegisterPull(pullThreads)
 }
 
@@ -185,9 +185,9 @@ func dismissHandler(svc *threads.Service) Handler {
 	}
 }
 
-func requeueHandler(svc *threads.Service) Handler {
+func replyHandler(svc *threads.Service) Handler {
 	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
-		var p requeuePayload
+		var p replyPayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
 		}
@@ -196,7 +196,7 @@ func requeueHandler(svc *threads.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.Using(st).Requeue(ctx, p.ID, p.Note); err != nil {
+		if err := svc.Using(st).Reply(ctx, p.ID, p.Note); err != nil {
 			return mapThreadErr(err)
 		}
 
