@@ -179,7 +179,7 @@ paths:
     post:
       operationId: createThread
       summary: Create a thread
-      description: Simple thread for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
+      description: Starts a thread from the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
       requestBody:
         required: true
         content:
@@ -225,6 +225,23 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/threads/{id}/live:
+    get:
+      operationId: getThreadLive
+      summary: Live thread snapshots
+      description: WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/ThreadId"
+      responses:
+        "101":
+          description: Switching Protocols. Messages after auth are Thread JSON.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          description: The request is not a WebSocket upgrade
   /api/threads/{id}/retry:
     post:
       operationId: retryThread

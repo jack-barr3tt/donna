@@ -23,8 +23,8 @@ func TestTransitions(t *testing.T) {
 		threads.StatusReceived:            {threads.StatusAwaitingTranscript, threads.StatusAwaitingAttachments, threads.StatusQueued},
 		threads.StatusAwaitingTranscript:  {threads.StatusQueued},
 		threads.StatusAwaitingAttachments: {threads.StatusQueued},
-		threads.StatusQueued:              {threads.StatusTriaging, threads.StatusPaused},
-		threads.StatusTriaging:            {threads.StatusClarifying, threads.StatusAwaitingApproval, threads.StatusExecuting, threads.StatusActioned, threads.StatusNoAction, threads.StatusFailed},
+		threads.StatusQueued:              {threads.StatusThinking, threads.StatusPaused},
+		threads.StatusThinking:            {threads.StatusClarifying, threads.StatusAwaitingApproval, threads.StatusExecuting, threads.StatusActioned, threads.StatusNoAction, threads.StatusFailed},
 		threads.StatusClarifying:          {threads.StatusQueued},
 		threads.StatusAwaitingApproval:    {threads.StatusExecuting, threads.StatusQueued},
 		threads.StatusExecuting:           {threads.StatusQueued},
@@ -95,7 +95,18 @@ func TestDismissAndReply(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			require.NoError(t, svc.Reply(ctx, id, "try again"))
+			err := svc.Reply(ctx, id, "try again")
+			if from == threads.StatusQueued || from == threads.StatusThinking || from == threads.StatusExecuting {
+				require.ErrorIs(t, err, threads.ErrIllegalTransition)
+
+				got, getErr := svc.Get(ctx, id)
+				require.NoError(t, getErr)
+				assert.Equal(t, from, got.Status)
+
+				return
+			}
+
+			require.NoError(t, err)
 			got, err := svc.Get(ctx, id)
 			require.NoError(t, err)
 			assert.Equal(t, threads.StatusQueued, got.Status)

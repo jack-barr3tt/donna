@@ -99,10 +99,9 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	assert.Equal(t, 2, n)
 }
 
-func TestReplyNoteIsStoredAsSyntheticAnswer(t *testing.T) {
+func TestReplyIsStoredAsSyntheticAnswer(t *testing.T) {
 	env := startClarify(t)
-	id, _ := env.seedRound(t, "free_text")
-	require.NoError(t, env.threads.Transition(context.Background(), id, threads.StatusQueued, nil))
+	id, asked := env.seedRound(t, "free_text")
 	require.NoError(t, env.svc.Reply(context.Background(), id, "look again"))
 
 	notes, err := env.svc.ByThread(context.Background(), id)
@@ -110,13 +109,22 @@ func TestReplyNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 
 	var found bool
 
+	var superseded bool
+
 	for _, question := range notes {
+		if question.ID == asked[0].ID {
+			assert.Equal(t, "superseded", question.Status)
+
+			superseded = true
+		}
+
 		if question.Prompt == "Reply" && question.Answer != nil && question.Answer.Text != nil && *question.Answer.Text == "look again" {
 			found = true
 		}
 	}
 
 	assert.True(t, found)
+	assert.True(t, superseded)
 
 	cap, err := env.threads.Get(context.Background(), id)
 	require.NoError(t, err)
@@ -157,7 +165,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 		CapturedTZ: "Europe/London",
 	})
 	require.NoError(t, err)
-	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusTriaging, nil))
+	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusThinking, nil))
 
 	runID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
@@ -186,10 +194,10 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	})
 	require.NoError(t, err)
 
-	asked, err := e.svc.ByRun(ctx, runID)
+	questions, err := e.svc.ByRun(ctx, runID)
 	require.NoError(t, err)
 
-	return id, asked
+	return id, questions
 }
 
 func (e *clarifyEnv) answer(t *testing.T, in questions.AnswerInput) {

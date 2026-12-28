@@ -4,6 +4,9 @@ generate:
   fiber-v3-server: true
   models: true
   embedded-spec: true
+output-options:
+  exclude-operation-ids:
+    - getThreadLive
 output: api/server/gen.go
 import-mapping:
   schemas.yaml: github.com/jack-barr3tt/donna/shared/apitypes

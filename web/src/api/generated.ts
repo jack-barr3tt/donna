@@ -1753,7 +1753,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
 
 
 /**
- * Simple thread for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
+ * Starts a thread from the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a thread
  */
 export const createThread = (
@@ -1808,7 +1808,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateThreadMutationVariables = {data: BodyType<CreateThreadRequest>}
 
     /**
- * Simple thread for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
+ * Starts a thread from the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
  * @summary Create a thread
  */
 export const useCreateThread = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -1919,6 +1919,113 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
   const queryOptions = getGetThreadQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * @summary Live thread snapshots
+ */
+export const getThreadLive = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<unknown>(
+      {url: `/api/threads/${id}/live`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetThreadLiveQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/threads/${id}/live`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getThreadLive>>, ErrorType<void | UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+
+export const getGetThreadLiveQueryOptions = <TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThreadLive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetThreadLiveQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getThreadLive>>> = ({ signal }) => getThreadLive(id, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getThreadLive>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
+}
+
+export type GetThreadLiveQueryResult = NonNullable<Awaited<ReturnType<typeof getThreadLive>>>
+export type GetThreadLiveQueryError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * @summary Live thread snapshots
+ */
+export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThreadLive>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getThreadLive>>,
+          TError,
+          Awaited<ReturnType<typeof getThreadLive>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
+/**
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * @summary Live thread snapshots
+ */
+export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThreadLive>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getThreadLive>>,
+          TError,
+          Awaited<ReturnType<typeof getThreadLive>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
+/**
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * @summary Live thread snapshots
+ */
+export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThreadLive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
+/**
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * @summary Live thread snapshots
+ */
+export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThreadLive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> } {
+
+  const queryOptions = getGetThreadLiveQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

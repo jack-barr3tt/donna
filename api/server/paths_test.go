@@ -40,6 +40,7 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/threads"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/threads"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/threads/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.False(t, api.RequiresAuth(http.MethodGet, "/api/threads/6ba7b810-9dad-11d1-80b4-00c04fd430c8/live"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/robots"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/robots"))
 	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/robots/token"))
@@ -52,6 +53,7 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 func TestOperationIDFromSpec(t *testing.T) {
 	assert.Equal(t, "CreateThread", api.OperationID(http.MethodPost, "/api/threads"))
 	assert.Equal(t, "GetThread", api.OperationID(http.MethodGet, "/api/threads/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.Empty(t, api.OperationID(http.MethodGet, "/api/threads/6ba7b810-9dad-11d1-80b4-00c04fd430c8/live"))
 	assert.Equal(t, "ExchangeRobotToken", api.OperationID(http.MethodPost, "/api/robots/token"))
 	assert.Empty(t, api.OperationID(http.MethodGet, "/api/river"))
 }
@@ -71,6 +73,8 @@ func TestGrantableOperationsSkipPublic(t *testing.T) {
 	assert.True(t, ids["ListRobots"])
 	assert.False(t, ids["ExchangeRobotToken"])
 	assert.False(t, ids["GetHealth"])
+	assert.False(t, ids["getThreadLive"])
+	assert.False(t, ids["GetThreadLive"])
 	assert.True(t, api.GrantableOperationID("CreateThread"))
 	assert.False(t, api.GrantableOperationID("ExchangeRobotToken"))
 }

@@ -288,7 +288,7 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 		require.NoError(t, err)
 	}
 
-	_, err = env.pool.Exec(ctx, `UPDATE threads SET status = 'triaging' WHERE id = $1`, id)
+	_, err = env.pool.Exec(ctx, `UPDATE threads SET status = 'thinking' WHERE id = $1`, id)
 	require.NoError(t, err)
 
 	if taintRun {

@@ -221,7 +221,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				Plan:          plan,
 			})
 		case kindQuestions:
-			questions := make([]ProposedQuestion, 0, len(parsed.Questions))
+			proposed := make([]ProposedQuestion, 0, len(parsed.Questions))
 			for _, question := range parsed.Questions {
 				item := ProposedQuestion{
 					ID:     question.ID,
@@ -232,7 +232,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 					item.Options = append(item.Options, QuestionOption(option))
 				}
 
-				questions = append(questions, item)
+				proposed = append(proposed, item)
 			}
 
 			return r.store(ctx, threadID, thread, RoundOutcome{
@@ -244,7 +244,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				RawOutput:     encodeRaw(lastRaw, lastReasoning),
 				Outcome:       outcomeQuestions,
 				LatencyMS:     int(time.Since(started).Milliseconds()),
-				Questions:     questions,
+				Questions:     proposed,
 			})
 		case kindDone:
 			return r.store(ctx, threadID, thread, RoundOutcome{

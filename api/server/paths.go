@@ -77,6 +77,12 @@ func RequiresAuth(method, path string) bool {
 		return true
 	}
 
+	// GET /api/threads/{id}/live skips the HTTP Bearer check; the socket
+	// authenticates the first client message.
+	if (method == http.MethodGet || method == http.MethodHead) && matchPath("/api/threads/{id}/live", path) {
+		return false
+	}
+
 	if method == http.MethodHead {
 		if op, ok := find(http.MethodHead, path); ok {
 			return !op.public

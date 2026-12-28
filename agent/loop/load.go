@@ -17,7 +17,7 @@ const (
 	triggerReply  = "reply"
 )
 
-// LoadThread marks a queued thread as triaging and returns its thread.
+// LoadThread marks a queued thread as thinking and returns its thread.
 // When the round limit is already reached, it pauses the thread instead.
 func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger string) (Thread, error) {
 	cap, err := r.threads.Get(ctx, threadID)
@@ -53,7 +53,7 @@ func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger str
 			}, nil
 		}
 
-		if err := r.threads.Transition(ctx, threadID, threads.StatusTriaging, nil); err != nil {
+		if err := r.threads.Transition(ctx, threadID, threads.StatusThinking, nil); err != nil {
 			return Thread{}, err
 		}
 
@@ -63,7 +63,7 @@ func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger str
 		}
 	}
 
-	return r.assembleThread(ctx, cap, trigger, cap.Status != threads.StatusTriaging)
+	return r.assembleThread(ctx, cap, trigger, cap.Status != threads.StatusThinking)
 }
 
 func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger string, skip bool) (Thread, error) {

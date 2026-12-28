@@ -41,7 +41,7 @@ CREATE TABLE threads (
     'awaiting_transcript',
     'awaiting_attachments',
     'queued',
-    'triaging',
+    'thinking',
     'clarifying',
     'awaiting_approval',
     'executing',
@@ -434,3 +434,59 @@ CREATE TRIGGER memory_links_set_sync_seq
 CREATE INDEX memory_links_seq_idx ON memory_links (seq);
 CREATE INDEX memory_links_from_id_idx ON memory_links (from_id);
 CREATE INDEX memory_links_to_id_idx ON memory_links (to_id);
+
+-- Live thread snapshots: the API LISTENs on donna_thread and rebuilds GET /threads/{id}.
+CREATE FUNCTION notify_thread_change() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  cid uuid;
+BEGIN
+  IF TG_TABLE_NAME = 'threads' THEN
+    cid := COALESCE(NEW.id, OLD.id);
+  ELSIF TG_TABLE_NAME = 'question_answers' THEN
+    SELECT thread_id INTO cid
+    FROM questions
+    WHERE id = COALESCE(NEW.question_id, OLD.question_id);
+  ELSE
+    cid := COALESCE(NEW.thread_id, OLD.thread_id);
+  END IF;
+
+  IF cid IS NOT NULL THEN
+    PERFORM pg_notify('donna_thread', cid::text);
+  END IF;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+CREATE TRIGGER threads_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON threads
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+
+CREATE TRIGGER agent_runs_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON agent_runs
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+
+CREATE TRIGGER plans_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON plans
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+
+CREATE TRIGGER tool_calls_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON tool_calls
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+
+CREATE TRIGGER questions_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON questions
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+
+CREATE TRIGGER question_answers_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON question_answers
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+

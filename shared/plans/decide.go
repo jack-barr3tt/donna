@@ -38,6 +38,41 @@ func (s *Service) Reject(ctx context.Context, callID uuid.UUID, reason string) e
 	})
 }
 
+// Reply cancels undecided calls and awaiting plans, supersedes open questions,
+// stores an optional reply, and queues the thread for another agent round.
+// Execution in progress is refused.
+func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
+	return s.inTx(ctx, func(s *Service) error {
+		return s.reply(ctx, threadID, note)
+	})
+}
+
+func (s *Service) reply(ctx context.Context, threadID uuid.UUID, note string) error {
+	cap, err := lockThread(ctx, s.db, threadID)
+	if err != nil {
+		return err
+	}
+
+	switch cap.Status {
+	case threads.StatusQueued, threads.StatusThinking, threads.StatusExecuting:
+		return fmt.Errorf("%w: reply refused while %s", threads.ErrIllegalTransition, cap.Status)
+	}
+
+	if err := s.db.CancelOpenToolCalls(ctx, threadID); err != nil {
+		return err
+	}
+
+	if err := s.db.CancelAwaitingPlans(ctx, threadID); err != nil {
+		return err
+	}
+
+	if s.questions != nil {
+		return s.questions.Reply(ctx, threadID, note)
+	}
+
+	return s.threads.Reply(ctx, threadID, note)
+}
+
 // Dismiss cancels undecided calls and dismisses the thread. Execution in
 // progress is refused.
 func (s *Service) Dismiss(ctx context.Context, threadID uuid.UUID) error {

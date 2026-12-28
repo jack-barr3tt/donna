@@ -230,7 +230,10 @@ func run() error {
 	apiServer.SetTools(catalogue)
 	apiServer.SetMemory(memSvc)
 	apiServer.SetFollowups(followSvc)
+	apiServer.SetLivePool(pool)
+	apiServer.StartLive(ctx)
 	api.RegisterHandlers(app, apiServer)
+	apiServer.RegisterLive(app)
 	app.All("/api/river", adaptor.HTTPHandler(ui))
 	app.All("/api/river/*", adaptor.HTTPHandler(ui))
 

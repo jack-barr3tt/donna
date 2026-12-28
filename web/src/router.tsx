@@ -5,7 +5,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { Root } from "./Root";
-import { ThreadDetail } from "./pages/thread";
+import { Thread } from "./pages/thread";
 import { History } from "./pages/history";
 import { Followups } from "./pages/followups";
 import { Login } from "./pages/login";
@@ -45,26 +45,16 @@ const scratchpadRoute = createRoute({
   component: Scratchpad,
 });
 
-const inboxRedirectRoute = createRoute({
+const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/inbox",
-  beforeLoad: () => {
-    throw redirect({ to: "/scratchpad" });
-  },
+  path: "/chat",
+  component: Thread,
 });
 
 const threadRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/threads/$threadId",
-  component: ThreadDetail,
-});
-
-const inboxThreadRedirectRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/inbox/$threadId",
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: "/threads/$threadId", params: { threadId: params.threadId } });
-  },
+  path: "/chat/$threadId",
+  component: Thread,
 });
 
 const reviewRoute = createRoute({
@@ -73,64 +63,16 @@ const reviewRoute = createRoute({
   component: Review,
 });
 
-const approvalsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/approvals",
-  beforeLoad: () => {
-    throw redirect({ to: "/review" });
-  },
-});
-
 const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/history",
   component: History,
 });
 
-const activityRedirectRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/activity",
-  beforeLoad: () => {
-    throw redirect({ to: "/history" });
-  },
-});
-
 const followupsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/followups",
   component: Followups,
-});
-
-const questionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/questions",
-  beforeLoad: () => {
-    throw redirect({ to: "/review" });
-  },
-});
-
-const questionRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/questions/$threadId",
-  beforeLoad: () => {
-    throw redirect({ to: "/review" });
-  },
-});
-
-const clarificationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/clarifications",
-  beforeLoad: () => {
-    throw redirect({ to: "/review" });
-  },
-});
-
-const clarificationRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/clarifications/$threadId",
-  beforeLoad: () => {
-    throw redirect({ to: "/review" });
-  },
 });
 
 const memoryRoute = createRoute({
@@ -153,18 +95,11 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   setupRoute,
   scratchpadRoute,
-  inboxRedirectRoute,
+  chatRoute,
   threadRoute,
-  inboxThreadRedirectRoute,
   reviewRoute,
-  approvalsRoute,
   historyRoute,
-  activityRedirectRoute,
   followupsRoute,
-  questionsRoute,
-  questionRoute,
-  clarificationsRoute,
-  clarificationRoute,
   memoryRoute,
   settingsRoute,
 ]);

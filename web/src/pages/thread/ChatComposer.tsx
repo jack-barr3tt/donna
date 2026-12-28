@@ -1,0 +1,48 @@
+import { Button, Textarea } from "flowbite-react";
+import type { KeyboardEvent, SubmitEvent } from "react";
+
+export function ChatComposer({
+  value,
+  onChange,
+  onSend,
+  disabled,
+  sendLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSend: (event: SubmitEvent) => void;
+  disabled: boolean;
+  sendLabel: string;
+}) {
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+      return;
+    }
+    event.preventDefault();
+    if (disabled || value.trim() === "") {
+      return;
+    }
+    event.currentTarget.form?.requestSubmit();
+  }
+
+  return (
+    <form className="border-t border-[#d7d0c4] bg-[#efeae1] px-5 py-4" onSubmit={onSend}>
+      <div className="mx-auto grid w-full max-w-6xl gap-3">
+        <Textarea
+          id="chatComposer"
+          rows={3}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="What's on your mind?"
+          disabled={disabled}
+        />
+        <div>
+          <Button type="submit" disabled={disabled || value.trim() === ""}>
+            {sendLabel}
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+}

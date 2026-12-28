@@ -101,7 +101,7 @@ donna.example.com {
 }
 ```
 
-If `DONNA_PORT` is not `8080`, proxy to that port instead. `donna-web` serves the SPA and proxies `/api` to the api process.
+If `DONNA_PORT` is not `8080`, proxy to that port instead. `donna-web` serves the SPA and proxies `/api` to the api process. The host TLS proxy must pass WebSocket `Upgrade` and `Connection` headers through to `donna-web` so Chat can keep `/api/threads/{id}/live` open.
 
 Do not proxy Postgres, RustFS, the JavaScript MCP server, the memory MCP server or the api process.
 
