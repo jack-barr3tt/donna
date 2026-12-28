@@ -21,8 +21,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 const defaultCopyBuffer = 32 << 10
@@ -70,7 +70,7 @@ func (s *Service) ListByThreadIDs(ctx context.Context, ids []uuid.UUID) ([]Attac
 // Service stores attachment bytes in a BlobStore and updates rows.
 type Service struct {
 	db          *store.Store
-	threads    *threads.Service
+	threads     *threads.Service
 	store       BlobStore
 	maxBytes    int64
 	copyBuffer  int
@@ -111,7 +111,7 @@ func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) (*Service, er
 
 	return &Service{
 		db:          store.New(pool),
-		threads:    capSvc,
+		threads:     capSvc,
 		store:       opt.Store,
 		maxBytes:    opt.MaxBytes,
 		copyBuffer:  buf,

@@ -18,29 +18,29 @@ const followupSelect = `
 
 // Followup is one scheduled follow-up row.
 type Followup struct {
-	ID              uuid.UUID
+	ID             uuid.UUID
 	ParentThreadID uuid.UUID
-	CallID          uuid.UUID
-	RunAt           time.Time
-	Instruction     string
-	ChainDepth      int
-	Status          string
+	CallID         uuid.UUID
+	RunAt          time.Time
+	Instruction    string
+	ChainDepth     int
+	Status         string
 	ThreadID       *uuid.UUID
-	JobID           *int64
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Seq             int64
-	DeletedAt       *time.Time
+	JobID          *int64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Seq            int64
+	DeletedAt      *time.Time
 }
 
 // FollowupInsert is the data needed to insert a follow-up.
 type FollowupInsert struct {
-	ID              uuid.UUID
+	ID             uuid.UUID
 	ParentThreadID uuid.UUID
-	CallID          uuid.UUID
-	RunAt           time.Time
-	Instruction     string
-	ChainDepth      int
+	CallID         uuid.UUID
+	RunAt          time.Time
+	Instruction    string
+	ChainDepth     int
 }
 
 // GetFollowup returns a live follow-up by ID.

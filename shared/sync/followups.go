@@ -13,19 +13,19 @@ import (
 
 // FollowupRecord is a follow-up row as returned by pull.
 type FollowupRecord struct {
-	Type            string     `json:"type"`
-	ID              uuid.UUID  `json:"id"`
+	Type           string     `json:"type"`
+	ID             uuid.UUID  `json:"id"`
 	ParentThreadID uuid.UUID  `json:"parent_thread_id"`
-	CallID          uuid.UUID  `json:"call_id"`
-	RunAt           time.Time  `json:"run_at"`
-	Instruction     string     `json:"instruction"`
-	ChainDepth      int        `json:"chain_depth"`
-	Status          string     `json:"status"`
+	CallID         uuid.UUID  `json:"call_id"`
+	RunAt          time.Time  `json:"run_at"`
+	Instruction    string     `json:"instruction"`
+	ChainDepth     int        `json:"chain_depth"`
+	Status         string     `json:"status"`
 	ThreadID       *uuid.UUID `json:"thread_id"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	Seq             int64      `json:"seq"`
-	DeletedAt       *time.Time `json:"deleted_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	Seq            int64      `json:"seq"`
+	DeletedAt      *time.Time `json:"deleted_at"`
 }
 
 type followupCancelPayload struct {

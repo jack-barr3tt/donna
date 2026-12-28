@@ -29,7 +29,7 @@ func (s *Service) ListAwaiting(ctx context.Context) ([]AwaitingPlan, error) {
 
 	for _, row := range rows {
 		item := AwaitingPlan{
-			Plan:             fromStorePlan(row.Plan),
+			Plan:            fromStorePlan(row.Plan),
 			ThreadBody:      row.ThreadBody,
 			ThreadStatus:    row.ThreadStatus,
 			ThreadCreatedAt: row.ThreadCreatedAt,

@@ -165,10 +165,10 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 
 	callCtx := tools.CallContext{
 		ThreadID: "cap-1",
-		CallID:    "call-1",
-		Approved:  true,
-		Trust:     tools.TrustTrusted,
-		URLs:      []string{"https://example.com/a"},
+		CallID:   "call-1",
+		Approved: true,
+		Trust:    tools.TrustTrusted,
+		URLs:     []string{"https://example.com/a"},
 	}
 	_, err = cat.Reader().Call(ctx, tools.Call{
 		Server:    "own",
@@ -600,13 +600,13 @@ func saveExt(name string, server extServer) tools.SaveServer {
 	}
 
 	return tools.SaveServer{
-		Name:    name,
-		URL:     server.URL,
-		Auth:    auth,
-		Token:   server.Token,
-		Trust:   server.Trust,
-		Note:    server.Note,
-		Tools:   toolsList,
+		Name:  name,
+		URL:   server.URL,
+		Auth:  auth,
+		Token: server.Token,
+		Trust: server.Trust,
+		Note:  server.Note,
+		Tools: toolsList,
 	}
 }
 

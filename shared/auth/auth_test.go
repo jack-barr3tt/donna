@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )

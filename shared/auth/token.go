@@ -20,10 +20,10 @@ type robotClaims struct {
 
 func (s *Service) signAccess(sessionID uuid.UUID, now time.Time) (string, error) {
 	claims := accessClaims{
-			Subject:   sessionID.String(),
-			Audience:  jwt.ClaimStrings{tokenAudience},
-			IssuedAt:  jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(s.accessTTL)),
+		Subject:   sessionID.String(),
+		Audience:  jwt.ClaimStrings{tokenAudience},
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(now.Add(s.accessTTL)),
 		SessionID: sessionID.String(),
 	}
 

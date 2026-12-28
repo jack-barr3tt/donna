@@ -12,7 +12,7 @@ import (
 
 const (
 	metaThreadID = "donna/thread_id"
-	metaCallID    = "donna/call_id"
+	metaCallID   = "donna/call_id"
 )
 
 // Handler serves the follow-up tools over streamable HTTP.
@@ -60,10 +60,10 @@ func (h mcpHandler) schedule(ctx context.Context, req *mcp.CallToolRequest, in s
 
 	item, err := h.svc.Schedule(ctx, ScheduleInput{
 		ParentThreadID: threadID,
-		CallID:          callID,
-		At:              in.At,
-		After:           in.After,
-		Instruction:     in.Instruction,
+		CallID:         callID,
+		At:             in.At,
+		After:          in.After,
+		Instruction:    in.Instruction,
 	})
 	if err != nil {
 		return toolError(err), scheduleOut{}, nil

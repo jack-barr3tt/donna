@@ -18,7 +18,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/api/server"
+	api "github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
 	"github.com/jack-barr3tt/donna/shared/config"

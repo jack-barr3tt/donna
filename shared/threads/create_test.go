@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 func TestCreateRoutingAndIdempotency(t *testing.T) {

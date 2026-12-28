@@ -28,10 +28,10 @@ type Call struct {
 // CallContext is sent as MCP _meta to Donna's own servers.
 type CallContext struct {
 	ThreadID string
-	CallID    string
-	Approved  bool
-	Trust     Trust
-	URLs      []string
+	CallID   string
+	Approved bool
+	Trust    Trust
+	URLs     []string
 }
 
 // Result is a tool result as text, cut to the configured token limit.

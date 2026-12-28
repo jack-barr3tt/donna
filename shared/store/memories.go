@@ -18,17 +18,17 @@ const memoryColumns = `
 
 // Memory is one stored fact, including columns the HTTP API does not return.
 type Memory struct {
-	ID              uuid.UUID
-	Content         string
-	Tags            []string
+	ID             uuid.UUID
+	Content        string
+	Tags           []string
 	SourceThreadID *uuid.UUID
-	LastUsedAt      *time.Time
-	UseCount        int
-	ClientTime      time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Seq             int64
-	DeletedAt       *time.Time
+	LastUsedAt     *time.Time
+	UseCount       int
+	ClientTime     time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Seq            int64
+	DeletedAt      *time.Time
 }
 
 // MemoryLink is one typed relation between memories.
@@ -54,11 +54,11 @@ type MemoryLinkRow struct {
 
 // MemoryInsert is the data needed to insert a memory.
 type MemoryInsert struct {
-	ID              uuid.UUID
-	Content         string
-	Tags            []string
+	ID             uuid.UUID
+	Content        string
+	Tags           []string
 	SourceThreadID *uuid.UUID
-	ClientTime      time.Time
+	ClientTime     time.Time
 }
 
 // MemoryUpdate is a full write of the mutable memory fields.
