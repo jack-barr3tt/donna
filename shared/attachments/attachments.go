@@ -1,4 +1,4 @@
-// Package attachments stores capture files and runs retention.
+// Package attachments stores thread files and runs retention.
 package attachments
 
 import (
@@ -21,7 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
@@ -43,9 +43,9 @@ var (
 // Attachment is a stored attachment row.
 type Attachment = store.Attachment
 
-// ListImages returns a capture's image attachments in insertion order.
-func (s *Service) ListImages(ctx context.Context, captureID uuid.UUID) ([]Attachment, error) {
-	rows, err := s.db.ListImageAttachments(ctx, captureID)
+// ListImages returns a thread's image attachments in insertion order.
+func (s *Service) ListImages(ctx context.Context, threadID uuid.UUID) ([]Attachment, error) {
+	rows, err := s.db.ListImageAttachments(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -58,19 +58,19 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Attachment, error) {
 	return s.get(ctx, s.db, id)
 }
 
-// ListByCaptureIDs returns attachment metadata for the given captures.
-func (s *Service) ListByCaptureIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
+// ListByThreadIDs returns attachment metadata for the given threads.
+func (s *Service) ListByThreadIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
 	if len(ids) == 0 {
 		return []Attachment{}, nil
 	}
 
-	return s.db.ListAttachmentsByCaptureIDs(ctx, ids)
+	return s.db.ListAttachmentsByThreadIDs(ctx, ids)
 }
 
 // Service stores attachment bytes in a BlobStore and updates rows.
 type Service struct {
 	db          *store.Store
-	captures    *captures.Service
+	threads    *threads.Service
 	store       BlobStore
 	maxBytes    int64
 	copyBuffer  int
@@ -90,7 +90,7 @@ type Options struct {
 }
 
 // New returns an attachments service.
-func New(pool *pgxpool.Pool, capSvc *captures.Service, opt Options) (*Service, error) {
+func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) (*Service, error) {
 	if opt.Store == nil {
 		return nil, fmt.Errorf("blob store is required")
 	}
@@ -111,7 +111,7 @@ func New(pool *pgxpool.Pool, capSvc *captures.Service, opt Options) (*Service, e
 
 	return &Service{
 		db:          store.New(pool),
-		captures:    capSvc,
+		threads:    capSvc,
 		store:       opt.Store,
 		maxBytes:    opt.MaxBytes,
 		copyBuffer:  buf,
@@ -130,8 +130,8 @@ func (s *Service) MaxBytes() int64 { return s.maxBytes }
 // Upload streams body to the blob store, hashes it, and records the upload.
 // size is the Content-Length, or -1 if unknown. The same ID and hash is a
 // no-op. A different hash returns ErrConflict.
-func (s *Service) Upload(ctx context.Context, id, captureID uuid.UUID, contentType string, body io.Reader, size int64) (Attachment, error) {
-	if id == uuid.Nil || captureID == uuid.Nil {
+func (s *Service) Upload(ctx context.Context, id, threadID uuid.UUID, contentType string, body io.Reader, size int64) (Attachment, error) {
+	if id == uuid.Nil || threadID == uuid.Nil {
 		return Attachment{}, fmt.Errorf("%w: id", ErrInvalid)
 	}
 
@@ -154,7 +154,7 @@ func (s *Service) Upload(ctx context.Context, id, captureID uuid.UUID, contentTy
 		return Attachment{}, err
 	}
 
-	if existing.CaptureID != captureID {
+	if existing.ThreadID != threadID {
 		return Attachment{}, ErrNotFound
 	}
 
@@ -181,7 +181,7 @@ func (s *Service) Upload(ctx context.Context, id, captureID uuid.UUID, contentTy
 			return Attachment{}, err
 		}
 
-		if att.CaptureID != captureID {
+		if att.ThreadID != threadID {
 			return Attachment{}, ErrNotFound
 		}
 
@@ -216,7 +216,7 @@ func (s *Service) Upload(ctx context.Context, id, captureID uuid.UUID, contentTy
 			return Attachment{}, err
 		}
 
-		if err := s.captures.Using(st).ReleaseAttachments(ctx, captureID); err != nil {
+		if err := s.threads.Using(st).ReleaseAttachments(ctx, threadID); err != nil {
 			return Attachment{}, err
 		}
 

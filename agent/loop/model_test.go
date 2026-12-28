@@ -13,7 +13,7 @@ import (
 func TestRepairOnceAsksAgainWithErrors(t *testing.T) {
 	chat := &inference.FakeChat{Responses: []inference.ChatResponse{{Raw: `{"ok":true}`}}}
 	schema := map[string]any{"type": "object"}
-	messages := []inference.Message{{Role: "user", Text: "capture"}}
+	messages := []inference.Message{{Role: "user", Text: "thread"}}
 	first := modelCall{raw: `{"bad":true}`}
 
 	second, name, version, err := repairOnce(context.Background(), chat, messages, schema, first, []string{"output is not valid JSON"})

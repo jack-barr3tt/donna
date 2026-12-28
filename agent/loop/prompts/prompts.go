@@ -42,15 +42,15 @@ type RepairData struct {
 
 // ThreadData is the typed input for thread.tmpl.
 type ThreadData struct {
-	Capture CaptureData
-	Parent  *CaptureData
+	Opening OpeningData
+	Parent  *OpeningData
 	Trigger string
 	Tainted bool
 	Rounds  []RoundData
 }
 
-// CaptureData is one capture as capture.tmpl writes it.
-type CaptureData struct {
+// OpeningData is one thread as opening.tmpl writes it.
+type OpeningData struct {
 	Parent      bool
 	Clock       string
 	Source      string
@@ -65,7 +65,7 @@ type CaptureData struct {
 	Rounds      []RoundData
 }
 
-// AttachmentData is one capture attachment ID the agent can pass to a file argument.
+// AttachmentData is one thread attachment ID the agent can pass to a file argument.
 type AttachmentData struct {
 	ID          string
 	Kind        string
@@ -73,7 +73,7 @@ type AttachmentData struct {
 	Purged      bool
 }
 
-// ImageData is one capture image as capture.tmpl writes it.
+// ImageData is one thread image as opening.tmpl writes it.
 type ImageData struct {
 	Index     int
 	ID        string

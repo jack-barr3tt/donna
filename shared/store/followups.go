@@ -11,21 +11,21 @@ import (
 )
 
 const followupSelect = `
-	SELECT id, parent_capture_id, call_id, run_at, instruction, chain_depth, status,
-	       capture_id, job_id, created_at, updated_at, seq, deleted_at
+	SELECT id, parent_thread_id, call_id, run_at, instruction, chain_depth, status,
+	       thread_id, job_id, created_at, updated_at, seq, deleted_at
 	FROM followups
 `
 
 // Followup is one scheduled follow-up row.
 type Followup struct {
 	ID              uuid.UUID
-	ParentCaptureID uuid.UUID
+	ParentThreadID uuid.UUID
 	CallID          uuid.UUID
 	RunAt           time.Time
 	Instruction     string
 	ChainDepth      int
 	Status          string
-	CaptureID       *uuid.UUID
+	ThreadID       *uuid.UUID
 	JobID           *int64
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -36,7 +36,7 @@ type Followup struct {
 // FollowupInsert is the data needed to insert a follow-up.
 type FollowupInsert struct {
 	ID              uuid.UUID
-	ParentCaptureID uuid.UUID
+	ParentThreadID uuid.UUID
 	CallID          uuid.UUID
 	RunAt           time.Time
 	Instruction     string
@@ -58,9 +58,9 @@ func (s *Store) GetFollowupByCallID(ctx context.Context, callID uuid.UUID) (Foll
 	return scanFollowup(s.db.QueryRow(ctx, followupSelect+` WHERE call_id = $1 AND deleted_at IS NULL`, callID))
 }
 
-// GetFollowupByCaptureID returns the follow-up that created a capture.
-func (s *Store) GetFollowupByCaptureID(ctx context.Context, captureID uuid.UUID) (Followup, error) {
-	return scanFollowup(s.db.QueryRow(ctx, followupSelect+` WHERE capture_id = $1 AND deleted_at IS NULL`, captureID))
+// GetFollowupByThreadID returns the follow-up that created a thread.
+func (s *Store) GetFollowupByThreadID(ctx context.Context, threadID uuid.UUID) (Followup, error) {
+	return scanFollowup(s.db.QueryRow(ctx, followupSelect+` WHERE thread_id = $1 AND deleted_at IS NULL`, threadID))
 }
 
 // ListFollowups returns live follow-ups, scheduled first by run_at, then the rest newest first.
@@ -78,10 +78,10 @@ func (s *Store) ListFollowups(ctx context.Context) ([]Followup, error) {
 	return collect(rows, "list followups", scanFollowup)
 }
 
-// ListFollowupsByParent returns live follow-ups scheduled from a capture, by run_at.
+// ListFollowupsByParent returns live follow-ups scheduled from a thread, by run_at.
 func (s *Store) ListFollowupsByParent(ctx context.Context, parentID uuid.UUID) ([]Followup, error) {
 	rows, err := s.db.Query(ctx, followupSelect+`
-		WHERE parent_capture_id = $1 AND deleted_at IS NULL
+		WHERE parent_thread_id = $1 AND deleted_at IS NULL
 		ORDER BY run_at ASC, id ASC
 	`, parentID)
 	if err != nil {
@@ -95,9 +95,9 @@ func (s *Store) ListFollowupsByParent(ctx context.Context, parentID uuid.UUID) (
 func (s *Store) InsertFollowup(ctx context.Context, in FollowupInsert) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO followups (
-			id, parent_capture_id, call_id, run_at, instruction, chain_depth, status
+			id, parent_thread_id, call_id, run_at, instruction, chain_depth, status
 		) VALUES ($1, $2, $3, $4, $5, $6, 'scheduled')
-	`, in.ID, in.ParentCaptureID, in.CallID, in.RunAt, in.Instruction, in.ChainDepth)
+	`, in.ID, in.ParentThreadID, in.CallID, in.RunAt, in.Instruction, in.ChainDepth)
 	if err != nil {
 		return fmt.Errorf("insert followup: %w", err)
 	}
@@ -117,13 +117,13 @@ func (s *Store) SetFollowupJobID(ctx context.Context, id uuid.UUID, jobID int64)
 	return nil
 }
 
-// MarkFollowupFired records the capture created when a follow-up fired.
-func (s *Store) MarkFollowupFired(ctx context.Context, id, captureID uuid.UUID) error {
+// MarkFollowupFired records the thread created when a follow-up fired.
+func (s *Store) MarkFollowupFired(ctx context.Context, id, threadID uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE followups
-		SET status = 'fired', capture_id = $2, updated_at = now()
+		SET status = 'fired', thread_id = $2, updated_at = now()
 		WHERE id = $1
-	`, id, captureID)
+	`, id, threadID)
 	if err != nil {
 		return fmt.Errorf("mark followup fired: %w", err)
 	}
@@ -160,8 +160,8 @@ func (s *Store) PullFollowups(ctx context.Context, since int64, limit int) ([]Fo
 func scanFollowup(row rowScanner) (Followup, error) {
 	var rec Followup
 	if err := row.Scan(
-		&rec.ID, &rec.ParentCaptureID, &rec.CallID, &rec.RunAt, &rec.Instruction, &rec.ChainDepth, &rec.Status,
-		&rec.CaptureID, &rec.JobID, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
+		&rec.ID, &rec.ParentThreadID, &rec.CallID, &rec.RunAt, &rec.Instruction, &rec.ChainDepth, &rec.Status,
+		&rec.ThreadID, &rec.JobID, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Followup{}, ErrNotFound

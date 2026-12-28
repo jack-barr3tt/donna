@@ -16,7 +16,7 @@ import (
 
 // PutAttachment streams the request body to object storage.
 func (s *Server) PutAttachment(c fiber.Ctx, id AttachmentId, params PutAttachmentParams) error {
-	captureID := uuid.UUID(params.XCaptureId)
+	threadID := uuid.UUID(params.XThreadId)
 
 	contentType := strings.TrimSpace(params.ContentType)
 	if contentType == "" {
@@ -34,7 +34,7 @@ func (s *Server) PutAttachment(c fiber.Ctx, id AttachmentId, params PutAttachmen
 		body = bytes.NewReader(c.Body())
 	}
 
-	_, err := s.attachments.Upload(c.Context(), uuid.UUID(id), captureID, contentType, body, int64(c.ContentLength()))
+	_, err := s.attachments.Upload(c.Context(), uuid.UUID(id), threadID, contentType, body, int64(c.ContentLength()))
 	if err != nil {
 		switch {
 		case errors.Is(err, attachments.ErrNotFound), errors.Is(err, attachments.ErrPurged):

@@ -14,7 +14,7 @@ import (
 // AgentRun is one stored agent round. Internal job and thread fields stay here.
 type AgentRun struct {
 	ID               uuid.UUID
-	CaptureID        uuid.UUID
+	ThreadID        uuid.UUID
 	Round            int
 	Trigger          string
 	Model            string
@@ -35,7 +35,7 @@ type AgentRun struct {
 type Plan struct {
 	ID        uuid.UUID
 	RunID     uuid.UUID
-	CaptureID uuid.UUID
+	ThreadID uuid.UUID
 	Summary   string
 	Status    string
 	CreatedAt time.Time
@@ -49,7 +49,7 @@ type ToolCall struct {
 	ID           uuid.UUID
 	RunID        uuid.UUID
 	PlanID       uuid.UUID
-	CaptureID    uuid.UUID
+	ThreadID    uuid.UUID
 	Position     int
 	Server       string
 	Tool         string
@@ -68,66 +68,66 @@ type ToolCall struct {
 	DeletedAt    *time.Time
 }
 
-// AwaitingPlan is a plan waiting for a decision, with its capture text.
+// AwaitingPlan is a plan waiting for a decision, with its thread text.
 type AwaitingPlan struct {
 	Plan
-	CaptureBody      string
-	CaptureStatus    string
-	CaptureCreatedAt time.Time
+	ThreadBody      string
+	ThreadStatus    string
+	ThreadCreatedAt time.Time
 }
 
 const toolCallSelect = `
-	SELECT id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status,
+	SELECT id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status,
 	       decided_by, reject_reason, result, error, decided_at, executed_at, created_at, updated_at
 	FROM tool_calls
 `
 
-// ListAgentRuns returns live runs for a capture, oldest first.
-func (s *Store) ListAgentRuns(ctx context.Context, captureID uuid.UUID) ([]AgentRun, error) {
+// ListAgentRuns returns live runs for a thread, oldest first.
+func (s *Store) ListAgentRuns(ctx context.Context, threadID uuid.UUID) ([]AgentRun, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, capture_id, round, trigger, COALESCE(model, ''),
+		SELECT id, thread_id, round, trigger, COALESCE(model, ''),
 		       COALESCE(prompt_name, ''), COALESCE(prompt_version, ''), tainted,
 		       COALESCE(raw_output, ''), COALESCE(outcome, ''), COALESCE(summary, ''),
 		       validation_errors, COALESCE(latency_ms, 0), created_at
 		FROM agent_runs
-		WHERE capture_id = $1 AND deleted_at IS NULL
+		WHERE thread_id = $1 AND deleted_at IS NULL
 		ORDER BY round ASC, created_at ASC
-	`, captureID)
+	`, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list agent runs: %w", err)
 	}
 
 	return collectScan(rows, "list agent runs", func(run *AgentRun) []any {
 		return []any{
-			&run.ID, &run.CaptureID, &run.Round, &run.Trigger, &run.Model,
+			&run.ID, &run.ThreadID, &run.Round, &run.Trigger, &run.Model,
 			&run.PromptName, &run.PromptVersion, &run.Tainted, &run.RawOutput,
 			&run.Outcome, &run.Summary, &run.ValidationErrors, &run.LatencyMS, &run.CreatedAt,
 		}
 	}, nil)
 }
 
-// NextAgentRound returns the next round number for a capture.
-func (s *Store) NextAgentRound(ctx context.Context, captureID uuid.UUID) (int, error) {
+// NextAgentRound returns the next round number for a thread.
+func (s *Store) NextAgentRound(ctx context.Context, threadID uuid.UUID) (int, error) {
 	var n int
 	if err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(MAX(round), 0) FROM agent_runs WHERE capture_id = $1 AND deleted_at IS NULL
-	`, captureID).Scan(&n); err != nil {
+		SELECT COALESCE(MAX(round), 0) FROM agent_runs WHERE thread_id = $1 AND deleted_at IS NULL
+	`, threadID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("next agent round: %w", err)
 	}
 
 	return n + 1, nil
 }
 
-// LatestAgentRunID returns the latest live run for a capture.
-func (s *Store) LatestAgentRunID(ctx context.Context, captureID uuid.UUID) (*uuid.UUID, error) {
+// LatestAgentRunID returns the latest live run for a thread.
+func (s *Store) LatestAgentRunID(ctx context.Context, threadID uuid.UUID) (*uuid.UUID, error) {
 	var id uuid.UUID
 
 	err := s.db.QueryRow(ctx, `
 		SELECT id FROM agent_runs
-		WHERE capture_id = $1 AND deleted_at IS NULL
+		WHERE thread_id = $1 AND deleted_at IS NULL
 		ORDER BY round DESC, created_at DESC
 		LIMIT 1
-	`, captureID).Scan(&id)
+	`, threadID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -155,10 +155,10 @@ func (s *Store) MarkRunTainted(ctx context.Context, runID uuid.UUID) error {
 func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO agent_runs (
-			id, capture_id, round, trigger, model, prompt_name, prompt_version,
+			id, thread_id, round, trigger, model, prompt_name, prompt_version,
 			tainted, raw_output, outcome, summary, validation_errors, latency_ms
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-	`, run.ID, run.CaptureID, run.Round, run.Trigger, nullIfEmpty(run.Model),
+	`, run.ID, run.ThreadID, run.Round, run.Trigger, nullIfEmpty(run.Model),
 		nullIfEmpty(run.PromptName), nullIfEmpty(run.PromptVersion), run.Tainted,
 		nullIfEmpty(run.RawOutput), nullIfEmpty(run.Outcome), nullIfEmpty(run.Summary),
 		nullableJSON(run.ValidationErrors), run.LatencyMS)
@@ -169,29 +169,29 @@ func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 	return nil
 }
 
-// ListPlansByCapture returns live plans for a capture.
-func (s *Store) ListPlansByCapture(ctx context.Context, captureID uuid.UUID) ([]Plan, error) {
+// ListPlansByThread returns live plans for a thread.
+func (s *Store) ListPlansByThread(ctx context.Context, threadID uuid.UUID) ([]Plan, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, capture_id, summary, status, created_at, updated_at
+		SELECT id, run_id, thread_id, summary, status, created_at, updated_at
 		FROM plans
-		WHERE capture_id = $1 AND deleted_at IS NULL
-	`, captureID)
+		WHERE thread_id = $1 AND deleted_at IS NULL
+	`, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list plans: %w", err)
 	}
 
 	return collectScan(rows, "list plans", func(plan *Plan) []any {
-		return []any{&plan.ID, &plan.RunID, &plan.CaptureID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt}
+		return []any{&plan.ID, &plan.RunID, &plan.ThreadID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt}
 	}, nil)
 }
 
 // ListAwaitingPlans returns plans that still need a decision, oldest first.
 func (s *Store) ListAwaitingPlans(ctx context.Context, status string) ([]AwaitingPlan, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT p.id, p.run_id, p.capture_id, p.summary, p.status, p.created_at, p.updated_at,
+		SELECT p.id, p.run_id, p.thread_id, p.summary, p.status, p.created_at, p.updated_at,
 		       c.body, c.status, c.created_at
 		FROM plans p
-		JOIN captures c ON c.id = p.capture_id
+		JOIN threads c ON c.id = p.thread_id
 		WHERE p.status = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
 		ORDER BY p.created_at ASC, p.id ASC
 	`, status)
@@ -201,18 +201,18 @@ func (s *Store) ListAwaitingPlans(ctx context.Context, status string) ([]Awaitin
 
 	return collectScan(rows, "list awaiting plans", func(item *AwaitingPlan) []any {
 		return []any{
-			&item.ID, &item.RunID, &item.CaptureID, &item.Summary, &item.Status, &item.CreatedAt, &item.UpdatedAt,
-			&item.CaptureBody, &item.CaptureStatus, &item.CaptureCreatedAt,
+			&item.ID, &item.RunID, &item.ThreadID, &item.Summary, &item.Status, &item.CreatedAt, &item.UpdatedAt,
+			&item.ThreadBody, &item.ThreadStatus, &item.ThreadCreatedAt,
 		}
 	}, nil)
 }
 
 // InsertPlan inserts a plan awaiting approval.
-func (s *Store) InsertPlan(ctx context.Context, id, runID, captureID uuid.UUID, summary string) error {
+func (s *Store) InsertPlan(ctx context.Context, id, runID, threadID uuid.UUID, summary string) error {
 	_, err := s.db.Exec(ctx, `
-		INSERT INTO plans (id, run_id, capture_id, summary, status)
+		INSERT INTO plans (id, run_id, thread_id, summary, status)
 		VALUES ($1, $2, $3, $4, 'awaiting_approval')
-	`, id, runID, captureID, summary)
+	`, id, runID, threadID, summary)
 	if err != nil {
 		return fmt.Errorf("insert plan: %w", err)
 	}
@@ -225,11 +225,11 @@ func (s *Store) GetPlanForUpdate(ctx context.Context, id uuid.UUID) (Plan, error
 	var plan Plan
 
 	err := s.db.QueryRow(ctx, `
-		SELECT id, run_id, capture_id, summary, status, created_at, updated_at
+		SELECT id, run_id, thread_id, summary, status, created_at, updated_at
 		FROM plans
 		WHERE id = $1 AND deleted_at IS NULL
 		FOR UPDATE
-	`, id).Scan(&plan.ID, &plan.RunID, &plan.CaptureID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt)
+	`, id).Scan(&plan.ID, &plan.RunID, &plan.ThreadID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Plan{}, ErrNotFound
 	}
@@ -266,13 +266,13 @@ func (s *Store) FinishPlan(ctx context.Context, id uuid.UUID, from string) (int6
 	return tag.RowsAffected(), nil
 }
 
-// CancelAwaitingPlans cancels awaiting plans on a capture.
-func (s *Store) CancelAwaitingPlans(ctx context.Context, captureID uuid.UUID) error {
+// CancelAwaitingPlans cancels awaiting plans on a thread.
+func (s *Store) CancelAwaitingPlans(ctx context.Context, threadID uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE plans
 		SET status = 'cancelled', updated_at = now()
-		WHERE capture_id = $1 AND status = 'awaiting_approval' AND deleted_at IS NULL
-	`, captureID)
+		WHERE thread_id = $1 AND status = 'awaiting_approval' AND deleted_at IS NULL
+	`, threadID)
 	if err != nil {
 		return fmt.Errorf("cancel plans: %w", err)
 	}
@@ -297,17 +297,17 @@ func (s *Store) ListToolCallsByPlanIDs(ctx context.Context, planIDs []uuid.UUID)
 	return collect(rows, "list tool calls", scanToolCall)
 }
 
-// ListToolCallsByCapture returns live calls for a capture, in round order.
-func (s *Store) ListToolCallsByCapture(ctx context.Context, captureID uuid.UUID) ([]ToolCall, error) {
+// ListToolCallsByThread returns live calls for a thread, in round order.
+func (s *Store) ListToolCallsByThread(ctx context.Context, threadID uuid.UUID) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, toolCallSelect+`
-		WHERE capture_id = $1 AND deleted_at IS NULL
+		WHERE thread_id = $1 AND deleted_at IS NULL
 		ORDER BY position ASC, created_at ASC
-	`, captureID)
+	`, threadID)
 	if err != nil {
-		return nil, fmt.Errorf("list capture tool calls: %w", err)
+		return nil, fmt.Errorf("list thread tool calls: %w", err)
 	}
 
-	return collect(rows, "list capture tool calls", scanToolCall)
+	return collect(rows, "list thread tool calls", scanToolCall)
 }
 
 // CountToolCallsByRun counts live calls on a run.
@@ -365,9 +365,9 @@ func (s *Store) InsertToolCall(ctx context.Context, call ToolCall) error {
 
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status, result, error, executed_at
+			id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status, result, error, executed_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-	`, call.ID, call.RunID, call.PlanID, call.CaptureID, call.Position, call.Server, call.Tool, call.Arguments, call.Summary, status, call.Result, call.Error, call.ExecutedAt)
+	`, call.ID, call.RunID, call.PlanID, call.ThreadID, call.Position, call.Server, call.Tool, call.Arguments, call.Summary, status, call.Result, call.Error, call.ExecutedAt)
 	if err != nil {
 		return fmt.Errorf("insert tool call: %w", err)
 	}
@@ -375,13 +375,13 @@ func (s *Store) InsertToolCall(ctx context.Context, call ToolCall) error {
 	return nil
 }
 
-// CancelOpenToolCalls cancels proposed and approved calls on a capture.
-func (s *Store) CancelOpenToolCalls(ctx context.Context, captureID uuid.UUID) error {
+// CancelOpenToolCalls cancels proposed and approved calls on a thread.
+func (s *Store) CancelOpenToolCalls(ctx context.Context, threadID uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE tool_calls
 		SET status = 'cancelled', updated_at = now()
-		WHERE capture_id = $1 AND status IN ('proposed', 'approved') AND deleted_at IS NULL
-	`, captureID)
+		WHERE thread_id = $1 AND status IN ('proposed', 'approved') AND deleted_at IS NULL
+	`, threadID)
 	if err != nil {
 		return fmt.Errorf("cancel tool calls: %w", err)
 	}
@@ -474,11 +474,11 @@ func (s *Store) CountUnsettledCalls(ctx context.Context, planID uuid.UUID) (int,
 	return pending, nil
 }
 
-// ListUnknownCalls returns unknown calls on a capture.
-func (s *Store) ListUnknownCalls(ctx context.Context, captureID uuid.UUID) ([]ToolCall, error) {
+// ListUnknownCalls returns unknown calls on a thread.
+func (s *Store) ListUnknownCalls(ctx context.Context, threadID uuid.UUID) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, toolCallSelect+`
-		WHERE capture_id = $1 AND status = 'unknown' AND deleted_at IS NULL
-	`, captureID)
+		WHERE thread_id = $1 AND status = 'unknown' AND deleted_at IS NULL
+	`, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list unknown calls: %w", err)
 	}
@@ -486,12 +486,12 @@ func (s *Store) ListUnknownCalls(ctx context.Context, captureID uuid.UUID) ([]To
 	return collect(rows, "list unknown calls", scanToolCall)
 }
 
-// ListDoneCalls returns successful calls on a capture.
-func (s *Store) ListDoneCalls(ctx context.Context, captureID uuid.UUID) ([]ToolCall, error) {
+// ListDoneCalls returns successful calls on a thread.
+func (s *Store) ListDoneCalls(ctx context.Context, threadID uuid.UUID) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, toolCallSelect+`
-		WHERE capture_id = $1 AND status = 'done' AND deleted_at IS NULL
+		WHERE thread_id = $1 AND status = 'done' AND deleted_at IS NULL
 		ORDER BY position ASC, created_at ASC
-	`, captureID)
+	`, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list successful calls: %w", err)
 	}
@@ -503,7 +503,7 @@ func scanToolCall(row rowScanner) (ToolCall, error) {
 	var call ToolCall
 
 	err := row.Scan(
-		&call.ID, &call.RunID, &call.PlanID, &call.CaptureID, &call.Position, &call.Server, &call.Tool,
+		&call.ID, &call.RunID, &call.PlanID, &call.ThreadID, &call.Position, &call.Server, &call.Tool,
 		&call.Arguments, &call.Summary, &call.Status, &call.DecidedBy, &call.RejectReason,
 		&call.Result, &call.Error, &call.DecidedAt, &call.ExecutedAt, &call.CreatedAt, &call.UpdatedAt,
 	)

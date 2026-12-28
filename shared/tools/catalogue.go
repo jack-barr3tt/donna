@@ -21,7 +21,7 @@ const (
 	defaultReconnectEvery  = 2 * time.Second
 	defaultPingTimeout     = 2 * time.Second
 	defaultResultMaxTokens = 2000
-	metaCaptureID          = "donna/capture_id"
+	metaThreadID          = "donna/thread_id"
 	metaCallID             = "donna/call_id"
 	metaApproved           = "donna/approved"
 	metaTrust              = "donna/trust"
@@ -1127,7 +1127,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 		return Result{}, &CallError{Kind: FailureNeverSent, Err: err}
 	}
 
-	resolved, err := c.resolveCallFiles(ctx, files, schema, args, call.Context.CaptureID)
+	resolved, err := c.resolveCallFiles(ctx, files, schema, args, call.Context.ThreadID)
 	if err != nil {
 		return Result{Text: err.Error(), Trust: TrustUntrusted, IsError: true}, nil
 	}
@@ -1279,8 +1279,8 @@ func decodeArgs(raw json.RawMessage) (any, error) {
 
 func callMeta(ctx CallContext) mcp.Meta {
 	meta := mcp.Meta{}
-	if ctx.CaptureID != "" {
-		meta[metaCaptureID] = ctx.CaptureID
+	if ctx.ThreadID != "" {
+		meta[metaThreadID] = ctx.ThreadID
 	}
 
 	if ctx.CallID != "" {

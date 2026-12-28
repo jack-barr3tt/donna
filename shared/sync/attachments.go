@@ -13,7 +13,7 @@ import (
 type AttachmentRecord struct {
 	Type        string     `json:"type"`
 	ID          uuid.UUID  `json:"id"`
-	CaptureID   uuid.UUID  `json:"capture_id"`
+	ThreadID   uuid.UUID  `json:"thread_id"`
 	Kind        string     `json:"kind"`
 	ContentType string     `json:"content_type"`
 	Bytes       *int64     `json:"bytes"`
@@ -40,7 +40,7 @@ func pullAttachments(ctx context.Context, st *store.Store, since int64, limit in
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := AttachmentRecord{
-			Type: "attachment", ID: row.ID, CaptureID: row.CaptureID, Kind: row.Kind,
+			Type: "attachment", ID: row.ID, ThreadID: row.ThreadID, Kind: row.Kind,
 			ContentType: row.ContentType, Bytes: row.Bytes, SHA256: row.SHA256,
 			Width: row.Width, Height: row.Height, UploadedAt: row.UploadedAt, PurgedAt: row.PurgedAt,
 			Seq: row.Seq, DeletedAt: row.DeletedAt,

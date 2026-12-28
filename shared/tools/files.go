@@ -15,13 +15,13 @@ import (
 const (
 	fileKeyword     = "x-mcp-file"
 	filesExtension  = "io.modelcontextprotocol/files"
-	handleSchemaDoc = "Attachment ID of a file on this capture."
+	handleSchemaDoc = "Attachment ID of a file on this thread."
 )
 
-// CaptureFile is one attachment the catalogue can send to a tool.
-type CaptureFile struct {
+// ThreadFile is one attachment the catalogue can send to a tool.
+type ThreadFile struct {
 	ID        string
-	CaptureID string
+	ThreadID string
 	Name      string
 	MIMEType  string
 	Size      int64
@@ -30,9 +30,9 @@ type CaptureFile struct {
 	Uploaded  bool
 }
 
-// Files looks up capture attachments for MCP file arguments.
+// Files looks up thread attachments for MCP file arguments.
 type Files interface {
-	Lookup(ctx context.Context, id string) (CaptureFile, error)
+	Lookup(ctx context.Context, id string) (ThreadFile, error)
 	Open(ctx context.Context, id string) (io.ReadCloser, error)
 }
 
@@ -380,7 +380,7 @@ func replaceFileNode(schema, value any, inputs map[string]map[string]any) (any, 
 	return value, nil
 }
 
-func fileInput(file CaptureFile, data []byte, inline bool) map[string]any {
+func fileInput(file ThreadFile, data []byte, inline bool) map[string]any {
 	mimeType := file.MIMEType
 	if mimeType == "" {
 		mimeType = "application/octet-stream"
@@ -421,7 +421,7 @@ func sha256Digest(hexSum string) string {
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
-func acceptFile(d fileDescriptor, file CaptureFile) error {
+func acceptFile(d fileDescriptor, file ThreadFile) error {
 	if d.MaxSize > 0 && file.Size > d.MaxSize {
 		return fmt.Errorf("attachment %s is larger than this tool accepts", file.ID)
 	}
@@ -472,7 +472,7 @@ func acceptFile(d fileDescriptor, file CaptureFile) error {
 	return fmt.Errorf("attachment %s is not a type this tool accepts", file.ID)
 }
 
-func attachmentName(file CaptureFile) string {
+func attachmentName(file ThreadFile) string {
 	if file.Name != "" {
 		return path.Base(file.Name)
 	}
@@ -480,7 +480,7 @@ func attachmentName(file CaptureFile) string {
 	return file.ID
 }
 
-func (c *Catalogue) resolveCallFiles(ctx context.Context, files filesSettings, schema json.RawMessage, args any, captureID string) (resolvedFiles, error) {
+func (c *Catalogue) resolveCallFiles(ctx context.Context, files filesSettings, schema json.RawMessage, args any, threadID string) (resolvedFiles, error) {
 	bindings, err := collectFileBindings(schema, args)
 	if err != nil {
 		return resolvedFiles{}, err
@@ -498,7 +498,7 @@ func (c *Catalogue) resolveCallFiles(ctx context.Context, files filesSettings, s
 		return resolvedFiles{}, fmt.Errorf("this tool server uses an unsupported files extension")
 	}
 
-	if strings.TrimSpace(captureID) == "" {
+	if strings.TrimSpace(threadID) == "" {
 		return resolvedFiles{}, fmt.Errorf("file argument must be an attachment ID")
 	}
 
@@ -508,7 +508,7 @@ func (c *Catalogue) resolveCallFiles(ctx context.Context, files filesSettings, s
 
 	inputs := make(map[string]map[string]any, len(bindings))
 	seen := map[string]struct{}{}
-	loaded := make([]CaptureFile, len(bindings))
+	loaded := make([]ThreadFile, len(bindings))
 
 	var totalInline int64
 
@@ -520,7 +520,7 @@ func (c *Catalogue) resolveCallFiles(ctx context.Context, files filesSettings, s
 
 		seen[binding.handle] = struct{}{}
 
-		file, data, err := c.loadCaptureFile(ctx, captureID, binding.handle)
+		file, data, err := c.loadThreadFile(ctx, threadID, binding.handle)
 		if err != nil {
 			return resolvedFiles{}, err
 		}
@@ -560,33 +560,33 @@ func (c *Catalogue) resolveCallFiles(ctx context.Context, files filesSettings, s
 	return resolvedFiles{args: replaced, bindings: bindings, inline: inline}, nil
 }
 
-func (c *Catalogue) loadCaptureFile(ctx context.Context, captureID, handle string) (CaptureFile, []byte, error) {
+func (c *Catalogue) loadThreadFile(ctx context.Context, threadID, handle string) (ThreadFile, []byte, error) {
 	file, err := c.opt.Files.Lookup(ctx, handle)
 	if err != nil {
-		return CaptureFile{}, nil, fmt.Errorf("attachment %s is not on this capture", handle)
+		return ThreadFile{}, nil, fmt.Errorf("attachment %s is not on this thread", handle)
 	}
 
-	if file.CaptureID != captureID {
-		return CaptureFile{}, nil, fmt.Errorf("attachment %s is not on this capture", handle)
+	if file.ThreadID != threadID {
+		return ThreadFile{}, nil, fmt.Errorf("attachment %s is not on this thread", handle)
 	}
 
 	if file.Purged {
-		return CaptureFile{}, nil, fmt.Errorf("attachment %s has been purged", handle)
+		return ThreadFile{}, nil, fmt.Errorf("attachment %s has been purged", handle)
 	}
 
 	if !file.Uploaded {
-		return CaptureFile{}, nil, fmt.Errorf("attachment %s has not been uploaded", handle)
+		return ThreadFile{}, nil, fmt.Errorf("attachment %s has not been uploaded", handle)
 	}
 
 	body, err := c.opt.Files.Open(ctx, handle)
 	if err != nil {
-		return CaptureFile{}, nil, fmt.Errorf("attachment %s has been purged", handle)
+		return ThreadFile{}, nil, fmt.Errorf("attachment %s has been purged", handle)
 	}
 	defer func() { _ = body.Close() }()
 
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return CaptureFile{}, nil, fmt.Errorf("read attachment %s: %w", handle, err)
+		return ThreadFile{}, nil, fmt.Errorf("read attachment %s: %w", handle, err)
 	}
 
 	if file.Size == 0 {

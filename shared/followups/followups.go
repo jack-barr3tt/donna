@@ -1,4 +1,4 @@
-// Package followups schedules captures for later and fires them.
+// Package followups schedules threads for later and fires them.
 package followups
 
 import (
@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -36,7 +36,7 @@ type Followup = store.Followup
 
 // ScheduleInput is the data needed to schedule a follow-up.
 type ScheduleInput struct {
-	ParentCaptureID uuid.UUID
+	ParentThreadID uuid.UUID
 	CallID          uuid.UUID
 	At              string
 	After           string
@@ -58,7 +58,7 @@ type Scheduler interface {
 // Service owns follow-up rows, the fire job and cancel.
 type Service struct {
 	store    *store.Store
-	captures *captures.Service
+	threads *threads.Service
 	jobs     *jobs.Client
 	depth    int
 	delay    time.Duration
@@ -66,7 +66,7 @@ type Service struct {
 }
 
 // New returns a follow-up service. jobsClient may be set later with SetJobs.
-func New(pool *pgxpool.Pool, capSvc *captures.Service, opt Options) *Service {
+func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) *Service {
 	now := opt.Now
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
@@ -74,7 +74,7 @@ func New(pool *pgxpool.Pool, capSvc *captures.Service, opt Options) *Service {
 
 	return &Service{
 		store:    store.New(pool),
-		captures: capSvc,
+		threads: capSvc,
 		depth:    opt.MaxChainDepth,
 		delay:    opt.MaxDelay,
 		now:      now,
@@ -91,8 +91,8 @@ func (s *Service) Using(st *store.Store) *Service {
 	c := *s
 	c.store = st
 
-	if c.captures != nil {
-		c.captures = c.captures.Using(st)
+	if c.threads != nil {
+		c.threads = c.threads.Using(st)
 	}
 
 	return &c
@@ -113,8 +113,8 @@ func (s *Service) Schedule(ctx context.Context, in ScheduleInput) (Followup, err
 
 func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, error) {
 	in.Instruction = strings.TrimSpace(in.Instruction)
-	if in.ParentCaptureID == uuid.Nil {
-		return Followup{}, fmt.Errorf("%w: capture is required", ErrInvalid)
+	if in.ParentThreadID == uuid.Nil {
+		return Followup{}, fmt.Errorf("%w: thread is required", ErrInvalid)
 	}
 
 	if in.CallID == uuid.Nil {
@@ -134,10 +134,10 @@ func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, err
 		return Followup{}, err
 	}
 
-	parent, err := s.captures.Get(ctx, in.ParentCaptureID)
+	parent, err := s.threads.Get(ctx, in.ParentThreadID)
 	if err != nil {
-		if errors.Is(err, captures.ErrNotFound) {
-			return Followup{}, fmt.Errorf("%w: parent capture", ErrNotFound)
+		if errors.Is(err, threads.ErrNotFound) {
+			return Followup{}, fmt.Errorf("%w: parent thread", ErrNotFound)
 		}
 
 		return Followup{}, err
@@ -160,7 +160,7 @@ func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, err
 	id := uuid.New()
 	if err := s.store.InsertFollowup(ctx, store.FollowupInsert{
 		ID:              id,
-		ParentCaptureID: parent.ID,
+		ParentThreadID: parent.ID,
 		CallID:          in.CallID,
 		RunAt:           runAt,
 		Instruction:     in.Instruction,
@@ -185,7 +185,7 @@ func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, err
 	return s.store.GetFollowup(ctx, id)
 }
 
-// Fire creates the follow-up capture and marks the row fired, once.
+// Fire creates the follow-up thread and marks the row fired, once.
 func (s *Service) Fire(ctx context.Context, id uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
 		return s.fire(ctx, id)
@@ -206,7 +206,7 @@ func (s *Service) fire(ctx context.Context, id uuid.UUID) error {
 		return nil
 	}
 
-	parent, err := s.captures.Get(ctx, item.ParentCaptureID)
+	parent, err := s.threads.Get(ctx, item.ParentThreadID)
 	if err != nil {
 		return err
 	}
@@ -218,13 +218,13 @@ func (s *Service) fire(ctx context.Context, id uuid.UUID) error {
 
 	now := s.now()
 
-	cap, _, err := s.captures.Create(ctx, captures.CreateInput{
+	cap, _, err := s.threads.Create(ctx, threads.CreateInput{
 		Source:          "followup",
 		Body:            item.Instruction,
 		CapturedAt:      now,
 		CapturedTZ:      parent.CapturedTZ,
 		Trust:           trust,
-		ParentCaptureID: &parent.ID,
+		ParentThreadID: &parent.ID,
 	})
 	if err != nil {
 		return err
@@ -288,12 +288,12 @@ func (s *Service) List(ctx context.Context) ([]Followup, error) {
 	return s.store.ListFollowups(ctx)
 }
 
-// ListByParent returns live follow-ups scheduled from a capture.
+// ListByParent returns live follow-ups scheduled from a thread.
 func (s *Service) ListByParent(ctx context.Context, parentID uuid.UUID) ([]Followup, error) {
 	return s.store.ListFollowupsByParent(ctx, parentID)
 }
 
-func (s *Service) runAt(parent captures.Capture, at, after string) (time.Time, error) {
+func (s *Service) runAt(parent threads.Thread, at, after string) (time.Time, error) {
 	at = strings.TrimSpace(at)
 	after = strings.TrimSpace(after)
 
@@ -332,12 +332,12 @@ func (s *Service) runAt(parent captures.Capture, at, after string) (time.Time, e
 	return runAt.UTC(), nil
 }
 
-func (s *Service) chainDepth(ctx context.Context, st *store.Store, parent captures.Capture) (int, error) {
+func (s *Service) chainDepth(ctx context.Context, st *store.Store, parent threads.Thread) (int, error) {
 	if parent.Source != "followup" {
 		return 1, nil
 	}
 
-	item, err := st.GetFollowupByCaptureID(ctx, parent.ID)
+	item, err := st.GetFollowupByThreadID(ctx, parent.ID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return 0, fmt.Errorf("%w: parent follow-up", ErrNotFound)
@@ -349,8 +349,8 @@ func (s *Service) chainDepth(ctx context.Context, st *store.Store, parent captur
 	return item.ChainDepth + 1, nil
 }
 
-func (s *Service) effectiveTrust(ctx context.Context, cap captures.Capture) (string, error) {
-	tainted, err := s.captureTainted(ctx, cap)
+func (s *Service) effectiveTrust(ctx context.Context, cap threads.Thread) (string, error) {
+	tainted, err := s.threadTainted(ctx, cap)
 	if err != nil {
 		return "", err
 	}
@@ -362,7 +362,7 @@ func (s *Service) effectiveTrust(ctx context.Context, cap captures.Capture) (str
 	return "trusted", nil
 }
 
-func (s *Service) captureTainted(ctx context.Context, cap captures.Capture) (bool, error) {
+func (s *Service) threadTainted(ctx context.Context, cap threads.Thread) (bool, error) {
 	if cap.Trust == "untrusted" {
 		return true, nil
 	}
@@ -378,14 +378,14 @@ func (s *Service) captureTainted(ctx context.Context, cap captures.Capture) (boo
 		}
 	}
 
-	if cap.ParentCaptureID == nil {
+	if cap.ParentThreadID == nil {
 		return false, nil
 	}
 
-	parent, err := s.captures.Get(ctx, *cap.ParentCaptureID)
+	parent, err := s.threads.Get(ctx, *cap.ParentThreadID)
 	if err != nil {
 		return false, err
 	}
 
-	return s.captureTainted(ctx, parent)
+	return s.threadTainted(ctx, parent)
 }

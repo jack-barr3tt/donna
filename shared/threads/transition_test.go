@@ -1,0 +1,119 @@
+package threads_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/jack-barr3tt/donna/shared/threads"
+	"github.com/jack-barr3tt/donna/shared/testdb"
+)
+
+func TestTransitions(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	svc, _ := startService(t, pool)
+
+	legal := map[threads.Status][]threads.Status{
+		threads.StatusReceived:            {threads.StatusAwaitingTranscript, threads.StatusAwaitingAttachments, threads.StatusQueued},
+		threads.StatusAwaitingTranscript:  {threads.StatusQueued},
+		threads.StatusAwaitingAttachments: {threads.StatusQueued},
+		threads.StatusQueued:              {threads.StatusTriaging, threads.StatusPaused},
+		threads.StatusTriaging:            {threads.StatusClarifying, threads.StatusAwaitingApproval, threads.StatusExecuting, threads.StatusActioned, threads.StatusNoAction, threads.StatusFailed},
+		threads.StatusClarifying:          {threads.StatusQueued},
+		threads.StatusAwaitingApproval:    {threads.StatusExecuting, threads.StatusQueued},
+		threads.StatusExecuting:           {threads.StatusQueued},
+		threads.StatusPaused:              {threads.StatusQueued},
+		threads.StatusFailed:              {threads.StatusQueued},
+	}
+
+	for _, from := range threads.AllStatuses {
+		allowed := map[threads.Status]bool{}
+		for _, to := range legal[from] {
+			allowed[to] = true
+		}
+
+		for _, to := range threads.AllStatuses {
+			from, to := from, to
+			t.Run(string(from)+"_to_"+string(to), func(t *testing.T) {
+				id := insertThread(t, pool, from)
+
+				err := svc.Transition(ctx, id, to, nil)
+				if allowed[to] {
+					require.NoError(t, err)
+					got, err := svc.Get(ctx, id)
+					require.NoError(t, err)
+					assert.Equal(t, to, got.Status)
+
+					if to.Final() {
+						assert.NotNil(t, got.ResolvedAt)
+					} else {
+						assert.Nil(t, got.ResolvedAt)
+					}
+
+					return
+				}
+
+				require.ErrorIs(t, err, threads.ErrIllegalTransition)
+			})
+		}
+	}
+}
+
+func TestDismissAndRequeue(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	svc, _ := startService(t, pool)
+
+	for _, from := range threads.AllStatuses {
+		from := from
+		t.Run("dismiss_"+string(from), func(t *testing.T) {
+			id := insertThread(t, pool, from)
+
+			err := svc.Dismiss(ctx, id)
+			if from.Final() || from == threads.StatusExecuting {
+				require.ErrorIs(t, err, threads.ErrIllegalTransition)
+				return
+			}
+
+			require.NoError(t, err)
+			got, err := svc.Get(ctx, id)
+			require.NoError(t, err)
+			assert.Equal(t, threads.StatusDismissed, got.Status)
+			assert.NotNil(t, got.ResolvedAt)
+		})
+
+		t.Run("requeue_"+string(from), func(t *testing.T) {
+			id := insertThread(t, pool, from)
+			if from.Final() {
+				_, err := pool.Exec(ctx, `UPDATE threads SET resolved_at = now() WHERE id = $1`, id)
+				require.NoError(t, err)
+			}
+
+			require.NoError(t, svc.Requeue(ctx, id, "try again"))
+			got, err := svc.Get(ctx, id)
+			require.NoError(t, err)
+			assert.Equal(t, threads.StatusQueued, got.Status)
+			assert.Nil(t, got.ResolvedAt)
+		})
+	}
+}
+
+func insertThread(t *testing.T, pool *pgxpool.Pool, status threads.Status) uuid.UUID {
+	t.Helper()
+
+	id := uuid.New()
+	_, err := pool.Exec(context.Background(), `
+		INSERT INTO threads (
+			id, source, body, captured_at, captured_tz, trust, status
+		) VALUES ($1, 'text', 'note', $2, 'Europe/London', 'trusted', $3)
+	`, id, time.Now(), status)
+	require.NoError(t, err)
+
+	return id
+}

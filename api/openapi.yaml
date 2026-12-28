@@ -143,11 +143,11 @@ paths:
                 $ref: "schemas.yaml#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /api/captures:
+  /api/threads:
     get:
-      operationId: listCaptures
-      summary: List captures
-      description: Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+      operationId: listThreads
+      summary: List threads
+      description: Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
       parameters:
         - name: since
           in: query
@@ -161,13 +161,13 @@ paths:
             format: date-time
       responses:
         "200":
-          description: Captures in the requested window
+          description: Threads in the requested window
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: "schemas.yaml#/components/schemas/Capture"
+                  $ref: "schemas.yaml#/components/schemas/Thread"
         "400":
           description: Invalid query
           content:
@@ -177,28 +177,28 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
-      operationId: createCapture
-      summary: Create a capture
-      description: Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. The response is the capture ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
+      operationId: createThread
+      summary: Create a thread
+      description: Simple thread for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "schemas.yaml#/components/schemas/CreateCaptureRequest"
+              $ref: "schemas.yaml#/components/schemas/CreateThreadRequest"
       responses:
         "200":
-          description: Capture already existed
+          description: Thread already existed
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/CaptureID"
+                $ref: "schemas.yaml#/components/schemas/ThreadID"
         "201":
-          description: Capture created
+          description: Thread created
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/CaptureID"
+                $ref: "schemas.yaml#/components/schemas/ThreadID"
         "400":
           description: Invalid request
           content:
@@ -207,44 +207,44 @@ paths:
                 $ref: "schemas.yaml#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /api/captures/{id}:
+  /api/threads/{id}:
     get:
-      operationId: getCapture
-      summary: Get a capture
-      description: Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+      operationId: getThread
+      summary: Get a thread
+      description: Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
       parameters:
-        - $ref: "#/components/parameters/CaptureId"
+        - $ref: "#/components/parameters/ThreadId"
       responses:
         "200":
-          description: The capture
+          description: The thread
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/Capture"
+                $ref: "schemas.yaml#/components/schemas/Thread"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-  /api/captures/{id}/retry:
+  /api/threads/{id}/retry:
     post:
-      operationId: retryCapture
-      summary: Retry a failed capture
-      description: Requeues a failed capture and returns its ID.
+      operationId: retryThread
+      summary: Retry a failed thread
+      description: Requeues a failed thread and returns its ID.
       parameters:
-        - $ref: "#/components/parameters/CaptureId"
+        - $ref: "#/components/parameters/ThreadId"
       responses:
         "200":
-          description: Capture requeued
+          description: Thread requeued
           content:
             application/json:
               schema:
-                $ref: "schemas.yaml#/components/schemas/CaptureID"
+                $ref: "schemas.yaml#/components/schemas/ThreadID"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Capture is not failed
+          description: Thread is not failed
           content:
             application/json:
               schema:
@@ -315,7 +315,7 @@ paths:
       description: Streams the raw bytes to object storage. The same ID with the same SHA-256 returns 200. The same ID with different bytes returns 409.
       parameters:
         - $ref: "#/components/parameters/AttachmentId"
-        - name: X-Capture-Id
+        - name: X-Thread-Id
           in: header
           required: true
           schema:
@@ -519,7 +519,7 @@ paths:
     get:
       operationId: listPlans
       summary: List plans awaiting a decision
-      description: Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+      description: Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
       responses:
         "200":
           description: Plans awaiting a decision
@@ -916,7 +916,7 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
-    CaptureId:
+    ThreadId:
       name: id
       in: path
       required: true

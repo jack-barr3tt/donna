@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useCreateCapture } from "../api/generated";
+import { useCreateThread } from "../api/generated";
 import { requestError } from "../api/errors";
 import { capturedTimeZone } from "../lib/inbox";
 import {
@@ -11,7 +11,7 @@ import {
 } from "../lib/scratchpad";
 
 export function ScratchpadFlush() {
-  const create = useCreateCapture();
+  const create = useCreateThread();
   const createRef = useRef(create.mutateAsync);
   const submittingRef = useRef(new Set<string>());
   const flushingRef = useRef(false);

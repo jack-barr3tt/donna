@@ -9,12 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 // Answer stores an answer. The first answer received wins. When every
-// question of the round is answered or skipped, the capture is queued and a
+// question of the round is answered or skipped, the thread is queued and a
 // run with trigger answer is enqueued.
 func (s *Service) Answer(ctx context.Context, in AnswerInput) error {
 	return s.inTx(ctx, func(s *Service) error {
@@ -40,7 +40,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 		return err
 	}
 
-	cap, err := lockCapture(ctx, s.db, question.CaptureID)
+	cap, err := lockThread(ctx, s.db, question.ThreadID)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 		return nil
 	}
 
-	if question.Status == statusSuperseded || cap.Status != captures.StatusClarifying {
+	if question.Status == statusSuperseded || cap.Status != threads.StatusClarifying {
 		return ErrInvalidState
 	}
 
@@ -102,8 +102,8 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 	return s.resumeIfComplete(ctx, question, cap.ID)
 }
 
-func (s *Service) resumeIfComplete(ctx context.Context, question Question, captureID uuid.UUID) error {
-	open, err := s.db.CountOpenClarifications(ctx, captureID, question.RunID)
+func (s *Service) resumeIfComplete(ctx context.Context, question Question, threadID uuid.UUID) error {
+	open, err := s.db.CountOpenClarifications(ctx, threadID, question.RunID)
 	if err != nil {
 		return err
 	}
@@ -112,11 +112,11 @@ func (s *Service) resumeIfComplete(ctx context.Context, question Question, captu
 		return nil
 	}
 
-	if err := s.captures.Transition(ctx, captureID, captures.StatusQueued, nil); err != nil {
+	if err := s.threads.Transition(ctx, threadID, threads.StatusQueued, nil); err != nil {
 		return err
 	}
 
-	return s.captures.EnqueueAgent(ctx, captureID, "answer")
+	return s.threads.EnqueueAgent(ctx, threadID, "answer")
 }
 
 func validateAnswer(question Question, in AnswerInput) error {
@@ -166,17 +166,17 @@ func lockQuestion(ctx context.Context, st *store.Store, id uuid.UUID) (Question,
 	return fromStoreQuestion(row)
 }
 
-func lockCapture(ctx context.Context, st *store.Store, id uuid.UUID) (captures.Capture, error) {
-	status, err := st.LockCaptureStatus(ctx, id)
+func lockThread(ctx context.Context, st *store.Store, id uuid.UUID) (threads.Thread, error) {
+	status, err := st.LockThreadStatus(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
-		return captures.Capture{}, captures.ErrNotFound
+		return threads.Thread{}, threads.ErrNotFound
 	}
 
 	if err != nil {
-		return captures.Capture{}, err
+		return threads.Thread{}, err
 	}
 
-	return captures.Capture{ID: id, Status: captures.Status(status)}, nil
+	return threads.Thread{ID: id, Status: threads.Status(status)}, nil
 }
 
 func trimIDs(ids []string) []string {

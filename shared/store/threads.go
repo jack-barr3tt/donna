@@ -1,0 +1,206 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// ErrNotFound is returned when a row does not exist.
+var ErrNotFound = errors.New("not found")
+
+const threadSelect = `
+	SELECT id, source, body, transcript_source, captured_at, captured_tz, metadata,
+	       trust, parent_thread_id, status, status_reason, resolved_at, created_at, updated_at
+	FROM threads
+`
+
+// Thread is a row from the threads table.
+type Thread struct {
+	ID               uuid.UUID
+	Source           string
+	Body             string
+	TranscriptSource *string
+	CapturedAt       time.Time
+	CapturedTZ       string
+	Metadata         map[string]any
+	Trust            string
+	ParentThreadID  *uuid.UUID
+	Status           string
+	StatusReason     *string
+	ResolvedAt       *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+// ThreadInsert is the data needed to insert a thread row.
+type ThreadInsert struct {
+	ID               uuid.UUID
+	Source           string
+	Body             string
+	TranscriptSource *string
+	CapturedAt       time.Time
+	CapturedTZ       string
+	Metadata         map[string]any
+	Trust            string
+	ParentThreadID  *uuid.UUID
+	Status           string
+}
+
+// AttachmentInsert is a file listed at thread creation.
+type AttachmentInsert struct {
+	ID          uuid.UUID
+	Kind        string
+	ContentType string
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// GetThread returns a live thread by ID.
+func (s *Store) GetThread(ctx context.Context, id uuid.UUID) (Thread, error) {
+	return scanThread(s.db.QueryRow(ctx, threadSelect+` WHERE id = $1 AND deleted_at IS NULL`, id))
+}
+
+// GetThreadForUpdate returns a live thread by ID and locks the row.
+func (s *Store) GetThreadForUpdate(ctx context.Context, id uuid.UUID) (Thread, error) {
+	return scanThread(s.db.QueryRow(ctx, threadSelect+` WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id))
+}
+
+// ListThreads returns threads whose captured_at is in [since, until), oldest first.
+func (s *Store) ListThreads(ctx context.Context, since, until *time.Time) ([]Thread, error) {
+	rows, err := s.db.Query(ctx, threadSelect+`
+		WHERE deleted_at IS NULL
+		  AND ($1::timestamptz IS NULL OR captured_at >= $1)
+		  AND ($2::timestamptz IS NULL OR captured_at < $2)
+		ORDER BY captured_at ASC, created_at ASC, id ASC
+	`, since, until)
+	if err != nil {
+		return nil, fmt.Errorf("list threads: %w", err)
+	}
+
+	return collect(rows, "list threads", scanThread)
+}
+
+// InsertThread inserts a thread row.
+func (s *Store) InsertThread(ctx context.Context, in ThreadInsert) error {
+	meta, err := json.Marshal(in.Metadata)
+	if err != nil {
+		return fmt.Errorf("encode metadata: %w", err)
+	}
+
+	_, err = s.db.Exec(ctx, `
+		INSERT INTO threads (
+			id, source, body, transcript_source, captured_at, captured_tz,
+			metadata, trust, parent_thread_id, status
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	`, in.ID, in.Source, in.Body, in.TranscriptSource, in.CapturedAt, in.CapturedTZ, meta, in.Trust, in.ParentThreadID, in.Status)
+	if err != nil {
+		return fmt.Errorf("insert thread: %w", err)
+	}
+
+	return nil
+}
+
+// InsertThreadAttachment inserts an attachment placeholder for a thread.
+func (s *Store) InsertThreadAttachment(ctx context.Context, threadID uuid.UUID, att AttachmentInsert) error {
+	_, err := s.db.Exec(ctx, `
+		INSERT INTO attachments (id, thread_id, kind, content_type)
+		VALUES ($1, $2, $3, $4)
+	`, att.ID, threadID, att.Kind, att.ContentType)
+	if err != nil {
+		return fmt.Errorf("insert attachment: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateThreadStatus sets status, reason and resolved_at.
+func (s *Store) UpdateThreadStatus(ctx context.Context, id uuid.UUID, status string, reason *string, resolved any) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE threads
+		SET status = $2, status_reason = $3, resolved_at = $4, updated_at = now()
+		WHERE id = $1
+	`, id, status, reason, resolved)
+	if err != nil {
+		return fmt.Errorf("update thread status: %w", err)
+	}
+
+	return nil
+}
+
+// ClearThreadResolvedAt clears resolved_at on a queued thread.
+func (s *Store) ClearThreadResolvedAt(ctx context.Context, id uuid.UUID) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE threads SET resolved_at = NULL, updated_at = now() WHERE id = $1
+	`, id)
+	if err != nil {
+		return fmt.Errorf("clear resolved_at: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateThreadTranscript stores a transcript body.
+func (s *Store) UpdateThreadTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE threads
+		SET body = $2, transcript_source = $3, updated_at = now()
+		WHERE id = $1
+	`, id, body, transcriptSource)
+	if err != nil {
+		return fmt.Errorf("store transcript: %w", err)
+	}
+
+	return nil
+}
+
+// CountPendingThreadImages counts image attachments that have not been uploaded.
+func (s *Store) CountPendingThreadImages(ctx context.Context, threadID uuid.UUID) (int, error) {
+	var pending int
+	if err := s.db.QueryRow(ctx, `
+		SELECT count(*) FROM attachments
+		WHERE thread_id = $1 AND kind = 'image' AND uploaded_at IS NULL
+	`, threadID).Scan(&pending); err != nil {
+		return 0, fmt.Errorf("count pending images: %w", err)
+	}
+
+	return pending, nil
+}
+
+func scanThread(row rowScanner) (Thread, error) {
+	var (
+		cap  Thread
+		meta []byte
+	)
+
+	err := row.Scan(
+		&cap.ID, &cap.Source, &cap.Body, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTZ, &meta,
+		&cap.Trust, &cap.ParentThreadID, &cap.Status, &cap.StatusReason, &cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Thread{}, ErrNotFound
+		}
+
+		return Thread{}, fmt.Errorf("scan thread: %w", err)
+	}
+
+	if len(meta) > 0 {
+		if err := json.Unmarshal(meta, &cap.Metadata); err != nil {
+			return Thread{}, fmt.Errorf("decode metadata: %w", err)
+		}
+	}
+
+	if cap.Metadata == nil {
+		cap.Metadata = map[string]any{}
+	}
+
+	return cap, nil
+}

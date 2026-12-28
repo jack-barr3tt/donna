@@ -7,26 +7,26 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-// StoreRound writes the round and applies the capture status for its outcome.
-func (r *Runner) StoreRound(ctx context.Context, captureID uuid.UUID, out RoundOutcome) error {
+// StoreRound writes the round and applies the thread status for its outcome.
+func (r *Runner) StoreRound(ctx context.Context, threadID uuid.UUID, out RoundOutcome) error {
 	return r.db.WithTx(ctx, func(st *store.Store) error {
-		return r.storeRound(ctx, st, captureID, out)
+		return r.storeRound(ctx, st, threadID, out)
 	})
 }
 
-func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid.UUID, out RoundOutcome) error {
-	cap, err := r.captures.Using(st).Get(ctx, captureID)
+func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.UUID, out RoundOutcome) error {
+	cap, err := r.threads.Using(st).Get(ctx, threadID)
 	if err != nil {
 		return err
 	}
 
-	round, err := st.NextAgentRound(ctx, captureID)
+	round, err := st.NextAgentRound(ctx, threadID)
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid
 
 	if err := st.InsertAgentRun(ctx, store.AgentRun{
 		ID:               runID,
-		CaptureID:        captureID,
+		ThreadID:        threadID,
 		Round:            round,
 		Trigger:          out.Trigger,
 		Model:            out.Model,
@@ -64,13 +64,13 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid
 	}
 
 	var (
-		next   captures.Status
+		next   threads.Status
 		reason *string
 	)
 
 	switch out.Outcome {
 	case outcomeInvalid:
-		next = captures.StatusFailed
+		next = threads.StatusFailed
 		msg := joinErrors(out.ValidationErrors)
 		reason = &msg
 	case outcomePlan:
@@ -82,13 +82,13 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		awaiting, err := r.plans.Using(st).StorePlan(ctx, runID, captureID, out.Plan.Summary, proposedCalls(*out.Plan))
+		awaiting, err := r.plans.Using(st).StorePlan(ctx, runID, threadID, out.Plan.Summary, proposedCalls(*out.Plan))
 		if err != nil {
 			return err
 		}
 
 		if awaiting {
-			next = captures.StatusAwaitingApproval
+			next = threads.StatusAwaitingApproval
 		}
 	case outcomeQuestions:
 		if r.clarifications == nil {
@@ -99,24 +99,24 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid
 			return fmt.Errorf("questions outcome requires questions")
 		}
 
-		if err := r.clarifications.Using(st).StoreQuestions(ctx, runID, captureID, proposedQuestions(out.Questions)); err != nil {
+		if err := r.clarifications.Using(st).StoreQuestions(ctx, runID, threadID, proposedQuestions(out.Questions)); err != nil {
 			return err
 		}
 
-		next = captures.StatusClarifying
+		next = threads.StatusClarifying
 	case outcomeDone:
 		if r.plans == nil {
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		n, err := r.plans.Using(st).CountDoneImpureCalls(ctx, captureID)
+		n, err := r.plans.Using(st).CountDoneImpureCalls(ctx, threadID)
 		if err != nil {
 			return err
 		}
 
-		next = captures.StatusNoAction
+		next = threads.StatusNoAction
 		if n > 0 {
-			next = captures.StatusActioned
+			next = threads.StatusActioned
 		}
 
 		if out.Summary != "" {
@@ -128,7 +128,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, captureID uuid
 	}
 
 	if next != "" {
-		if err := r.captures.Using(st).Transition(ctx, captureID, next, reason); err != nil {
+		if err := r.threads.Using(st).Transition(ctx, threadID, next, reason); err != nil {
 			return err
 		}
 	}
@@ -172,7 +172,7 @@ func proposedQuestions(in []ProposedQuestion) []clarifications.ProposedQuestion 
 	return out
 }
 
-func triggerFor(round int, cap captures.Capture) string {
+func triggerFor(round int, cap threads.Thread) string {
 	if cap.StatusReason != nil && round > 1 {
 		return triggerRetry
 	}
@@ -181,7 +181,7 @@ func triggerFor(round int, cap captures.Capture) string {
 		return triggerRequeue
 	}
 
-	return triggerCapture
+	return triggerThread
 }
 
 func joinErrors(errs []string) string {

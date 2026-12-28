@@ -19,7 +19,7 @@ import (
 	api "github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
@@ -29,9 +29,9 @@ func TestAttachmentUploadDownload(t *testing.T) {
 	ctx := context.Background()
 	store, key := testAccount(t, pool)
 
-	capSvc := captures.New(pool, nil)
+	capSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers)
+	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
@@ -47,25 +47,25 @@ func TestAttachmentUploadDownload(t *testing.T) {
 	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
 	api.RegisterHandlers(app, api.NewServer(capSvc, store, nil, attSvc))
 
-	captureID := uuid.New()
+	threadID := uuid.New()
 	attID := uuid.New()
-	_, _, err = capSvc.Create(ctx, captures.CreateInput{
-		ID:         captureID,
+	_, _, err = capSvc.Create(ctx, threads.CreateInput{
+		ID:         threadID,
 		Source:     "photo",
 		CapturedAt: time.Now(),
 		CapturedTZ: "Europe/London",
-		Attachments: []captures.Attachment{{
+		Attachments: []threads.Attachment{{
 			ID: attID, Kind: "image", ContentType: "image/png",
 		}},
 	})
 	require.NoError(t, err)
 
 	payload := testPNG(t)
-	put := putAttachment(t, app, attID, captureID, key, "image/png", payload)
+	put := putAttachment(t, app, attID, threadID, key, "image/png", payload)
 	assert.Equal(t, http.StatusOK, put.StatusCode, put.Body)
-	again := putAttachment(t, app, attID, captureID, key, "image/png", payload)
+	again := putAttachment(t, app, attID, threadID, key, "image/png", payload)
 	assert.Equal(t, http.StatusOK, again.StatusCode, again.Body)
-	conflict := putAttachment(t, app, attID, captureID, key, "image/png", []byte("different"))
+	conflict := putAttachment(t, app, attID, threadID, key, "image/png", []byte("different"))
 	assert.Equal(t, http.StatusConflict, conflict.StatusCode, conflict.Body)
 
 	got := getAttachment(t, app, attID, key)
@@ -76,13 +76,13 @@ func TestAttachmentUploadDownload(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
 }
 
-func putAttachment(t *testing.T, app *fiber.App, id, captureID uuid.UUID, key, contentType string, body []byte) result {
+func putAttachment(t *testing.T, app *fiber.App, id, threadID uuid.UUID, key, contentType string, body []byte) result {
 	t.Helper()
 
 	req := httptest.NewRequest(http.MethodPut, "/api/attachments/"+id.String(), bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("X-Capture-Id", captureID.String())
+	req.Header.Set("X-Thread-Id", threadID.String())
 
 	return doReq(t, app, req)
 }

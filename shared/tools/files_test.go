@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/testdb"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -46,7 +46,7 @@ func TestFileArgumentSendsInlineAndUpload(t *testing.T) {
 		Server:    testserver.ServerName,
 		Tool:      testserver.ToolPhoto,
 		Arguments: json.RawMessage(`{"name":"Ada","file":"` + inlineID.String() + `"}`),
-		Context:   tools.CallContext{CaptureID: inlineCap.String()},
+		Context:   tools.CallContext{ThreadID: inlineCap.String()},
 	})
 	require.NoError(t, err)
 	assert.Contains(t, res.Text, "2 byte photo")
@@ -59,7 +59,7 @@ func TestFileArgumentSendsInlineAndUpload(t *testing.T) {
 		Server:    testserver.ServerName,
 		Tool:      testserver.ToolPhoto,
 		Arguments: json.RawMessage(`{"name":"Bea","file":"` + uploadID.String() + `"}`),
-		Context:   tools.CallContext{CaptureID: uploadCap.String()},
+		Context:   tools.CallContext{ThreadID: uploadCap.String()},
 	})
 	require.NoError(t, err)
 	assert.Contains(t, res.Text, "22 byte photo")
@@ -68,21 +68,21 @@ func TestFileArgumentSendsInlineAndUpload(t *testing.T) {
 	assert.Equal(t, []byte("a longer photo payload"), env.pond.Photos()[1])
 }
 
-func TestFileArgumentRejectsOtherCaptureAndPurged(t *testing.T) {
+func TestFileArgumentRejectsOtherThreadAndPurged(t *testing.T) {
 	ctx := context.Background()
 	env := startFileCatalogue(t, ctx)
 
-	attID, captureID := env.seedAttachment(t, []byte("secret-bytes"), "text/plain")
+	attID, threadID := env.seedAttachment(t, []byte("secret-bytes"), "text/plain")
 	_, otherCap := env.seedAttachment(t, []byte("other"), "text/plain")
 
 	_, err := env.cat.Executor().Call(ctx, tools.Call{
 		Server:    testserver.ServerName,
 		Tool:      testserver.ToolPhoto,
 		Arguments: json.RawMessage(`{"name":"Ada","file":"` + attID.String() + `"}`),
-		Context:   tools.CallContext{CaptureID: otherCap.String()},
+		Context:   tools.CallContext{ThreadID: otherCap.String()},
 	})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not on this capture")
+	assert.Contains(t, err.Error(), "not on this thread")
 	assert.Empty(t, env.pond.Photos())
 
 	_, err = env.pool.Exec(ctx, `UPDATE attachments SET purged_at = now() WHERE id = $1`, attID)
@@ -92,7 +92,7 @@ func TestFileArgumentRejectsOtherCaptureAndPurged(t *testing.T) {
 		Server:    testserver.ServerName,
 		Tool:      testserver.ToolPhoto,
 		Arguments: json.RawMessage(`{"name":"Ada","file":"` + attID.String() + `"}`),
-		Context:   tools.CallContext{CaptureID: captureID.String()},
+		Context:   tools.CallContext{ThreadID: threadID.String()},
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "purged")
@@ -117,7 +117,7 @@ type fileEnv struct {
 	pool   *pgxpool.Pool
 	cat    *tools.Catalogue
 	attSvc *attachments.Service
-	caps   *captures.Service
+	caps   *threads.Service
 	pond   *testserver.Server
 }
 
@@ -125,9 +125,9 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 	t.Helper()
 
 	pool := testdb.Open(t)
-	capSvc := captures.New(pool, nil)
+	capSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers)
+	threads.AddWorker(workers)
 	jobClient, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(jobClient)
@@ -145,7 +145,7 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 	cat := tools.New(tools.Options{
 		ResultMaxTokens: 2000,
 		ReconnectEvery:  time.Hour,
-		Files:           tools.CaptureFiles(attSvc),
+		Files:           tools.ThreadFiles(attSvc),
 	})
 	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
 		Name:  testserver.ServerName,
@@ -168,23 +168,23 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 func (e *fileEnv) seedAttachment(t *testing.T, body []byte, contentType string) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 
-	captureID := uuid.New()
+	threadID := uuid.New()
 	attID := uuid.New()
-	_, _, err := e.caps.Create(context.Background(), captures.CreateInput{
-		ID:         captureID,
+	_, _, err := e.caps.Create(context.Background(), threads.CreateInput{
+		ID:         threadID,
 		Source:     "photo",
 		Body:       "gift idea",
 		CapturedAt: time.Now(),
 		CapturedTZ: "Europe/London",
 		Trust:      "trusted",
-		Attachments: []captures.Attachment{{
+		Attachments: []threads.Attachment{{
 			ID: attID, Kind: "file", ContentType: contentType,
 		}},
 	})
 	require.NoError(t, err)
 
-	_, err = e.attSvc.Upload(context.Background(), attID, captureID, contentType, bytes.NewReader(body), int64(len(body)))
+	_, err = e.attSvc.Upload(context.Background(), attID, threadID, contentType, bytes.NewReader(body), int64(len(body)))
 	require.NoError(t, err)
 
-	return attID, captureID
+	return attID, threadID
 }

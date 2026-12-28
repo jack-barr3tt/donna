@@ -1,6 +1,6 @@
-package captures
+package threads
 
-// Status is a capture lifecycle state.
+// Status is a thread lifecycle state.
 type Status string
 
 const (
@@ -19,7 +19,7 @@ const (
 	StatusDismissed           Status = "dismissed"
 )
 
-// AllStatuses is every capture status.
+// AllStatuses is every thread status.
 var AllStatuses = []Status{
 	StatusReceived,
 	StatusAwaitingTranscript,

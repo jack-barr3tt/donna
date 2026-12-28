@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -18,7 +18,7 @@ type ClarificationRecord struct {
 	Type      string                  `json:"type"`
 	ID        uuid.UUID               `json:"id"`
 	RunID     *uuid.UUID              `json:"run_id"`
-	CaptureID uuid.UUID               `json:"capture_id"`
+	ThreadID uuid.UUID               `json:"thread_id"`
 	Position  int                     `json:"position"`
 	Prompt    string                  `json:"prompt"`
 	Kind      string                  `json:"kind"`
@@ -58,7 +58,7 @@ type answerPayload struct {
 // RegisterClarifications adds answer and requeue ops and pull sources.
 func RegisterClarifications(r *Registry, svc *clarifications.Service) {
 	r.RegisterOp("clarification.answer", answerHandler(svc))
-	r.RegisterOp("capture.requeue", requeueNoteHandler(svc))
+	r.RegisterOp("thread.requeue", requeueNoteHandler(svc))
 	r.RegisterPull(pullClarifications)
 	r.RegisterPull(pullClarificationAnswers)
 }
@@ -102,7 +102,7 @@ func requeueNoteHandler(svc *clarifications.Service) Handler {
 		}
 
 		if err := svc.Using(st).Requeue(ctx, p.ID, p.Note); err != nil {
-			return mapCaptureErr(err)
+			return mapThreadErr(err)
 		}
 
 		return Applied(), nil
@@ -111,9 +111,9 @@ func requeueNoteHandler(svc *clarifications.Service) Handler {
 
 func mapClarificationErr(err error) (Result, error) {
 	switch {
-	case errors.Is(err, clarifications.ErrNotFound), errors.Is(err, captures.ErrNotFound):
+	case errors.Is(err, clarifications.ErrNotFound), errors.Is(err, threads.ErrNotFound):
 		return Rejected(ReasonUnknownReference), nil
-	case errors.Is(err, clarifications.ErrInvalidState), errors.Is(err, captures.ErrIllegalTransition):
+	case errors.Is(err, clarifications.ErrInvalidState), errors.Is(err, threads.ErrIllegalTransition):
 		return Rejected(ReasonInvalidState), nil
 	case errors.Is(err, clarifications.ErrInvalid):
 		return Rejected(ReasonValidation), nil
@@ -131,7 +131,7 @@ func pullClarifications(ctx context.Context, st *store.Store, since int64, limit
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := ClarificationRecord{
-			Type: "clarification", ID: row.ID, RunID: row.RunID, CaptureID: row.CaptureID,
+			Type: "clarification", ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID,
 			Position: row.Position, Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

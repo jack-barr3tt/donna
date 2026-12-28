@@ -24,14 +24,14 @@ func NewWorker(runner *Runner, chat ChatFunc, model func() string) *Worker {
 
 // Work implements jobs.Worker.
 func (w *Worker) Work(ctx context.Context, job *jobs.Job[jobs.AgentArgs]) error {
-	id := job.Args.CaptureID
+	id := job.Args.ThreadID
 
 	model := ""
 	if w.model != nil {
 		model = w.model()
 	}
 
-	slog.Info("agent", "capture_id", id, "model", model)
+	slog.Info("agent", "thread_id", id, "model", model)
 
 	chat := w.chatClient()
 	if chat == nil {

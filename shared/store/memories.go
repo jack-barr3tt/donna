@@ -12,7 +12,7 @@ import (
 )
 
 const memoryColumns = `
-	id, content, tags, source_capture_id,
+	id, content, tags, source_thread_id,
 	last_used_at, use_count, client_time, created_at, updated_at, seq, deleted_at
 `
 
@@ -21,7 +21,7 @@ type Memory struct {
 	ID              uuid.UUID
 	Content         string
 	Tags            []string
-	SourceCaptureID *uuid.UUID
+	SourceThreadID *uuid.UUID
 	LastUsedAt      *time.Time
 	UseCount        int
 	ClientTime      time.Time
@@ -57,7 +57,7 @@ type MemoryInsert struct {
 	ID              uuid.UUID
 	Content         string
 	Tags            []string
-	SourceCaptureID *uuid.UUID
+	SourceThreadID *uuid.UUID
 	ClientTime      time.Time
 }
 
@@ -248,9 +248,9 @@ func (s *Store) closeMemoryIDsFullText(ctx context.Context, content, text string
 func (s *Store) InsertMemory(ctx context.Context, in MemoryInsert) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO memories (
-			id, content, tags, source_capture_id, client_time
+			id, content, tags, source_thread_id, client_time
 		) VALUES ($1, $2, $3, $4, $5)
-	`, in.ID, in.Content, in.Tags, in.SourceCaptureID, in.ClientTime)
+	`, in.ID, in.Content, in.Tags, in.SourceThreadID, in.ClientTime)
 	if err != nil {
 		return fmt.Errorf("insert memory: %w", err)
 	}
@@ -534,7 +534,7 @@ func scanMemory(row rowScanner) (Memory, error) {
 	var m Memory
 
 	err := row.Scan(
-		&m.ID, &m.Content, &m.Tags, &m.SourceCaptureID,
+		&m.ID, &m.Content, &m.Tags, &m.SourceThreadID,
 		&m.LastUsedAt, &m.UseCount, &m.ClientTime, &m.CreatedAt, &m.UpdatedAt, &m.Seq, &m.DeletedAt,
 	)
 	if err != nil {
@@ -553,7 +553,7 @@ func scanMemoryLinkRow(row rowScanner) (MemoryLinkRow, error) {
 
 	err := row.Scan(
 		&rec.ID, &rec.FromID, &rec.ToID, &rec.Relation,
-		&rec.Linked.ID, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.SourceCaptureID,
+		&rec.Linked.ID, &rec.Linked.Content, &rec.Linked.Tags, &rec.Linked.SourceThreadID,
 		&rec.Linked.LastUsedAt, &rec.Linked.UseCount, &rec.Linked.ClientTime, &rec.Linked.CreatedAt, &rec.Linked.UpdatedAt, &rec.Linked.Seq, &rec.Linked.DeletedAt,
 	)
 	if err != nil {

@@ -15,13 +15,13 @@ import (
 type FollowupRecord struct {
 	Type            string     `json:"type"`
 	ID              uuid.UUID  `json:"id"`
-	ParentCaptureID uuid.UUID  `json:"parent_capture_id"`
+	ParentThreadID uuid.UUID  `json:"parent_thread_id"`
 	CallID          uuid.UUID  `json:"call_id"`
 	RunAt           time.Time  `json:"run_at"`
 	Instruction     string     `json:"instruction"`
 	ChainDepth      int        `json:"chain_depth"`
 	Status          string     `json:"status"`
-	CaptureID       *uuid.UUID `json:"capture_id"`
+	ThreadID       *uuid.UUID `json:"thread_id"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	Seq             int64      `json:"seq"`
@@ -79,9 +79,9 @@ func pullFollowups(ctx context.Context, st *store.Store, since int64, limit int)
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := FollowupRecord{
-			Type: "followup", ID: row.ID, ParentCaptureID: row.ParentCaptureID, CallID: row.CallID,
+			Type: "followup", ID: row.ID, ParentThreadID: row.ParentThreadID, CallID: row.CallID,
 			RunAt: row.RunAt, Instruction: row.Instruction, ChainDepth: row.ChainDepth, Status: row.Status,
-			CaptureID: row.CaptureID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq,
+			ThreadID: row.ThreadID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq,
 			DeletedAt: row.DeletedAt,
 		}
 		out = append(out, Record{Seq: rec.Seq, Body: rec})

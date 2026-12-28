@@ -15,7 +15,7 @@ BEGIN
 END;
 $$;
 
-CREATE TABLE captures (
+CREATE TABLE threads (
   id uuid PRIMARY KEY,
   source text NOT NULL,
   body text NOT NULL DEFAULT '',
@@ -24,7 +24,7 @@ CREATE TABLE captures (
   captured_tz text NOT NULL,
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   trust text NOT NULL,
-  parent_capture_id uuid REFERENCES captures (id),
+  parent_thread_id uuid REFERENCES threads (id),
   status text NOT NULL,
   status_reason text,
   resolved_at timestamptz,
@@ -32,11 +32,11 @@ CREATE TABLE captures (
   updated_at timestamptz NOT NULL DEFAULT now(),
   seq bigint NOT NULL,
   deleted_at timestamptz,
-  CONSTRAINT captures_transcript_source_check CHECK (
+  CONSTRAINT threads_transcript_source_check CHECK (
     transcript_source IS NULL OR transcript_source = 'device'
   ),
-  CONSTRAINT captures_trust_check CHECK (trust IN ('trusted', 'untrusted')),
-  CONSTRAINT captures_status_check CHECK (status IN (
+  CONSTRAINT threads_trust_check CHECK (trust IN ('trusted', 'untrusted')),
+  CONSTRAINT threads_status_check CHECK (status IN (
     'received',
     'awaiting_transcript',
     'awaiting_attachments',
@@ -53,16 +53,16 @@ CREATE TABLE captures (
   ))
 );
 
-CREATE TRIGGER captures_set_sync_seq
-  BEFORE INSERT OR UPDATE ON captures
+CREATE TRIGGER threads_set_sync_seq
+  BEFORE INSERT OR UPDATE ON threads
   FOR EACH ROW
   EXECUTE FUNCTION set_sync_seq();
 
-CREATE INDEX captures_seq_idx ON captures (seq);
+CREATE INDEX threads_seq_idx ON threads (seq);
 
 CREATE TABLE attachments (
   id uuid PRIMARY KEY,
-  capture_id uuid NOT NULL REFERENCES captures (id),
+  thread_id uuid NOT NULL REFERENCES threads (id),
   kind text NOT NULL,
   content_type text NOT NULL,
   bytes bigint,
@@ -176,7 +176,7 @@ CREATE TABLE tool_server_tools (
 
 CREATE TABLE agent_runs (
   id uuid PRIMARY KEY,
-  capture_id uuid NOT NULL REFERENCES captures (id),
+  thread_id uuid NOT NULL REFERENCES threads (id),
   round integer NOT NULL,
   trigger text NOT NULL,
   model text,
@@ -193,7 +193,7 @@ CREATE TABLE agent_runs (
   seq bigint NOT NULL,
   deleted_at timestamptz,
   CONSTRAINT agent_runs_trigger_check CHECK (
-    trigger IN ('capture', 'answer', 'plan_finished', 'requeue', 'undo', 'retry', 'followup')
+    trigger IN ('thread', 'answer', 'plan_finished', 'requeue', 'undo', 'retry', 'followup')
   ),
   CONSTRAINT agent_runs_outcome_check CHECK (
     outcome IS NULL OR outcome IN ('plan', 'questions', 'done', 'invalid')
@@ -206,12 +206,12 @@ CREATE TRIGGER agent_runs_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX agent_runs_seq_idx ON agent_runs (seq);
-CREATE INDEX agent_runs_capture_id_idx ON agent_runs (capture_id, round);
+CREATE INDEX agent_runs_thread_id_idx ON agent_runs (thread_id, round);
 
 CREATE TABLE plans (
   id uuid PRIMARY KEY,
   run_id uuid NOT NULL UNIQUE REFERENCES agent_runs (id),
-  capture_id uuid NOT NULL REFERENCES captures (id),
+  thread_id uuid NOT NULL REFERENCES threads (id),
   summary text NOT NULL,
   status text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -229,13 +229,13 @@ CREATE TRIGGER plans_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX plans_seq_idx ON plans (seq);
-CREATE INDEX plans_capture_id_idx ON plans (capture_id);
+CREATE INDEX plans_thread_id_idx ON plans (thread_id);
 
 CREATE TABLE tool_calls (
   id uuid PRIMARY KEY,
   run_id uuid NOT NULL REFERENCES agent_runs (id),
   plan_id uuid NOT NULL REFERENCES plans (id),
-  capture_id uuid NOT NULL REFERENCES captures (id),
+  thread_id uuid NOT NULL REFERENCES threads (id),
   position integer NOT NULL,
   server text NOT NULL,
   tool text NOT NULL,
@@ -275,14 +275,14 @@ CREATE TRIGGER tool_calls_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX tool_calls_seq_idx ON tool_calls (seq);
-CREATE INDEX tool_calls_capture_id_idx ON tool_calls (capture_id);
+CREATE INDEX tool_calls_thread_id_idx ON tool_calls (thread_id);
 CREATE INDEX tool_calls_run_id_idx ON tool_calls (run_id);
 CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
 
 CREATE TABLE clarifications (
   id uuid PRIMARY KEY,
   run_id uuid REFERENCES agent_runs (id),
-  capture_id uuid NOT NULL REFERENCES captures (id),
+  thread_id uuid NOT NULL REFERENCES threads (id),
   position integer NOT NULL,
   prompt text NOT NULL,
   kind text NOT NULL,
@@ -306,7 +306,7 @@ CREATE TRIGGER clarifications_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX clarifications_seq_idx ON clarifications (seq);
-CREATE INDEX clarifications_capture_id_idx ON clarifications (capture_id);
+CREATE INDEX clarifications_thread_id_idx ON clarifications (thread_id);
 CREATE INDEX clarifications_run_id_idx ON clarifications (run_id);
 
 CREATE TABLE clarification_answers (
@@ -338,13 +338,13 @@ CREATE INDEX clarification_answers_clarification_id_idx ON clarification_answers
 
 CREATE TABLE followups (
   id uuid PRIMARY KEY,
-  parent_capture_id uuid NOT NULL REFERENCES captures (id),
+  parent_thread_id uuid NOT NULL REFERENCES threads (id),
   call_id uuid NOT NULL,
   run_at timestamptz NOT NULL,
   instruction text NOT NULL,
   chain_depth integer NOT NULL,
   status text NOT NULL,
-  capture_id uuid REFERENCES captures (id),
+  thread_id uuid REFERENCES threads (id),
   job_id bigint,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -360,8 +360,8 @@ CREATE TRIGGER followups_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX followups_seq_idx ON followups (seq);
-CREATE INDEX followups_parent_capture_id_idx ON followups (parent_capture_id);
-CREATE INDEX followups_capture_id_idx ON followups (capture_id);
+CREATE INDEX followups_parent_thread_id_idx ON followups (parent_thread_id);
+CREATE INDEX followups_thread_id_idx ON followups (thread_id);
 CREATE UNIQUE INDEX followups_call_id_live_unique
   ON followups (call_id)
   WHERE deleted_at IS NULL;
@@ -370,7 +370,7 @@ CREATE TABLE memories (
   id uuid PRIMARY KEY,
   content text NOT NULL,
   tags text[] NOT NULL DEFAULT '{}',
-  source_capture_id uuid,
+  source_thread_id uuid,
   embedding vector(768),
   embedding_model text,
   search tsvector NOT NULL,

@@ -7,9 +7,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// Thread is the capture and earlier rounds assembled for this job.
+// Thread is the thread and earlier rounds assembled for this job.
 type Thread struct {
-	CaptureID   uuid.UUID
+	ThreadID   uuid.UUID
 	Source      string
 	Body        string
 	CapturedAt  time.Time
@@ -27,7 +27,7 @@ type Thread struct {
 	Skip        bool
 }
 
-// Attachment is one capture file the agent can pass as a handle.
+// Attachment is one thread file the agent can pass as a handle.
 type Attachment struct {
 	ID          uuid.UUID
 	Kind        string
@@ -35,7 +35,7 @@ type Attachment struct {
 	Purged      bool
 }
 
-// Image is one capture image on the thread. JPEG is set when vision prepared it.
+// Image is one thread image on the thread. JPEG is set when vision prepared it.
 type Image struct {
 	ID        uuid.UUID
 	TakenAt   string
@@ -57,7 +57,7 @@ type Round struct {
 	Questions []Question
 }
 
-// Question is one stored clarification on a round or capture.
+// Question is one stored clarification on a round or thread.
 type Question struct {
 	ID      uuid.UUID
 	Prompt  string

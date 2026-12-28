@@ -7,7 +7,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/inference"
@@ -50,7 +50,7 @@ type robotAuth interface {
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
-	captures       *captures.Service
+	threads       *threads.Service
 	devices        deviceStore
 	account        accountAuth
 	robots         robotAuth
@@ -67,9 +67,9 @@ type Server struct {
 	followups      *followups.Service
 }
 
-// NewServer returns the API server. captures, devices, sync and attachments may be nil in health-only tests.
-func NewServer(svc *captures.Service, devices deviceStore, syncSvc *syncsvc.Service, atts *attachments.Service) *Server {
-	return &Server{captures: svc, devices: devices, sync: syncSvc, attachments: atts}
+// NewServer returns the API server. threads, devices, sync and attachments may be nil in health-only tests.
+func NewServer(svc *threads.Service, devices deviceStore, syncSvc *syncsvc.Service, atts *attachments.Service) *Server {
+	return &Server{threads: svc, devices: devices, sync: syncSvc, attachments: atts}
 }
 
 // SetDatabase sets the pool used by GET /api/health to report database reachability.
@@ -88,12 +88,12 @@ func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 	s.runtime = runtime
 }
 
-// SetPlans sets the store used by GET /captures/{id} to include rounds, plans and tool calls.
+// SetPlans sets the store used by GET /threads/{id} to include rounds, plans and tool calls.
 func (s *Server) SetPlans(store *plans.Service) {
 	s.plans = store
 }
 
-// SetClarifications sets the store used by GET /captures/{id} to include questions.
+// SetClarifications sets the store used by GET /threads/{id} to include questions.
 func (s *Server) SetClarifications(store *clarifications.Service) {
 	s.clarifications = store
 }
@@ -108,7 +108,7 @@ func (s *Server) SetMemory(store *memory.Service) {
 	s.memory = store
 }
 
-// SetFollowups sets the store used by GET /followups and capture detail.
+// SetFollowups sets the store used by GET /followups and thread detail.
 func (s *Server) SetFollowups(store *followups.Service) {
 	s.followups = store
 }

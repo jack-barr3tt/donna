@@ -164,7 +164,7 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 
 	callCtx := tools.CallContext{
-		CaptureID: "cap-1",
+		ThreadID: "cap-1",
 		CallID:    "call-1",
 		Approved:  true,
 		Trust:     tools.TrustTrusted,
@@ -180,7 +180,7 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 
 	got := own.LastMeta()
 	require.NotNil(t, got)
-	assert.Equal(t, "cap-1", got["donna/capture_id"])
+	assert.Equal(t, "cap-1", got["donna/thread_id"])
 	assert.Equal(t, "call-1", got["donna/call_id"])
 	assert.Equal(t, true, got["donna/approved"])
 
@@ -193,7 +193,7 @@ func TestMetaReachesOwnServerOnly(t *testing.T) {
 	require.NoError(t, err)
 
 	extMeta := ext.LastMeta()
-	assert.NotContains(t, extMeta, "donna/capture_id")
+	assert.NotContains(t, extMeta, "donna/thread_id")
 	assert.NotContains(t, extMeta, "donna/call_id")
 }
 

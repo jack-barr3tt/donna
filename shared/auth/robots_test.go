@@ -14,17 +14,17 @@ func TestRobotCredentialAndRevoke(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
 
-	created, err := svc.CreateRobot(ctx, "  kitchen  ", []string{"CreateCapture", "GetCapture"})
+	created, err := svc.CreateRobot(ctx, "  kitchen  ", []string{"CreateThread", "GetThread"})
 	require.NoError(t, err)
 	assert.Equal(t, "kitchen", created.Name)
-	assert.Equal(t, []string{"CreateCapture", "GetCapture"}, created.Endpoints)
+	assert.Equal(t, []string{"CreateThread", "GetThread"}, created.Endpoints)
 	assert.NotEmpty(t, created.Credential)
 
 	listed, err := svc.ListRobots(ctx)
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
 	assert.Equal(t, created.ID, listed[0].ID)
-	assert.Equal(t, []string{"CreateCapture", "GetCapture"}, listed[0].Endpoints)
+	assert.Equal(t, []string{"CreateThread", "GetThread"}, listed[0].Endpoints)
 
 	token, err := svc.ExchangeRobotCredential(ctx, created.Credential)
 	require.NoError(t, err)
@@ -34,7 +34,7 @@ func TestRobotCredentialAndRevoke(t *testing.T) {
 	id, endpoints, err := svc.AuthenticateRobot(ctx, token.AccessToken)
 	require.NoError(t, err)
 	assert.Equal(t, created.ID, id)
-	assert.Equal(t, []string{"CreateCapture", "GetCapture"}, endpoints)
+	assert.Equal(t, []string{"CreateThread", "GetThread"}, endpoints)
 
 	_, err = svc.Authenticate(ctx, token.AccessToken)
 	require.ErrorIs(t, err, auth.ErrInvalidToken)
@@ -58,6 +58,6 @@ func TestRobotCredentialAndRevoke(t *testing.T) {
 func TestCreateRobotRequiresName(t *testing.T) {
 	svc := newService(t)
 
-	_, err := svc.CreateRobot(context.Background(), "  ", []string{"CreateCapture"})
+	_, err := svc.CreateRobot(context.Background(), "  ", []string{"CreateThread"})
 	require.ErrorIs(t, err, auth.ErrRobotName)
 }

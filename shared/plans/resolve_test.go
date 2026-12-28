@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
@@ -28,12 +28,12 @@ func TestPlanResolution(t *testing.T) {
 		calls       []plans.ProposedCall
 		wantStatus  []string
 		wantBy      []string
-		wantCap     captures.Status
+		wantCap     threads.Status
 	}{
 		{
 			name:    "all auto",
 			trust:   "trusted",
-			trigger: "capture",
+			trigger: "thread",
 			rules:   map[string]string{testserver.ToolAdd: "auto"},
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
@@ -41,12 +41,12 @@ func TestPlanResolution(t *testing.T) {
 			},
 			wantStatus: []string{"approved", "approved"},
 			wantBy:     []string{"rule", "rule"},
-			wantCap:    captures.StatusExecuting,
+			wantCap:    threads.StatusExecuting,
 		},
 		{
 			name:    "mixed",
 			trust:   "trusted",
-			trigger: "capture",
+			trigger: "thread",
 			rules:   map[string]string{testserver.ToolAdd: "auto"},
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
@@ -54,35 +54,35 @@ func TestPlanResolution(t *testing.T) {
 			},
 			wantStatus: []string{"approved", "proposed"},
 			wantBy:     []string{"rule", ""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
 			name:    "all manual",
 			trust:   "trusted",
-			trigger: "capture",
+			trigger: "thread",
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
 			},
 			wantStatus: []string{"proposed"},
 			wantBy:     []string{""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
-			name:    "tainted by capture",
+			name:    "tainted by thread",
 			trust:   "untrusted",
-			trigger: "capture",
+			trigger: "thread",
 			rules:   map[string]string{testserver.ToolAdd: "auto"},
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
 			},
 			wantStatus: []string{"proposed"},
 			wantBy:     []string{""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
 			name:     "tainted by result",
 			trust:    "trusted",
-			trigger:  "capture",
+			trigger:  "thread",
 			taintRun: true,
 			rules:    map[string]string{testserver.ToolAdd: "auto"},
 			calls: []plans.ProposedCall{
@@ -90,12 +90,12 @@ func TestPlanResolution(t *testing.T) {
 			},
 			wantStatus: []string{"proposed"},
 			wantBy:     []string{""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
 			name:        "tainted parent",
 			trust:       "trusted",
-			trigger:     "capture",
+			trigger:     "thread",
 			parentTaint: true,
 			rules:       map[string]string{testserver.ToolAdd: "auto"},
 			calls: []plans.ProposedCall{
@@ -103,42 +103,42 @@ func TestPlanResolution(t *testing.T) {
 			},
 			wantStatus: []string{"proposed"},
 			wantBy:     []string{""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
 			name:    "pure only",
 			trust:   "trusted",
-			trigger: "capture",
+			trigger: "thread",
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolSearch, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Look up Ada"},
 			},
 			wantStatus: []string{"approved"},
 			wantBy:     []string{"rule"},
-			wantCap:    captures.StatusExecuting,
+			wantCap:    threads.StatusExecuting,
 		},
 		{
 			name:    "pure and impure",
 			trust:   "trusted",
-			trigger: "capture",
+			trigger: "thread",
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolSearch, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Look up Ada"},
 				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
 			},
 			wantStatus: []string{"approved", "proposed"},
 			wantBy:     []string{"rule", ""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
 			name:    "pure stays auto when tainted",
 			trust:   "untrusted",
-			trigger: "capture",
+			trigger: "thread",
 			calls: []plans.ProposedCall{
 				{Server: testserver.ServerName, Tool: testserver.ToolSearch, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Look up Ada"},
 				{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
 			},
 			wantStatus: []string{"approved", "proposed"},
 			wantBy:     []string{"rule", ""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 		{
 			name:    "repeated unknown",
@@ -151,7 +151,7 @@ func TestPlanResolution(t *testing.T) {
 			},
 			wantStatus: []string{"proposed"},
 			wantBy:     []string{""},
-			wantCap:    captures.StatusAwaitingApproval,
+			wantCap:    threads.StatusAwaitingApproval,
 		},
 	}
 
@@ -174,25 +174,25 @@ func TestPlanResolution(t *testing.T) {
 				}
 
 				if awaiting {
-					return env.captures.Using(st).Transition(ctx, id, captures.StatusAwaitingApproval, nil)
+					return env.threads.Using(st).Transition(ctx, id, threads.StatusAwaitingApproval, nil)
 				}
 
 				return nil
 			})
 			require.NoError(t, err)
 
-			if tc.wantCap == captures.StatusExecuting {
+			if tc.wantCap == threads.StatusExecuting {
 				env.waitPlan(t, id, "finished")
 			}
 
-			cap, err := env.captures.Get(ctx, id)
+			cap, err := env.threads.Get(ctx, id)
 			require.NoError(t, err)
 
-			if tc.wantCap != captures.StatusExecuting {
+			if tc.wantCap != threads.StatusExecuting {
 				assert.Equal(t, tc.wantCap, cap.Status)
 			}
 
-			rounds, err := env.plans.RoundsByCapture(ctx, id)
+			rounds, err := env.plans.RoundsByThread(ctx, id)
 			require.NoError(t, err)
 			require.NotEmpty(t, rounds)
 			round := rounds[len(rounds)-1]
@@ -200,7 +200,7 @@ func TestPlanResolution(t *testing.T) {
 			require.Len(t, round.Calls, len(tc.wantStatus))
 
 			for i, call := range round.Calls {
-				if tc.wantCap == captures.StatusExecuting {
+				if tc.wantCap == threads.StatusExecuting {
 					assert.Equal(t, "done", call.Status)
 					require.NotNil(t, call.DecidedBy)
 					assert.Equal(t, "rule", *call.DecidedBy)
@@ -226,7 +226,7 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 	ctx := context.Background()
 	require.NoError(t, store.New(env.pool).SetToolServerToolApproval(ctx, testserver.ServerName, testserver.ToolAdd, "auto"))
 
-	id, runID := seedTriaging(t, env, "trusted", "capture", false, false, false)
+	id, runID := seedTriaging(t, env, "trusted", "thread", false, false, false)
 
 	var awaiting bool
 
@@ -245,12 +245,12 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 			return nil
 		}
 
-		return env.captures.Using(st).Transition(ctx, id, captures.StatusAwaitingApproval, nil)
+		return env.threads.Using(st).Transition(ctx, id, threads.StatusAwaitingApproval, nil)
 	})
 	require.NoError(t, err)
 	require.True(t, awaiting)
 
-	rounds, err := env.plans.RoundsByCapture(ctx, id)
+	rounds, err := env.plans.RoundsByThread(ctx, id)
 	require.NoError(t, err)
 	require.Len(t, rounds[0].Calls, 2)
 	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
@@ -258,13 +258,13 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 	assert.Empty(t, env.pond.Ducks())
 
 	env.decide(t, rounds[0].Calls[0].ID, false, "keep Ada out")
-	cap, err := env.captures.Get(ctx, id)
+	cap, err := env.threads.Get(ctx, id)
 	require.NoError(t, err)
-	assert.Equal(t, captures.StatusAwaitingApproval, cap.Status)
+	assert.Equal(t, threads.StatusAwaitingApproval, cap.Status)
 	assert.Empty(t, env.pond.Ducks())
 
 	env.decide(t, rounds[0].Calls[1].ID, false, "leave Bea")
-	env.waitStatus(t, id, captures.StatusQueued)
+	env.waitStatus(t, id, threads.StatusQueued)
 	assert.Empty(t, env.pond.Ducks())
 }
 
@@ -273,28 +273,28 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 
 	ctx := context.Background()
 	id := uuid.New()
-	_, _, err := env.captures.Create(ctx, captures.CreateInput{
+	_, _, err := env.threads.Create(ctx, threads.CreateInput{
 		ID: id, Source: "text", Body: "add ducks", CapturedAt: time.Now(), CapturedTZ: "Europe/London", Trust: trust,
 	})
 	require.NoError(t, err)
 
 	if parentTaint {
 		parentID := uuid.New()
-		_, _, err := env.captures.Create(ctx, captures.CreateInput{
+		_, _, err := env.threads.Create(ctx, threads.CreateInput{
 			ID: parentID, Source: "text", Body: "untrusted parent", CapturedAt: time.Now(), CapturedTZ: "Europe/London", Trust: "untrusted",
 		})
 		require.NoError(t, err)
-		_, err = env.pool.Exec(ctx, `UPDATE captures SET parent_capture_id = $2 WHERE id = $1`, id, parentID)
+		_, err = env.pool.Exec(ctx, `UPDATE threads SET parent_thread_id = $2 WHERE id = $1`, id, parentID)
 		require.NoError(t, err)
 	}
 
-	_, err = env.pool.Exec(ctx, `UPDATE captures SET status = 'triaging' WHERE id = $1`, id)
+	_, err = env.pool.Exec(ctx, `UPDATE threads SET status = 'triaging' WHERE id = $1`, id)
 	require.NoError(t, err)
 
 	if taintRun {
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, capture_id, round, trigger, tainted, outcome, summary)
-			VALUES ($1, $2, 1, 'capture', true, 'done', 'Looked around')
+			INSERT INTO agent_runs (id, thread_id, round, trigger, tainted, outcome, summary)
+			VALUES ($1, $2, 1, 'thread', true, 'done', 'Looked around')
 		`, uuid.New(), id)
 		require.NoError(t, err)
 	}
@@ -302,19 +302,19 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	if unknown {
 		prevRun := uuid.New()
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
-			VALUES ($1, $2, 1, 'capture', 'plan', 'Add Ada')
+			INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
+			VALUES ($1, $2, 1, 'thread', 'plan', 'Add Ada')
 		`, prevRun, id)
 		require.NoError(t, err)
 
 		planID := uuid.New()
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO plans (id, run_id, capture_id, summary, status)
+			INSERT INTO plans (id, run_id, thread_id, summary, status)
 			VALUES ($1, $2, $3, 'Add Ada', 'finished')
 		`, planID, prevRun, id)
 		require.NoError(t, err)
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO tool_calls (id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status)
+			INSERT INTO tool_calls (id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status)
 			VALUES ($1, $2, $3, $4, 0, $5, $6, '{"name":"Ada"}', 'Add Ada', 'unknown')
 		`, uuid.New(), prevRun, planID, id, testserver.ServerName, testserver.ToolAdd)
 		require.NoError(t, err)
@@ -328,7 +328,7 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	}
 
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
+		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
 		VALUES ($1, $2, $3, $4, 'plan', 'Do the work')
 	`, runID, id, round, trigger)
 	require.NoError(t, err)

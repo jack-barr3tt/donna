@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -20,7 +20,7 @@ type callPayload struct {
 func RegisterPlans(r *Registry, svc *plans.Service) {
 	r.RegisterOp("call.approve", approveHandler(svc))
 	r.RegisterOp("call.reject", rejectHandler(svc))
-	r.RegisterOp("capture.dismiss", dismissPlanHandler(svc))
+	r.RegisterOp("thread.dismiss", dismissPlanHandler(svc))
 }
 
 func approveHandler(svc *plans.Service) Handler {
@@ -73,7 +73,7 @@ func dismissPlanHandler(svc *plans.Service) Handler {
 		}
 
 		if err := svc.Using(st).Dismiss(ctx, p.ID); err != nil {
-			return mapCaptureErr(err)
+			return mapThreadErr(err)
 		}
 
 		return Applied(), nil
@@ -82,9 +82,9 @@ func dismissPlanHandler(svc *plans.Service) Handler {
 
 func mapPlanErr(err error) (Result, error) {
 	switch {
-	case errors.Is(err, plans.ErrCallNotFound), errors.Is(err, captures.ErrNotFound):
+	case errors.Is(err, plans.ErrCallNotFound), errors.Is(err, threads.ErrNotFound):
 		return Rejected(ReasonUnknownReference), nil
-	case errors.Is(err, plans.ErrInvalidState), errors.Is(err, captures.ErrIllegalTransition):
+	case errors.Is(err, plans.ErrInvalidState), errors.Is(err, threads.ErrIllegalTransition):
 		return Rejected(ReasonInvalidState), nil
 	case errors.Is(err, plans.ErrInvalid):
 		return Rejected(ReasonValidation), nil

@@ -92,51 +92,6 @@ func (e AttachmentSyncRecordType) Valid() bool {
 	}
 }
 
-// Defines values for CaptureCreatePayloadTranscriptSource.
-const (
-	CaptureCreatePayloadTranscriptSourceDevice CaptureCreatePayloadTranscriptSource = "device"
-)
-
-// Valid indicates whether the value is a known member of the CaptureCreatePayloadTranscriptSource enum.
-func (e CaptureCreatePayloadTranscriptSource) Valid() bool {
-	switch e {
-	case CaptureCreatePayloadTranscriptSourceDevice:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CaptureSyncRecordType.
-const (
-	CaptureSyncRecordTypeCapture CaptureSyncRecordType = "capture"
-)
-
-// Valid indicates whether the value is a known member of the CaptureSyncRecordType enum.
-func (e CaptureSyncRecordType) Valid() bool {
-	switch e {
-	case CaptureSyncRecordTypeCapture:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CaptureTranscriptPayloadTranscriptSource.
-const (
-	CaptureTranscriptPayloadTranscriptSourceDevice CaptureTranscriptPayloadTranscriptSource = "device"
-)
-
-// Valid indicates whether the value is a known member of the CaptureTranscriptPayloadTranscriptSource enum.
-func (e CaptureTranscriptPayloadTranscriptSource) Valid() bool {
-	switch e {
-	case CaptureTranscriptPayloadTranscriptSourceDevice:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ClarificationAnswerSyncRecordType.
 const (
 	ClarificationAnswerSyncRecordTypeClarificationAnswer ClarificationAnswerSyncRecordType = "clarification_answer"
@@ -188,33 +143,33 @@ func (e CreateAttachmentKind) Valid() bool {
 	}
 }
 
-// Defines values for CreateCaptureRequestTranscriptSource.
+// Defines values for CreateThreadRequestTranscriptSource.
 const (
-	CreateCaptureRequestTranscriptSourceDevice CreateCaptureRequestTranscriptSource = "device"
+	CreateThreadRequestTranscriptSourceDevice CreateThreadRequestTranscriptSource = "device"
 )
 
-// Valid indicates whether the value is a known member of the CreateCaptureRequestTranscriptSource enum.
-func (e CreateCaptureRequestTranscriptSource) Valid() bool {
+// Valid indicates whether the value is a known member of the CreateThreadRequestTranscriptSource enum.
+func (e CreateThreadRequestTranscriptSource) Valid() bool {
 	switch e {
-	case CreateCaptureRequestTranscriptSourceDevice:
+	case CreateThreadRequestTranscriptSourceDevice:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for CreateCaptureRequestTrust.
+// Defines values for CreateThreadRequestTrust.
 const (
-	CreateCaptureRequestTrustTrusted   CreateCaptureRequestTrust = "trusted"
-	CreateCaptureRequestTrustUntrusted CreateCaptureRequestTrust = "untrusted"
+	CreateThreadRequestTrustTrusted   CreateThreadRequestTrust = "trusted"
+	CreateThreadRequestTrustUntrusted CreateThreadRequestTrust = "untrusted"
 )
 
-// Valid indicates whether the value is a known member of the CreateCaptureRequestTrust enum.
-func (e CreateCaptureRequestTrust) Valid() bool {
+// Valid indicates whether the value is a known member of the CreateThreadRequestTrust enum.
+func (e CreateThreadRequestTrust) Valid() bool {
 	switch e {
-	case CreateCaptureRequestTrustTrusted:
+	case CreateThreadRequestTrustTrusted:
 		return true
-	case CreateCaptureRequestTrustUntrusted:
+	case CreateThreadRequestTrustUntrusted:
 		return true
 	default:
 		return false
@@ -515,6 +470,51 @@ func (e SyncStoredResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for ThreadCreatePayloadTranscriptSource.
+const (
+	ThreadCreatePayloadTranscriptSourceDevice ThreadCreatePayloadTranscriptSource = "device"
+)
+
+// Valid indicates whether the value is a known member of the ThreadCreatePayloadTranscriptSource enum.
+func (e ThreadCreatePayloadTranscriptSource) Valid() bool {
+	switch e {
+	case ThreadCreatePayloadTranscriptSourceDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreadSyncRecordType.
+const (
+	ThreadSyncRecordTypeThread ThreadSyncRecordType = "thread"
+)
+
+// Valid indicates whether the value is a known member of the ThreadSyncRecordType enum.
+func (e ThreadSyncRecordType) Valid() bool {
+	switch e {
+	case ThreadSyncRecordTypeThread:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThreadTranscriptPayloadTranscriptSource.
+const (
+	ThreadTranscriptPayloadTranscriptSourceDevice ThreadTranscriptPayloadTranscriptSource = "device"
+)
+
+// Valid indicates whether the value is a known member of the ThreadTranscriptPayloadTranscriptSource enum.
+func (e ThreadTranscriptPayloadTranscriptSource) Valid() bool {
+	switch e {
+	case ThreadTranscriptPayloadTranscriptSourceDevice:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ToolCallSyncRecordType.
 const (
 	ToolCallSyncRecordTypeToolCall ToolCallSyncRecordType = "tool_call"
@@ -671,7 +671,6 @@ func (e UpdateToolServerRequestTrust) Valid() bool {
 // AgentRound defines model for AgentRound.
 type AgentRound struct {
 	Calls            []ToolCall         `json:"calls"`
-	CaptureId        openapi_types.UUID `json:"capture_id"`
 	CreatedAt        time.Time          `json:"created_at"`
 	Id               openapi_types.UUID `json:"id"`
 	LatencyMs        *int               `json:"latency_ms"`
@@ -684,13 +683,13 @@ type AgentRound struct {
 	Round            int                `json:"round"`
 	Summary          *string            `json:"summary"`
 	Tainted          bool               `json:"tainted"`
+	ThreadId         openapi_types.UUID `json:"thread_id"`
 	Trigger          string             `json:"trigger"`
 	ValidationErrors *[]string          `json:"validation_errors"`
 }
 
 // AgentRunSyncRecord defines model for AgentRunSyncRecord.
 type AgentRunSyncRecord struct {
-	CaptureId     openapi_types.UUID     `json:"capture_id"`
 	CreatedAt     time.Time              `json:"created_at"`
 	DeletedAt     *time.Time             `json:"deleted_at"`
 	Id            openapi_types.UUID     `json:"id"`
@@ -703,6 +702,7 @@ type AgentRunSyncRecord struct {
 	Seq           int64                  `json:"seq"`
 	Summary       *string                `json:"summary"`
 	Tainted       bool                   `json:"tainted"`
+	ThreadId      openapi_types.UUID     `json:"thread_id"`
 	Trigger       string                 `json:"trigger"`
 	Type          AgentRunSyncRecordType `json:"type"`
 }
@@ -713,13 +713,13 @@ type AgentRunSyncRecordType string
 // AttachmentMeta defines model for AttachmentMeta.
 type AttachmentMeta struct {
 	Bytes       *int64             `json:"bytes"`
-	CaptureId   openapi_types.UUID `json:"capture_id"`
 	ContentType string             `json:"content_type"`
 	Height      *int               `json:"height"`
 	Id          openapi_types.UUID `json:"id"`
 	Kind        AttachmentMetaKind `json:"kind"`
 	PurgedAt    *time.Time         `json:"purged_at"`
 	Sha256      *string            `json:"sha256"`
+	ThreadId    openapi_types.UUID `json:"thread_id"`
 	UploadedAt  *time.Time         `json:"uploaded_at"`
 	Width       *int               `json:"width"`
 }
@@ -730,7 +730,6 @@ type AttachmentMetaKind string
 // AttachmentSyncRecord defines model for AttachmentSyncRecord.
 type AttachmentSyncRecord struct {
 	Bytes       *int64                   `json:"bytes"`
-	CaptureId   openapi_types.UUID       `json:"capture_id"`
 	ContentType string                   `json:"content_type"`
 	DeletedAt   *time.Time               `json:"deleted_at"`
 	Height      *int                     `json:"height"`
@@ -739,6 +738,7 @@ type AttachmentSyncRecord struct {
 	PurgedAt    *time.Time               `json:"purged_at"`
 	Seq         int64                    `json:"seq"`
 	Sha256      *string                  `json:"sha256"`
+	ThreadId    openapi_types.UUID       `json:"thread_id"`
 	Type        AttachmentSyncRecordType `json:"type"`
 	UploadedAt  *time.Time               `json:"uploaded_at"`
 	Width       *int                     `json:"width"`
@@ -758,16 +758,16 @@ type AuthStatus struct {
 
 // AwaitingPlan defines model for AwaitingPlan.
 type AwaitingPlan struct {
-	Calls         []ToolCall         `json:"calls"`
-	CaptureBody   string             `json:"capture_body"`
-	CaptureId     openapi_types.UUID `json:"capture_id"`
-	CaptureStatus string             `json:"capture_status"`
-	CreatedAt     time.Time          `json:"created_at"`
-	Id            openapi_types.UUID `json:"id"`
-	RunId         openapi_types.UUID `json:"run_id"`
-	Status        string             `json:"status"`
-	Summary       string             `json:"summary"`
-	UpdatedAt     time.Time          `json:"updated_at"`
+	Calls        []ToolCall         `json:"calls"`
+	CreatedAt    time.Time          `json:"created_at"`
+	Id           openapi_types.UUID `json:"id"`
+	RunId        openapi_types.UUID `json:"run_id"`
+	Status       string             `json:"status"`
+	Summary      string             `json:"summary"`
+	ThreadBody   string             `json:"thread_body"`
+	ThreadId     openapi_types.UUID `json:"thread_id"`
+	ThreadStatus string             `json:"thread_status"`
+	UpdatedAt    time.Time          `json:"updated_at"`
 }
 
 // CallApprovePayload defines model for CallApprovePayload.
@@ -781,98 +781,9 @@ type CallRejectPayload struct {
 	Reason *string            `json:"reason,omitempty"`
 }
 
-// Capture defines model for Capture.
-type Capture struct {
-	Attachments      *[]AttachmentMeta   `json:"attachments,omitempty"`
-	Body             string              `json:"body"`
-	CapturedAt       time.Time           `json:"captured_at"`
-	CapturedTz       string              `json:"captured_tz"`
-	CreatedAt        time.Time           `json:"created_at"`
-	Followups        []Followup          `json:"followups"`
-	Id               openapi_types.UUID  `json:"id"`
-	Metadata         map[string]any      `json:"metadata"`
-	Notes            []Clarification     `json:"notes"`
-	ParentCaptureId  *openapi_types.UUID `json:"parent_capture_id"`
-	ResolvedAt       *time.Time          `json:"resolved_at"`
-	Rounds           []AgentRound        `json:"rounds"`
-	Source           string              `json:"source"`
-	Status           string              `json:"status"`
-	StatusReason     *string             `json:"status_reason"`
-	Tainted          bool                `json:"tainted"`
-	TranscriptSource *string             `json:"transcript_source"`
-	Trust            string              `json:"trust"`
-	UpdatedAt        time.Time           `json:"updated_at"`
-}
-
-// CaptureCreatePayload defines model for CaptureCreatePayload.
-type CaptureCreatePayload struct {
-	Attachments      *[]CreateAttachment                   `json:"attachments,omitempty"`
-	Body             *string                               `json:"body,omitempty"`
-	CapturedAt       time.Time                             `json:"captured_at"`
-	CapturedTz       string                                `json:"captured_tz"`
-	Id               openapi_types.UUID                    `json:"id"`
-	Metadata         *map[string]any                       `json:"metadata,omitempty"`
-	Source           string                                `json:"source"`
-	TranscriptSource *CaptureCreatePayloadTranscriptSource `json:"transcript_source,omitempty"`
-}
-
-// CaptureCreatePayloadTranscriptSource defines model for CaptureCreatePayload.TranscriptSource.
-type CaptureCreatePayloadTranscriptSource string
-
-// CaptureDismissPayload defines model for CaptureDismissPayload.
-type CaptureDismissPayload struct {
-	Id openapi_types.UUID `json:"id"`
-}
-
-// CaptureID defines model for CaptureID.
-type CaptureID struct {
-	Id openapi_types.UUID `json:"id"`
-}
-
-// CaptureRequeuePayload defines model for CaptureRequeuePayload.
-type CaptureRequeuePayload struct {
-	Id   openapi_types.UUID `json:"id"`
-	Note *string            `json:"note,omitempty"`
-}
-
-// CaptureSyncRecord defines model for CaptureSyncRecord.
-type CaptureSyncRecord struct {
-	Body             string                `json:"body"`
-	CapturedAt       time.Time             `json:"captured_at"`
-	CapturedTz       string                `json:"captured_tz"`
-	CreatedAt        time.Time             `json:"created_at"`
-	DeletedAt        *time.Time            `json:"deleted_at"`
-	Id               openapi_types.UUID    `json:"id"`
-	Metadata         map[string]any        `json:"metadata"`
-	ParentCaptureId  *openapi_types.UUID   `json:"parent_capture_id"`
-	ResolvedAt       *time.Time            `json:"resolved_at"`
-	Seq              int64                 `json:"seq"`
-	Source           string                `json:"source"`
-	Status           string                `json:"status"`
-	StatusReason     *string               `json:"status_reason"`
-	TranscriptSource *string               `json:"transcript_source"`
-	Trust            string                `json:"trust"`
-	Type             CaptureSyncRecordType `json:"type"`
-	UpdatedAt        time.Time             `json:"updated_at"`
-}
-
-// CaptureSyncRecordType defines model for CaptureSyncRecord.Type.
-type CaptureSyncRecordType string
-
-// CaptureTranscriptPayload defines model for CaptureTranscriptPayload.
-type CaptureTranscriptPayload struct {
-	Body             string                                    `json:"body"`
-	Id               openapi_types.UUID                        `json:"id"`
-	TranscriptSource *CaptureTranscriptPayloadTranscriptSource `json:"transcript_source,omitempty"`
-}
-
-// CaptureTranscriptPayloadTranscriptSource defines model for CaptureTranscriptPayload.TranscriptSource.
-type CaptureTranscriptPayloadTranscriptSource string
-
 // Clarification defines model for Clarification.
 type Clarification struct {
 	Answer    *ClarificationAnswer   `json:"answer,omitempty"`
-	CaptureId openapi_types.UUID     `json:"capture_id"`
 	CreatedAt time.Time              `json:"created_at"`
 	Id        openapi_types.UUID     `json:"id"`
 	Kind      string                 `json:"kind"`
@@ -881,6 +792,7 @@ type Clarification struct {
 	Prompt    string                 `json:"prompt"`
 	RunId     *openapi_types.UUID    `json:"run_id"`
 	Status    string                 `json:"status"`
+	ThreadId  openapi_types.UUID     `json:"thread_id"`
 	UpdatedAt time.Time              `json:"updated_at"`
 }
 
@@ -934,7 +846,6 @@ type ClarificationOption struct {
 
 // ClarificationSyncRecord defines model for ClarificationSyncRecord.
 type ClarificationSyncRecord struct {
-	CaptureId openapi_types.UUID          `json:"capture_id"`
 	CreatedAt time.Time                   `json:"created_at"`
 	DeletedAt *time.Time                  `json:"deleted_at"`
 	Id        openapi_types.UUID          `json:"id"`
@@ -945,6 +856,7 @@ type ClarificationSyncRecord struct {
 	RunId     *openapi_types.UUID         `json:"run_id"`
 	Seq       int64                       `json:"seq"`
 	Status    string                      `json:"status"`
+	ThreadId  openapi_types.UUID          `json:"thread_id"`
 	Type      ClarificationSyncRecordType `json:"type"`
 	UpdatedAt time.Time                   `json:"updated_at"`
 }
@@ -962,27 +874,6 @@ type CreateAttachment struct {
 // CreateAttachmentKind defines model for CreateAttachment.Kind.
 type CreateAttachmentKind string
 
-// CreateCaptureRequest defines model for CreateCaptureRequest.
-type CreateCaptureRequest struct {
-	Attachments      *[]CreateAttachment                   `json:"attachments,omitempty"`
-	Body             *string                               `json:"body,omitempty"`
-	CapturedAt       time.Time                             `json:"captured_at"`
-	CapturedTz       string                                `json:"captured_tz"`
-	Id               *openapi_types.UUID                   `json:"id,omitempty"`
-	Metadata         *map[string]any                       `json:"metadata,omitempty"`
-	Source           string                                `json:"source"`
-	TranscriptSource *CreateCaptureRequestTranscriptSource `json:"transcript_source,omitempty"`
-
-	// Trust Defaults to untrusted when omitted. The web app sends trusted.
-	Trust *CreateCaptureRequestTrust `json:"trust,omitempty"`
-}
-
-// CreateCaptureRequestTranscriptSource defines model for CreateCaptureRequest.TranscriptSource.
-type CreateCaptureRequestTranscriptSource string
-
-// CreateCaptureRequestTrust Defaults to untrusted when omitted. The web app sends trusted.
-type CreateCaptureRequestTrust string
-
 // CreateMemoryRequest defines model for CreateMemoryRequest.
 type CreateMemoryRequest struct {
 	// Content One or two sentences that name who or what the memory is about
@@ -998,6 +889,27 @@ type CreateRobotRequest struct {
 	Endpoints []string `json:"endpoints"`
 	Name      string   `json:"name"`
 }
+
+// CreateThreadRequest defines model for CreateThreadRequest.
+type CreateThreadRequest struct {
+	Attachments      *[]CreateAttachment                  `json:"attachments,omitempty"`
+	Body             *string                              `json:"body,omitempty"`
+	CapturedAt       time.Time                            `json:"captured_at"`
+	CapturedTz       string                               `json:"captured_tz"`
+	Id               *openapi_types.UUID                  `json:"id,omitempty"`
+	Metadata         *map[string]any                      `json:"metadata,omitempty"`
+	Source           string                               `json:"source"`
+	TranscriptSource *CreateThreadRequestTranscriptSource `json:"transcript_source,omitempty"`
+
+	// Trust Defaults to untrusted when omitted. The web app sends trusted.
+	Trust *CreateThreadRequestTrust `json:"trust,omitempty"`
+}
+
+// CreateThreadRequestTranscriptSource defines model for CreateThreadRequest.TranscriptSource.
+type CreateThreadRequestTranscriptSource string
+
+// CreateThreadRequestTrust Defaults to untrusted when omitted. The web app sends trusted.
+type CreateThreadRequestTrust string
 
 // CreatedRobot defines model for CreatedRobot.
 type CreatedRobot struct {
@@ -1017,33 +929,33 @@ type Error struct {
 
 // Followup defines model for Followup.
 type Followup struct {
-	CallId          openapi_types.UUID  `json:"call_id"`
-	CaptureId       *openapi_types.UUID `json:"capture_id"`
-	ChainDepth      int                 `json:"chain_depth"`
-	CreatedAt       time.Time           `json:"created_at"`
-	Id              openapi_types.UUID  `json:"id"`
-	Instruction     string              `json:"instruction"`
-	ParentCaptureId openapi_types.UUID  `json:"parent_capture_id"`
-	RunAt           time.Time           `json:"run_at"`
-	Status          string              `json:"status"`
-	UpdatedAt       time.Time           `json:"updated_at"`
+	CallId         openapi_types.UUID  `json:"call_id"`
+	ChainDepth     int                 `json:"chain_depth"`
+	CreatedAt      time.Time           `json:"created_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	Instruction    string              `json:"instruction"`
+	ParentThreadId openapi_types.UUID  `json:"parent_thread_id"`
+	RunAt          time.Time           `json:"run_at"`
+	Status         string              `json:"status"`
+	ThreadId       *openapi_types.UUID `json:"thread_id"`
+	UpdatedAt      time.Time           `json:"updated_at"`
 }
 
 // FollowupSyncRecord defines model for FollowupSyncRecord.
 type FollowupSyncRecord struct {
-	CallId          openapi_types.UUID     `json:"call_id"`
-	CaptureId       *openapi_types.UUID    `json:"capture_id"`
-	ChainDepth      int                    `json:"chain_depth"`
-	CreatedAt       time.Time              `json:"created_at"`
-	DeletedAt       *time.Time             `json:"deleted_at"`
-	Id              openapi_types.UUID     `json:"id"`
-	Instruction     string                 `json:"instruction"`
-	ParentCaptureId openapi_types.UUID     `json:"parent_capture_id"`
-	RunAt           time.Time              `json:"run_at"`
-	Seq             int64                  `json:"seq"`
-	Status          string                 `json:"status"`
-	Type            FollowupSyncRecordType `json:"type"`
-	UpdatedAt       time.Time              `json:"updated_at"`
+	CallId         openapi_types.UUID     `json:"call_id"`
+	ChainDepth     int                    `json:"chain_depth"`
+	CreatedAt      time.Time              `json:"created_at"`
+	DeletedAt      *time.Time             `json:"deleted_at"`
+	Id             openapi_types.UUID     `json:"id"`
+	Instruction    string                 `json:"instruction"`
+	ParentThreadId openapi_types.UUID     `json:"parent_thread_id"`
+	RunAt          time.Time              `json:"run_at"`
+	Seq            int64                  `json:"seq"`
+	Status         string                 `json:"status"`
+	ThreadId       *openapi_types.UUID    `json:"thread_id"`
+	Type           FollowupSyncRecordType `json:"type"`
+	UpdatedAt      time.Time              `json:"updated_at"`
 }
 
 // FollowupSyncRecordType defines model for FollowupSyncRecord.Type.
@@ -1104,15 +1016,15 @@ type LinkedMemory struct {
 
 // Memory defines model for Memory.
 type Memory struct {
-	Content         string              `json:"content"`
-	CreatedAt       time.Time           `json:"created_at"`
-	Id              openapi_types.UUID  `json:"id"`
-	LastUsedAt      *time.Time          `json:"last_used_at"`
-	Linked          []LinkedMemory      `json:"linked"`
-	SourceCaptureId *openapi_types.UUID `json:"source_capture_id"`
-	Tags            []string            `json:"tags"`
-	UpdatedAt       time.Time           `json:"updated_at"`
-	UseCount        int                 `json:"use_count"`
+	Content        string              `json:"content"`
+	CreatedAt      time.Time           `json:"created_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	LastUsedAt     *time.Time          `json:"last_used_at"`
+	Linked         []LinkedMemory      `json:"linked"`
+	SourceThreadId *openapi_types.UUID `json:"source_thread_id"`
+	Tags           []string            `json:"tags"`
+	UpdatedAt      time.Time           `json:"updated_at"`
+	UseCount       int                 `json:"use_count"`
 }
 
 // MemoryCloseMatches defines model for MemoryCloseMatches.
@@ -1154,18 +1066,18 @@ type MemoryList struct {
 
 // MemorySyncRecord defines model for MemorySyncRecord.
 type MemorySyncRecord struct {
-	ClientTime      time.Time            `json:"client_time"`
-	Content         string               `json:"content"`
-	CreatedAt       time.Time            `json:"created_at"`
-	DeletedAt       *time.Time           `json:"deleted_at"`
-	Id              openapi_types.UUID   `json:"id"`
-	LastUsedAt      *time.Time           `json:"last_used_at"`
-	Seq             int64                `json:"seq"`
-	SourceCaptureId *openapi_types.UUID  `json:"source_capture_id"`
-	Tags            []string             `json:"tags"`
-	Type            MemorySyncRecordType `json:"type"`
-	UpdatedAt       time.Time            `json:"updated_at"`
-	UseCount        int                  `json:"use_count"`
+	ClientTime     time.Time            `json:"client_time"`
+	Content        string               `json:"content"`
+	CreatedAt      time.Time            `json:"created_at"`
+	DeletedAt      *time.Time           `json:"deleted_at"`
+	Id             openapi_types.UUID   `json:"id"`
+	LastUsedAt     *time.Time           `json:"last_used_at"`
+	Seq            int64                `json:"seq"`
+	SourceThreadId *openapi_types.UUID  `json:"source_thread_id"`
+	Tags           []string             `json:"tags"`
+	Type           MemorySyncRecordType `json:"type"`
+	UpdatedAt      time.Time            `json:"updated_at"`
+	UseCount       int                  `json:"use_count"`
 }
 
 // MemorySyncRecordType defines model for MemorySyncRecord.Type.
@@ -1196,18 +1108,17 @@ type PasswordRequest struct {
 // Plan defines model for Plan.
 type Plan struct {
 	Calls     []ToolCall         `json:"calls"`
-	CaptureId openapi_types.UUID `json:"capture_id"`
 	CreatedAt time.Time          `json:"created_at"`
 	Id        openapi_types.UUID `json:"id"`
 	RunId     openapi_types.UUID `json:"run_id"`
 	Status    string             `json:"status"`
 	Summary   string             `json:"summary"`
+	ThreadId  openapi_types.UUID `json:"thread_id"`
 	UpdatedAt time.Time          `json:"updated_at"`
 }
 
 // PlanSyncRecord defines model for PlanSyncRecord.
 type PlanSyncRecord struct {
-	CaptureId openapi_types.UUID `json:"capture_id"`
 	CreatedAt time.Time          `json:"created_at"`
 	DeletedAt *time.Time         `json:"deleted_at"`
 	Id        openapi_types.UUID `json:"id"`
@@ -1215,6 +1126,7 @@ type PlanSyncRecord struct {
 	Seq       int64              `json:"seq"`
 	Status    string             `json:"status"`
 	Summary   string             `json:"summary"`
+	ThreadId  openapi_types.UUID `json:"thread_id"`
 	Type      PlanSyncRecordType `json:"type"`
 	UpdatedAt time.Time          `json:"updated_at"`
 }
@@ -1291,12 +1203,12 @@ type RobotTokenResponse struct {
 
 // RoundPlan defines model for RoundPlan.
 type RoundPlan struct {
-	CaptureId openapi_types.UUID `json:"capture_id"`
 	CreatedAt time.Time          `json:"created_at"`
 	Id        openapi_types.UUID `json:"id"`
 	RunId     openapi_types.UUID `json:"run_id"`
 	Status    string             `json:"status"`
 	Summary   string             `json:"summary"`
+	ThreadId  openapi_types.UUID `json:"thread_id"`
 	UpdatedAt time.Time          `json:"updated_at"`
 }
 
@@ -1374,7 +1286,7 @@ type SyncOp struct {
 	// Payload Op payload. Shape depends on type.
 	Payload SyncOp_Payload `json:"payload"`
 
-	// Type Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
+	// Type Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
 	Type string `json:"type"`
 }
 
@@ -1431,6 +1343,94 @@ type SyncStoredResultReason string
 // SyncStoredResultStatus defines model for SyncStoredResult.Status.
 type SyncStoredResultStatus string
 
+// Thread defines model for Thread.
+type Thread struct {
+	Attachments      *[]AttachmentMeta   `json:"attachments,omitempty"`
+	Body             string              `json:"body"`
+	CapturedAt       time.Time           `json:"captured_at"`
+	CapturedTz       string              `json:"captured_tz"`
+	CreatedAt        time.Time           `json:"created_at"`
+	Followups        []Followup          `json:"followups"`
+	Id               openapi_types.UUID  `json:"id"`
+	Metadata         map[string]any      `json:"metadata"`
+	Notes            []Clarification     `json:"notes"`
+	ParentThreadId   *openapi_types.UUID `json:"parent_thread_id"`
+	ResolvedAt       *time.Time          `json:"resolved_at"`
+	Rounds           []AgentRound        `json:"rounds"`
+	Source           string              `json:"source"`
+	Status           string              `json:"status"`
+	StatusReason     *string             `json:"status_reason"`
+	Tainted          bool                `json:"tainted"`
+	TranscriptSource *string             `json:"transcript_source"`
+	Trust            string              `json:"trust"`
+	UpdatedAt        time.Time           `json:"updated_at"`
+}
+
+// ThreadCreatePayload defines model for ThreadCreatePayload.
+type ThreadCreatePayload struct {
+	Attachments      *[]CreateAttachment                  `json:"attachments,omitempty"`
+	Body             *string                              `json:"body,omitempty"`
+	CapturedAt       time.Time                            `json:"captured_at"`
+	CapturedTz       string                               `json:"captured_tz"`
+	Id               openapi_types.UUID                   `json:"id"`
+	Metadata         *map[string]any                      `json:"metadata,omitempty"`
+	Source           string                               `json:"source"`
+	TranscriptSource *ThreadCreatePayloadTranscriptSource `json:"transcript_source,omitempty"`
+}
+
+// ThreadCreatePayloadTranscriptSource defines model for ThreadCreatePayload.TranscriptSource.
+type ThreadCreatePayloadTranscriptSource string
+
+// ThreadDismissPayload defines model for ThreadDismissPayload.
+type ThreadDismissPayload struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// ThreadID defines model for ThreadID.
+type ThreadID struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// ThreadRequeuePayload defines model for ThreadRequeuePayload.
+type ThreadRequeuePayload struct {
+	Id   openapi_types.UUID `json:"id"`
+	Note *string            `json:"note,omitempty"`
+}
+
+// ThreadSyncRecord defines model for ThreadSyncRecord.
+type ThreadSyncRecord struct {
+	Body             string               `json:"body"`
+	CapturedAt       time.Time            `json:"captured_at"`
+	CapturedTz       string               `json:"captured_tz"`
+	CreatedAt        time.Time            `json:"created_at"`
+	DeletedAt        *time.Time           `json:"deleted_at"`
+	Id               openapi_types.UUID   `json:"id"`
+	Metadata         map[string]any       `json:"metadata"`
+	ParentThreadId   *openapi_types.UUID  `json:"parent_thread_id"`
+	ResolvedAt       *time.Time           `json:"resolved_at"`
+	Seq              int64                `json:"seq"`
+	Source           string               `json:"source"`
+	Status           string               `json:"status"`
+	StatusReason     *string              `json:"status_reason"`
+	TranscriptSource *string              `json:"transcript_source"`
+	Trust            string               `json:"trust"`
+	Type             ThreadSyncRecordType `json:"type"`
+	UpdatedAt        time.Time            `json:"updated_at"`
+}
+
+// ThreadSyncRecordType defines model for ThreadSyncRecord.Type.
+type ThreadSyncRecordType string
+
+// ThreadTranscriptPayload defines model for ThreadTranscriptPayload.
+type ThreadTranscriptPayload struct {
+	Body             string                                   `json:"body"`
+	Id               openapi_types.UUID                       `json:"id"`
+	TranscriptSource *ThreadTranscriptPayloadTranscriptSource `json:"transcript_source,omitempty"`
+}
+
+// ThreadTranscriptPayloadTranscriptSource defines model for ThreadTranscriptPayload.TranscriptSource.
+type ThreadTranscriptPayloadTranscriptSource string
+
 // TokenResponse defines model for TokenResponse.
 type TokenResponse struct {
 	AccessToken string `json:"access_token"`
@@ -1443,7 +1443,6 @@ type TokenResponse struct {
 // ToolCall defines model for ToolCall.
 type ToolCall struct {
 	Arguments    map[string]any     `json:"arguments"`
-	CaptureId    openapi_types.UUID `json:"capture_id"`
 	CreatedAt    time.Time          `json:"created_at"`
 	DecidedAt    *time.Time         `json:"decided_at"`
 	DecidedBy    *string            `json:"decided_by"`
@@ -1458,6 +1457,7 @@ type ToolCall struct {
 	Server       string             `json:"server"`
 	Status       string             `json:"status"`
 	Summary      string             `json:"summary"`
+	ThreadId     openapi_types.UUID `json:"thread_id"`
 	Tool         string             `json:"tool"`
 	UpdatedAt    time.Time          `json:"updated_at"`
 }
@@ -1465,7 +1465,6 @@ type ToolCall struct {
 // ToolCallSyncRecord defines model for ToolCallSyncRecord.
 type ToolCallSyncRecord struct {
 	Arguments    map[string]any         `json:"arguments"`
-	CaptureId    openapi_types.UUID     `json:"capture_id"`
 	CreatedAt    time.Time              `json:"created_at"`
 	DecidedAt    *time.Time             `json:"decided_at"`
 	DecidedBy    *string                `json:"decided_by"`
@@ -1482,6 +1481,7 @@ type ToolCallSyncRecord struct {
 	Server       string                 `json:"server"`
 	Status       string                 `json:"status"`
 	Summary      string                 `json:"summary"`
+	ThreadId     openapi_types.UUID     `json:"thread_id"`
 	Tool         string                 `json:"tool"`
 	Type         ToolCallSyncRecordType `json:"type"`
 	UpdatedAt    time.Time              `json:"updated_at"`
@@ -1577,22 +1577,22 @@ type UpdateToolServerRequestAuth string
 // UpdateToolServerRequestTrust defines model for UpdateToolServerRequest.Trust.
 type UpdateToolServerRequestTrust string
 
-// AsCaptureCreatePayload returns the union data inside the SyncOp_Payload as a CaptureCreatePayload
-func (t SyncOp_Payload) AsCaptureCreatePayload() (CaptureCreatePayload, error) {
-	var body CaptureCreatePayload
+// AsThreadCreatePayload returns the union data inside the SyncOp_Payload as a ThreadCreatePayload
+func (t SyncOp_Payload) AsThreadCreatePayload() (ThreadCreatePayload, error) {
+	var body ThreadCreatePayload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCaptureCreatePayload overwrites any union data inside the SyncOp_Payload as the provided CaptureCreatePayload
-func (t *SyncOp_Payload) FromCaptureCreatePayload(v CaptureCreatePayload) error {
+// FromThreadCreatePayload overwrites any union data inside the SyncOp_Payload as the provided ThreadCreatePayload
+func (t *SyncOp_Payload) FromThreadCreatePayload(v ThreadCreatePayload) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeCaptureCreatePayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureCreatePayload
-func (t *SyncOp_Payload) MergeCaptureCreatePayload(v CaptureCreatePayload) error {
+// MergeThreadCreatePayload performs a merge with any union data inside the SyncOp_Payload, using the provided ThreadCreatePayload
+func (t *SyncOp_Payload) MergeThreadCreatePayload(v ThreadCreatePayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1603,22 +1603,22 @@ func (t *SyncOp_Payload) MergeCaptureCreatePayload(v CaptureCreatePayload) error
 	return err
 }
 
-// AsCaptureTranscriptPayload returns the union data inside the SyncOp_Payload as a CaptureTranscriptPayload
-func (t SyncOp_Payload) AsCaptureTranscriptPayload() (CaptureTranscriptPayload, error) {
-	var body CaptureTranscriptPayload
+// AsThreadTranscriptPayload returns the union data inside the SyncOp_Payload as a ThreadTranscriptPayload
+func (t SyncOp_Payload) AsThreadTranscriptPayload() (ThreadTranscriptPayload, error) {
+	var body ThreadTranscriptPayload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCaptureTranscriptPayload overwrites any union data inside the SyncOp_Payload as the provided CaptureTranscriptPayload
-func (t *SyncOp_Payload) FromCaptureTranscriptPayload(v CaptureTranscriptPayload) error {
+// FromThreadTranscriptPayload overwrites any union data inside the SyncOp_Payload as the provided ThreadTranscriptPayload
+func (t *SyncOp_Payload) FromThreadTranscriptPayload(v ThreadTranscriptPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeCaptureTranscriptPayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureTranscriptPayload
-func (t *SyncOp_Payload) MergeCaptureTranscriptPayload(v CaptureTranscriptPayload) error {
+// MergeThreadTranscriptPayload performs a merge with any union data inside the SyncOp_Payload, using the provided ThreadTranscriptPayload
+func (t *SyncOp_Payload) MergeThreadTranscriptPayload(v ThreadTranscriptPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1629,22 +1629,22 @@ func (t *SyncOp_Payload) MergeCaptureTranscriptPayload(v CaptureTranscriptPayloa
 	return err
 }
 
-// AsCaptureDismissPayload returns the union data inside the SyncOp_Payload as a CaptureDismissPayload
-func (t SyncOp_Payload) AsCaptureDismissPayload() (CaptureDismissPayload, error) {
-	var body CaptureDismissPayload
+// AsThreadDismissPayload returns the union data inside the SyncOp_Payload as a ThreadDismissPayload
+func (t SyncOp_Payload) AsThreadDismissPayload() (ThreadDismissPayload, error) {
+	var body ThreadDismissPayload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCaptureDismissPayload overwrites any union data inside the SyncOp_Payload as the provided CaptureDismissPayload
-func (t *SyncOp_Payload) FromCaptureDismissPayload(v CaptureDismissPayload) error {
+// FromThreadDismissPayload overwrites any union data inside the SyncOp_Payload as the provided ThreadDismissPayload
+func (t *SyncOp_Payload) FromThreadDismissPayload(v ThreadDismissPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeCaptureDismissPayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureDismissPayload
-func (t *SyncOp_Payload) MergeCaptureDismissPayload(v CaptureDismissPayload) error {
+// MergeThreadDismissPayload performs a merge with any union data inside the SyncOp_Payload, using the provided ThreadDismissPayload
+func (t *SyncOp_Payload) MergeThreadDismissPayload(v ThreadDismissPayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1655,22 +1655,22 @@ func (t *SyncOp_Payload) MergeCaptureDismissPayload(v CaptureDismissPayload) err
 	return err
 }
 
-// AsCaptureRequeuePayload returns the union data inside the SyncOp_Payload as a CaptureRequeuePayload
-func (t SyncOp_Payload) AsCaptureRequeuePayload() (CaptureRequeuePayload, error) {
-	var body CaptureRequeuePayload
+// AsThreadRequeuePayload returns the union data inside the SyncOp_Payload as a ThreadRequeuePayload
+func (t SyncOp_Payload) AsThreadRequeuePayload() (ThreadRequeuePayload, error) {
+	var body ThreadRequeuePayload
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCaptureRequeuePayload overwrites any union data inside the SyncOp_Payload as the provided CaptureRequeuePayload
-func (t *SyncOp_Payload) FromCaptureRequeuePayload(v CaptureRequeuePayload) error {
+// FromThreadRequeuePayload overwrites any union data inside the SyncOp_Payload as the provided ThreadRequeuePayload
+func (t *SyncOp_Payload) FromThreadRequeuePayload(v ThreadRequeuePayload) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeCaptureRequeuePayload performs a merge with any union data inside the SyncOp_Payload, using the provided CaptureRequeuePayload
-func (t *SyncOp_Payload) MergeCaptureRequeuePayload(v CaptureRequeuePayload) error {
+// MergeThreadRequeuePayload performs a merge with any union data inside the SyncOp_Payload, using the provided ThreadRequeuePayload
+func (t *SyncOp_Payload) MergeThreadRequeuePayload(v ThreadRequeuePayload) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -1847,31 +1847,31 @@ func (t *SyncOp_Payload) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsCaptureSyncRecord returns the union data inside the SyncRecord as a CaptureSyncRecord
-func (t SyncRecord) AsCaptureSyncRecord() (CaptureSyncRecord, error) {
-	var body CaptureSyncRecord
+// AsThreadSyncRecord returns the union data inside the SyncRecord as a ThreadSyncRecord
+func (t SyncRecord) AsThreadSyncRecord() (ThreadSyncRecord, error) {
+	var body ThreadSyncRecord
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromCaptureSyncRecord overwrites any union data inside the SyncRecord as the provided CaptureSyncRecord
-func (t *SyncRecord) FromCaptureSyncRecord(v CaptureSyncRecord) error {
+// FromThreadSyncRecord overwrites any union data inside the SyncRecord as the provided ThreadSyncRecord
+func (t *SyncRecord) FromThreadSyncRecord(v ThreadSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"capture"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"thread"}`))
 	t.union = b
 	return err
 }
 
-// MergeCaptureSyncRecord performs a merge with any union data inside the SyncRecord, using the provided CaptureSyncRecord
-func (t *SyncRecord) MergeCaptureSyncRecord(v CaptureSyncRecord) error {
+// MergeThreadSyncRecord performs a merge with any union data inside the SyncRecord, using the provided ThreadSyncRecord
+func (t *SyncRecord) MergeThreadSyncRecord(v ThreadSyncRecord) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"capture"}`))
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"thread"}`))
 	if err != nil {
 		return err
 	}
@@ -2205,8 +2205,6 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return t.AsAgentRunSyncRecord()
 	case "attachment":
 		return t.AsAttachmentSyncRecord()
-	case "capture":
-		return t.AsCaptureSyncRecord()
 	case "clarification":
 		return t.AsClarificationSyncRecord()
 	case "clarification_answer":
@@ -2219,6 +2217,8 @@ func (t SyncRecord) ValueByDiscriminator() (any, error) {
 		return t.AsMemoryLinkSyncRecord()
 	case "plan":
 		return t.AsPlanSyncRecord()
+	case "thread":
+		return t.AsThreadSyncRecord()
 	case "tool_call":
 		return t.AsToolCallSyncRecord()
 	default:
@@ -2241,72 +2241,72 @@ func (t *SyncRecord) UnmarshalJSON(b []byte) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"6Cr6YfX96oe6+VLR4/Pnfw0A",
+	"7D1Lb+Q2k3+F0C6Qi6Ynu9nNwXuatbPY+ZCJDdtBDkEgsKXqbn6mSIWk7OkM5r9/IKm3SInq13iS3Nzd",
+	"fNS7isVi+VOU8rzgDJiS0dWnSKY7yLH5890WmLrnJcv0p0LwAoQiYH5LMaXmD6IgN3/8u4BNdBX929t2",
+	"vbfVYm8fOafXmNLocxypfQHRVYSFwHv9ORWAFWQJVnqVDRe5/ivKsII3iuQQNVOkEoRt9RyS9caWJclc",
+	"wyhWwNJ9YgFkJaV4TSG6UqKEZjhhCrYg9PicZ0AnhrYr81KlPIegsQXFbI5Ahsp3eqCeIHheqITh0A3s",
+	"+GcQknAWNOX3EqQinIWz8JpiQTYkxXqai4+iFpQxXWWZ51jsgyBTWE/sLrTmnIKljNoJwFkSyH4lyFZD",
+	"cPVp/NszpiQzuCQgBBd9QoyGe8CukNfYw+8lERruXyMLTQNqTZoWoJ7Qx5Uutah32fNbsxdf/xNSpYGx",
+	"elmyhz1L7yHlwqWfB2hVBhRm5syy7+vSzPMr2pRWwO89WhGmvv+vKP469Md+8SkCVuZa5rGWyUSUrCOx",
+	"9eiBephf4xAtaRWipy+acE69UAqnuxyY+gAKj3VivVcge5jXJJ8XwJQzpTGs8R4RZAdku1Nh0hxI/yfC",
+	"sh6Ny4zwKI5IjrcQxdGGUHCQO46KUmyP1GO5w//539+HSdwioSoLynF2JHQvJFO7EFrPWWZD4gF3p0Vr",
+	"yuieVcBOYZ3/bEIabkHPJc4jO9gISvTba5N+n+F1KcGElS3V7kFhVcqxAkhQZZG0e36KMpCpIIUJGq+i",
+	"R1ECetkBQ4wjnKa8ZArBRyKVRHtQqygeOa0BDoMdnAC+YKII295VcTem9HYTXf06Hd9WwfcQo4pOa57t",
+	"3X7Q/i4bgsz4vs5yw8ljXH77HEf62PSuKAR/hju819IzJnuQrI5NoYt4ert70J+O201vhqUNkg4DpHfe",
+	"GAGBmXyxoUnwoeWdnXLeI2dtDkc/8OKI89Zt4Tt1FVySmkJjs2cDVic8omQeGzdvdn3CvjwWyBbyYc6f",
+	"N+RocG/MWwX1IJbsgDArhe8amXPJ4kJ5SrsrhxIscJiVtYRkM6fa0REeUiDPCxGRT6QovAcO+KiCvO4z",
+	"pmXIIcwlACNS9ijQQhj3ONVHN5D5XqP4p5GBIHb62XcIuwJpPxV5X478F0ySXFaNw2Ppkyj8MHDuM8Py",
+	"0xlCH2gpusHvKQyGP0B2eW5PEOXIi62BOn8pBT3QPNo1ZyH9irOJf4mgK1w/TxWeTaqo53h7ZEDnO6Ie",
+	"E9dNaKqZ0eZ2HII/l5U5b5ZkQJ3QbJXF6wPkXOzvwVwmeFEbH9JvGSAukHrhSIIek4JEaocV0oly9LLj",
+	"+ucX/YXaAcrNNohIhNe8VC7sN1ykMN7oQXEB3TXgGZhND6SUS0A5VukOpM0QOHIDcaTwdpFzHBC0poGf",
+	"iPd8zZWXhsCyghOmFsEQR/WFwzS3zai4s4cfykejKl4w26TUAlM41A0HHt6sSIoLVS4Ox+pJ6o9jVC0H",
+	"hTNs8/84y4zZwPSuQ5CehW1JKXlZiemYgQIzK7lJO6rW5QyeSerOcSpRSoeG3cAGl1RJpDgqmRkEmRV8",
+	"nhOlIFuhxx2gF1gjXBRaDTOJqnGrKG62rr6K4qhZZt6KVBj0udQnv1/SMqMQp4kQUgEZMEUwHZPoR862",
+	"b6gOtlA7DMkdf2GIsxRW6IeP6Q6zLSCiEFbo7vbhEb0VGjr5VvEnYCvXngdqbKDshSm2mTvS7uGlcEsc",
+	"Fzd+EII7UhFQfz0NgR3mWvf/OKX8pSzcFR+hkUO6w4QlGRQ2T+247ThfBo4wqUSZDuKz9vcCC+M8F4VC",
+	"OnBbdJo6MAabDQNPkzIb0SBu2Nvg2qdkn6cHZtNq4Zo8anxpMbvgueV1iOrZDxaLcwGb2gid/YxxAUXw",
+	"Hz/+HzBVu7EK6OhljaUjYuZPNkq441JtBUhk8xMSYVQQto0RVzsQL0QCKpkAnO4M3eMIPuK8oGb7J6db",
+	"zNeQZfqDd08dpzfD0M/3P3Y3F3wN/d3xMyY0cHfCNiD0OWN691QfOU66cSvR0yOHEVTN84ZTXRy61HSx",
+	"/X098oMuanLcomo8l4UnPfYdehbaGWENhP0BlL5j9UCfaKIkVcrKZbZV8gT7RIKauiPGluPv7t6jJzAn",
+	"TKm4gAxtBM9RDYENlasBDJ5BIAGqFMyGyuMzo9m+KSjzq8I0Eu2wEExYR3VOjU8LiR+pZyL7TsZ3v97n",
+	"Xo9YzSpOGo3hGDDaRTKXiP1I2BNkNnkxmbUYpxkEz098i0IJe0qCL7wp9rrypYmKOFI8OfBevwW7yRVF",
+	"FQQdKFt61Xu5uHEIH85a0S1VUsojwzNqRCw4FdKTSNeVmTlQJ0fGQIsFZHkgFEelhMRU3bjiZedl3VB+",
+	"Ktp1l1p2CLB0vNYJvg82v+c6BLCM6FXC81V+9iw6E8fdvf3g35hDwiUKcux+WgS/xJ6v8VLoDGZ+0nSH",
+	"H5BCTfb4xGMT4IlWrvMfeoZ2v+cUlh9jamlxZZ4NXuQEajxAp1nXD9Ck6FJijn0kh1B6xid3eRd9bnEK",
+	"t7kgU/BlPKJbq06kUMucZ6/cYOhDe66zI4qHa9/PZqjXN0yJbqjFOu6mzeNpbnU18TUl1ZuN+t7Gqa2e",
+	"konqV0/qPY62Ald3pYvLaDIiIFVJKcjiqbLgTMIh25q7i6S+F0hwqXZJDmrHs/kYpqVUny5DZPpUGcE7",
+	"CYSLjXdYyhcu/DeQRTVgHoVmpHOfqqT7K3yL6i/9WHJ50HkJ9ipqbyusupu3QAYlRy3zfMz+iouSljD8",
+	"FCn404nG0I2aB8xnj0qPFyWfi7zTSWKt9o5Uezdh53KOrChVYk3H4oKCBWUek2A/gHgG4bWtxlY7yngK",
+	"CyhaAxYgkBmGdBCIOKN7tNE1PjsibQ59hX4yqUabkXRenbszoQNs9KAgZKzDGWOjXU1X+BhnEMWRRSKK",
+	"I24GuKRRcb7ADTQAzYYuZsN6eRdu97ARIHdeBgn7e9IwapqE/eHuDbdEKhA3pvLEuy8umPRuesaahs6+",
+	"TuhPV0HSq+YYij8Ic6ZF72+kFXRTHPKNRP/45RHleI+069GS/nrLQLzku26qQ/z1fb3qmpm4cbrYxGz5",
+	"QwWiL/M0Ij/TFx28w4aVp1zLHdrGUYHVzvmD39W5SFztUK3XzvZi+qhFd8JCpSnIKcWCjwURIBPisMrv",
+	"zOTKGFOyAS3aiDAkIeUsk6to9hlnb//ebm6M6s4iJ9G4v6PdI0IUF38e8LNxQ9cUSzn14NFwvReWlcIE",
+	"T7n5w+URsXk3iml3Fi4Vj+Iox6zE1DkLmA5/Pe87joxpamxnQprDg4BerqCvencC3ojKc0KGTOoB2fHa",
+	"OKGfJWRtsYHegQvyhzVe0sCLZFkUXCh9L0vUDgTC6LpeANUJDHTD0zLXXzIuULZnOCcpsjtbW7iK/JBL",
+	"SAWoZdDbOXUI57gtnnVNccS4cv+gIC8oVmEdUjyx6P92QtAVuq8kpbob14gQWYWpQUgsi/Q8GuZKvdTl",
+	"usvqawND48rV+yJkDWbW6sYpleISTK9LIMYm46vnVtwcAcyOXYSnjgUPoDQi9yX1h+i6UmKJdR5eg+jp",
+	"zr33LL0tTnTxwYtQN1u0CehhOIiq31boYYcLQBkUpqqdM6SX0XrOGQQ0arBvHWw1ep3w/hyHzHlsqviX",
+	"zbshMidSLptkWF4GQ+ho8xAypd+qYXaG/0Hz3FTXNUPYnP61ddic8XW36YVRJ6b6snXfekVeGGGKEWEp",
+	"LU21lQ3VVjYki+uP7YOO5qvMcrn5LCwDY9R79raytYexPTzaAAuqT8IwI0Z1+eoqxSwFGlfPm1Y2Emw+",
+	"2lwkwixDnevf6uvVbERqtbIaNbxHqhXRbxvuQZbUYZHClb1t8FFbr5I9Mf7CEgFtLSRhptWeaXKiP7eN",
+	"95y2WTRgTTqJPUvN67GsQqNfy1kb06KgxPiDrCwoSS0AlkshD2VqCnv7s1ha3pWU+k+LOyyTnAvwhNPV",
+	"c+mA1K8wafAFjrRNnc9luOqlK3jiFmg/zhP5Ll4sg/K2mIVQLzkNi4/+VqCWAtSK1Qzh7OI+0Nqri4xo",
+	"c5MThpUtRspxUVQFu23vPA9MjoaPcbfTlG+aq2nZ4PV7kKvwT68f6oc7nN5am+a1kXu+48FIXN/qTzoQ",
+	"xwRjXefdTm+mbd3qbxjVG2z9xnRU0J/AOU2055i7quyrciXf+59MVG8F7/Oy6Km34PQEpxDNThoL7NyU",
+	"ATlngywXaRZEP4fOGwlxWECzeMJAFOcmORTFREwjR+mwj2fw4lO+ONz/Tvjdx0rXTvHSedA29Iu/cz4k",
+	"LVsb0nCsa4k54prj4JfWjC+p7J3tPB3yTG6+US9ITp+PLA0wLWwXSF7bYN1bVu5OjE/kzM1PSavWR3YM",
+	"dr18n1+yTs2cKRHfPGGvGin6X7J3pLTN3wTUElScbKlTS21X1/yWqZ+e+Lshw+toyDApSsu6ITgzQ+es",
+	"ybcbvr+5wCaD1NVhG3qTy0sgmWy2/Oqd8gWLzQ7WsdfjO5dWl1/AMZ7Y9w3r6izRz19Zd35v6au88+Xd",
+	"w5U5+F8VnMofGEicuLyyqpB4aV3ZoG6kP3u2jqQ+cDswF9uyCWUWGZ/DjGpKjm2gXq+xDvuXGs0DwvmR",
+	"HyEtL2TydW4q+F5usmGhPZEvsYxtln5+6JIy6Pri+8sUCamqRPjc1UM157wtDitCVBDFHQ07utzIkTf7",
+	"6yn0KQKzv43CpYxCcFj4Ws3HKO5r8v6Xe1RxKZszEQtyTt+zDb9gaeOsHNarOIJGUVIwCHNh/wMVz/Tn",
+	"zLZuXLA6ZP5Ho/HsA5RDijHbHHvwc9W6ct9yot12hMRobR+rb6v/EyPU9FuPpsYyCSrLGk/xAXD6Mrpw",
+	"k78znb32C7nmrcbjL8zTXUg/4rnhjOFvJFqXhKo3hKEP13dVwar8H7TBVNpx1VcIZxlk+nDRdBxyt9Y9",
+	"ZVVfo/xfqo6v5kh7rNVEnSrfs7VOTcMr/zsL3eQIF0Q3NRpz6Rf7z47YG8gLtY+RgIJi21AZ6vZP3S5X",
+	"K3SbE6UbLFPAz7rjWqH2uk/sE0BhJqWlELroVw/2NEUM6b8V0gDrKKxGDa+OR21xa67X1RDLL2VfqiQ+",
+	"hI/DOvkDatcXb1MXtIcKTDU+is9a4nwYYute7XsoRv4Oxl9nObXbU3+2zR9NTKiI0gyIjDszNqPCQetZ",
+	"/R9Xo29X/7H61hYlA8MFia6i71bfrr6rnndpenz+/K8BAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -14,7 +14,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/db"
@@ -66,7 +66,7 @@ func run() error {
 		return err
 	}
 
-	svc := captures.New(pool, nil)
+	svc := threads.New(pool, nil)
 
 	blobs, err := attachments.NewS3Store(ctx, attachments.S3Config{
 		Endpoint:  cfg.Storage.Endpoint,
@@ -101,7 +101,7 @@ func run() error {
 
 	catalogue := tools.New(tools.Options{
 		Store:           tools.NewStore(pool, toolCreds),
-		Files:           tools.CaptureFiles(attSvc),
+		Files:           tools.ThreadFiles(attSvc),
 		PublicURL:       cfg.Server.PublicURL,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})
@@ -136,7 +136,7 @@ func run() error {
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
-		Captures:       svc,
+		Threads:       svc,
 		Plans:          planSvc,
 		Clarifications: clarifySvc,
 		Attachments:    attSvc,

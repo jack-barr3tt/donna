@@ -27,7 +27,7 @@ type Call struct {
 
 // CallContext is sent as MCP _meta to Donna's own servers.
 type CallContext struct {
-	CaptureID string
+	ThreadID string
 	CallID    string
 	Approved  bool
 	Trust     Trust

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	metaCaptureID = "donna/capture_id"
+	metaThreadID = "donna/thread_id"
 	metaCallID    = "donna/call_id"
 )
 
@@ -53,13 +53,13 @@ type scheduleOut struct {
 }
 
 func (h mcpHandler) schedule(ctx context.Context, req *mcp.CallToolRequest, in scheduleIn) (*mcp.CallToolResult, scheduleOut, error) {
-	captureID, callID, err := callMeta(req)
+	threadID, callID, err := callMeta(req)
 	if err != nil {
 		return toolError(err), scheduleOut{}, nil
 	}
 
 	item, err := h.svc.Schedule(ctx, ScheduleInput{
-		ParentCaptureID: captureID,
+		ParentThreadID: threadID,
 		CallID:          callID,
 		At:              in.At,
 		After:           in.After,
@@ -77,9 +77,9 @@ func callMeta(req *mcp.CallToolRequest) (uuid.UUID, uuid.UUID, error) {
 		return uuid.Nil, uuid.Nil, fmtInvalid("call context is required")
 	}
 
-	captureID, err := metaUUID(req.Params.Meta[metaCaptureID])
+	threadID, err := metaUUID(req.Params.Meta[metaThreadID])
 	if err != nil {
-		return uuid.Nil, uuid.Nil, fmtInvalid("capture_id")
+		return uuid.Nil, uuid.Nil, fmtInvalid("thread_id")
 	}
 
 	callID, err := metaUUID(req.Params.Meta[metaCallID])
@@ -87,7 +87,7 @@ func callMeta(req *mcp.CallToolRequest) (uuid.UUID, uuid.UUID, error) {
 		return uuid.Nil, uuid.Nil, fmtInvalid("call_id")
 	}
 
-	return captureID, callID, nil
+	return threadID, callID, nil
 }
 
 func metaUUID(raw any) (uuid.UUID, error) {

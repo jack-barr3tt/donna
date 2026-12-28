@@ -29,12 +29,12 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/
-              desc: agent may import only agent, captures, clarifications, plans, attachments, media, inference, jobs, tools and store
+              desc: agent may import only agent, threads, clarifications, plans, attachments, media, inference, jobs, tools and store
           allow:
             - github.com/jack-barr3tt/donna/agent/loop$
             - github.com/jack-barr3tt/donna/agent/loop/
-            - github.com/jack-barr3tt/donna/shared/captures$
-            - github.com/jack-barr3tt/donna/shared/captures/
+            - github.com/jack-barr3tt/donna/shared/threads$
+            - github.com/jack-barr3tt/donna/shared/threads/
             - github.com/jack-barr3tt/donna/shared/clarifications$
             - github.com/jack-barr3tt/donna/shared/clarifications/
             - github.com/jack-barr3tt/donna/shared/plans$

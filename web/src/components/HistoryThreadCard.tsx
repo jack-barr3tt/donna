@@ -1,29 +1,29 @@
-import type { Capture } from "../api/generated";
+import type { Thread } from "../api/generated";
 import { formatCaptureDateTime, historyEvents } from "../lib/history";
 import { AttachmentThumb } from "./AttachmentThumb";
 import { HistoryEvent } from "./HistoryEvent";
-import { OpenCaptureButton } from "./OpenCaptureButton";
+import { OpenThreadButton } from "./OpenThreadButton";
 
-export function HistoryCaptureCard({
-  capture,
-  showOpenCapture = true,
+export function HistoryThreadCard({
+  thread,
+  showOpenThread = true,
 }: {
-  capture: Capture;
-  showOpenCapture?: boolean;
+  thread: Thread;
+  showOpenThread?: boolean;
 }) {
-  const events = historyEvents(capture);
-  const attachments = capture.attachments ?? [];
+  const events = historyEvents(thread);
+  const attachments = thread.attachments ?? [];
 
   return (
     <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <p className="mt-0 mb-2 text-sm text-[#5c5348]">
-            {formatCaptureDateTime(capture.captured_at, capture.captured_tz)}
+            {formatCaptureDateTime(thread.captured_at, thread.captured_tz)}
           </p>
-          <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
+          <p className="m-0 whitespace-pre-wrap">{thread.body || "(no text)"}</p>
         </div>
-        {showOpenCapture ? <OpenCaptureButton captureId={capture.id} /> : null}
+        {showOpenThread ? <OpenThreadButton threadId={thread.id} /> : null}
       </div>
       {attachments.length > 0 ? (
         <div className="mb-3 flex flex-wrap gap-2">

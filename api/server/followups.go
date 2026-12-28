@@ -32,7 +32,7 @@ func (s *Server) ListFollowups(c fiber.Ctx) error {
 func toAPIFollowup(item followups.Followup) apitypes.Followup {
 	out := apitypes.Followup{
 		Id:              openapi_types.UUID(item.ID),
-		ParentCaptureId: openapi_types.UUID(item.ParentCaptureID),
+		ParentThreadId: openapi_types.UUID(item.ParentThreadID),
 		CallId:          openapi_types.UUID(item.CallID),
 		RunAt:           item.RunAt,
 		Instruction:     item.Instruction,
@@ -41,9 +41,9 @@ func toAPIFollowup(item followups.Followup) apitypes.Followup {
 		CreatedAt:       item.CreatedAt,
 		UpdatedAt:       item.UpdatedAt,
 	}
-	if item.CaptureID != nil {
-		id := openapi_types.UUID(*item.CaptureID)
-		out.CaptureId = &id
+	if item.ThreadID != nil {
+		id := openapi_types.UUID(*item.ThreadID)
+		out.ThreadId = &id
 	}
 
 	return out

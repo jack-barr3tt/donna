@@ -13,7 +13,7 @@ import (
 // Attachment is a stored attachment row, including storage path.
 type Attachment struct {
 	ID          uuid.UUID
-	CaptureID   uuid.UUID
+	ThreadID   uuid.UUID
 	Kind        string
 	ContentType string
 	Bytes       *int64
@@ -34,7 +34,7 @@ type ExpiredAttachment struct {
 }
 
 const attachmentSelect = `
-	SELECT id, capture_id, kind, content_type, bytes, sha256, width, height,
+	SELECT id, thread_id, kind, content_type, bytes, sha256, width, height,
 	       storage_path, uploaded_at, purged_at
 	FROM attachments
 `
@@ -49,23 +49,23 @@ func (s *Store) GetAttachmentForUpdate(ctx context.Context, id uuid.UUID) (Attac
 	return scanAttachment(s.db.QueryRow(ctx, attachmentSelect+` WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id))
 }
 
-// ListImageAttachments returns a capture's image attachments in insertion order.
-func (s *Store) ListImageAttachments(ctx context.Context, captureID uuid.UUID) ([]Attachment, error) {
+// ListImageAttachments returns a thread's image attachments in insertion order.
+func (s *Store) ListImageAttachments(ctx context.Context, threadID uuid.UUID) ([]Attachment, error) {
 	return s.listAttachments(ctx, attachmentSelect+`
-		WHERE deleted_at IS NULL AND capture_id = $1 AND kind = 'image'
+		WHERE deleted_at IS NULL AND thread_id = $1 AND kind = 'image'
 		ORDER BY seq
-	`, captureID)
+	`, threadID)
 }
 
-// ListAttachmentsByCaptureIDs returns attachment metadata for the given captures.
-func (s *Store) ListAttachmentsByCaptureIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
+// ListAttachmentsByThreadIDs returns attachment metadata for the given threads.
+func (s *Store) ListAttachmentsByThreadIDs(ctx context.Context, ids []uuid.UUID) ([]Attachment, error) {
 	if len(ids) == 0 {
 		return []Attachment{}, nil
 	}
 
 	return s.listAttachments(ctx, attachmentSelect+`
-		WHERE deleted_at IS NULL AND capture_id = ANY($1)
-		ORDER BY capture_id, id
+		WHERE deleted_at IS NULL AND thread_id = ANY($1)
+		ORDER BY thread_id, id
 	`, ids)
 }
 
@@ -84,12 +84,12 @@ func (s *Store) RecordAttachmentUpload(ctx context.Context, id uuid.UUID, n int6
 	return nil
 }
 
-// ListExpiredAttachments lists uploaded attachments of kind whose capture resolved at or before cutoff.
+// ListExpiredAttachments lists uploaded attachments of kind whose thread resolved at or before cutoff.
 func (s *Store) ListExpiredAttachments(ctx context.Context, kind string, cutoff time.Time) ([]ExpiredAttachment, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT a.id, a.storage_path
 		FROM attachments a
-		JOIN captures c ON c.id = a.capture_id
+		JOIN threads c ON c.id = a.thread_id
 		WHERE a.kind = $1
 		  AND a.purged_at IS NULL
 		  AND a.uploaded_at IS NOT NULL
@@ -131,7 +131,7 @@ func scanAttachment(row rowScanner) (Attachment, error) {
 	var att Attachment
 
 	err := row.Scan(
-		&att.ID, &att.CaptureID, &att.Kind, &att.ContentType, &att.Bytes, &att.SHA256,
+		&att.ID, &att.ThreadID, &att.Kind, &att.ContentType, &att.Bytes, &att.SHA256,
 		&att.Width, &att.Height, &att.StoragePath, &att.UploadedAt, &att.PurgedAt,
 	)
 	if err != nil {

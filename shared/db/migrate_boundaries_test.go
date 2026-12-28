@@ -60,7 +60,7 @@ func TestComponentBoundariesMigrationFromTriageData(t *testing.T) {
 	require.NoError(t, db.Apply(ctx, url, dir))
 
 	var status string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT status FROM captures WHERE id = $1`, id).Scan(&status))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT status FROM threads WHERE id = $1`, id).Scan(&status))
 	assert.Equal(t, "queued", status)
 
 	var server string

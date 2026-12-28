@@ -74,8 +74,8 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 		var item apitypes.SyncRecord
 
 		switch rec := raw.(type) {
-		case syncsvc.CaptureRecord:
-			if err := item.FromCaptureSyncRecord(toAPICaptureSync(rec)); err != nil {
+		case syncsvc.ThreadRecord:
+			if err := item.FromThreadSyncRecord(toAPIThreadSync(rec)); err != nil {
 				return err
 			}
 		case syncsvc.AttachmentRecord:
@@ -151,8 +151,8 @@ func toAPIOpResult(res syncsvc.OpResult) apitypes.SyncOpResult {
 	return out
 }
 
-func toAPICaptureSync(rec syncsvc.CaptureRecord) apitypes.CaptureSyncRecord {
-	out := apitypes.CaptureSyncRecord{
+func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
+	out := apitypes.ThreadSyncRecord{
 		Body:             rec.Body,
 		CapturedAt:       rec.CapturedAt,
 		CapturedTz:       rec.CapturedTZ,
@@ -167,12 +167,12 @@ func toAPICaptureSync(rec syncsvc.CaptureRecord) apitypes.CaptureSyncRecord {
 		StatusReason:     rec.StatusReason,
 		TranscriptSource: rec.TranscriptSource,
 		Trust:            rec.Trust,
-		Type:             apitypes.CaptureSyncRecordTypeCapture,
+		Type:             apitypes.ThreadSyncRecordTypeThread,
 		UpdatedAt:        rec.UpdatedAt,
 	}
-	if rec.ParentCaptureID != nil {
-		id := openapi_types.UUID(*rec.ParentCaptureID)
-		out.ParentCaptureId = &id
+	if rec.ParentThreadID != nil {
+		id := openapi_types.UUID(*rec.ParentThreadID)
+		out.ParentThreadId = &id
 	}
 
 	if out.Metadata == nil {
@@ -185,7 +185,7 @@ func toAPICaptureSync(rec syncsvc.CaptureRecord) apitypes.CaptureSyncRecord {
 func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRecord {
 	return apitypes.AttachmentSyncRecord{
 		Bytes:       rec.Bytes,
-		CaptureId:   openapi_types.UUID(rec.CaptureID),
+		ThreadId:   openapi_types.UUID(rec.ThreadID),
 		ContentType: rec.ContentType,
 		DeletedAt:   rec.DeletedAt,
 		Height:      rec.Height,
@@ -202,7 +202,7 @@ func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRe
 
 func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
 	out := apitypes.AgentRunSyncRecord{
-		CaptureId:     openapi_types.UUID(rec.CaptureID),
+		ThreadId:     openapi_types.UUID(rec.ThreadID),
 		CreatedAt:     rec.CreatedAt,
 		DeletedAt:     rec.DeletedAt,
 		Id:            openapi_types.UUID(rec.ID),
@@ -224,7 +224,7 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
 
 func toAPIPlanSync(rec syncsvc.PlanRecord) apitypes.PlanSyncRecord {
 	return apitypes.PlanSyncRecord{
-		CaptureId: openapi_types.UUID(rec.CaptureID),
+		ThreadId: openapi_types.UUID(rec.ThreadID),
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
@@ -245,7 +245,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 
 	return apitypes.ToolCallSyncRecord{
 		Arguments:    args,
-		CaptureId:    openapi_types.UUID(rec.CaptureID),
+		ThreadId:    openapi_types.UUID(rec.ThreadID),
 		CreatedAt:    rec.CreatedAt,
 		DecidedAt:    rec.DecidedAt,
 		DecidedBy:    rec.DecidedBy,
@@ -270,7 +270,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 
 func toAPIClarificationSync(rec syncsvc.ClarificationRecord) apitypes.ClarificationSyncRecord {
 	out := apitypes.ClarificationSyncRecord{
-		CaptureId: openapi_types.UUID(rec.CaptureID),
+		ThreadId: openapi_types.UUID(rec.ThreadID),
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
@@ -345,9 +345,9 @@ func toAPIMemorySync(rec syncsvc.MemoryRecord) apitypes.MemorySyncRecord {
 		UpdatedAt:  rec.UpdatedAt,
 		UseCount:   rec.UseCount,
 	}
-	if rec.SourceCaptureID != nil {
-		id := openapi_types.UUID(*rec.SourceCaptureID)
-		out.SourceCaptureId = &id
+	if rec.SourceThreadID != nil {
+		id := openapi_types.UUID(*rec.SourceThreadID)
+		out.SourceThreadId = &id
 	}
 
 	return out
@@ -375,16 +375,16 @@ func toAPIFollowupSync(rec syncsvc.FollowupRecord) apitypes.FollowupSyncRecord {
 		DeletedAt:       rec.DeletedAt,
 		Id:              openapi_types.UUID(rec.ID),
 		Instruction:     rec.Instruction,
-		ParentCaptureId: openapi_types.UUID(rec.ParentCaptureID),
+		ParentThreadId: openapi_types.UUID(rec.ParentThreadID),
 		RunAt:           rec.RunAt,
 		Seq:             rec.Seq,
 		Status:          rec.Status,
 		Type:            apitypes.FollowupSyncRecordTypeFollowup,
 		UpdatedAt:       rec.UpdatedAt,
 	}
-	if rec.CaptureID != nil {
-		id := openapi_types.UUID(*rec.CaptureID)
-		out.CaptureId = &id
+	if rec.ThreadID != nil {
+		id := openapi_types.UUID(*rec.ThreadID)
+		out.ThreadId = &id
 	}
 
 	return out

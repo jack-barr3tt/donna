@@ -188,8 +188,8 @@ func (c *Client) Stop(ctx context.Context) error {
 	return nil
 }
 
-// AgentInsertOpts puts the job on the agent queue. A capture may have more
-// than one job; the worker skips a capture that is no longer queued.
+// AgentInsertOpts puts the job on the agent queue. A thread may have more
+// than one job; the worker skips a thread that is no longer queued.
 func AgentInsertOpts() *InsertOpts {
 	return &InsertOpts{
 		Queue: QueueAgent,

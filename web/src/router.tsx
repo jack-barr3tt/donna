@@ -5,7 +5,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { Root } from "./Root";
-import { CaptureDetail } from "./pages/capture";
+import { ThreadDetail } from "./pages/thread";
 import { History } from "./pages/history";
 import { Followups } from "./pages/followups";
 import { Login } from "./pages/login";
@@ -53,17 +53,17 @@ const inboxRedirectRoute = createRoute({
   },
 });
 
-const captureRoute = createRoute({
+const threadRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/captures/$captureId",
-  component: CaptureDetail,
+  path: "/threads/$threadId",
+  component: ThreadDetail,
 });
 
-const inboxCaptureRedirectRoute = createRoute({
+const inboxThreadRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/inbox/$captureId",
+  path: "/inbox/$threadId",
   beforeLoad: ({ params }) => {
-    throw redirect({ to: "/captures/$captureId", params: { captureId: params.captureId } });
+    throw redirect({ to: "/threads/$threadId", params: { threadId: params.threadId } });
   },
 });
 
@@ -111,7 +111,7 @@ const clarificationsRoute = createRoute({
 
 const clarificationRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/clarifications/$captureId",
+  path: "/clarifications/$threadId",
   beforeLoad: () => {
     throw redirect({ to: "/review" });
   },
@@ -138,8 +138,8 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   scratchpadRoute,
   inboxRedirectRoute,
-  captureRoute,
-  inboxCaptureRedirectRoute,
+  threadRoute,
+  inboxThreadRedirectRoute,
   reviewRoute,
   approvalsRoute,
   historyRoute,

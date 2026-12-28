@@ -1,7 +1,7 @@
 import { Button } from "flowbite-react";
 import type { Followup } from "../api/generated";
 import { formatFollowupTime } from "../lib/followups";
-import { OpenCaptureButton } from "./OpenCaptureButton";
+import { OpenThreadButton } from "./OpenThreadButton";
 
 type FollowupCardProps = {
   followup: Followup;
@@ -19,11 +19,11 @@ export function FollowupCard({ followup, busy, onCancel }: FollowupCardProps) {
             {followup.status === "scheduled" ? "Donna will check back" : followup.status} · {formatFollowupTime(followup.run_at)}
           </p>
         </div>
-        <OpenCaptureButton captureId={followup.parent_capture_id} />
+        <OpenThreadButton threadId={followup.parent_thread_id} />
       </div>
-      {followup.capture_id ? (
+      {followup.thread_id ? (
         <div className="flex">
-          <OpenCaptureButton captureId={followup.capture_id}>Follow-up capture</OpenCaptureButton>
+          <OpenThreadButton threadId={followup.thread_id}>Follow-up thread</OpenThreadButton>
         </div>
       ) : null}
       {followup.status === "scheduled" && onCancel ? (

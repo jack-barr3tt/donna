@@ -39,22 +39,22 @@ export interface Error {
   error: string;
 }
 
-export type CreateCaptureRequestMetadata = { [key: string]: unknown };
+export type CreateThreadRequestMetadata = { [key: string]: unknown };
 
-export type CreateCaptureRequestTranscriptSource = typeof CreateCaptureRequestTranscriptSource[keyof typeof CreateCaptureRequestTranscriptSource];
+export type CreateThreadRequestTranscriptSource = typeof CreateThreadRequestTranscriptSource[keyof typeof CreateThreadRequestTranscriptSource];
 
 
-export const CreateCaptureRequestTranscriptSource = {
+export const CreateThreadRequestTranscriptSource = {
   device: 'device',
 } as const;
 
 /**
  * Defaults to untrusted when omitted. The web app sends trusted.
  */
-export type CreateCaptureRequestTrust = typeof CreateCaptureRequestTrust[keyof typeof CreateCaptureRequestTrust];
+export type CreateThreadRequestTrust = typeof CreateThreadRequestTrust[keyof typeof CreateThreadRequestTrust];
 
 
-export const CreateCaptureRequestTrust = {
+export const CreateThreadRequestTrust = {
   trusted: 'trusted',
   untrusted: 'untrusted',
 } as const;
@@ -74,20 +74,20 @@ export interface CreateAttachment {
   content_type: string;
 }
 
-export interface CreateCaptureRequest {
+export interface CreateThreadRequest {
   id?: string;
   body?: string;
   source: string;
   captured_at: string;
   captured_tz: string;
-  metadata?: CreateCaptureRequestMetadata;
-  transcript_source?: CreateCaptureRequestTranscriptSource;
+  metadata?: CreateThreadRequestMetadata;
+  transcript_source?: CreateThreadRequestTranscriptSource;
   /** Defaults to untrusted when omitted. The web app sends trusted. */
-  trust?: CreateCaptureRequestTrust;
+  trust?: CreateThreadRequestTrust;
   attachments?: CreateAttachment[];
 }
 
-export type CaptureMetadata = { [key: string]: unknown };
+export type ThreadMetadata = { [key: string]: unknown };
 
 export type AttachmentMetaKind = typeof AttachmentMetaKind[keyof typeof AttachmentMetaKind];
 
@@ -100,7 +100,7 @@ export const AttachmentMetaKind = {
 
 export interface AttachmentMeta {
   id: string;
-  capture_id: string;
+  thread_id: string;
   kind: AttachmentMetaKind;
   content_type: string;
   /** @nullable */
@@ -123,7 +123,7 @@ export interface ToolCall {
   id: string;
   run_id: string;
   plan_id: string;
-  capture_id: string;
+  thread_id: string;
   position: number;
   server: string;
   tool: string;
@@ -149,7 +149,7 @@ export interface ToolCall {
 export interface RoundPlan {
   id: string;
   run_id: string;
-  capture_id: string;
+  thread_id: string;
   summary: string;
   status: string;
   created_at: string;
@@ -180,7 +180,7 @@ export interface Clarification {
   id: string;
   /** @nullable */
   run_id?: string | null;
-  capture_id: string;
+  thread_id: string;
   position: number;
   prompt: string;
   kind: string;
@@ -193,7 +193,7 @@ export interface Clarification {
 
 export interface AgentRound {
   id: string;
-  capture_id: string;
+  thread_id: string;
   round: number;
   trigger: string;
   /** @nullable */
@@ -219,19 +219,19 @@ export interface AgentRound {
 
 export interface Followup {
   id: string;
-  parent_capture_id: string;
+  parent_thread_id: string;
   call_id: string;
   run_at: string;
   instruction: string;
   chain_depth: number;
   status: string;
   /** @nullable */
-  capture_id?: string | null;
+  thread_id?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface Capture {
+export interface Thread {
   id: string;
   source: string;
   body: string;
@@ -239,10 +239,10 @@ export interface Capture {
   transcript_source?: string | null;
   captured_at: string;
   captured_tz: string;
-  metadata: CaptureMetadata;
+  metadata: ThreadMetadata;
   trust: string;
   /** @nullable */
-  parent_capture_id?: string | null;
+  parent_thread_id?: string | null;
   status: string;
   /** @nullable */
   status_reason?: string | null;
@@ -257,14 +257,14 @@ export interface Capture {
   followups: Followup[];
 }
 
-export interface CaptureID {
+export interface ThreadID {
   id: string;
 }
 
 export interface Plan {
   id: string;
   run_id: string;
-  capture_id: string;
+  thread_id: string;
   summary: string;
   status: string;
   created_at: string;
@@ -273,8 +273,8 @@ export interface Plan {
 }
 
 export type AwaitingPlan = Plan & {
-  capture_body: string;
-  capture_status: string;
+  thread_body: string;
+  thread_status: string;
 };
 
 export type SetToolRuleRequestMode = typeof SetToolRuleRequestMode[keyof typeof SetToolRuleRequestMode];
@@ -289,44 +289,44 @@ export interface SetToolRuleRequest {
   mode: SetToolRuleRequestMode;
 }
 
-export type CaptureCreatePayloadTranscriptSource = typeof CaptureCreatePayloadTranscriptSource[keyof typeof CaptureCreatePayloadTranscriptSource];
+export type ThreadCreatePayloadTranscriptSource = typeof ThreadCreatePayloadTranscriptSource[keyof typeof ThreadCreatePayloadTranscriptSource];
 
 
-export const CaptureCreatePayloadTranscriptSource = {
+export const ThreadCreatePayloadTranscriptSource = {
   device: 'device',
 } as const;
 
-export type CaptureCreatePayloadMetadata = { [key: string]: unknown };
+export type ThreadCreatePayloadMetadata = { [key: string]: unknown };
 
-export interface CaptureCreatePayload {
+export interface ThreadCreatePayload {
   id: string;
   source: string;
   body?: string;
-  transcript_source?: CaptureCreatePayloadTranscriptSource;
+  transcript_source?: ThreadCreatePayloadTranscriptSource;
   captured_at: string;
   captured_tz: string;
-  metadata?: CaptureCreatePayloadMetadata;
+  metadata?: ThreadCreatePayloadMetadata;
   attachments?: CreateAttachment[];
 }
 
-export type CaptureTranscriptPayloadTranscriptSource = typeof CaptureTranscriptPayloadTranscriptSource[keyof typeof CaptureTranscriptPayloadTranscriptSource];
+export type ThreadTranscriptPayloadTranscriptSource = typeof ThreadTranscriptPayloadTranscriptSource[keyof typeof ThreadTranscriptPayloadTranscriptSource];
 
 
-export const CaptureTranscriptPayloadTranscriptSource = {
+export const ThreadTranscriptPayloadTranscriptSource = {
   device: 'device',
 } as const;
 
-export interface CaptureTranscriptPayload {
+export interface ThreadTranscriptPayload {
   id: string;
   body: string;
-  transcript_source?: CaptureTranscriptPayloadTranscriptSource;
+  transcript_source?: ThreadTranscriptPayloadTranscriptSource;
 }
 
-export interface CaptureDismissPayload {
+export interface ThreadDismissPayload {
   id: string;
 }
 
-export interface CaptureRequeuePayload {
+export interface ThreadRequeuePayload {
   id: string;
   note?: string;
 }
@@ -366,11 +366,11 @@ export interface MemoryLinkDeletePayload {
 
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
+  /** Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: CaptureCreatePayload | CaptureTranscriptPayload | CaptureDismissPayload | CaptureRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
+  payload: ThreadCreatePayload | ThreadTranscriptPayload | ThreadDismissPayload | ThreadRequeuePayload | CallApprovePayload | CallRejectPayload | ClarificationAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -428,17 +428,17 @@ export interface SyncPushResponse {
   results: SyncOpResult[];
 }
 
-export type CaptureSyncRecordType = typeof CaptureSyncRecordType[keyof typeof CaptureSyncRecordType];
+export type ThreadSyncRecordType = typeof ThreadSyncRecordType[keyof typeof ThreadSyncRecordType];
 
 
-export const CaptureSyncRecordType = {
-  capture: 'capture',
+export const ThreadSyncRecordType = {
+  thread: 'thread',
 } as const;
 
-export type CaptureSyncRecordMetadata = { [key: string]: unknown };
+export type ThreadSyncRecordMetadata = { [key: string]: unknown };
 
-export interface CaptureSyncRecord {
-  type: CaptureSyncRecordType;
+export interface ThreadSyncRecord {
+  type: ThreadSyncRecordType;
   id: string;
   source: string;
   body: string;
@@ -446,10 +446,10 @@ export interface CaptureSyncRecord {
   transcript_source?: string | null;
   captured_at: string;
   captured_tz: string;
-  metadata: CaptureSyncRecordMetadata;
+  metadata: ThreadSyncRecordMetadata;
   trust: string;
   /** @nullable */
-  parent_capture_id?: string | null;
+  parent_thread_id?: string | null;
   status: string;
   /** @nullable */
   status_reason?: string | null;
@@ -481,7 +481,7 @@ export const AttachmentSyncRecordKind = {
 export interface AttachmentSyncRecord {
   type: AttachmentSyncRecordType;
   id: string;
-  capture_id: string;
+  thread_id: string;
   kind: AttachmentSyncRecordKind;
   content_type: string;
   /** @nullable */
@@ -511,7 +511,7 @@ export const AgentRunSyncRecordType = {
 export interface AgentRunSyncRecord {
   type: AgentRunSyncRecordType;
   id: string;
-  capture_id: string;
+  thread_id: string;
   round: number;
   trigger: string;
   /** @nullable */
@@ -544,7 +544,7 @@ export interface PlanSyncRecord {
   type: PlanSyncRecordType;
   id: string;
   run_id: string;
-  capture_id: string;
+  thread_id: string;
   summary: string;
   status: string;
   created_at: string;
@@ -568,7 +568,7 @@ export interface ToolCallSyncRecord {
   id: string;
   run_id: string;
   plan_id: string;
-  capture_id: string;
+  thread_id: string;
   position: number;
   server: string;
   tool: string;
@@ -606,7 +606,7 @@ export interface ClarificationSyncRecord {
   id: string;
   /** @nullable */
   run_id?: string | null;
-  capture_id: string;
+  thread_id: string;
   position: number;
   prompt: string;
   kind: string;
@@ -656,7 +656,7 @@ export interface MemorySyncRecord {
   content: string;
   tags: string[];
   /** @nullable */
-  source_capture_id?: string | null;
+  source_thread_id?: string | null;
   /** @nullable */
   last_used_at?: string | null;
   use_count: number;
@@ -698,14 +698,14 @@ export const FollowupSyncRecordType = {
 export interface FollowupSyncRecord {
   type: FollowupSyncRecordType;
   id: string;
-  parent_capture_id: string;
+  parent_thread_id: string;
   call_id: string;
   run_at: string;
   instruction: string;
   chain_depth: number;
   status: string;
   /** @nullable */
-  capture_id?: string | null;
+  thread_id?: string | null;
   created_at: string;
   updated_at: string;
   seq: number;
@@ -713,7 +713,7 @@ export interface FollowupSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = CaptureSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
+export type SyncRecord = ThreadSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | ClarificationSyncRecord | ClarificationAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -1068,7 +1068,7 @@ export interface Memory {
   content: string;
   tags: string[];
   /** @nullable */
-  source_capture_id?: string | null;
+  source_thread_id?: string | null;
   /** @nullable */
   last_used_at?: string | null;
   use_count: number;
@@ -1104,7 +1104,7 @@ export type UnauthorizedResponse = Error;
  */
 export type NotFoundResponse = Error;
 
-export type ListCapturesParams = {
+export type ListThreadsParams = {
   since?: string;
   until?: string;
 };
@@ -1645,17 +1645,17 @@ export const useLogout = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
- * @summary List captures
+ * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * @summary List threads
  */
-export const listCaptures = (
-    params?: ListCapturesParams,
+export const listThreads = (
+    params?: ListThreadsParams,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
-      return customInstance<Capture[]>(
-      {url: `/api/captures`, method: 'GET',
+      return customInstance<Thread[]>(
+      {url: `/api/threads`, method: 'GET',
         params, signal
     },
       options);
@@ -1664,84 +1664,84 @@ export const listCaptures = (
 
 
 
-export const getListCapturesQueryKey = (params?: ListCapturesParams,) => {
+export const getListThreadsQueryKey = (params?: ListThreadsParams,) => {
     const queryKey = [
-    `/api/captures`, ...(params ? [params] : [])
+    `/api/threads`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listCaptures>>, ErrorType<Error | UnauthorizedResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listThreads>>, ErrorType<Error | UnauthorizedResponse>>;
     }
 
 
-export const getListCapturesQueryOptions = <TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListThreadsQueryOptions = <TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListThreadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListCapturesQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getListThreadsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCaptures>>> = ({ signal }) => listCaptures(params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listThreads>>> = ({ signal }) => listThreads(params, requestOptions, signal);
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 }
 
-export type ListCapturesQueryResult = NonNullable<Awaited<ReturnType<typeof listCaptures>>>
-export type ListCapturesQueryError = ErrorType<Error | UnauthorizedResponse>
+export type ListThreadsQueryResult = NonNullable<Awaited<ReturnType<typeof listThreads>>>
+export type ListThreadsQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
- * @summary List captures
+ * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * @summary List threads
  */
-export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
- params: undefined |  ListCapturesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>> & Pick<
+export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListThreadsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listCaptures>>,
+          Awaited<ReturnType<typeof listThreads>>,
           TError,
-          Awaited<ReturnType<typeof listCaptures>>
+          Awaited<ReturnType<typeof listThreads>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
- * @summary List captures
+ * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * @summary List threads
  */
-export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
- params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>> & Pick<
+export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListThreadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listCaptures>>,
+          Awaited<ReturnType<typeof listThreads>>,
           TError,
-          Awaited<ReturnType<typeof listCaptures>>
+          Awaited<ReturnType<typeof listThreads>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
- * @summary List captures
+ * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * @summary List threads
  */
-export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
- params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListThreadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns captures whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
- * @summary List captures
+ * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * @summary List threads
  */
-export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>, TError = ErrorType<Error | UnauthorizedResponse>>(
- params?: ListCapturesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaptures>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListThreadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> } {
 
-  const queryOptions = getListCapturesQueryOptions(params,options)
+  const queryOptions = getListThreadsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCaptures>>, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1753,19 +1753,19 @@ export function useListCaptures<TData = Awaited<ReturnType<typeof listCaptures>>
 
 
 /**
- * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. The response is the capture ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
- * @summary Create a capture
+ * Simple thread for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
+ * @summary Create a thread
  */
-export const createCapture = (
-    createCaptureRequest: BodyType<CreateCaptureRequest>,
+export const createThread = (
+    createThreadRequest: BodyType<CreateThreadRequest>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
-      return customInstance<CaptureID>(
-      {url: `/api/captures`, method: 'POST',
+      return customInstance<ThreadID>(
+      {url: `/api/threads`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: createCaptureRequest, signal
+      data: createThreadRequest, signal
     },
       options);
     }
@@ -1773,13 +1773,13 @@ export const createCapture = (
 
 
 
-export const getCreateCaptureMutationKey = () => ['createCapture'] as const;
+export const getCreateThreadMutationKey = () => ['createThread'] as const;
 
-export const getCreateCaptureMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCapture>>, TError,CreateCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createCapture>>, TError,CreateCaptureMutationVariables, TContext> => {
+export const getCreateThreadMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createThread>>, TError,CreateThreadMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createThread>>, TError,CreateThreadMutationVariables, TContext> => {
 
-const mutationKey = getCreateCaptureMutationKey();
+const mutationKey = getCreateThreadMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1789,10 +1789,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCapture>>, CreateCaptureMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createThread>>, CreateThreadMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  createCapture(data,requestOptions)
+          return  createThread(data,requestOptions)
         }
 
 
@@ -1802,38 +1802,38 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type CreateCaptureMutationResult = NonNullable<Awaited<ReturnType<typeof createCapture>>>
-    export type CreateCaptureMutationBody = BodyType<CreateCaptureRequest>
-    export type CreateCaptureMutationError = ErrorType<Error | UnauthorizedResponse>
-    export type CreateCaptureMutationVariables = {data: BodyType<CreateCaptureRequest>}
+    export type CreateThreadMutationResult = NonNullable<Awaited<ReturnType<typeof createThread>>>
+    export type CreateThreadMutationBody = BodyType<CreateThreadRequest>
+    export type CreateThreadMutationError = ErrorType<Error | UnauthorizedResponse>
+    export type CreateThreadMutationVariables = {data: BodyType<CreateThreadRequest>}
 
     /**
- * Simple capture for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing capture. The response is the capture ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
- * @summary Create a capture
+ * Simple thread for the apps, scripts, Shortcuts and robots. The server generates the ID if absent. Repeating the same ID returns the existing thread. The response is the thread ID. Optional trust is trusted or untrusted; omitted trust is untrusted.
+ * @summary Create a thread
  */
-export const useCreateCapture = <TError = ErrorType<Error | UnauthorizedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCapture>>, TError,CreateCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+export const useCreateThread = <TError = ErrorType<Error | UnauthorizedResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createThread>>, TError,CreateThreadMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createCapture>>,
+        Awaited<ReturnType<typeof createThread>>,
         TError,
-        CreateCaptureMutationVariables,
+        CreateThreadMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateCaptureMutationOptions(options), queryClient);
+      return useMutation(getCreateThreadMutationOptions(options), queryClient);
     }
 
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
- * @summary Get a capture
+ * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * @summary Get a thread
  */
-export const getCapture = (
+export const getThread = (
     id: string,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
-      return customInstance<Capture>(
-      {url: `/api/captures/${id}`, method: 'GET', signal
+      return customInstance<Thread>(
+      {url: `/api/threads/${id}`, method: 'GET', signal
     },
       options);
     }
@@ -1841,84 +1841,84 @@ export const getCapture = (
 
 
 
-export const getGetCaptureQueryKey = (id: string,) => {
+export const getGetThreadQueryKey = (id: string,) => {
     const queryKey = [
-    `/api/captures/${id}`
+    `/api/threads/${id}`
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCapture>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getThread>>, ErrorType<UnauthorizedResponse | NotFoundResponse>>;
     }
 
 
-export const getGetCaptureQueryOptions = <TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCapture>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetThreadQueryOptions = <TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThread>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetCaptureQueryKey(id);
+  const queryKey =  queryOptions?.queryKey ?? getGetThreadQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCapture>>> = ({ signal }) => getCapture(id, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getThread>>> = ({ signal }) => getThread(id, requestOptions, signal);
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCapture>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getThread>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 }
 
-export type GetCaptureQueryResult = NonNullable<Awaited<ReturnType<typeof getCapture>>>
-export type GetCaptureQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
+export type GetThreadQueryResult = NonNullable<Awaited<ReturnType<typeof getThread>>>
+export type GetThreadQueryError = ErrorType<UnauthorizedResponse | NotFoundResponse>
 
 
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
- * @summary Get a capture
+ * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * @summary Get a thread
  */
-export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCapture>>, TError, TData>> & Pick<
+export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThread>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getCapture>>,
+          Awaited<ReturnType<typeof getThread>>,
           TError,
-          Awaited<ReturnType<typeof getCapture>>
+          Awaited<ReturnType<typeof getThread>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
- * @summary Get a capture
+ * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * @summary Get a thread
  */
-export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCapture>>, TError, TData>> & Pick<
+export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThread>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getCapture>>,
+          Awaited<ReturnType<typeof getThread>>,
           TError,
-          Awaited<ReturnType<typeof getCapture>>
+          Awaited<ReturnType<typeof getThread>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
- * @summary Get a capture
+ * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * @summary Get a thread
  */
-export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCapture>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThread>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the capture, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
- * @summary Get a capture
+ * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * @summary Get a thread
  */
-export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCapture>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getThread>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> } {
 
-  const queryOptions = getGetCaptureQueryOptions(id,options)
+  const queryOptions = getGetThreadQueryOptions(id,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCapture>>, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1930,17 +1930,17 @@ export function useGetCapture<TData = Awaited<ReturnType<typeof getCapture>>, TE
 
 
 /**
- * Requeues a failed capture and returns its ID.
- * @summary Retry a failed capture
+ * Requeues a failed thread and returns its ID.
+ * @summary Retry a failed thread
  */
-export const retryCapture = (
+export const retryThread = (
     id: string,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
-      return customInstance<CaptureID>(
-      {url: `/api/captures/${id}/retry`, method: 'POST', signal
+      return customInstance<ThreadID>(
+      {url: `/api/threads/${id}/retry`, method: 'POST', signal
     },
       options);
     }
@@ -1948,13 +1948,13 @@ export const retryCapture = (
 
 
 
-export const getRetryCaptureMutationKey = () => ['retryCapture'] as const;
+export const getRetryThreadMutationKey = () => ['retryThread'] as const;
 
-export const getRetryCaptureMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryCapture>>, TError,RetryCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof retryCapture>>, TError,RetryCaptureMutationVariables, TContext> => {
+export const getRetryThreadMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryThread>>, TError,RetryThreadMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryThread>>, TError,RetryThreadMutationVariables, TContext> => {
 
-const mutationKey = getRetryCaptureMutationKey();
+const mutationKey = getRetryThreadMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1964,10 +1964,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryCapture>>, RetryCaptureMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryThread>>, RetryThreadMutationVariables> = (props) => {
           const {id} = props ?? {};
 
-          return  retryCapture(id,requestOptions)
+          return  retryThread(id,requestOptions)
         }
 
 
@@ -1977,24 +1977,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type RetryCaptureMutationResult = NonNullable<Awaited<ReturnType<typeof retryCapture>>>
+    export type RetryThreadMutationResult = NonNullable<Awaited<ReturnType<typeof retryThread>>>
 
-    export type RetryCaptureMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>
-    export type RetryCaptureMutationVariables = {id: string}
+    export type RetryThreadMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>
+    export type RetryThreadMutationVariables = {id: string}
 
     /**
- * Requeues a failed capture and returns its ID.
- * @summary Retry a failed capture
+ * Requeues a failed thread and returns its ID.
+ * @summary Retry a failed thread
  */
-export const useRetryCapture = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryCapture>>, TError,RetryCaptureMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+export const useRetryThread = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryThread>>, TError,RetryThreadMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof retryCapture>>,
+        Awaited<ReturnType<typeof retryThread>>,
         TError,
-        RetryCaptureMutationVariables,
+        RetryThreadMutationVariables,
         TContext
       > => {
-      return useMutation(getRetryCaptureMutationOptions(options), queryClient);
+      return useMutation(getRetryThreadMutationOptions(options), queryClient);
     }
 
 /**
@@ -2924,7 +2924,7 @@ export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TErr
 
 
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
  * @summary List plans awaiting a decision
  */
 export const listPlans = (
@@ -2973,7 +2973,7 @@ export type ListPlansQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2987,7 +2987,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3001,7 +3001,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3009,7 +3009,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the capture body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(

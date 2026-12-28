@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useCallback, useState } from "react";
 import {
-  getListCapturesQueryKey,
+  getListThreadsQueryKey,
   getListPlansQueryKey,
-  useListCaptures,
+  useListThreads,
   useListPlans,
   useSyncPush,
 } from "../../api/generated";
@@ -23,7 +23,7 @@ export function Review() {
   const { loggedIn } = useAuth();
   const queryClient = useQueryClient();
   const push = useSyncPush();
-  const capturesQuery = useListCaptures(undefined, {
+  const threadsQuery = useListThreads(undefined, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
@@ -49,8 +49,8 @@ export function Review() {
     setAnswerBusy(state.busy);
   }, []);
 
-  const items = reviewItems(capturesQuery.data ?? [], plansQuery.data ?? []);
-  const listsReady = capturesQuery.isSuccess && plansQuery.isSuccess;
+  const items = reviewItems(threadsQuery.data ?? [], plansQuery.data ?? []);
+  const listsReady = threadsQuery.isSuccess && plansQuery.isSuccess;
   const pinned = pinnedId ? items.find((item) => item.id === pinnedId) : undefined;
   if (listsReady && items.length === 0 && atEnd) {
     setAtEnd(false);
@@ -102,9 +102,9 @@ export function Review() {
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
         plansQuery.refetch(),
-        capturesQuery.refetch(),
+        threadsQuery.refetch(),
       ]);
     } catch (err) {
       setError(requestError(err, "Could not save the decision."));
@@ -120,14 +120,14 @@ export function Review() {
       <Page>
         <main className="max-w-xl">
           <h1 className="mb-2 text-[1.6rem]">Review</h1>
-          {capturesQuery.isPending || plansQuery.isPending ? <p>Loading…</p> : null}
-          {capturesQuery.isError ? (
+          {threadsQuery.isPending || plansQuery.isPending ? <p>Loading…</p> : null}
+          {threadsQuery.isError ? (
             <Alert color="failure" role="status">
-              {requestError(capturesQuery.error, "Could not load captures.")}
+              {requestError(threadsQuery.error, "Could not load threads.")}
             </Alert>
           ) : null}
           {plansQuery.isError ? (
-            <Alert className={capturesQuery.isError ? "mt-3" : undefined} color="failure" role="status">
+            <Alert className={threadsQuery.isError ? "mt-3" : undefined} color="failure" role="status">
               {requestError(plansQuery.error, "Could not load approvals.")}
             </Alert>
           ) : null}
@@ -144,8 +144,8 @@ export function Review() {
               </p>
               {current.kind === "clarification" ? (
                 <ClarificationReview
-                  key={current.capture.id}
-                  captureId={current.capture.id}
+                  key={current.thread.id}
+                  threadId={current.thread.id}
                   formId={clarificationFormId}
                   onSubmitState={onSubmitState}
                 />

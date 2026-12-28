@@ -1,19 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "flowbite-react";
 
-export function OpenCaptureButton({
-  captureId,
-  children = "Open capture",
+export function OpenThreadButton({
+  threadId,
+  children = "Open thread",
 }: {
-  captureId: string;
+  threadId: string;
   children?: string;
 }) {
   return (
     <Button
       {...({
         as: Link,
-        to: "/captures/$captureId",
-        params: { captureId },
+        to: "/threads/$threadId",
+        params: { threadId },
       } as unknown as { href: string })}
       color="alternative"
       className="h-auto w-fit shrink-0 px-2 py-0.5 text-sm"

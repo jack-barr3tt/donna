@@ -139,7 +139,7 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Memory, error) {
 
 	if err := s.db.InsertMemory(ctx, store.MemoryInsert{
 		ID: id, Content: in.Content, Tags: in.Tags,
-		SourceCaptureID: in.SourceCaptureID, ClientTime: in.ClientTime,
+		SourceThreadID: in.SourceThreadID, ClientTime: in.ClientTime,
 	}); err != nil {
 		return Memory{}, err
 	}

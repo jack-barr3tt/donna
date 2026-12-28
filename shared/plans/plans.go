@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -47,7 +47,7 @@ type Plan struct {
 // Call is one stored tool call.
 type Call = store.ToolCall
 
-// Round is a run with its calls, optional plan and questions, as shown on capture detail.
+// Round is a run with its calls, optional plan and questions, as shown on thread detail.
 type Round struct {
 	Run       Run
 	Calls     []Call
@@ -59,7 +59,7 @@ type Round struct {
 type Service struct {
 	pool           *pgxpool.Pool
 	db             *store.Store
-	captures       *captures.Service
+	threads       *threads.Service
 	clarifications *clarifications.Service
 	jobs           *jobs.Client
 	executor       tools.Executor
@@ -67,8 +67,8 @@ type Service struct {
 }
 
 // New returns a plans service.
-func New(pool *pgxpool.Pool, svc *captures.Service) *Service {
-	return &Service{pool: pool, db: store.New(pool), captures: svc}
+func New(pool *pgxpool.Pool, svc *threads.Service) *Service {
+	return &Service{pool: pool, db: store.New(pool), threads: svc}
 }
 
 // SetJobs attaches the River client used to enqueue execution and the next round.
@@ -96,8 +96,8 @@ func (s *Service) Using(st *store.Store) *Service {
 	c := *s
 	c.db = st
 
-	if c.captures != nil {
-		c.captures = c.captures.Using(st)
+	if c.threads != nil {
+		c.threads = c.threads.Using(st)
 	}
 
 	if c.clarifications != nil {
@@ -113,17 +113,17 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 	})
 }
 
-// EffectiveTaint reports whether the capture is tainted.
-func (s *Service) EffectiveTaint(ctx context.Context, captureID uuid.UUID) (bool, error) {
-	cap, err := s.captures.Get(ctx, captureID)
+// EffectiveTaint reports whether the thread is tainted.
+func (s *Service) EffectiveTaint(ctx context.Context, threadID uuid.UUID) (bool, error) {
+	cap, err := s.threads.Get(ctx, threadID)
 	if err != nil {
 		return false, err
 	}
 
-	return s.captureTainted(ctx, cap)
+	return s.threadTainted(ctx, cap)
 }
 
-func (s *Service) captureTainted(ctx context.Context, cap captures.Capture) (bool, error) {
+func (s *Service) threadTainted(ctx context.Context, cap threads.Thread) (bool, error) {
 	if cap.Trust == "untrusted" {
 		return true, nil
 	}
@@ -139,26 +139,26 @@ func (s *Service) captureTainted(ctx context.Context, cap captures.Capture) (boo
 		}
 	}
 
-	if cap.ParentCaptureID == nil {
+	if cap.ParentThreadID == nil {
 		return false, nil
 	}
 
-	parent, err := s.captures.Get(ctx, *cap.ParentCaptureID)
+	parent, err := s.threads.Get(ctx, *cap.ParentThreadID)
 	if err != nil {
 		return false, err
 	}
 
-	return s.captureTainted(ctx, parent)
+	return s.threadTainted(ctx, parent)
 }
 
-// RoundsByCapture returns rounds for a capture, oldest first.
-func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]Round, error) {
-	runs, err := s.runsByCapture(ctx, captureID)
+// RoundsByThread returns rounds for a thread, oldest first.
+func (s *Service) RoundsByThread(ctx context.Context, threadID uuid.UUID) ([]Round, error) {
+	runs, err := s.runsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
 
-	plansByRun, err := s.plansByCapture(ctx, captureID)
+	plansByRun, err := s.plansByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +166,7 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 	questionsByRun := map[uuid.UUID][]clarifications.Question{}
 
 	if s.clarifications != nil {
-		all, err := s.clarifications.ByCapture(ctx, captureID)
+		all, err := s.clarifications.ByThread(ctx, threadID)
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +180,7 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 		}
 	}
 
-	callsByRun, err := s.callsByCapture(ctx, captureID)
+	callsByRun, err := s.callsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -207,8 +207,8 @@ func (s *Service) RoundsByCapture(ctx context.Context, captureID uuid.UUID) ([]R
 	return out, nil
 }
 
-func (s *Service) runsByCapture(ctx context.Context, captureID uuid.UUID) ([]Run, error) {
-	rows, err := s.db.ListAgentRuns(ctx, captureID)
+func (s *Service) runsByThread(ctx context.Context, threadID uuid.UUID) ([]Run, error) {
+	rows, err := s.db.ListAgentRuns(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -216,8 +216,8 @@ func (s *Service) runsByCapture(ctx context.Context, captureID uuid.UUID) ([]Run
 	return rows, nil
 }
 
-func (s *Service) plansByCapture(ctx context.Context, captureID uuid.UUID) (map[uuid.UUID]Plan, error) {
-	rows, err := s.db.ListPlansByCapture(ctx, captureID)
+func (s *Service) plansByThread(ctx context.Context, threadID uuid.UUID) (map[uuid.UUID]Plan, error) {
+	rows, err := s.db.ListPlansByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,8 +245,8 @@ func (s *Service) callsByPlanIDs(ctx context.Context, planIDs []uuid.UUID) (map[
 	return out, nil
 }
 
-func (s *Service) callsByCapture(ctx context.Context, captureID uuid.UUID) (map[uuid.UUID][]Call, error) {
-	rows, err := s.db.ListToolCallsByCapture(ctx, captureID)
+func (s *Service) callsByThread(ctx context.Context, threadID uuid.UUID) (map[uuid.UUID][]Call, error) {
+	rows, err := s.db.ListToolCallsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}

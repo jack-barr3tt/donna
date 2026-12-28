@@ -1,9 +1,9 @@
-import { useListCaptures, useListPlans } from "../../api/generated";
+import { useListThreads, useListPlans } from "../../api/generated";
 import { useAuth } from "../useAuth";
 
 export function ReviewNavLabel() {
   const { loggedIn } = useAuth();
-  const captures = useListCaptures(undefined, {
+  const threads = useListThreads(undefined, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
@@ -18,7 +18,7 @@ export function ReviewNavLabel() {
     },
   });
   const count =
-    (captures.data ?? []).filter((capture) => capture.status === "clarifying").length + (plans.data?.length ?? 0);
+    (threads.data ?? []).filter((thread) => thread.status === "clarifying").length + (plans.data?.length ?? 0);
 
   return count > 0 ? `Review (${count})` : "Review";
 }
