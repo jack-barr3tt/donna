@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -123,10 +123,10 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 		Arguments: call.Arguments,
 		Context: tools.CallContext{
 			ThreadID: call.ThreadID.String(),
-			CallID:    call.ID.String(),
-			Approved:  call.DecidedBy == nil || *call.DecidedBy != decidedByRule,
-			Trust:     trust,
-			URLs:      urlPattern.FindAllString(cap.Body, -1),
+			CallID:   call.ID.String(),
+			Approved: call.DecidedBy == nil || *call.DecidedBy != decidedByRule,
+			Trust:    trust,
+			URLs:     urlPattern.FindAllString(cap.Body, -1),
 		},
 	})
 

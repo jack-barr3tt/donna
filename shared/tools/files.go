@@ -20,14 +20,14 @@ const (
 
 // ThreadFile is one attachment the catalogue can send to a tool.
 type ThreadFile struct {
-	ID        string
+	ID       string
 	ThreadID string
-	Name      string
-	MIMEType  string
-	Size      int64
-	SHA256    string
-	Purged    bool
-	Uploaded  bool
+	Name     string
+	MIMEType string
+	Size     int64
+	SHA256   string
+	Purged   bool
+	Uploaded bool
 }
 
 // Files looks up thread attachments for MCP file arguments.

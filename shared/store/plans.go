@@ -14,7 +14,7 @@ import (
 // AgentRun is one stored agent round. Internal job and thread fields stay here.
 type AgentRun struct {
 	ID               uuid.UUID
-	ThreadID        uuid.UUID
+	ThreadID         uuid.UUID
 	Round            int
 	Trigger          string
 	Model            string
@@ -35,7 +35,7 @@ type AgentRun struct {
 type Plan struct {
 	ID        uuid.UUID
 	RunID     uuid.UUID
-	ThreadID uuid.UUID
+	ThreadID  uuid.UUID
 	Summary   string
 	Status    string
 	CreatedAt time.Time
@@ -49,7 +49,7 @@ type ToolCall struct {
 	ID           uuid.UUID
 	RunID        uuid.UUID
 	PlanID       uuid.UUID
-	ThreadID    uuid.UUID
+	ThreadID     uuid.UUID
 	Position     int
 	Server       string
 	Tool         string

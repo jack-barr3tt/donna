@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/agent/loop"
+	agent "github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"

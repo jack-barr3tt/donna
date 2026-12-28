@@ -14,7 +14,7 @@ import (
 type AgentRunRecord struct {
 	Type          string     `json:"type"`
 	ID            uuid.UUID  `json:"id"`
-	ThreadID     uuid.UUID  `json:"thread_id"`
+	ThreadID      uuid.UUID  `json:"thread_id"`
 	Round         int        `json:"round"`
 	Trigger       string     `json:"trigger"`
 	Model         *string    `json:"model"`
@@ -34,7 +34,7 @@ type PlanRecord struct {
 	Type      string     `json:"type"`
 	ID        uuid.UUID  `json:"id"`
 	RunID     uuid.UUID  `json:"run_id"`
-	ThreadID uuid.UUID  `json:"thread_id"`
+	ThreadID  uuid.UUID  `json:"thread_id"`
 	Summary   string     `json:"summary"`
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"created_at"`
@@ -49,7 +49,7 @@ type ToolCallRecord struct {
 	ID           uuid.UUID      `json:"id"`
 	RunID        uuid.UUID      `json:"run_id"`
 	PlanID       uuid.UUID      `json:"plan_id"`
-	ThreadID    uuid.UUID      `json:"thread_id"`
+	ThreadID     uuid.UUID      `json:"thread_id"`
 	Position     int            `json:"position"`
 	Server       string         `json:"server"`
 	Tool         string         `json:"tool"`

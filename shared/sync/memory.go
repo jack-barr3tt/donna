@@ -13,18 +13,18 @@ import (
 
 // MemoryRecord is a memory row as returned by pull.
 type MemoryRecord struct {
-	Type            string     `json:"type"`
-	ID              uuid.UUID  `json:"id"`
-	Content         string     `json:"content"`
-	Tags            []string   `json:"tags"`
+	Type           string     `json:"type"`
+	ID             uuid.UUID  `json:"id"`
+	Content        string     `json:"content"`
+	Tags           []string   `json:"tags"`
 	SourceThreadID *uuid.UUID `json:"source_thread_id"`
-	LastUsedAt      *time.Time `json:"last_used_at"`
-	UseCount        int        `json:"use_count"`
-	ClientTime      time.Time  `json:"client_time"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	Seq             int64      `json:"seq"`
-	DeletedAt       *time.Time `json:"deleted_at"`
+	LastUsedAt     *time.Time `json:"last_used_at"`
+	UseCount       int        `json:"use_count"`
+	ClientTime     time.Time  `json:"client_time"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	Seq            int64      `json:"seq"`
+	DeletedAt      *time.Time `json:"deleted_at"`
 }
 
 // MemoryLinkRecord is a memory link row as returned by pull.
@@ -171,7 +171,7 @@ func pullMemories(ctx context.Context, st *store.Store, since int64, limit int) 
 		rec := MemoryRecord{
 			Type: "memory", ID: row.ID, Content: row.Content, Tags: row.Tags,
 			SourceThreadID: row.SourceThreadID,
-			LastUsedAt:      row.LastUsedAt, UseCount: row.UseCount, ClientTime: row.ClientTime,
+			LastUsedAt:     row.LastUsedAt, UseCount: row.UseCount, ClientTime: row.ClientTime,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}
 		if rec.Tags == nil {

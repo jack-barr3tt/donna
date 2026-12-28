@@ -17,12 +17,12 @@ func (s *Service) LookupAttachment(ctx context.Context, id uuid.UUID) (tools.Thr
 	}
 
 	file := tools.ThreadFile{
-		ID:        att.ID.String(),
+		ID:       att.ID.String(),
 		ThreadID: att.ThreadID.String(),
-		Name:      att.ID.String(),
-		MIMEType:  att.ContentType,
-		Purged:    att.PurgedAt != nil,
-		Uploaded:  att.UploadedAt != nil && att.PurgedAt == nil,
+		Name:     att.ID.String(),
+		MIMEType: att.ContentType,
+		Purged:   att.PurgedAt != nil,
+		Uploaded: att.UploadedAt != nil && att.PurgedAt == nil,
 	}
 	if att.Bytes != nil {
 		file.Size = *att.Bytes

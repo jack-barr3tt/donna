@@ -21,7 +21,7 @@ const (
 	defaultReconnectEvery  = 2 * time.Second
 	defaultPingTimeout     = 2 * time.Second
 	defaultResultMaxTokens = 2000
-	metaThreadID          = "donna/thread_id"
+	metaThreadID           = "donna/thread_id"
 	metaCallID             = "donna/call_id"
 	metaApproved           = "donna/approved"
 	metaTrust              = "donna/trust"

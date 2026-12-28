@@ -60,10 +60,10 @@ type Query struct {
 
 // CreateInput is a new memory. SourceThreadID comes from the caller, not from the model.
 type CreateInput struct {
-	Content         string
-	Tags            []string
+	Content        string
+	Tags           []string
 	SourceThreadID *uuid.UUID
-	ClientTime      time.Time
+	ClientTime     time.Time
 }
 
 // UpdateInput changes stored fields. Nil pointers are left unchanged.

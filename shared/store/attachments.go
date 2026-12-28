@@ -13,7 +13,7 @@ import (
 // Attachment is a stored attachment row, including storage path.
 type Attachment struct {
 	ID          uuid.UUID
-	ThreadID   uuid.UUID
+	ThreadID    uuid.UUID
 	Kind        string
 	ContentType string
 	Bytes       *int64

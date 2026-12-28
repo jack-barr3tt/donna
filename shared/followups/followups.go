@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 const (
@@ -37,10 +37,10 @@ type Followup = store.Followup
 // ScheduleInput is the data needed to schedule a follow-up.
 type ScheduleInput struct {
 	ParentThreadID uuid.UUID
-	CallID          uuid.UUID
-	At              string
-	After           string
-	Instruction     string
+	CallID         uuid.UUID
+	At             string
+	After          string
+	Instruction    string
 }
 
 // Options configures limits and the clock used for schedule and fire.
@@ -57,12 +57,12 @@ type Scheduler interface {
 
 // Service owns follow-up rows, the fire job and cancel.
 type Service struct {
-	store    *store.Store
+	store   *store.Store
 	threads *threads.Service
-	jobs     *jobs.Client
-	depth    int
-	delay    time.Duration
-	now      func() time.Time
+	jobs    *jobs.Client
+	depth   int
+	delay   time.Duration
+	now     func() time.Time
 }
 
 // New returns a follow-up service. jobsClient may be set later with SetJobs.
@@ -73,11 +73,11 @@ func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) *Service {
 	}
 
 	return &Service{
-		store:    store.New(pool),
+		store:   store.New(pool),
 		threads: capSvc,
-		depth:    opt.MaxChainDepth,
-		delay:    opt.MaxDelay,
-		now:      now,
+		depth:   opt.MaxChainDepth,
+		delay:   opt.MaxDelay,
+		now:     now,
 	}
 }
 
@@ -159,12 +159,12 @@ func (s *Service) schedule(ctx context.Context, in ScheduleInput) (Followup, err
 
 	id := uuid.New()
 	if err := s.store.InsertFollowup(ctx, store.FollowupInsert{
-		ID:              id,
+		ID:             id,
 		ParentThreadID: parent.ID,
-		CallID:          in.CallID,
-		RunAt:           runAt,
-		Instruction:     in.Instruction,
-		ChainDepth:      depth,
+		CallID:         in.CallID,
+		RunAt:          runAt,
+		Instruction:    in.Instruction,
+		ChainDepth:     depth,
 	}); err != nil {
 		return Followup{}, err
 	}
@@ -219,11 +219,11 @@ func (s *Service) fire(ctx context.Context, id uuid.UUID) error {
 	now := s.now()
 
 	cap, _, err := s.threads.Create(ctx, threads.CreateInput{
-		Source:          "followup",
-		Body:            item.Instruction,
-		CapturedAt:      now,
-		CapturedTZ:      parent.CapturedTZ,
-		Trust:           trust,
+		Source:         "followup",
+		Body:           item.Instruction,
+		CapturedAt:     now,
+		CapturedTZ:     parent.CapturedTZ,
+		Trust:          trust,
 		ParentThreadID: &parent.ID,
 	})
 	if err != nil {

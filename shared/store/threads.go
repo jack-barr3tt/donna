@@ -30,7 +30,7 @@ type Thread struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
-	ParentThreadID  *uuid.UUID
+	ParentThreadID   *uuid.UUID
 	Status           string
 	StatusReason     *string
 	ResolvedAt       *time.Time
@@ -48,7 +48,7 @@ type ThreadInsert struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
-	ParentThreadID  *uuid.UUID
+	ParentThreadID   *uuid.UUID
 	Status           string
 }
 

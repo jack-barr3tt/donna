@@ -13,7 +13,7 @@ import (
 type AttachmentRecord struct {
 	Type        string     `json:"type"`
 	ID          uuid.UUID  `json:"id"`
-	ThreadID   uuid.UUID  `json:"thread_id"`
+	ThreadID    uuid.UUID  `json:"thread_id"`
 	Kind        string     `json:"kind"`
 	ContentType string     `json:"content_type"`
 	Bytes       *int64     `json:"bytes"`

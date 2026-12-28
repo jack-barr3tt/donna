@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
@@ -28,9 +28,9 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 
 	scheduled, err := env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: parent.ID,
-		CallID:          uuid.New(),
-		After:           "PT4H",
-		Instruction:     "Check whether the boiler task is done.",
+		CallID:         uuid.New(),
+		After:          "PT4H",
+		Instruction:    "Check whether the boiler task is done.",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "scheduled", scheduled.Status)
@@ -64,9 +64,9 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 
 	pending, err := env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: parent.ID,
-		CallID:          uuid.New(),
-		After:           "PT1H",
-		Instruction:     "Check again later.",
+		CallID:         uuid.New(),
+		After:          "PT1H",
+		Instruction:    "Check again later.",
 	})
 	require.NoError(t, err)
 	require.NoError(t, env.svc.Cancel(ctx, pending.ID))
@@ -86,9 +86,9 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 
 	_, err = env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: parent.ID,
-		CallID:          uuid.New(),
-		After:           "P3D",
-		Instruction:     "Too far ahead.",
+		CallID:         uuid.New(),
+		After:          "P3D",
+		Instruction:    "Too far ahead.",
 	})
 	require.Error(t, err)
 	require.ErrorIs(t, err, followups.ErrInvalid)
@@ -97,9 +97,9 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 	child := *fired.ThreadID
 	second, err := env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: child,
-		CallID:          uuid.New(),
-		After:           "PT1H",
-		Instruction:     "Second check.",
+		CallID:         uuid.New(),
+		After:          "PT1H",
+		Instruction:    "Second check.",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, 2, second.ChainDepth)
@@ -109,9 +109,9 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 
 	third, err := env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: *secondFired.ThreadID,
-		CallID:          uuid.New(),
-		After:           "PT1H",
-		Instruction:     "Third check.",
+		CallID:         uuid.New(),
+		After:          "PT1H",
+		Instruction:    "Third check.",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, 3, third.ChainDepth)
@@ -121,9 +121,9 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 
 	_, err = env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: *thirdFired.ThreadID,
-		CallID:          uuid.New(),
-		After:           "PT1H",
-		Instruction:     "Fourth check.",
+		CallID:         uuid.New(),
+		After:          "PT1H",
+		Instruction:    "Fourth check.",
 	})
 	require.Error(t, err)
 	require.ErrorIs(t, err, followups.ErrInvalid)
@@ -144,9 +144,9 @@ func TestAfterP1DKeepsClockTimeAcrossClockChange(t *testing.T) {
 
 	scheduled, err := env.svc.Schedule(context.Background(), followups.ScheduleInput{
 		ParentThreadID: parent.ID,
-		CallID:          uuid.New(),
-		After:           "P1D",
-		Instruction:     "Check the next day.",
+		CallID:         uuid.New(),
+		After:          "P1D",
+		Instruction:    "Check the next day.",
 	})
 	require.NoError(t, err)
 
@@ -171,9 +171,9 @@ func TestFollowupFromTaintedThreadIsTainted(t *testing.T) {
 
 	scheduled, err := env.svc.Schedule(ctx, followups.ScheduleInput{
 		ParentThreadID: parent.ID,
-		CallID:          uuid.New(),
-		After:           "PT1H",
-		Instruction:     "Check the untrusted thread.",
+		CallID:         uuid.New(),
+		After:          "PT1H",
+		Instruction:    "Check the untrusted thread.",
 	})
 	require.NoError(t, err)
 	require.NoError(t, env.svc.Fire(ctx, scheduled.ID))
@@ -188,9 +188,9 @@ func TestFollowupFromTaintedThreadIsTainted(t *testing.T) {
 }
 
 type followEnv struct {
-	pool     *pgxpool.Pool
+	pool    *pgxpool.Pool
 	threads *threads.Service
-	svc      *followups.Service
+	svc     *followups.Service
 }
 
 func startFollowups(t *testing.T, opt followups.Options) *followEnv {

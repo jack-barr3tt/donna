@@ -148,8 +148,8 @@ func (s *Service) mcpSearch(ctx context.Context, _ *mcp.CallToolRequest, in sear
 
 func (s *Service) mcpCreate(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, writeOut, error) {
 	m, candidates, err := s.CreateChecked(ctx, CreateInput{
-		Content:         in.Content,
-		Tags:            in.Tags,
+		Content:        in.Content,
+		Tags:           in.Tags,
 		SourceThreadID: threadID(req),
 	}, in.Force)
 	if err != nil {

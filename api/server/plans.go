@@ -23,16 +23,16 @@ func (s *Server) ListPlans(c fiber.Ctx) error {
 	for _, item := range items {
 		plan := toAPIPlan(item.Plan)
 		out = append(out, apitypes.AwaitingPlan{
-			Calls:         plan.Calls,
+			Calls:        plan.Calls,
 			ThreadBody:   item.ThreadBody,
 			ThreadId:     plan.ThreadId,
 			ThreadStatus: item.ThreadStatus,
-			CreatedAt:     plan.CreatedAt,
-			Id:            plan.Id,
-			RunId:         plan.RunId,
-			Status:        plan.Status,
-			Summary:       plan.Summary,
-			UpdatedAt:     plan.UpdatedAt,
+			CreatedAt:    plan.CreatedAt,
+			Id:           plan.Id,
+			RunId:        plan.RunId,
+			Status:       plan.Status,
+			Summary:      plan.Summary,
+			UpdatedAt:    plan.UpdatedAt,
 		})
 	}
 
