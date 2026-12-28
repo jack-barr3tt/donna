@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -29,7 +30,7 @@ func (s *Server) ListThreads(c fiber.Ctx, params ListThreadsParams) error {
 
 	out := make([]apitypes.Thread, 0, len(caps))
 	for _, cap := range caps {
-		detail, err := s.threadDetail(c, cap)
+		detail, err := s.threadDetail(c.Context(), cap)
 		if err != nil {
 			return err
 		}
@@ -115,7 +116,7 @@ func (s *Server) GetThread(c fiber.Ctx, id ThreadId) error {
 		return err
 	}
 
-	detail, err := s.threadDetail(c, cap)
+	detail, err := s.threadDetail(c.Context(), cap)
 	if err != nil {
 		return err
 	}
@@ -140,8 +141,8 @@ func (s *Server) RetryThread(c fiber.Ctx, id ThreadId) error {
 	return c.Status(http.StatusOK).JSON(apitypes.ThreadID{Id: openapi_types.UUID(cap.ID)})
 }
 
-func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread, error) {
-	listed, err := s.threadJSON(c, cap)
+func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes.Thread, error) {
+	listed, err := s.threadJSON(ctx, cap)
 	if err != nil {
 		return apitypes.Thread{}, err
 	}
@@ -153,7 +154,7 @@ func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread,
 	detail.Tainted = cap.Trust == "untrusted"
 
 	if s.followups != nil {
-		items, err := s.followups.ListByParent(c.Context(), cap.ID)
+		items, err := s.followups.ListByParent(ctx, cap.ID)
 		if err != nil {
 			return apitypes.Thread{}, err
 		}
@@ -165,7 +166,7 @@ func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread,
 		return detail, nil
 	}
 
-	rounds, err := s.plans.RoundsByThread(c.Context(), cap.ID)
+	rounds, err := s.plans.RoundsByThread(ctx, cap.ID)
 	if err != nil {
 		return apitypes.Thread{}, err
 	}
@@ -174,7 +175,7 @@ func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread,
 		detail.Rounds = append(detail.Rounds, toAPIRound(round))
 	}
 
-	tainted, err := s.plans.EffectiveTaint(c.Context(), cap.ID)
+	tainted, err := s.plans.EffectiveTaint(ctx, cap.ID)
 	if err != nil {
 		return apitypes.Thread{}, err
 	}
@@ -182,7 +183,7 @@ func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread,
 	detail.Tainted = tainted
 
 	if s.questions != nil {
-		notes, err := s.questions.ThreadNotes(c.Context(), cap.ID)
+		notes, err := s.questions.ThreadNotes(ctx, cap.ID)
 		if err != nil {
 			return apitypes.Thread{}, err
 		}
@@ -376,8 +377,8 @@ func toAPIQuestion(question questions.Question) apitypes.Question {
 	return out
 }
 
-func (s *Server) threadJSON(c fiber.Ctx, cap threads.Thread) (apitypes.Thread, error) {
-	byThread, err := s.attachmentsByThread(c, []uuid.UUID{cap.ID})
+func (s *Server) threadJSON(ctx context.Context, cap threads.Thread) (apitypes.Thread, error) {
+	byThread, err := s.attachmentsByThread(ctx, []uuid.UUID{cap.ID})
 	if err != nil {
 		return apitypes.Thread{}, err
 	}
@@ -385,13 +386,13 @@ func (s *Server) threadJSON(c fiber.Ctx, cap threads.Thread) (apitypes.Thread, e
 	return toAPIThread(cap, byThread[cap.ID]), nil
 }
 
-func (s *Server) attachmentsByThread(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
+func (s *Server) attachmentsByThread(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
 	out := make(map[uuid.UUID][]apitypes.AttachmentMeta, len(ids))
 	if s.attachments == nil || len(ids) == 0 {
 		return out, nil
 	}
 
-	items, err := s.attachments.ListByThreadIDs(c.Context(), ids)
+	items, err := s.attachments.ListByThreadIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

@@ -314,6 +314,34 @@ func TestDismissRefusedWhileExecuting(t *testing.T) {
 	require.ErrorIs(t, err, threads.ErrIllegalTransition)
 }
 
+func TestReplyCancelsAwaitingPlan(t *testing.T) {
+	env := startPlans(t, testserver.New())
+	id, callIDs := env.seedPlan(t, 2)
+	env.decide(t, callIDs[0], true, "")
+
+	require.NoError(t, env.plans.Reply(context.Background(), id, "do something else"))
+
+	cap, err := env.threads.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Equal(t, threads.StatusQueued, cap.Status)
+
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	require.NoError(t, err)
+	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
+	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
+	assert.Equal(t, "cancelled", rounds[0].Calls[1].Status)
+}
+
+func TestReplyRefusedWhileExecuting(t *testing.T) {
+	env := startPlans(t, nil)
+	id, _ := env.seedPlan(t, 1)
+	_, err := env.pool.Exec(context.Background(), `UPDATE threads SET status = 'executing' WHERE id = $1`, id)
+	require.NoError(t, err)
+
+	err = env.plans.Reply(context.Background(), id, "later")
+	require.ErrorIs(t, err, threads.ErrIllegalTransition)
+}
+
 type planEnv struct {
 	pool     *pgxpool.Pool
 	threads  *threads.Service

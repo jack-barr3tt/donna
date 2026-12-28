@@ -4,7 +4,17 @@ import { ToolCallCard } from "./ToolCallCard";
 import { formatAnswer } from "../lib/questions";
 import type { HistoryEvent as HistoryEventItem } from "../lib/history";
 
-export function HistoryEvent({ event }: { event: HistoryEventItem }) {
+export function HistoryEvent({
+  event,
+  busy,
+  onApprove,
+  onReject,
+}: {
+  event: HistoryEventItem;
+  busy?: boolean;
+  onApprove?: () => void;
+  onReject?: (reason: string) => void;
+}) {
   const question = event.kind === "question";
   const Icon = question ? HiOutlineQuestionMarkCircle : HiOutlineWrenchScrewdriver;
 
@@ -24,7 +34,7 @@ export function HistoryEvent({ event }: { event: HistoryEventItem }) {
               {event.question.status === "open" ? "Needs answer" : formatAnswer(event.question)}
             </p>
           ) : (
-            <ToolCallCard call={event.call} />
+            <ToolCallCard call={event.call} busy={busy} onApprove={onApprove} onReject={onReject} />
           )}
         </AccordionContent>
       </AccordionPanel>

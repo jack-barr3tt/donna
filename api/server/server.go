@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
@@ -39,6 +40,7 @@ type accountAuth interface {
 	Login(ctx context.Context, password string) (auth.Tokens, error)
 	Refresh(ctx context.Context, refreshToken string) (auth.Tokens, error)
 	Logout(ctx context.Context, refreshToken string) error
+	Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error)
 }
 
 type robotAuth interface {
@@ -65,6 +67,8 @@ type Server struct {
 	tools       *tools.Catalogue
 	memory      *memory.Service
 	followups   *followups.Service
+	livePool    *pgxpool.Pool
+	hub         *liveHub
 }
 
 // NewServer returns the API server. threads, devices, sync and attachments may be nil in health-only tests.

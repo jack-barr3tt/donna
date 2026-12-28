@@ -239,7 +239,9 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-// Reply sends any thread back to queued. The note is stored by questions.
+// Reply sends a thread back to queued so the agent can continue the thread.
+// The reply text is stored by questions. Reply is refused while the
+// thread is queued, thinking or executing.
 func (s *Service) Reply(ctx context.Context, id uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
 		return s.reply(ctx, id, note)
@@ -252,14 +254,13 @@ func (s *Service) reply(ctx context.Context, id uuid.UUID, note string) error {
 		return err
 	}
 
-	if cap.Status != StatusQueued {
-		if err := s.transition(ctx, id, StatusQueued, nil, kindReply); err != nil {
-			return err
-		}
-	} else if cap.ResolvedAt != nil {
-		if err := s.store.ClearThreadResolvedAt(ctx, id); err != nil {
-			return err
-		}
+	switch cap.Status {
+	case StatusQueued, StatusThinking, StatusExecuting:
+		return fmt.Errorf("%w: reply refused while %s", ErrIllegalTransition, cap.Status)
+	}
+
+	if err := s.transition(ctx, id, StatusQueued, nil, kindReply); err != nil {
+		return err
 	}
 
 	return s.EnqueueAgent(ctx, id, "reply")

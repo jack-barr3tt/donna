@@ -95,7 +95,18 @@ func TestDismissAndReply(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			require.NoError(t, svc.Reply(ctx, id, "try again"))
+			err := svc.Reply(ctx, id, "try again")
+			if from == threads.StatusQueued || from == threads.StatusThinking || from == threads.StatusExecuting {
+				require.ErrorIs(t, err, threads.ErrIllegalTransition)
+
+				got, getErr := svc.Get(ctx, id)
+				require.NoError(t, getErr)
+				assert.Equal(t, from, got.Status)
+
+				return
+			}
+
+			require.NoError(t, err)
 			got, err := svc.Get(ctx, id)
 			require.NoError(t, err)
 			assert.Equal(t, threads.StatusQueued, got.Status)

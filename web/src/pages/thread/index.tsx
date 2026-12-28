@@ -1,53 +1,61 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
-import { Alert, Button, Label, Textarea } from "flowbite-react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Alert, Button } from "flowbite-react";
 import { useState, type SubmitEvent } from "react";
-import {
-  getGetThreadQueryKey,
-  getListThreadsQueryKey,
-  getListPlansQueryKey,
-  useGetThread,
-  useSyncPush,
-} from "../../api/generated";
+import { useCreateThread, useSyncPush, type SyncOp } from "../../api/generated";
 import { requestError } from "../../api/errors";
-import { HistoryThreadCard } from "../../components/HistoryThreadCard";
 import { useAuth } from "../../components/useAuth";
-import { Page } from "../../components/Page";
-import { rejectionMessage } from "../../lib/approvals";
-import { isFinalStatus } from "../../lib/inbox";
+import { proposedCalls, rejectionMessage } from "../../lib/approvals";
+import { useThreadLive } from "../../lib/threadLive";
+import {
+  answerPayload,
+  questionRejection,
+  draftHasContent,
+  emptyDraft,
+  isAnythingElse,
+  skipPayload,
+  type AnswerDraft,
+} from "../../lib/questions";
+import { capturedTimeZone, isFinalStatus } from "../../lib/inbox";
+import { latestAwaitingPlan, latestOpenQuestions, threadBusy } from "../../lib/thread";
+import { ChatActionBar } from "./ChatActionBar";
+import { ChatComposer } from "./ChatComposer";
+import { ChatRound } from "./ChatRound";
+import { ChatStatus } from "./ChatStatus";
 
-export function ThreadDetail() {
-  const { threadId } = useParams({ from: "/threads/$threadId" });
-  const queryClient = useQueryClient();
-  const push = useSyncPush();
+const answerFormId = "chat-answers";
+
+export function Thread() {
+  const params = useParams({ strict: false }) as { threadId?: string };
+  const threadId = params.threadId;
+  const navigate = useNavigate();
   const { loggedIn } = useAuth();
-  const threadQuery = useGetThread(threadId, {
-    query: {
-      enabled: loggedIn,
-      refetchInterval: 5000,
-      refetchOnWindowFocus: true,
-    },
-  });
-  const [note, setNote] = useState("");
+  const create = useCreateThread();
+  const push = useSyncPush();
+  const live = useThreadLive(loggedIn ? threadId : undefined);
+  const thread = live.thread;
+  const [draft, setDraft] = useState("");
+  const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const thread = threadQuery.data;
+  const open = thread ? latestOpenQuestions(thread) : [];
+  const awaiting = thread ? latestAwaitingPlan(thread) : undefined;
+  const pending = awaiting ? proposedCalls(awaiting.calls ?? []) : [];
+  const sendDisabled = busy || create.isPending || Boolean(thread && threadBusy(thread.status));
+  const sendLabel = thread?.status === "paused" ? "Continue" : "Send";
 
-  async function refresh() {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getGetThreadQueryKey(threadId) }),
-      threadQuery.refetch(),
-    ]);
+  const draftsForOpen: Record<string, AnswerDraft> = {};
+  for (const question of open) {
+    draftsForOpen[question.id] = answers[question.id] ?? emptyDraft();
   }
 
-  async function runOps(
+  async function pushOps(
     ops: {
-      type: "thread.dismiss" | "thread.reply";
-      payload: { id: string; note?: string };
+      type: "thread.reply" | "thread.dismiss" | "question.answer" | "call.approve" | "call.reject";
+      payload: SyncOp["payload"];
     }[],
+    fallback: string,
+    reject: (reason: string | undefined) => string,
   ) {
     setBusy(true);
     setError("");
@@ -64,75 +72,191 @@ export function ThreadDetail() {
       });
       const rejected = response.results.find((result) => result.status === "rejected");
       if (rejected) {
-        throw new Error(rejectionMessage(rejected.reason));
+        throw new Error(reject(rejected.reason));
       }
-      if (ops.some((op) => op.type === "thread.reply")) {
-        setNote("");
-      }
-      await refresh();
     } catch (err) {
-      setError(requestError(err, "Could not update the thread."));
+      setError(requestError(err, fallback));
+      throw err;
     } finally {
       setBusy(false);
     }
   }
 
-  async function onReply(event: SubmitEvent) {
+  async function onSend(event: SubmitEvent) {
     event.preventDefault();
-    await runOps([{ type: "thread.reply", payload: { id: threadId, note: note.trim() || undefined } }]);
+    const body = draft.trim();
+    if (!body || sendDisabled) {
+      return;
+    }
+    setError("");
+    if (!threadId) {
+      setBusy(true);
+      try {
+        const created = await create.mutateAsync({
+          data: {
+            id: crypto.randomUUID(),
+            source: "text",
+            body,
+            captured_at: new Date().toISOString(),
+            captured_tz: capturedTimeZone(),
+            trust: "trusted",
+          },
+        });
+        setDraft("");
+        await navigate({ to: "/chat/$threadId", params: { threadId: created.id } });
+      } catch (err) {
+        setError(requestError(err, "Could not start the thread."));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    try {
+      await pushOps(
+        [{ type: "thread.reply", payload: { id: threadId, note: body } }],
+        "Could not send the reply.",
+        rejectionMessage,
+      );
+      setDraft("");
+      setAnswers({});
+    } catch {
+      return;
+    }
+  }
+
+  async function onSubmitAnswers(event: SubmitEvent) {
+    event.preventDefault();
+    if (!thread || thread.status !== "clarifying") {
+      return;
+    }
+    const ops = [];
+    for (const question of open) {
+      const current = draftsForOpen[question.id] ?? emptyDraft();
+      if (draftHasContent(current)) {
+        ops.push({ type: "question.answer" as const, payload: answerPayload(question, current) });
+        continue;
+      }
+      if (isAnythingElse(question)) {
+        ops.push({ type: "question.answer" as const, payload: skipPayload(question) });
+      }
+    }
+    if (ops.length === 0) {
+      return;
+    }
+    try {
+      await pushOps(ops, "Could not save the answers.", questionRejection);
+      setAnswers({});
+    } catch {
+      return;
+    }
   }
 
   return (
-    <Page>
-      <main className="max-w-xl">
-        <h1 className="mb-2 text-[1.6rem]">Thread</h1>
-        {threadQuery.isPending ? <p>Loading…</p> : null}
-        {threadQuery.isError ? (
-          <Alert color="failure" role="status">
-            {requestError(threadQuery.error, "Could not load the thread.")}
-          </Alert>
-        ) : null}
-        {thread ? (
-          <>
-            <HistoryThreadCard thread={thread} showOpenThread={false} />
-            {!isFinalStatus(thread.status) && thread.status !== "executing" ? (
-              <p className="mt-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-4">
+        <div className="mx-auto max-w-xl">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h1 className="m-0 text-[1.6rem]">Chat</h1>
+            <Button color="light" type="button" onClick={() => void navigate({ to: "/chat" })}>
+              New chat
+            </Button>
+          </div>
+          {threadId ? <ChatStatus status={thread?.status} connected={live.connected} /> : null}
+          {live.error ? (
+            <Alert className="mb-3" color="failure" role="status">
+              {live.error}
+            </Alert>
+          ) : null}
+          {threadId && !thread && !live.error ? <p>Loading…</p> : null}
+          {thread ? (
+            <div className="grid gap-4">
+              <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+                <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
+                <p className="m-0 whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+              </article>
+              {(thread.rounds ?? []).map((round) => (
+                <ChatRound
+                  key={round.id}
+                  round={round}
+                  editable={thread.status === "clarifying"}
+                  drafts={draftsForOpen}
+                  onDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
+                  busy={busy}
+                  onApprove={(callId) =>
+                    void pushOps(
+                      [{ type: "call.approve", payload: { id: callId } }],
+                      "Could not save the decision.",
+                      rejectionMessage,
+                    )
+                  }
+                  onReject={(callId, reason) =>
+                    void pushOps(
+                      [{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }],
+                      "Could not save the decision.",
+                      rejectionMessage,
+                    )
+                  }
+                />
+              ))}
+              {pending.length > 1 ? (
                 <Button
-                  color="light"
                   type="button"
                   disabled={busy}
-                  onClick={() => void runOps([{ type: "thread.dismiss", payload: { id: threadId } }])}
+                  onClick={() =>
+                    void pushOps(
+                      pending.map((call) => ({ type: "call.approve" as const, payload: { id: call.id } })),
+                      "Could not save the decision.",
+                      rejectionMessage,
+                    )
+                  }
                 >
-                  Dismiss
+                  Approve all
                 </Button>
-              </p>
-            ) : null}
-            <form className="mt-4 grid gap-3.5" onSubmit={(event) => void onReply(event)}>
-              <div className="grid gap-1.5">
-                <Label htmlFor="replyNote">
-                  {thread.status === "paused" ? "Continue note" : "Reply"}
-                </Label>
-                <Textarea
-                  id="replyNote"
-                  rows={3}
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                />
-              </div>
-              <div>
-                <Button type="submit" disabled={busy}>
-                  {thread.status === "paused" ? "Continue" : "Reply"}
-                </Button>
-              </div>
-            </form>
-          </>
-        ) : null}
-        {error ? (
-          <Alert className="mt-4" color="failure" role="status">
-            {error}
-          </Alert>
-        ) : null}
-      </main>
-    </Page>
+              ) : null}
+              {thread.status === "clarifying" && open.length > 0 ? (
+                <form id={answerFormId} onSubmit={(event) => void onSubmitAnswers(event)} />
+              ) : null}
+              {!isFinalStatus(thread.status) && thread.status !== "executing" ? (
+                <p className="m-0">
+                  <Button
+                    color="light"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void pushOps(
+                        [{ type: "thread.dismiss", payload: { id: thread.id } }],
+                        "Could not dismiss the thread.",
+                        rejectionMessage,
+                      )
+                    }
+                  >
+                    Dismiss
+                  </Button>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {error ? (
+            <Alert className="mt-4" color="failure" role="status">
+              {error}
+            </Alert>
+          ) : null}
+        </div>
+      </div>
+      {thread?.status === "clarifying" && open.length > 0 ? (
+        <ChatActionBar
+          onNewChat={() => void navigate({ to: "/chat" })}
+          submitDisabled={busy}
+          formId={answerFormId}
+        />
+      ) : null}
+      <ChatComposer
+        value={draft}
+        onChange={setDraft}
+        onSend={(event) => void onSend(event)}
+        disabled={sendDisabled}
+        sendLabel={sendLabel}
+      />
+    </div>
   );
 }

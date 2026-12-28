@@ -325,7 +325,6 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	require.NoError(t, err)
 	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE thread_id = $1`, id)
 	require.NoError(t, err)
-	require.NoError(t, env.threads.Transition(context.Background(), id, threads.StatusQueued, nil))
 	require.NoError(t, env.threads.Reply(context.Background(), id, ""))
 
 	env.run(t, id, "reply")

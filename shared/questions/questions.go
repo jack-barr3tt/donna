@@ -29,7 +29,8 @@ const (
 	statusSkipped    = "skipped"
 	statusSuperseded = "superseded"
 
-	promptReplyNote = "Reply"
+	// PromptReply is the synthetic question prompt for a user reply on a thread.
+	PromptReply = "Reply"
 )
 
 var (
@@ -146,14 +147,14 @@ func (s *Service) StoreQuestions(ctx context.Context, runID, threadID uuid.UUID,
 	})
 }
 
-// StoreReplyNote stores note as an answered synthetic free-text question.
-func (s *Service) StoreReplyNote(ctx context.Context, threadID uuid.UUID, note string) error {
+// StoreReply stores note as an answered synthetic free-text question.
+func (s *Service) StoreReply(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.storeReplyNote(ctx, threadID, note)
+		return s.storeReply(ctx, threadID, note)
 	})
 }
 
-func (s *Service) storeReplyNote(ctx context.Context, threadID uuid.UUID, note string) error {
+func (s *Service) storeReply(ctx context.Context, threadID uuid.UUID, note string) error {
 	note = strings.TrimSpace(note)
 	if note == "" {
 		return nil
@@ -175,7 +176,7 @@ func (s *Service) storeReplyNote(ctx context.Context, threadID uuid.UUID, note s
 		RunID:    runID,
 		ThreadID: threadID,
 		Position: position,
-		Prompt:   promptReplyNote,
+		Prompt:   PromptReply,
 		Kind:     kindFreeText,
 		Status:   statusAnswered,
 	}); err != nil {
@@ -193,14 +194,19 @@ func (s *Service) storeReplyNote(ctx context.Context, threadID uuid.UUID, note s
 	})
 }
 
-// Reply continues a thread and stores an optional note as a synthetic answer.
+// Reply continues a thread, supersedes open questions, and stores an optional
+// reply as a synthetic answer.
 func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
+		if err := s.db.SupersedeOpenQuestions(ctx, threadID); err != nil {
+			return err
+		}
+
 		if err := s.threads.Reply(ctx, threadID, note); err != nil {
 			return err
 		}
 
-		return s.storeReplyNote(ctx, threadID, note)
+		return s.storeReply(ctx, threadID, note)
 	})
 }
 

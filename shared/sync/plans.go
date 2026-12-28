@@ -16,11 +16,13 @@ type callPayload struct {
 	Reason string    `json:"reason"`
 }
 
-// RegisterPlans adds approval ops and replaces dismiss so undecided calls are cancelled.
+// RegisterPlans adds approval ops and replaces dismiss and reply so undecided
+// calls and awaiting plans are cancelled.
 func RegisterPlans(r *Registry, svc *plans.Service) {
 	r.RegisterOp("call.approve", approveHandler(svc))
 	r.RegisterOp("call.reject", rejectHandler(svc))
 	r.RegisterOp("thread.dismiss", dismissPlanHandler(svc))
+	r.RegisterOp("thread.reply", replyPlanHandler(svc))
 }
 
 func approveHandler(svc *plans.Service) Handler {
@@ -54,6 +56,25 @@ func rejectHandler(svc *plans.Service) Handler {
 		}
 
 		if err := svc.Using(st).Reject(ctx, p.ID, p.Reason); err != nil {
+			return mapPlanErr(err)
+		}
+
+		return Applied(), nil
+	}
+}
+
+func replyPlanHandler(svc *plans.Service) Handler {
+	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
+		var p replyPayload
+		if err := decodePayload(op, &p); err != nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if p.ID == uuid.Nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if err := svc.Using(st).Reply(ctx, p.ID, p.Note); err != nil {
 			return mapPlanErr(err)
 		}
 
