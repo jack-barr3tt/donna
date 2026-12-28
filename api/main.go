@@ -21,7 +21,7 @@ import (
 	"github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/db"
@@ -74,7 +74,7 @@ func run() error {
 		return err
 	}
 
-	svc := captures.New(pool, nil)
+	svc := threads.New(pool, nil)
 
 	blobs, err := attachments.NewS3Store(ctx, attachments.S3Config{
 		Endpoint:  cfg.Storage.Endpoint,
@@ -109,7 +109,7 @@ func run() error {
 
 	catalogue := tools.New(tools.Options{
 		Store:           tools.NewStore(pool, toolCreds),
-		Files:           tools.CaptureFiles(attSvc),
+		Files:           tools.ThreadFiles(attSvc),
 		PublicURL:       cfg.Server.PublicURL,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
 	})
@@ -206,7 +206,7 @@ func run() error {
 	}
 
 	reg := syncsvc.NewRegistry()
-	syncsvc.RegisterCaptures(reg, svc)
+	syncsvc.RegisterThreads(reg, svc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
@@ -216,7 +216,7 @@ func run() error {
 	syncService := syncsvc.New(pool, reg, cfg.Sync.PushBatchLimit, cfg.Sync.PullLimit)
 	app := api.NewAppWithBodyLimit(int(cfg.Storage.MaxBytes))
 	app.Use(cors.New(cors.Config{
-		AllowHeaders: []string{"Authorization", "Content-Type", "X-Capture-Id"},
+		AllowHeaders: []string{"Authorization", "Content-Type", "X-Thread-Id"},
 	}))
 	app.Use(auth.Middleware(accounts, api.RequiresAuth, api.OperationID))
 	apiServer := api.NewServer(svc, accounts, syncService, attSvc)

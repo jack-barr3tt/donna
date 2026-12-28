@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
@@ -50,7 +50,7 @@ func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Cal
 			return executeStart{}, err
 		}
 
-		if _, err := lockCapture(ctx, st, peek.CaptureID); err != nil {
+		if _, err := lockThread(ctx, st, peek.ThreadID); err != nil {
 			return executeStart{}, err
 		}
 
@@ -70,7 +70,7 @@ func (s *Service) beginExecute(ctx context.Context, callID uuid.UUID) (bool, Cal
 				return executeStart{}, err
 			}
 
-			if err := s.Using(st).settlePlan(ctx, call.PlanID, call.CaptureID); err != nil {
+			if err := s.Using(st).settlePlan(ctx, call.PlanID, call.ThreadID); err != nil {
 				return executeStart{}, err
 			}
 
@@ -101,7 +101,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 
 	trust := tools.TrustTrusted
 
-	tainted, err := s.EffectiveTaint(ctx, call.CaptureID)
+	tainted, err := s.EffectiveTaint(ctx, call.ThreadID)
 	if err != nil {
 		msg := err.Error()
 		return callFailed, nil, &msg, false
@@ -111,7 +111,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 		trust = tools.TrustUntrusted
 	}
 
-	cap, err := s.captures.Get(ctx, call.CaptureID)
+	cap, err := s.threads.Get(ctx, call.ThreadID)
 	if err != nil {
 		msg := err.Error()
 		return callFailed, nil, &msg, false
@@ -122,7 +122,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 		Tool:      call.Tool,
 		Arguments: call.Arguments,
 		Context: tools.CallContext{
-			CaptureID: call.CaptureID.String(),
+			ThreadID: call.ThreadID.String(),
 			CallID:    call.ID.String(),
 			Approved:  call.DecidedBy == nil || *call.DecidedBy != decidedByRule,
 			Trust:     trust,
@@ -158,7 +158,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 
 func (s *Service) settleCall(ctx context.Context, call Call, status string, result, execErr *string, untrusted bool) error {
 	return s.db.WithTx(ctx, func(st *store.Store) error {
-		if _, err := lockCapture(ctx, st, call.CaptureID); err != nil {
+		if _, err := lockThread(ctx, st, call.ThreadID); err != nil {
 			return err
 		}
 
@@ -185,11 +185,11 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 			}
 		}
 
-		return s.Using(st).settlePlan(ctx, current.PlanID, current.CaptureID)
+		return s.Using(st).settlePlan(ctx, current.PlanID, current.ThreadID)
 	})
 }
 
-func (s *Service) settlePlan(ctx context.Context, planID, captureID uuid.UUID) error {
+func (s *Service) settlePlan(ctx context.Context, planID, threadID uuid.UUID) error {
 	pending, err := s.db.CountUnsettledCalls(ctx, planID)
 	if err != nil {
 		return err
@@ -199,10 +199,10 @@ func (s *Service) settlePlan(ctx context.Context, planID, captureID uuid.UUID) e
 		return nil
 	}
 
-	return s.finishPlan(ctx, planID, captureID, planExecuting)
+	return s.finishPlan(ctx, planID, threadID, planExecuting)
 }
 
-func (s *Service) finishPlan(ctx context.Context, planID, captureID uuid.UUID, from string) error {
+func (s *Service) finishPlan(ctx context.Context, planID, threadID uuid.UUID, from string) error {
 	n, err := s.db.FinishPlan(ctx, planID, from)
 	if err != nil {
 		return err
@@ -212,11 +212,11 @@ func (s *Service) finishPlan(ctx context.Context, planID, captureID uuid.UUID, f
 		return nil
 	}
 
-	if err := s.captures.Transition(ctx, captureID, captures.StatusQueued, nil); err != nil {
+	if err := s.threads.Transition(ctx, threadID, threads.StatusQueued, nil); err != nil {
 		return err
 	}
 
-	return s.captures.EnqueueAgent(ctx, captureID, triggerPlanFinished)
+	return s.threads.EnqueueAgent(ctx, threadID, triggerPlanFinished)
 }
 
 func storeCallOutcome(ctx context.Context, st *store.Store, id uuid.UUID, status string, result, execErr *string) error {

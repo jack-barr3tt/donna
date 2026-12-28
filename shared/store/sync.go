@@ -15,8 +15,8 @@ import (
 // assigned by a transaction that has not committed yet.
 const VisibleSeqSQL = `seq > $1 AND xmin::text::bigint < pg_snapshot_xmin(pg_current_snapshot())::text::bigint`
 
-// CaptureSync is a capture row as returned by pull, including tombstones.
-type CaptureSync struct {
+// ThreadSync is a thread row as returned by pull, including tombstones.
+type ThreadSync struct {
 	ID               uuid.UUID
 	Source           string
 	Body             string
@@ -25,7 +25,7 @@ type CaptureSync struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
-	ParentCaptureID  *uuid.UUID
+	ParentThreadID  *uuid.UUID
 	Status           string
 	StatusReason     *string
 	ResolvedAt       *time.Time
@@ -38,7 +38,7 @@ type CaptureSync struct {
 // AgentRunSync is an agent run summary as returned by pull.
 type AgentRunSync struct {
 	ID            uuid.UUID
-	CaptureID     uuid.UUID
+	ThreadID     uuid.UUID
 	Round         int
 	Trigger       string
 	Model         *string
@@ -113,28 +113,28 @@ func (s *Store) InsertAppliedOp(ctx context.Context, id uuid.UUID, opType string
 	return nil
 }
 
-// PullCaptures returns capture rows with seq > since.
-func (s *Store) PullCaptures(ctx context.Context, since int64, limit int) ([]CaptureSync, error) {
+// PullThreads returns thread rows with seq > since.
+func (s *Store) PullThreads(ctx context.Context, since int64, limit int) ([]ThreadSync, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, source, body, transcript_source, captured_at, captured_tz, metadata,
-		       trust, parent_capture_id, status, status_reason, resolved_at,
+		       trust, parent_thread_id, status, status_reason, resolved_at,
 		       created_at, updated_at, seq, deleted_at
-		FROM captures
+		FROM threads
 		WHERE `+VisibleSeqSQL+`
 		ORDER BY seq
 		LIMIT $2
 	`, since, limit)
 	if err != nil {
-		return nil, fmt.Errorf("pull captures: %w", err)
+		return nil, fmt.Errorf("pull threads: %w", err)
 	}
 
-	return collect(rows, "pull captures", scanCaptureSync)
+	return collect(rows, "pull threads", scanThreadSync)
 }
 
 // PullAttachments returns attachment rows with seq > since.
 func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]Attachment, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, capture_id, kind, content_type, bytes, sha256, width, height,
+		SELECT id, thread_id, kind, content_type, bytes, sha256, width, height,
 		       uploaded_at, purged_at, seq, deleted_at
 		FROM attachments
 		WHERE `+VisibleSeqSQL+`
@@ -147,7 +147,7 @@ func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]
 
 	return collectScan(rows, "pull attachments", func(rec *Attachment) []any {
 		return []any{
-			&rec.ID, &rec.CaptureID, &rec.Kind, &rec.ContentType, &rec.Bytes, &rec.SHA256,
+			&rec.ID, &rec.ThreadID, &rec.Kind, &rec.ContentType, &rec.Bytes, &rec.SHA256,
 			&rec.Width, &rec.Height, &rec.UploadedAt, &rec.PurgedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)
@@ -156,7 +156,7 @@ func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]
 // PullAgentRuns returns agent run rows with seq > since.
 func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]AgentRunSync, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, capture_id, round, trigger, model, prompt_name, prompt_version,
+		SELECT id, thread_id, round, trigger, model, prompt_name, prompt_version,
 		       outcome, summary, tainted, latency_ms, created_at, seq, deleted_at
 		FROM agent_runs
 		WHERE `+VisibleSeqSQL+`
@@ -169,7 +169,7 @@ func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]Ag
 
 	return collectScan(rows, "pull agent runs", func(rec *AgentRunSync) []any {
 		return []any{
-			&rec.ID, &rec.CaptureID, &rec.Round, &rec.Trigger, &rec.Model, &rec.PromptName,
+			&rec.ID, &rec.ThreadID, &rec.Round, &rec.Trigger, &rec.Model, &rec.PromptName,
 			&rec.PromptVersion, &rec.Outcome, &rec.Summary, &rec.Tainted, &rec.LatencyMS, &rec.CreatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)
@@ -178,7 +178,7 @@ func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]Ag
 // PullPlans returns plan rows with seq > since.
 func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, capture_id, summary, status, created_at, updated_at, seq, deleted_at
+		SELECT id, run_id, thread_id, summary, status, created_at, updated_at, seq, deleted_at
 		FROM plans
 		WHERE `+VisibleSeqSQL+`
 		ORDER BY seq
@@ -190,7 +190,7 @@ func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, 
 
 	return collectScan(rows, "pull plans", func(rec *Plan) []any {
 		return []any{
-			&rec.ID, &rec.RunID, &rec.CaptureID, &rec.Summary, &rec.Status,
+			&rec.ID, &rec.RunID, &rec.ThreadID, &rec.Summary, &rec.Status,
 			&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)
@@ -199,7 +199,7 @@ func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, 
 // PullToolCalls returns tool call rows with seq > since.
 func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status,
+		SELECT id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status,
 		       decided_by, reject_reason, result, error, decided_at, executed_at,
 		       created_at, updated_at, seq, deleted_at
 		FROM tool_calls
@@ -213,7 +213,7 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 
 	return collectScan(rows, "pull tool calls", func(rec *ToolCall) []any {
 		return []any{
-			&rec.ID, &rec.RunID, &rec.PlanID, &rec.CaptureID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
+			&rec.ID, &rec.RunID, &rec.PlanID, &rec.ThreadID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
 			&rec.Summary, &rec.Status, &rec.DecidedBy, &rec.RejectReason, &rec.Result, &rec.Error,
 			&rec.DecidedAt, &rec.ExecutedAt, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}
@@ -223,7 +223,7 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 // PullClarifications returns clarification rows with seq > since.
 func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) ([]Clarification, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, capture_id, position, prompt, kind, options, status,
+		SELECT id, run_id, thread_id, position, prompt, kind, options, status,
 		       created_at, updated_at, seq, deleted_at
 		FROM clarifications
 		WHERE `+VisibleSeqSQL+`
@@ -236,7 +236,7 @@ func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) 
 
 	return collectScan(rows, "pull clarifications", func(rec *Clarification) []any {
 		return []any{
-			&rec.ID, &rec.RunID, &rec.CaptureID, &rec.Position, &rec.Prompt, &rec.Kind, &rec.Options,
+			&rec.ID, &rec.RunID, &rec.ThreadID, &rec.Position, &rec.Prompt, &rec.Kind, &rec.Options,
 			&rec.Status, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)
@@ -301,22 +301,22 @@ func (s *Store) PullMemoryLinks(ctx context.Context, since int64, limit int) ([]
 	}, nil)
 }
 
-func scanCaptureSync(row rowScanner) (CaptureSync, error) {
+func scanThreadSync(row rowScanner) (ThreadSync, error) {
 	var (
-		rec  CaptureSync
+		rec  ThreadSync
 		meta []byte
 	)
 	if err := row.Scan(
 		&rec.ID, &rec.Source, &rec.Body, &rec.TranscriptSource, &rec.CapturedAt, &rec.CapturedTZ, &meta,
-		&rec.Trust, &rec.ParentCaptureID, &rec.Status, &rec.StatusReason, &rec.ResolvedAt,
+		&rec.Trust, &rec.ParentThreadID, &rec.Status, &rec.StatusReason, &rec.ResolvedAt,
 		&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 	); err != nil {
-		return CaptureSync{}, err
+		return ThreadSync{}, err
 	}
 
 	if len(meta) > 0 {
 		if err := json.Unmarshal(meta, &rec.Metadata); err != nil {
-			return CaptureSync{}, fmt.Errorf("decode capture metadata: %w", err)
+			return ThreadSync{}, fmt.Errorf("decode thread metadata: %w", err)
 		}
 	}
 

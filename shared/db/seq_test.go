@@ -12,7 +12,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/testdb"
 )
 
-func TestCaptureSeqIncreasesOnInsertAndUpdate(t *testing.T) {
+func TestThreadSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 
@@ -24,7 +24,7 @@ func TestCaptureSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 		var seq int64
 
 		err := pool.QueryRow(ctx, `
-			INSERT INTO captures (
+			INSERT INTO threads (
 				id, source, body, captured_at, captured_tz, trust, status
 			) VALUES ($1, 'text', 'buy oat milk', $2, 'Europe/London', 'trusted', 'received')
 			RETURNING seq
@@ -40,7 +40,7 @@ func TestCaptureSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 
 	var seq3 int64
 	require.NoError(t, pool.QueryRow(ctx, `
-		UPDATE captures SET body = 'buy oat milk and bread', updated_at = now()
+		UPDATE threads SET body = 'buy oat milk and bread', updated_at = now()
 		WHERE id = $1
 		RETURNING seq
 	`, id1).Scan(&seq3))

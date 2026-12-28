@@ -10,15 +10,15 @@ import (
 )
 
 // LookupAttachment returns metadata for an MCP file argument.
-func (s *Service) LookupAttachment(ctx context.Context, id uuid.UUID) (tools.CaptureFile, error) {
+func (s *Service) LookupAttachment(ctx context.Context, id uuid.UUID) (tools.ThreadFile, error) {
 	att, err := s.Get(ctx, id)
 	if err != nil {
-		return tools.CaptureFile{}, err
+		return tools.ThreadFile{}, err
 	}
 
-	file := tools.CaptureFile{
+	file := tools.ThreadFile{
 		ID:        att.ID.String(),
-		CaptureID: att.CaptureID.String(),
+		ThreadID: att.ThreadID.String(),
 		Name:      att.ID.String(),
 		MIMEType:  att.ContentType,
 		Purged:    att.PurgedAt != nil,

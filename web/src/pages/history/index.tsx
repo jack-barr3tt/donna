@@ -1,8 +1,8 @@
 import { Alert } from "flowbite-react";
-import { useListCaptures, type Capture } from "../../api/generated";
+import { useListThreads, type Thread } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
-import { HistoryCaptureCard } from "../../components/HistoryCaptureCard";
+import { HistoryThreadCard } from "../../components/HistoryThreadCard";
 import { Page } from "../../components/Page";
 import { isFinalStatus } from "../../lib/inbox";
 import { captureDayKey, formatCaptureDay } from "../../lib/history";
@@ -11,57 +11,57 @@ import { DayRule } from "./DayRule";
 type HistoryDay = {
   day: string;
   label: string;
-  captures: Capture[];
+  threads: Thread[];
 };
 
-function groupByDay(captures: Capture[]): HistoryDay[] {
+function groupByDay(threads: Thread[]): HistoryDay[] {
   const groups: HistoryDay[] = [];
-  for (const capture of captures) {
-    const day = captureDayKey(capture.captured_at, capture.captured_tz);
+  for (const thread of threads) {
+    const day = captureDayKey(thread.captured_at, thread.captured_tz);
     const last = groups[groups.length - 1];
     if (!last || last.day !== day) {
       groups.push({
         day,
-        label: formatCaptureDay(capture.captured_at, capture.captured_tz),
-        captures: [capture],
+        label: formatCaptureDay(thread.captured_at, thread.captured_tz),
+        threads: [thread],
       });
       continue;
     }
-    last.captures.push(capture);
+    last.threads.push(thread);
   }
   return groups;
 }
 
 export function History() {
   const { loggedIn } = useAuth();
-  const capturesQuery = useListCaptures(undefined, {
+  const threadsQuery = useListThreads(undefined, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
     },
   });
-  const captures = [...(capturesQuery.data ?? [])].filter((capture) => isFinalStatus(capture.status)).reverse();
-  const days = groupByDay(captures);
+  const threads = [...(threadsQuery.data ?? [])].filter((thread) => isFinalStatus(thread.status)).reverse();
+  const days = groupByDay(threads);
 
   return (
     <Page>
       <main className="max-w-xl">
         <h1 className="mb-2 text-[1.6rem]">History</h1>
-        {capturesQuery.isPending ? <p>Loading…</p> : null}
-        {capturesQuery.isError ? (
+        {threadsQuery.isPending ? <p>Loading…</p> : null}
+        {threadsQuery.isError ? (
           <Alert color="failure" role="status">
-            {requestError(capturesQuery.error, "Could not load history.")}
+            {requestError(threadsQuery.error, "Could not load history.")}
           </Alert>
         ) : null}
-        {loggedIn && capturesQuery.isSuccess && captures.length === 0 ? <p>No resolved captures yet.</p> : null}
+        {loggedIn && threadsQuery.isSuccess && threads.length === 0 ? <p>No resolved threads yet.</p> : null}
         {days.map((group) => (
           <section key={group.day} className="mb-6">
             <DayRule label={group.label} />
             <ul className="m-0 grid list-none gap-4 p-0">
-              {group.captures.map((capture) => (
-                <li key={capture.id}>
-                  <HistoryCaptureCard capture={capture} />
+              {group.threads.map((thread) => (
+                <li key={thread.id}>
+                  <HistoryThreadCard thread={thread} />
                 </li>
               ))}
             </ul>

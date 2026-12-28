@@ -15,7 +15,7 @@ import (
 type Clarification struct {
 	ID        uuid.UUID
 	RunID     *uuid.UUID
-	CaptureID uuid.UUID
+	ThreadID uuid.UUID
 	Position  int
 	Prompt    string
 	Kind      string
@@ -42,21 +42,21 @@ type ClarificationAnswer struct {
 }
 
 const clarificationSelect = `
-	SELECT id, run_id, capture_id, position, prompt, kind, options, status, created_at, updated_at
+	SELECT id, run_id, thread_id, position, prompt, kind, options, status, created_at, updated_at
 	FROM clarifications
 `
 
-// ListClarificationsByCapture returns live questions for a capture.
-func (s *Store) ListClarificationsByCapture(ctx context.Context, captureID uuid.UUID) ([]Clarification, error) {
+// ListClarificationsByThread returns live questions for a thread.
+func (s *Store) ListClarificationsByThread(ctx context.Context, threadID uuid.UUID) ([]Clarification, error) {
 	rows, err := s.db.Query(ctx, clarificationSelect+`
-		WHERE capture_id = $1 AND deleted_at IS NULL
+		WHERE thread_id = $1 AND deleted_at IS NULL
 		ORDER BY created_at ASC, position ASC
-	`, captureID)
+	`, threadID)
 	if err != nil {
-		return nil, fmt.Errorf("list capture questions: %w", err)
+		return nil, fmt.Errorf("list thread questions: %w", err)
 	}
 
-	return collect(rows, "list capture questions", scanClarification)
+	return collect(rows, "list thread questions", scanClarification)
 }
 
 // ListClarificationsByRun returns live questions stored on one run.
@@ -72,17 +72,17 @@ func (s *Store) ListClarificationsByRun(ctx context.Context, runID uuid.UUID) ([
 	return collect(rows, "list run questions", scanClarification)
 }
 
-// ListCaptureNotes returns requeue notes that are not attached to a run.
-func (s *Store) ListCaptureNotes(ctx context.Context, captureID uuid.UUID) ([]Clarification, error) {
+// ListThreadNotes returns requeue notes that are not attached to a run.
+func (s *Store) ListThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Clarification, error) {
 	rows, err := s.db.Query(ctx, clarificationSelect+`
-		WHERE capture_id = $1 AND run_id IS NULL AND deleted_at IS NULL
+		WHERE thread_id = $1 AND run_id IS NULL AND deleted_at IS NULL
 		ORDER BY position ASC, created_at ASC
-	`, captureID)
+	`, threadID)
 	if err != nil {
-		return nil, fmt.Errorf("list capture notes: %w", err)
+		return nil, fmt.Errorf("list thread notes: %w", err)
 	}
 
-	return collect(rows, "list capture notes", scanClarification)
+	return collect(rows, "list thread notes", scanClarification)
 }
 
 // GetClarificationForUpdate locks a live question.
@@ -111,9 +111,9 @@ func (s *Store) InsertClarification(ctx context.Context, q Clarification) error 
 
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO clarifications (
-			id, run_id, capture_id, position, prompt, kind, options, status
+			id, run_id, thread_id, position, prompt, kind, options, status
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`, q.ID, q.RunID, q.CaptureID, q.Position, q.Prompt, q.Kind, options, q.Status)
+	`, q.ID, q.RunID, q.ThreadID, q.Position, q.Prompt, q.Kind, options, q.Status)
 	if err != nil {
 		return fmt.Errorf("insert clarification: %w", err)
 	}
@@ -133,13 +133,13 @@ func (s *Store) UpdateClarificationStatus(ctx context.Context, id uuid.UUID, sta
 	return nil
 }
 
-// SupersedeOpenClarifications marks open questions on a capture as superseded.
-func (s *Store) SupersedeOpenClarifications(ctx context.Context, captureID uuid.UUID) error {
+// SupersedeOpenClarifications marks open questions on a thread as superseded.
+func (s *Store) SupersedeOpenClarifications(ctx context.Context, threadID uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE clarifications
 		SET status = 'superseded', updated_at = now()
-		WHERE capture_id = $1 AND status = 'open' AND deleted_at IS NULL
-	`, captureID)
+		WHERE thread_id = $1 AND status = 'open' AND deleted_at IS NULL
+	`, threadID)
 	if err != nil {
 		return fmt.Errorf("supersede questions: %w", err)
 	}
@@ -147,28 +147,28 @@ func (s *Store) SupersedeOpenClarifications(ctx context.Context, captureID uuid.
 	return nil
 }
 
-// NextClarificationPosition returns the next position for a capture and run.
-func (s *Store) NextClarificationPosition(ctx context.Context, captureID uuid.UUID, runID *uuid.UUID) (int, error) {
+// NextClarificationPosition returns the next position for a thread and run.
+func (s *Store) NextClarificationPosition(ctx context.Context, threadID uuid.UUID, runID *uuid.UUID) (int, error) {
 	var n int
 	if err := s.db.QueryRow(ctx, `
 		SELECT COALESCE(MAX(position), -1) + 1
 		FROM clarifications
-		WHERE capture_id = $1 AND run_id IS NOT DISTINCT FROM $2 AND deleted_at IS NULL
-	`, captureID, runID).Scan(&n); err != nil {
+		WHERE thread_id = $1 AND run_id IS NOT DISTINCT FROM $2 AND deleted_at IS NULL
+	`, threadID, runID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("next question position: %w", err)
 	}
 
 	return n, nil
 }
 
-// CountOpenClarifications counts open questions for a capture and run.
-func (s *Store) CountOpenClarifications(ctx context.Context, captureID uuid.UUID, runID *uuid.UUID) (int, error) {
+// CountOpenClarifications counts open questions for a thread and run.
+func (s *Store) CountOpenClarifications(ctx context.Context, threadID uuid.UUID, runID *uuid.UUID) (int, error) {
 	var open int
 	if err := s.db.QueryRow(ctx, `
 		SELECT count(*) FROM clarifications
-		WHERE capture_id = $1 AND run_id IS NOT DISTINCT FROM $2
+		WHERE thread_id = $1 AND run_id IS NOT DISTINCT FROM $2
 		  AND status = 'open' AND deleted_at IS NULL
-	`, captureID, runID).Scan(&open); err != nil {
+	`, threadID, runID).Scan(&open); err != nil {
 		return 0, fmt.Errorf("count open questions: %w", err)
 	}
 
@@ -234,19 +234,19 @@ func (s *Store) ClarificationAnswerExists(ctx context.Context, id uuid.UUID) (bo
 	return n > 0, nil
 }
 
-// LockCaptureStatus locks a live capture and returns its status.
-func (s *Store) LockCaptureStatus(ctx context.Context, id uuid.UUID) (string, error) {
+// LockThreadStatus locks a live thread and returns its status.
+func (s *Store) LockThreadStatus(ctx context.Context, id uuid.UUID) (string, error) {
 	var status string
 
 	err := s.db.QueryRow(ctx, `
-		SELECT status FROM captures WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+		SELECT status FROM threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 	`, id).Scan(&status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
 
 	if err != nil {
-		return "", fmt.Errorf("lock capture: %w", err)
+		return "", fmt.Errorf("lock thread: %w", err)
 	}
 
 	return status, nil
@@ -256,7 +256,7 @@ func scanClarification(row rowScanner) (Clarification, error) {
 	var q Clarification
 
 	err := row.Scan(
-		&q.ID, &q.RunID, &q.CaptureID, &q.Position,
+		&q.ID, &q.RunID, &q.ThreadID, &q.Position,
 		&q.Prompt, &q.Kind, &q.Options, &q.Status,
 		&q.CreatedAt, &q.UpdatedAt,
 	)

@@ -21,16 +21,16 @@ type ProposedCall struct {
 
 // StorePlan inserts a plan, applies stored approval and starts execution when
 // every call is already decided. awaiting is true when the user still needs to decide.
-func (s *Service) StorePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
+func (s *Service) StorePlan(ctx context.Context, runID, threadID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
 	return store.InTx(ctx, s.db, func(st *store.Store) (bool, error) {
-		return s.Using(st).storePlan(ctx, runID, captureID, summary, calls)
+		return s.Using(st).storePlan(ctx, runID, threadID, summary, calls)
 	})
 }
 
-func (s *Service) storePlan(ctx context.Context, runID, captureID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
+func (s *Service) storePlan(ctx context.Context, runID, threadID uuid.UUID, summary string, calls []ProposedCall) (bool, error) {
 	planID := uuid.New()
 
-	if err := s.db.InsertPlan(ctx, planID, runID, captureID, summary); err != nil {
+	if err := s.db.InsertPlan(ctx, planID, runID, threadID, summary); err != nil {
 		return false, err
 	}
 
@@ -48,7 +48,7 @@ func (s *Service) storePlan(ctx context.Context, runID, captureID uuid.UUID, sum
 
 		id := uuid.New()
 		if err := s.db.InsertToolCall(ctx, store.ToolCall{
-			ID: id, RunID: runID, PlanID: planID, CaptureID: captureID, Position: start + i,
+			ID: id, RunID: runID, PlanID: planID, ThreadID: threadID, Position: start + i,
 			Server: call.Server, Tool: call.Tool, Arguments: args, Summary: call.Summary,
 		}); err != nil {
 			return false, err
@@ -57,12 +57,12 @@ func (s *Service) storePlan(ctx context.Context, runID, captureID uuid.UUID, sum
 		ids = append(ids, id)
 	}
 
-	forceManual, err := s.forceManual(ctx, captureID)
+	forceManual, err := s.forceManual(ctx, threadID)
 	if err != nil {
 		return false, err
 	}
 
-	unknown, err := s.db.ListUnknownCalls(ctx, captureID)
+	unknown, err := s.db.ListUnknownCalls(ctx, threadID)
 	if err != nil {
 		return false, err
 	}
@@ -105,15 +105,15 @@ func (s *Service) storePlan(ctx context.Context, runID, captureID uuid.UUID, sum
 		return true, nil
 	}
 
-	if err := s.startIfDecided(ctx, planID, captureID); err != nil {
+	if err := s.startIfDecided(ctx, planID, threadID); err != nil {
 		return false, err
 	}
 
 	return false, nil
 }
 
-func (s *Service) forceManual(ctx context.Context, captureID uuid.UUID) (bool, error) {
-	tainted, err := s.EffectiveTaint(ctx, captureID)
+func (s *Service) forceManual(ctx context.Context, threadID uuid.UUID) (bool, error) {
+	tainted, err := s.EffectiveTaint(ctx, threadID)
 	if err != nil {
 		return false, err
 	}
@@ -160,9 +160,9 @@ func repeatsUnknown(call ProposedCall, previous []store.ToolCall) bool {
 	return false
 }
 
-// CountDoneImpureCalls counts successful impure calls on a capture.
-func (s *Service) CountDoneImpureCalls(ctx context.Context, captureID uuid.UUID) (int, error) {
-	calls, err := s.db.ListDoneCalls(ctx, captureID)
+// CountDoneImpureCalls counts successful impure calls on a thread.
+func (s *Service) CountDoneImpureCalls(ctx context.Context, threadID uuid.UUID) (int, error) {
+	calls, err := s.db.ListDoneCalls(ctx, threadID)
 	if err != nil {
 		return 0, err
 	}

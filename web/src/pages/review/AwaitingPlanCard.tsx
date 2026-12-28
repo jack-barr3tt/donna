@@ -1,6 +1,6 @@
 import { Button } from "flowbite-react";
 import type { AwaitingPlan } from "../../api/generated";
-import { OpenCaptureButton } from "../../components/OpenCaptureButton";
+import { OpenThreadButton } from "../../components/OpenThreadButton";
 import { ToolCallCard } from "../../components/ToolCallCard";
 import { proposedCalls } from "../../lib/approvals";
 
@@ -22,8 +22,8 @@ export function AwaitingPlanCard({
   return (
     <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <p className="m-0 whitespace-pre-wrap">{plan.capture_body || "(no text)"}</p>
-        <OpenCaptureButton captureId={plan.capture_id} />
+        <p className="m-0 whitespace-pre-wrap">{plan.thread_body || "(no text)"}</p>
+        <OpenThreadButton threadId={plan.thread_id} />
       </div>
       <h2 className="mb-2 text-[1.2rem]">{plan.summary}</h2>
       {pending.length > 1 ? (

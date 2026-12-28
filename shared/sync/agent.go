@@ -14,7 +14,7 @@ import (
 type AgentRunRecord struct {
 	Type          string     `json:"type"`
 	ID            uuid.UUID  `json:"id"`
-	CaptureID     uuid.UUID  `json:"capture_id"`
+	ThreadID     uuid.UUID  `json:"thread_id"`
 	Round         int        `json:"round"`
 	Trigger       string     `json:"trigger"`
 	Model         *string    `json:"model"`
@@ -34,7 +34,7 @@ type PlanRecord struct {
 	Type      string     `json:"type"`
 	ID        uuid.UUID  `json:"id"`
 	RunID     uuid.UUID  `json:"run_id"`
-	CaptureID uuid.UUID  `json:"capture_id"`
+	ThreadID uuid.UUID  `json:"thread_id"`
 	Summary   string     `json:"summary"`
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"created_at"`
@@ -49,7 +49,7 @@ type ToolCallRecord struct {
 	ID           uuid.UUID      `json:"id"`
 	RunID        uuid.UUID      `json:"run_id"`
 	PlanID       uuid.UUID      `json:"plan_id"`
-	CaptureID    uuid.UUID      `json:"capture_id"`
+	ThreadID    uuid.UUID      `json:"thread_id"`
 	Position     int            `json:"position"`
 	Server       string         `json:"server"`
 	Tool         string         `json:"tool"`
@@ -84,7 +84,7 @@ func pullAgentRuns(ctx context.Context, st *store.Store, since int64, limit int)
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := AgentRunRecord{
-			Type: "agent_run", ID: row.ID, CaptureID: row.CaptureID, Round: row.Round, Trigger: row.Trigger,
+			Type: "agent_run", ID: row.ID, ThreadID: row.ThreadID, Round: row.Round, Trigger: row.Trigger,
 			Model: row.Model, PromptName: row.PromptName, PromptVersion: row.PromptVersion,
 			Outcome: row.Outcome, Summary: row.Summary, Tainted: row.Tainted, LatencyMS: row.LatencyMS,
 			CreatedAt: row.CreatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
@@ -104,7 +104,7 @@ func pullPlans(ctx context.Context, st *store.Store, since int64, limit int) ([]
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := PlanRecord{
-			Type: "plan", ID: row.ID, RunID: row.RunID, CaptureID: row.CaptureID,
+			Type: "plan", ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID,
 			Summary: row.Summary, Status: row.Status, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 			Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}
@@ -123,7 +123,7 @@ func pullToolCalls(ctx context.Context, st *store.Store, since int64, limit int)
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := ToolCallRecord{
-			Type: "tool_call", ID: row.ID, RunID: row.RunID, PlanID: row.PlanID, CaptureID: row.CaptureID, Position: row.Position,
+			Type: "tool_call", ID: row.ID, RunID: row.RunID, PlanID: row.PlanID, ThreadID: row.ThreadID, Position: row.Position,
 			Server: row.Server, Tool: row.Tool, Arguments: decodeObject(row.Arguments), Summary: row.Summary,
 			Status: row.Status, DecidedBy: row.DecidedBy, RejectReason: row.RejectReason, Result: row.Result,
 			Error: row.Error, DecidedAt: row.DecidedAt, ExecutedAt: row.ExecutedAt,

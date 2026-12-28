@@ -19,7 +19,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -35,36 +35,36 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	ctx := context.Background()
 
-	parentID := env.createCapture(t, "add a duck named Ada")
+	parentID := env.createThread(t, "add a duck named Ada")
 	runID := uuid.New()
 	planID := uuid.New()
 	callID := uuid.New()
 	_, err := env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'capture', 'plan', 'Add Ada')
+		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, 1, 'thread', 'plan', 'Add Ada')
 	`, runID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, capture_id, summary, status)
+		INSERT INTO plans (id, run_id, thread_id, summary, status)
 		VALUES ($1, $2, $3, 'Add Ada', 'finished')
 	`, planID, runID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, run_id, plan_id, capture_id, position, server, tool, arguments, summary, status, result
+			id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
 		) VALUES ($1, $2, $3, $4, 0, 'pond', 'ducks_add', '{"name":"Ada"}', 'Add Ada', 'done', 'duck-ada')
 	`, callID, runID, planID, parentID)
 	require.NoError(t, err)
 
 	childID := uuid.New()
-	_, _, err = env.captures.Create(ctx, captures.CreateInput{
+	_, _, err = env.threads.Create(ctx, threads.CreateInput{
 		ID:              childID,
 		Source:          "followup",
 		Body:            "Check whether Ada is in the pond.",
 		CapturedAt:      time.Now(),
 		CapturedTZ:      "Europe/London",
 		Trust:           "trusted",
-		ParentCaptureID: &parentID,
+		ParentThreadID: &parentID,
 	})
 	require.NoError(t, err)
 
@@ -77,22 +77,22 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	assert.Equal(t, "duck-ada", thread.Parent.Rounds[0].Calls[0].Result)
 }
 
-func TestVisionOffImageCaptureStillHandled(t *testing.T) {
+func TestVisionOffImageThreadStillHandled(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.vision = false
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: doneTurn("Noted the photo from its text.")},
 	}
 
-	id := env.createImageCapture(t, "good christmas gift idea for priya", map[string]any{
+	id := env.createImageThread(t, "good christmas gift idea for priya", map[string]any{
 		"images": []any{map[string]any{
 			"taken_at":   "2026-12-20T09:14:00Z",
 			"place_name": "John Lewis, Manchester",
 			"locality":   "Manchester",
 		}},
 	})
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusNoAction)
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusNoAction)
 
 	require.NotEmpty(t, env.chat.Requests)
 	msg := env.chat.Requests[0].Messages[1]
@@ -111,9 +111,9 @@ func TestVisionOnSendsImageParts(t *testing.T) {
 		{Raw: doneTurn("Saw the photo.")},
 	}
 
-	id := env.createImageCapture(t, "what is this", nil)
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusNoAction)
+	id := env.createImageThread(t, "what is this", nil)
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusNoAction)
 
 	require.NotEmpty(t, env.chat.Requests)
 	msg := env.chat.Requests[0].Messages[1]
@@ -129,13 +129,13 @@ func TestPurePlanThenImpurePlan(t *testing.T) {
 		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
 		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 	}
-	id := env.createCapture(t, "add a duck named Ada")
-	env.run(t, id, "capture")
+	id := env.createThread(t, "add a duck named Ada")
+	env.run(t, id, "thread")
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
-	env.assertStatus(t, id, captures.StatusAwaitingApproval)
+	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "plan", rounds[0].Run.Outcome)
@@ -158,10 +158,10 @@ func TestPurePlanThenDone(t *testing.T) {
 		{Raw: planTurn("Look up Ada", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
 		{Raw: doneTurn("Looked up Ada.")},
 	}
-	id := env.createCapture(t, "find Ada")
-	env.waitStatus(t, id, captures.StatusNoAction)
+	id := env.createThread(t, "find Ada")
+	env.waitStatus(t, id, threads.StatusNoAction)
 
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "done", rounds[1].Run.Outcome)
@@ -177,33 +177,33 @@ func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
 		name string
 		bad  string
 		good string
-		want captures.Status
+		want threads.Status
 	}{
 		{
 			name: "plan with unknown tool",
 			bad:  planTurn("Search", "missing_tool", `{"name":"Ada"}`, "Look up Ada"),
 			good: doneTurn("Looked instead."),
-			want: captures.StatusNoAction,
+			want: threads.StatusNoAction,
 		},
 		{
 			name: "plan without summary",
 			bad:  `{"kind":"plan","calls":[{"server":"pond","tool":"ducks_search","arguments":"{\"name\":\"Ada\"}","summary":"Look up Ada"}],"summary":null,"questions":null}`,
 			good: doneTurn("Did not look up."),
-			want: captures.StatusNoAction,
+			want: threads.StatusNoAction,
 		},
 		{
 			name: "mixed kinds",
 			bad:  `{"kind":"done","calls":[{"server":"pond","tool":"ducks_search","arguments":"{}","summary":null}],"summary":"Nope"}`,
 			good: doneTurn("Finished."),
-			want: captures.StatusNoAction,
+			want: threads.StatusNoAction,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			env := startAgent(t, agent.Limits{}, 10)
 			env.chat.Responses = []inference.ChatResponse{{Raw: tc.bad}, {Raw: tc.good}}
-			id := env.createCapture(t, "check validation")
-			env.run(t, id, "capture")
+			id := env.createThread(t, "check validation")
+			env.run(t, id, "thread")
 			env.assertStatus(t, id, tc.want)
 			require.Len(t, env.chat.Requests, 2)
 			assert.Contains(t, env.chat.Requests[1].Messages[len(env.chat.Requests[1].Messages)-1].Text, "Validation errors")
@@ -211,16 +211,16 @@ func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
 	}
 }
 
-func TestSecondInvalidTurnFailsCapture(t *testing.T) {
+func TestSecondInvalidTurnFailsThread(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: `{"kind":"plan"}`},
 		{Raw: `{"kind":"plan"}`},
 	}
-	id := env.createCapture(t, "bad output")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusFailed)
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	id := env.createThread(t, "bad output")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusFailed)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	assert.Equal(t, "invalid", rounds[0].Run.Outcome)
@@ -232,12 +232,12 @@ func TestFailingPureCallContinues(t *testing.T) {
 		{Raw: planTurn("Count ducks", testserver.ToolCount, `{}`, "Count the ducks")},
 		{Raw: doneTurn("The pond is empty.")},
 	}
-	id := env.createCapture(t, "how many ducks")
-	env.run(t, id, "capture")
+	id := env.createThread(t, "how many ducks")
+	env.run(t, id, "thread")
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
-	env.assertStatus(t, id, captures.StatusNoAction)
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	env.assertStatus(t, id, threads.StatusNoAction)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 1)
 	require.Len(t, rounds[0].Calls, 1)
@@ -252,18 +252,18 @@ func TestPauseAtRoundLimitAndContinue(t *testing.T) {
 		{Raw: `still not json`},
 		{Raw: doneTurn("Continued after pause.")},
 	}
-	id := env.createCapture(t, "pause me")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusFailed)
-	_, err := env.captures.Retry(context.Background(), id)
+	id := env.createThread(t, "pause me")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusFailed)
+	_, err := env.threads.Retry(context.Background(), id)
 	require.NoError(t, err)
 	env.run(t, id, "retry")
-	env.assertStatus(t, id, captures.StatusPaused)
+	env.assertStatus(t, id, threads.StatusPaused)
 
-	require.NoError(t, env.captures.Requeue(context.Background(), id, "keep going"))
+	require.NoError(t, env.threads.Requeue(context.Background(), id, "keep going"))
 	env.run(t, id, "requeue")
-	env.assertStatus(t, id, captures.StatusNoAction)
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	env.assertStatus(t, id, threads.StatusNoAction)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
@@ -276,18 +276,18 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 		{Raw: planTurn("Add Bea", testserver.ToolAdd, `{"name":"Bea-after-duck-1"}`, "Add Bea after duck-1")},
 		{Raw: doneTurn("Added both ducks.")},
 	}
-	id := env.createCapture(t, "add Ada then Bea")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusAwaitingApproval)
+	id := env.createThread(t, "add Ada then Bea")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	env.approveAll(t, rounds[0].Calls)
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
-	env.assertStatus(t, id, captures.StatusAwaitingApproval)
-	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
+	env.assertStatus(t, id, threads.StatusAwaitingApproval)
+	rounds, err = env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "plan_finished", rounds[1].Run.Trigger)
@@ -300,7 +300,7 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 	env.approveAll(t, rounds[1].Calls)
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
-	env.assertStatus(t, id, captures.StatusActioned)
+	env.assertStatus(t, id, threads.StatusActioned)
 	assert.Equal(t, []string{"Ada", "Bea-after-duck-1"}, env.pond.Ducks())
 }
 
@@ -311,11 +311,11 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 		{Raw: planTurn("Add Ada again", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 		{Raw: doneTurn("Checked the pond.")},
 	}
-	id := env.createCapture(t, "add Ada")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusAwaitingApproval)
+	id := env.createThread(t, "add Ada")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 
 	callID := rounds[0].Calls[0].ID
@@ -323,14 +323,14 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 		UPDATE tool_calls SET status = 'unknown', error = 'outcome unknown after a crash' WHERE id = $1
 	`, callID)
 	require.NoError(t, err)
-	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE capture_id = $1`, id)
+	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE thread_id = $1`, id)
 	require.NoError(t, err)
-	require.NoError(t, env.captures.Transition(context.Background(), id, captures.StatusQueued, nil))
-	require.NoError(t, env.captures.Requeue(context.Background(), id, ""))
+	require.NoError(t, env.threads.Transition(context.Background(), id, threads.StatusQueued, nil))
+	require.NoError(t, env.threads.Requeue(context.Background(), id, ""))
 
 	env.run(t, id, "requeue")
-	env.assertStatus(t, id, captures.StatusAwaitingApproval)
-	rounds, err = env.plans.RoundsByCapture(context.Background(), id)
+	env.assertStatus(t, id, threads.StatusAwaitingApproval)
+	rounds, err = env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 2)
 	assert.Contains(t, env.chat.Requests[len(env.chat.Requests)-1].Messages[1].Text, "outcome unknown")
@@ -343,11 +343,11 @@ func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
 		{Raw: questionsTurn("Which weekend?", "single_choice")},
 		{Raw: planTurn("Add Ada", testserver.ToolAdd, `{"name":"Ada"}`, "Add Ada to the pond")},
 	}
-	id := env.createCapture(t, "visit next weekend")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusClarifying)
+	id := env.createThread(t, "visit next weekend")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusClarifying)
 
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	require.NotEmpty(t, rounds[0].Questions)
@@ -355,7 +355,7 @@ func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
 
 	env.answerAll(t, rounds[0].Questions, "the later one")
 	env.run(t, id, "answer")
-	env.assertStatus(t, id, captures.StatusAwaitingApproval)
+	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
 	prompt := env.chat.Requests[1].Messages[1].Text
 	assert.Contains(t, prompt, "Which weekend?")
@@ -368,25 +368,25 @@ func TestQuestionsAndCallsAreRejected(t *testing.T) {
 		{Raw: `{"kind":"questions","calls":[{"server":"pond","tool":"ducks_search","arguments":"{}","summary":null}],"summary":null,"questions":[{"id":"q1","prompt":"Which?","kind":"free_text","options":null}]}`},
 		{Raw: doneTurn("Stopped.")},
 	}
-	id := env.createCapture(t, "mixed turn")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusNoAction)
+	id := env.createThread(t, "mixed turn")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusNoAction)
 	require.Len(t, env.chat.Requests, 2)
 	assert.Contains(t, env.chat.Requests[1].Messages[len(env.chat.Requests[1].Messages)-1].Text, "questions cannot include calls")
 }
 
-func TestUntrustedResultTaintsCapture(t *testing.T) {
+func TestUntrustedResultTaintsThread(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: planTurn("Check sightings", testserver.ToolSighting, `{"name":"Ada"}`, "Check duck sightings")},
 		{Raw: doneTurn("Heard a sighting.")},
 	}
-	id := env.createCapture(t, "any duck sightings?")
-	env.run(t, id, "capture")
+	id := env.createThread(t, "any duck sightings?")
+	env.run(t, id, "thread")
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
-	env.assertStatus(t, id, captures.StatusNoAction)
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	env.assertStatus(t, id, threads.StatusNoAction)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(rounds), 1)
 	assert.True(t, rounds[0].Run.Tainted)
@@ -402,15 +402,15 @@ func TestRequeueRunsAnotherRound(t *testing.T) {
 		{Raw: doneTurn("Nothing to do.")},
 		{Raw: doneTurn("Still nothing to do.")},
 	}
-	id := env.createCapture(t, "call the dentist")
-	env.run(t, id, "capture")
-	env.assertStatus(t, id, captures.StatusNoAction)
+	id := env.createThread(t, "call the dentist")
+	env.run(t, id, "thread")
+	env.assertStatus(t, id, threads.StatusNoAction)
 
-	require.NoError(t, env.captures.Requeue(context.Background(), id, "look again"))
+	require.NoError(t, env.threads.Requeue(context.Background(), id, "look again"))
 	env.run(t, id, "requeue")
-	env.assertStatus(t, id, captures.StatusNoAction)
+	env.assertStatus(t, id, threads.StatusNoAction)
 
-	rounds, err := env.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
 	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
@@ -420,7 +420,7 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 	env := startAgentJobs(t, agent.Limits{}, 10)
 	env.chat.ProbeErr = fmt.Errorf("%w: down", inference.ErrUnavailable)
 
-	id := env.createCapture(t, "call the dentist")
+	id := env.createThread(t, "call the dentist")
 	deadline := time.Now().Add(10 * time.Second)
 
 	for {
@@ -429,15 +429,15 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 			attempt int
 		)
 
-		err := env.pool.QueryRow(context.Background(), `SELECT state, attempt FROM river.river_job WHERE args->>'capture_id' = $1`, id.String()).Scan(&state, &attempt)
+		err := env.pool.QueryRow(context.Background(), `SELECT state, attempt FROM river.river_job WHERE args->>'thread_id' = $1`, id.String()).Scan(&state, &attempt)
 		require.NoError(t, err)
 
 		if state == "scheduled" {
 			assert.Equal(t, 0, attempt)
 
-			cap, err := env.captures.Get(context.Background(), id)
+			cap, err := env.threads.Get(context.Background(), id)
 			require.NoError(t, err)
-			assert.Equal(t, captures.StatusQueued, cap.Status)
+			assert.Equal(t, threads.StatusQueued, cap.Status)
 
 			return
 		}
@@ -456,7 +456,7 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 
 type agentEnv struct {
 	pool           *pgxpool.Pool
-	captures       *captures.Service
+	threads       *threads.Service
 	plans          *plans.Service
 	clarifications *clarifications.Service
 	attachments    *attachments.Service
@@ -488,7 +488,7 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 	t.Helper()
 	pool := testdb.Open(t)
 	ctx := context.Background()
-	svc := captures.New(pool, nil)
+	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
@@ -517,11 +517,11 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 	planSvc.SetCatalogue(cat)
 
 	env := &agentEnv{
-		pool: pool, captures: svc, plans: planSvc, clarifications: clarifySvc,
+		pool: pool, threads: svc, plans: planSvc, clarifications: clarifySvc,
 		attachments: attSvc, chat: chat, pond: pond,
 	}
 	runner := agent.New(agent.Options{
-		Captures:       svc,
+		Threads:       svc,
 		Plans:          planSvc,
 		Clarifications: clarifySvc,
 		Attachments:    attSvc,
@@ -573,7 +573,7 @@ func (e *agentEnv) run(t *testing.T, id uuid.UUID, trigger string) {
 func (e *agentEnv) executeApproved(t *testing.T, id uuid.UUID) {
 	t.Helper()
 
-	rounds, err := e.plans.RoundsByCapture(context.Background(), id)
+	rounds, err := e.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.NotEmpty(t, rounds)
 
@@ -586,10 +586,10 @@ func (e *agentEnv) executeApproved(t *testing.T, id uuid.UUID) {
 	}
 }
 
-func (e *agentEnv) assertStatus(t *testing.T, id uuid.UUID, want captures.Status) {
+func (e *agentEnv) assertStatus(t *testing.T, id uuid.UUID, want threads.Status) {
 	t.Helper()
 
-	cap, err := e.captures.Get(context.Background(), id)
+	cap, err := e.threads.Get(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, want, cap.Status)
 }
@@ -620,11 +620,11 @@ func questionsTurn(prompt, kind string) string {
 	return fmt.Sprintf(`{"kind":"questions","calls":null,"summary":null,"questions":[{"id":"q1","prompt":%q,"kind":%q,"options":%s}]}`, prompt, kind, options)
 }
 
-func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
+func (e *agentEnv) createThread(t *testing.T, body string) uuid.UUID {
 	t.Helper()
 
 	id := uuid.New()
-	_, _, err := e.captures.Create(context.Background(), captures.CreateInput{
+	_, _, err := e.threads.Create(context.Background(), threads.CreateInput{
 		ID:         id,
 		Source:     "text",
 		Body:       body,
@@ -636,19 +636,19 @@ func (e *agentEnv) createCapture(t *testing.T, body string) uuid.UUID {
 	return id
 }
 
-func (e *agentEnv) createImageCapture(t *testing.T, body string, metadata map[string]any) uuid.UUID {
+func (e *agentEnv) createImageThread(t *testing.T, body string, metadata map[string]any) uuid.UUID {
 	t.Helper()
 
 	id := uuid.New()
 	attID := uuid.New()
-	_, _, err := e.captures.Create(context.Background(), captures.CreateInput{
+	_, _, err := e.threads.Create(context.Background(), threads.CreateInput{
 		ID:         id,
 		Source:     "photo",
 		Body:       body,
 		CapturedAt: time.Now(),
 		CapturedTZ: "Europe/London",
 		Metadata:   metadata,
-		Attachments: []captures.Attachment{{
+		Attachments: []threads.Attachment{{
 			ID: attID, Kind: "image", ContentType: "image/png",
 		}},
 	})
@@ -719,21 +719,21 @@ func (e *agentEnv) answerAll(t *testing.T, questions []clarifications.Question, 
 	}
 }
 
-func (e *agentEnv) waitStatus(t *testing.T, id uuid.UUID, want captures.Status) {
+func (e *agentEnv) waitStatus(t *testing.T, id uuid.UUID, want threads.Status) {
 	t.Helper()
 
 	deadline := time.Now().Add(10 * time.Second)
 
 	for {
-		cap, err := e.captures.Get(context.Background(), id)
+		cap, err := e.threads.Get(context.Background(), id)
 		require.NoError(t, err)
 
 		if cap.Status == want {
 			return
 		}
 
-		if cap.Status == captures.StatusFailed && want != captures.StatusFailed {
-			t.Fatalf("capture failed: %v", cap.StatusReason)
+		if cap.Status == threads.StatusFailed && want != threads.StatusFailed {
+			t.Fatalf("thread failed: %v", cap.StatusReason)
 		}
 
 		if time.Now().After(deadline) {

@@ -13,7 +13,7 @@ import (
 	api "github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/auth"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/testdb"
@@ -23,15 +23,15 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	pool := testdb.Open(t)
 	store, key := testAccount(t, pool)
 
-	capSvc := captures.New(pool, nil)
+	capSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers)
+	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
 
 	reg := syncsvc.NewRegistry()
-	syncsvc.RegisterCaptures(reg, capSvc)
+	syncsvc.RegisterThreads(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncService := syncsvc.New(pool, reg, 2, 500)
 
@@ -47,7 +47,7 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	body := map[string]any{
 		"ops": []map[string]any{{
 			"op_id":       opID.String(),
-			"type":        "capture.create",
+			"type":        "thread.create",
 			"client_time": time.Now().UTC().Format(time.RFC3339),
 			"payload": map[string]any{
 				"id":          id.String(),
@@ -68,9 +68,9 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 
 	tooBig := request(t, app, http.MethodPost, "/api/sync/push", "Bearer "+key, map[string]any{
 		"ops": []map[string]any{
-			{"op_id": uuid.NewString(), "type": "capture.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
-			{"op_id": uuid.NewString(), "type": "capture.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
-			{"op_id": uuid.NewString(), "type": "capture.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
+			{"op_id": uuid.NewString(), "type": "thread.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
+			{"op_id": uuid.NewString(), "type": "thread.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
+			{"op_id": uuid.NewString(), "type": "thread.dismiss", "client_time": time.Now().UTC().Format(time.RFC3339), "payload": map[string]any{"id": id.String()}},
 		},
 	})
 	assert.Equal(t, http.StatusBadRequest, tooBig.StatusCode, tooBig.Body)
@@ -81,8 +81,8 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	var page apitypes.SyncPullResponse
 	require.NoError(t, json.Unmarshal([]byte(pull.Body), &page))
 	require.NotEmpty(t, page.Records)
-	rec, err := page.Records[0].AsCaptureSyncRecord()
+	rec, err := page.Records[0].AsThreadSyncRecord()
 	require.NoError(t, err)
-	assert.Equal(t, apitypes.CaptureSyncRecordTypeCapture, rec.Type)
+	assert.Equal(t, apitypes.ThreadSyncRecordTypeThread, rec.Type)
 	assert.Equal(t, id, uuid.UUID(rec.Id))
 }

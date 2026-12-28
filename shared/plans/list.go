@@ -7,12 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// AwaitingPlan is a plan waiting for a decision, with its capture text.
+// AwaitingPlan is a plan waiting for a decision, with its thread text.
 type AwaitingPlan struct {
 	Plan
-	CaptureBody      string
-	CaptureStatus    string
-	CaptureCreatedAt time.Time
+	ThreadBody      string
+	ThreadStatus    string
+	ThreadCreatedAt time.Time
 }
 
 // ListAwaiting returns plans that still need a decision, oldest first.
@@ -30,9 +30,9 @@ func (s *Service) ListAwaiting(ctx context.Context) ([]AwaitingPlan, error) {
 	for _, row := range rows {
 		item := AwaitingPlan{
 			Plan:             fromStorePlan(row.Plan),
-			CaptureBody:      row.CaptureBody,
-			CaptureStatus:    row.CaptureStatus,
-			CaptureCreatedAt: row.CaptureCreatedAt,
+			ThreadBody:      row.ThreadBody,
+			ThreadStatus:    row.ThreadStatus,
+			ThreadCreatedAt: row.ThreadCreatedAt,
 		}
 		item.Calls = []Call{}
 		out = append(out, item)

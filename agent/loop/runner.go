@@ -1,4 +1,4 @@
-// Package agent runs the model loop for one capture.
+// Package agent runs the model loop for one thread.
 package agent
 
 import (
@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/media"
@@ -33,9 +33,9 @@ type Limits struct {
 	ContextMaxTokens     int
 }
 
-// Runner works through one capture in turns.
+// Runner works through one thread in turns.
 type Runner struct {
-	captures       *captures.Service
+	threads       *threads.Service
 	plans          *plans.Service
 	clarifications *clarifications.Service
 	attachments    *attachments.Service
@@ -51,7 +51,7 @@ type Runner struct {
 
 // Options configures a Runner.
 type Options struct {
-	Captures       *captures.Service
+	Threads       *threads.Service
 	Plans          *plans.Service
 	Clarifications *clarifications.Service
 	Attachments    *attachments.Service
@@ -86,7 +86,7 @@ func New(opt Options) *Runner {
 	}
 
 	return &Runner{
-		captures:       opt.Captures,
+		threads:       opt.Threads,
 		plans:          opt.Plans,
 		clarifications: opt.Clarifications,
 		attachments:    opt.Attachments,
@@ -102,8 +102,8 @@ func New(opt Options) *Runner {
 }
 
 // Run loads the thread and works through turns until the round ends.
-func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) error {
-	thread, err := r.LoadThread(ctx, captureID, trigger)
+func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) error {
+	thread, err := r.LoadThread(ctx, threadID, trigger)
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 			}
 
 			if len(valErrs) > 0 {
-				return r.store(ctx, captureID, thread, RoundOutcome{
+				return r.store(ctx, threadID, thread, RoundOutcome{
 					Trigger:          triggerOr(thread, trigger),
 					Model:            r.modelName(),
 					PromptName:       promptName,
@@ -208,7 +208,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				plan.Calls = append(plan.Calls, ProposedCall(call))
 			}
 
-			return r.store(ctx, captureID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, RoundOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -235,7 +235,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				questions = append(questions, item)
 			}
 
-			return r.store(ctx, captureID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, RoundOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -247,7 +247,7 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 				Questions:     questions,
 			})
 		case kindDone:
-			return r.store(ctx, captureID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, RoundOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -264,12 +264,12 @@ func (r *Runner) Run(ctx context.Context, captureID uuid.UUID, trigger string) e
 	}
 }
 
-func (r *Runner) store(ctx context.Context, captureID uuid.UUID, thread Thread, out RoundOutcome) error {
+func (r *Runner) store(ctx context.Context, threadID uuid.UUID, thread Thread, out RoundOutcome) error {
 	if out.Trigger == "" {
 		out.Trigger = thread.Trigger
 	}
 
-	return r.StoreRound(ctx, captureID, out)
+	return r.StoreRound(ctx, threadID, out)
 }
 
 func (r *Runner) listTools() []tools.Tool {

@@ -19,7 +19,7 @@ import (
 )
 
 func TestChatJSONSchemaReasoningAndImages(t *testing.T) {
-	var got chatCapture
+	var got chatThread
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -271,7 +271,7 @@ func TestRealConstrainedCall(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(raw), &parsed), "raw %q", raw)
 }
 
-type chatCapture struct {
+type chatThread struct {
 	raw  map[string]any
 	auth string
 }

@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
@@ -38,39 +38,39 @@ func (s *Service) Reject(ctx context.Context, callID uuid.UUID, reason string) e
 	})
 }
 
-// Dismiss cancels undecided calls and dismisses the capture. Execution in
+// Dismiss cancels undecided calls and dismisses the thread. Execution in
 // progress is refused.
-func (s *Service) Dismiss(ctx context.Context, captureID uuid.UUID) error {
+func (s *Service) Dismiss(ctx context.Context, threadID uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.dismiss(ctx, captureID)
+		return s.dismiss(ctx, threadID)
 	})
 }
 
-func (s *Service) dismiss(ctx context.Context, captureID uuid.UUID) error {
-	cap, err := lockCapture(ctx, s.db, captureID)
+func (s *Service) dismiss(ctx context.Context, threadID uuid.UUID) error {
+	cap, err := lockThread(ctx, s.db, threadID)
 	if err != nil {
 		return err
 	}
 
-	if cap.Status == captures.StatusExecuting {
-		return fmt.Errorf("%w: dismiss refused while executing", captures.ErrIllegalTransition)
+	if cap.Status == threads.StatusExecuting {
+		return fmt.Errorf("%w: dismiss refused while executing", threads.ErrIllegalTransition)
 	}
 
-	if err := s.db.CancelOpenToolCalls(ctx, captureID); err != nil {
+	if err := s.db.CancelOpenToolCalls(ctx, threadID); err != nil {
 		return err
 	}
 
-	if err := s.db.CancelAwaitingPlans(ctx, captureID); err != nil {
+	if err := s.db.CancelAwaitingPlans(ctx, threadID); err != nil {
 		return err
 	}
 
 	if s.clarifications != nil {
-		if err := s.clarifications.SupersedeOpen(ctx, captureID); err != nil {
+		if err := s.clarifications.SupersedeOpen(ctx, threadID); err != nil {
 			return err
 		}
 	}
 
-	return s.captures.Dismiss(ctx, captureID)
+	return s.threads.Dismiss(ctx, threadID)
 }
 
 func (s *Service) decide(ctx context.Context, callID uuid.UUID, approve bool, reason string) error {
@@ -83,7 +83,7 @@ func (s *Service) decide(ctx context.Context, callID uuid.UUID, approve bool, re
 		return err
 	}
 
-	cap, err := lockCapture(ctx, s.db, peek.CaptureID)
+	cap, err := lockThread(ctx, s.db, peek.ThreadID)
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,7 @@ func (s *Service) decide(ctx context.Context, callID uuid.UUID, approve bool, re
 		return err
 	}
 
-	if plan.Status != planAwaiting || cap.Status != captures.StatusAwaitingApproval {
+	if plan.Status != planAwaiting || cap.Status != threads.StatusAwaitingApproval {
 		return ErrInvalidState
 	}
 
@@ -128,7 +128,7 @@ func (s *Service) decide(ctx context.Context, callID uuid.UUID, approve bool, re
 	return s.startIfDecided(ctx, plan.ID, cap.ID)
 }
 
-func (s *Service) startIfDecided(ctx context.Context, planID, captureID uuid.UUID) error {
+func (s *Service) startIfDecided(ctx context.Context, planID, threadID uuid.UUID) error {
 	proposed, approved, err := s.db.CountPlanDecisions(ctx, planID)
 	if err != nil {
 		return err
@@ -139,7 +139,7 @@ func (s *Service) startIfDecided(ctx context.Context, planID, captureID uuid.UUI
 	}
 
 	if approved == 0 {
-		return s.finishPlan(ctx, planID, captureID, planAwaiting)
+		return s.finishPlan(ctx, planID, threadID, planAwaiting)
 	}
 
 	if s.jobs == nil {
@@ -150,7 +150,7 @@ func (s *Service) startIfDecided(ctx context.Context, planID, captureID uuid.UUI
 		return err
 	}
 
-	if err := s.captures.Transition(ctx, captureID, captures.StatusExecuting, nil); err != nil {
+	if err := s.threads.Transition(ctx, threadID, threads.StatusExecuting, nil); err != nil {
 		return err
 	}
 
@@ -211,26 +211,26 @@ func lockPlan(ctx context.Context, st *store.Store, id uuid.UUID) (Plan, error) 
 	return fromStorePlan(plan), nil
 }
 
-type lockedCapture struct {
+type lockedThread struct {
 	ID     uuid.UUID
-	Status captures.Status
+	Status threads.Status
 	Trust  string
 	Body   string
 }
 
-func lockCapture(ctx context.Context, st *store.Store, id uuid.UUID) (lockedCapture, error) {
-	row, err := st.GetCaptureForUpdate(ctx, id)
+func lockThread(ctx context.Context, st *store.Store, id uuid.UUID) (lockedThread, error) {
+	row, err := st.GetThreadForUpdate(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
-		return lockedCapture{}, captures.ErrNotFound
+		return lockedThread{}, threads.ErrNotFound
 	}
 
 	if err != nil {
-		return lockedCapture{}, err
+		return lockedThread{}, err
 	}
 
-	return lockedCapture{
+	return lockedThread{
 		ID:     row.ID,
-		Status: captures.Status(row.Status),
+		Status: threads.Status(row.Status),
 		Trust:  row.Trust,
 		Body:   row.Body,
 	}, nil

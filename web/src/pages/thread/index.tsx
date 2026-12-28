@@ -3,25 +3,25 @@ import { useParams } from "@tanstack/react-router";
 import { Alert, Button, Label, Textarea } from "flowbite-react";
 import { useState, type SubmitEvent } from "react";
 import {
-  getGetCaptureQueryKey,
-  getListCapturesQueryKey,
+  getGetThreadQueryKey,
+  getListThreadsQueryKey,
   getListPlansQueryKey,
-  useGetCapture,
+  useGetThread,
   useSyncPush,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
-import { HistoryCaptureCard } from "../../components/HistoryCaptureCard";
+import { HistoryThreadCard } from "../../components/HistoryThreadCard";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { rejectionMessage } from "../../lib/approvals";
 import { isFinalStatus } from "../../lib/inbox";
 
-export function CaptureDetail() {
-  const { captureId } = useParams({ from: "/captures/$captureId" });
+export function ThreadDetail() {
+  const { threadId } = useParams({ from: "/threads/$threadId" });
   const queryClient = useQueryClient();
   const push = useSyncPush();
   const { loggedIn } = useAuth();
-  const captureQuery = useGetCapture(captureId, {
+  const threadQuery = useGetThread(threadId, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
@@ -32,20 +32,20 @@ export function CaptureDetail() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const capture = captureQuery.data;
+  const thread = threadQuery.data;
 
   async function refresh() {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: getGetCaptureQueryKey(captureId) }),
-      captureQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: getGetThreadQueryKey(threadId) }),
+      threadQuery.refetch(),
     ]);
   }
 
   async function runOps(
     ops: {
-      type: "capture.dismiss" | "capture.requeue";
+      type: "thread.dismiss" | "thread.requeue";
       payload: { id: string; note?: string };
     }[],
   ) {
@@ -66,12 +66,12 @@ export function CaptureDetail() {
       if (rejected) {
         throw new Error(rejectionMessage(rejected.reason));
       }
-      if (ops.some((op) => op.type === "capture.requeue")) {
+      if (ops.some((op) => op.type === "thread.requeue")) {
         setNote("");
       }
       await refresh();
     } catch (err) {
-      setError(requestError(err, "Could not update the capture."));
+      setError(requestError(err, "Could not update the thread."));
     } finally {
       setBusy(false);
     }
@@ -79,29 +79,29 @@ export function CaptureDetail() {
 
   async function onRequeue(event: SubmitEvent) {
     event.preventDefault();
-    await runOps([{ type: "capture.requeue", payload: { id: captureId, note: note.trim() || undefined } }]);
+    await runOps([{ type: "thread.requeue", payload: { id: threadId, note: note.trim() || undefined } }]);
   }
 
   return (
     <Page>
       <main className="max-w-xl">
-        <h1 className="mb-2 text-[1.6rem]">Capture</h1>
-        {captureQuery.isPending ? <p>Loading…</p> : null}
-        {captureQuery.isError ? (
+        <h1 className="mb-2 text-[1.6rem]">Thread</h1>
+        {threadQuery.isPending ? <p>Loading…</p> : null}
+        {threadQuery.isError ? (
           <Alert color="failure" role="status">
-            {requestError(captureQuery.error, "Could not load the capture.")}
+            {requestError(threadQuery.error, "Could not load the thread.")}
           </Alert>
         ) : null}
-        {capture ? (
+        {thread ? (
           <>
-            <HistoryCaptureCard capture={capture} showOpenCapture={false} />
-            {!isFinalStatus(capture.status) && capture.status !== "executing" ? (
+            <HistoryThreadCard thread={thread} showOpenThread={false} />
+            {!isFinalStatus(thread.status) && thread.status !== "executing" ? (
               <p className="mt-4">
                 <Button
                   color="light"
                   type="button"
                   disabled={busy}
-                  onClick={() => void runOps([{ type: "capture.dismiss", payload: { id: captureId } }])}
+                  onClick={() => void runOps([{ type: "thread.dismiss", payload: { id: threadId } }])}
                 >
                   Dismiss
                 </Button>
@@ -110,7 +110,7 @@ export function CaptureDetail() {
             <form className="mt-4 grid gap-3.5" onSubmit={(event) => void onRequeue(event)}>
               <div className="grid gap-1.5">
                 <Label htmlFor="requeueNote">
-                  {capture.status === "paused" ? "Continue note" : "Requeue note"}
+                  {thread.status === "paused" ? "Continue note" : "Requeue note"}
                 </Label>
                 <Textarea
                   id="requeueNote"
@@ -121,7 +121,7 @@ export function CaptureDetail() {
               </div>
               <div>
                 <Button type="submit" disabled={busy}>
-                  {capture.status === "paused" ? "Continue" : "Requeue"}
+                  {thread.status === "paused" ? "Continue" : "Requeue"}
                 </Button>
               </div>
             </form>

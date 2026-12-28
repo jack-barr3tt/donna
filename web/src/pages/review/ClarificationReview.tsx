@@ -2,13 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import {
-  getGetCaptureQueryKey,
-  getListCapturesQueryKey,
-  useGetCapture,
+  getGetThreadQueryKey,
+  getListThreadsQueryKey,
+  useGetThread,
   useSyncPush,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
-import { OpenCaptureButton } from "../../components/OpenCaptureButton";
+import { OpenThreadButton } from "../../components/OpenThreadButton";
 import { useAuth } from "../../components/useAuth";
 import { QuestionCard } from "../../components/QuestionCard";
 import {
@@ -23,18 +23,18 @@ import {
 } from "../../lib/clarifications";
 
 export function ClarificationReview({
-  captureId,
+  threadId,
   formId,
   onSubmitState,
 }: {
-  captureId: string;
+  threadId: string;
   formId: string;
   onSubmitState: (state: { canSubmit: boolean; busy: boolean }) => void;
 }) {
   const queryClient = useQueryClient();
   const push = useSyncPush();
   const { loggedIn } = useAuth();
-  const captureQuery = useGetCapture(captureId, {
+  const threadQuery = useGetThread(threadId, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
@@ -45,8 +45,8 @@ export function ClarificationReview({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const capture = captureQuery.data;
-  const rounds = capture?.rounds ?? [];
+  const thread = threadQuery.data;
+  const rounds = thread?.rounds ?? [];
   const openRound = [...rounds].reverse().find((round) => openQuestions(round.questions).length > 0);
   const open = openRound ? openQuestions(openRound.questions) : [];
 
@@ -55,7 +55,7 @@ export function ClarificationReview({
     draftsForOpen[question.id] = drafts[question.id] ?? emptyDraft();
   }
 
-  const canSubmit = capture?.status === "clarifying" && open.length > 0;
+  const canSubmit = thread?.status === "clarifying" && open.length > 0;
   useEffect(() => {
     onSubmitState({ canSubmit, busy });
     return () => onSubmitState({ canSubmit: false, busy: false });
@@ -94,9 +94,9 @@ export function ClarificationReview({
       }
       setDrafts({});
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListCapturesQueryKey() }),
-        queryClient.invalidateQueries({ queryKey: getGetCaptureQueryKey(captureId) }),
-        captureQuery.refetch(),
+        queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetThreadQueryKey(threadId) }),
+        threadQuery.refetch(),
       ]);
     } catch (err) {
       setError(requestError(err, "Could not save the answers."));
@@ -123,24 +123,24 @@ export function ClarificationReview({
 
   return (
     <>
-      {captureQuery.isPending ? <p>Loading…</p> : null}
-      {captureQuery.isError ? (
+      {threadQuery.isPending ? <p>Loading…</p> : null}
+      {threadQuery.isError ? (
         <Alert color="failure" role="status">
-          {requestError(captureQuery.error, "Could not load the capture.")}
+          {requestError(threadQuery.error, "Could not load the thread.")}
         </Alert>
       ) : null}
-      {capture ? (
+      {thread ? (
         <form id={formId} onSubmit={(event) => void onSubmit(event)}>
           <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
             <div className="mb-3 flex items-start justify-between gap-3">
-              <p className="m-0 whitespace-pre-wrap">{capture.body || "(no text)"}</p>
-              <OpenCaptureButton captureId={captureId} />
+              <p className="m-0 whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+              <OpenThreadButton threadId={threadId} />
             </div>
-            {(capture.notes ?? []).length > 0 ? (
+            {(thread.notes ?? []).length > 0 ? (
               <section className="mb-4">
                 <h2 className="mb-2 text-[1.2rem]">Notes</h2>
                 <ul className="m-0 grid list-none gap-3 p-0">
-                  {capture.notes.map((question) => (
+                  {thread.notes.map((question) => (
                     <li key={question.id}>
                       <QuestionCard question={question} />
                     </li>
@@ -154,10 +154,10 @@ export function ClarificationReview({
                   <li key={question.id}>
                     <QuestionCard
                       question={question}
-                      editable={capture.status === "clarifying"}
+                      editable={thread.status === "clarifying"}
                       draft={draftsForOpen[question.id]}
                       onChange={
-                        capture.status === "clarifying"
+                        thread.status === "clarifying"
                           ? (draft) => setDrafts((current) => ({ ...current, [question.id]: draft }))
                           : undefined
                       }

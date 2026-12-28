@@ -37,9 +37,9 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/memories"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/memories"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/memories/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
-	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/captures"))
-	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/captures"))
-	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/threads"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/threads"))
+	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/threads/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
 	assert.True(t, api.RequiresAuth(http.MethodGet, "/api/robots"))
 	assert.True(t, api.RequiresAuth(http.MethodPost, "/api/robots"))
 	assert.False(t, api.RequiresAuth(http.MethodPost, "/api/robots/token"))
@@ -50,8 +50,8 @@ func TestRequiresAuthFromSpec(t *testing.T) {
 }
 
 func TestOperationIDFromSpec(t *testing.T) {
-	assert.Equal(t, "CreateCapture", api.OperationID(http.MethodPost, "/api/captures"))
-	assert.Equal(t, "GetCapture", api.OperationID(http.MethodGet, "/api/captures/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
+	assert.Equal(t, "CreateThread", api.OperationID(http.MethodPost, "/api/threads"))
+	assert.Equal(t, "GetThread", api.OperationID(http.MethodGet, "/api/threads/6ba7b810-9dad-11d1-80b4-00c04fd430c8"))
 	assert.Equal(t, "ExchangeRobotToken", api.OperationID(http.MethodPost, "/api/robots/token"))
 	assert.Empty(t, api.OperationID(http.MethodGet, "/api/river"))
 }
@@ -67,10 +67,10 @@ func TestGrantableOperationsSkipPublic(t *testing.T) {
 		assert.NotEmpty(t, op.Path)
 	}
 
-	assert.True(t, ids["CreateCapture"])
+	assert.True(t, ids["CreateThread"])
 	assert.True(t, ids["ListRobots"])
 	assert.False(t, ids["ExchangeRobotToken"])
 	assert.False(t, ids["GetHealth"])
-	assert.True(t, api.GrantableOperationID("CreateCapture"))
+	assert.True(t, api.GrantableOperationID("CreateThread"))
 	assert.False(t, api.GrantableOperationID("ExchangeRobotToken"))
 }

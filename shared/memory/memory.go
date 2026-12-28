@@ -58,11 +58,11 @@ type Query struct {
 	Touch bool
 }
 
-// CreateInput is a new memory. SourceCaptureID comes from the caller, not from the model.
+// CreateInput is a new memory. SourceThreadID comes from the caller, not from the model.
 type CreateInput struct {
 	Content         string
 	Tags            []string
-	SourceCaptureID *uuid.UUID
+	SourceThreadID *uuid.UUID
 	ClientTime      time.Time
 }
 

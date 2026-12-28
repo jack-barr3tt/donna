@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
@@ -52,7 +52,7 @@ type Option struct {
 type Question struct {
 	ID        uuid.UUID
 	RunID     *uuid.UUID
-	CaptureID uuid.UUID
+	ThreadID uuid.UUID
 	Position  int
 	Prompt    string
 	Kind      string
@@ -98,12 +98,12 @@ type ProposedQuestion struct {
 type Service struct {
 	pool     *pgxpool.Pool
 	db       *store.Store
-	captures *captures.Service
+	threads *threads.Service
 }
 
 // New returns a clarifications service.
-func New(pool *pgxpool.Pool, svc *captures.Service) *Service {
-	return &Service{pool: pool, db: store.New(pool), captures: svc}
+func New(pool *pgxpool.Pool, svc *threads.Service) *Service {
+	return &Service{pool: pool, db: store.New(pool), threads: svc}
 }
 
 // Using returns a service that runs on st.
@@ -111,8 +111,8 @@ func (s *Service) Using(st *store.Store) *Service {
 	c := *s
 	c.db = st
 
-	if c.captures != nil {
-		c.captures = c.captures.Using(st)
+	if c.threads != nil {
+		c.threads = c.threads.Using(st)
 	}
 
 	return &c
@@ -125,13 +125,13 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 }
 
 // StoreQuestions inserts the agent's questions.
-func (s *Service) StoreQuestions(ctx context.Context, runID, captureID uuid.UUID, questions []ProposedQuestion) error {
+func (s *Service) StoreQuestions(ctx context.Context, runID, threadID uuid.UUID, questions []ProposedQuestion) error {
 	return s.inTx(ctx, func(s *Service) error {
 		for i, question := range questions {
 			if err := insertQuestion(ctx, s.db, Question{
 				ID:        uuid.New(),
 				RunID:     &runID,
-				CaptureID: captureID,
+				ThreadID: threadID,
 				Position:  i,
 				Prompt:    question.Prompt,
 				Kind:      question.Kind,
@@ -147,24 +147,24 @@ func (s *Service) StoreQuestions(ctx context.Context, runID, captureID uuid.UUID
 }
 
 // StoreRequeueNote stores note as an answered synthetic free-text question.
-func (s *Service) StoreRequeueNote(ctx context.Context, captureID uuid.UUID, note string) error {
+func (s *Service) StoreRequeueNote(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.storeRequeueNote(ctx, captureID, note)
+		return s.storeRequeueNote(ctx, threadID, note)
 	})
 }
 
-func (s *Service) storeRequeueNote(ctx context.Context, captureID uuid.UUID, note string) error {
+func (s *Service) storeRequeueNote(ctx context.Context, threadID uuid.UUID, note string) error {
 	note = strings.TrimSpace(note)
 	if note == "" {
 		return nil
 	}
 
-	runID, err := s.db.LatestAgentRunID(ctx, captureID)
+	runID, err := s.db.LatestAgentRunID(ctx, threadID)
 	if err != nil {
 		return err
 	}
 
-	position, err := s.db.NextClarificationPosition(ctx, captureID, runID)
+	position, err := s.db.NextClarificationPosition(ctx, threadID, runID)
 	if err != nil {
 		return err
 	}
@@ -173,7 +173,7 @@ func (s *Service) storeRequeueNote(ctx context.Context, captureID uuid.UUID, not
 	if err := insertQuestion(ctx, s.db, Question{
 		ID:        questionID,
 		RunID:     runID,
-		CaptureID: captureID,
+		ThreadID: threadID,
 		Position:  position,
 		Prompt:    promptRequeueNote,
 		Kind:      kindFreeText,
@@ -193,27 +193,27 @@ func (s *Service) storeRequeueNote(ctx context.Context, captureID uuid.UUID, not
 	})
 }
 
-// Requeue continues a capture and stores an optional note as a synthetic answer.
-func (s *Service) Requeue(ctx context.Context, captureID uuid.UUID, note string) error {
+// Requeue continues a thread and stores an optional note as a synthetic answer.
+func (s *Service) Requeue(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		if err := s.captures.Requeue(ctx, captureID, note); err != nil {
+		if err := s.threads.Requeue(ctx, threadID, note); err != nil {
 			return err
 		}
 
-		return s.storeRequeueNote(ctx, captureID, note)
+		return s.storeRequeueNote(ctx, threadID, note)
 	})
 }
 
-// SupersedeOpen marks open questions on a capture as superseded.
-func (s *Service) SupersedeOpen(ctx context.Context, captureID uuid.UUID) error {
+// SupersedeOpen marks open questions on a thread as superseded.
+func (s *Service) SupersedeOpen(ctx context.Context, threadID uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.db.SupersedeOpenClarifications(ctx, captureID)
+		return s.db.SupersedeOpenClarifications(ctx, threadID)
 	})
 }
 
-// ByCapture returns questions for a capture, oldest first, with the winning answer.
-func (s *Service) ByCapture(ctx context.Context, captureID uuid.UUID) ([]Question, error) {
-	return s.byCapture(ctx, s.db, captureID)
+// ByThread returns questions for a thread, oldest first, with the winning answer.
+func (s *Service) ByThread(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
+	return s.byThread(ctx, s.db, threadID)
 }
 
 // ByRun returns questions stored on one run.
@@ -231,9 +231,9 @@ func (s *Service) ByRun(ctx context.Context, runID uuid.UUID) ([]Question, error
 	return s.attachAnswers(ctx, s.db, questions)
 }
 
-// CaptureNotes returns requeue notes that are not attached to a run.
-func (s *Service) CaptureNotes(ctx context.Context, captureID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.ListCaptureNotes(ctx, captureID)
+// ThreadNotes returns requeue notes that are not attached to a run.
+func (s *Service) ThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
+	rows, err := s.db.ListThreadNotes(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -246,8 +246,8 @@ func (s *Service) CaptureNotes(ctx context.Context, captureID uuid.UUID) ([]Ques
 	return s.attachAnswers(ctx, s.db, questions)
 }
 
-func (s *Service) byCapture(ctx context.Context, st *store.Store, captureID uuid.UUID) ([]Question, error) {
-	rows, err := st.ListClarificationsByCapture(ctx, captureID)
+func (s *Service) byThread(ctx context.Context, st *store.Store, threadID uuid.UUID) ([]Question, error) {
+	rows, err := st.ListClarificationsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,7 @@ func fromStoreQuestions(rows []store.Clarification) ([]Question, error) {
 
 func fromStoreQuestion(row store.Clarification) (Question, error) {
 	question := Question{
-		ID: row.ID, RunID: row.RunID, CaptureID: row.CaptureID, Position: row.Position,
+		ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID, Position: row.Position,
 		Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
@@ -340,7 +340,7 @@ func insertQuestion(ctx context.Context, st *store.Store, question Question) err
 	}
 
 	return st.InsertClarification(ctx, store.Clarification{
-		ID: question.ID, RunID: question.RunID, CaptureID: question.CaptureID,
+		ID: question.ID, RunID: question.RunID, ThreadID: question.ThreadID,
 		Position: question.Position, Prompt: question.Prompt, Kind: question.Kind,
 		Options: options, Status: question.Status,
 	})

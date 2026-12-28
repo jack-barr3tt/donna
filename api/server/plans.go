@@ -24,9 +24,9 @@ func (s *Server) ListPlans(c fiber.Ctx) error {
 		plan := toAPIPlan(item.Plan)
 		out = append(out, apitypes.AwaitingPlan{
 			Calls:         plan.Calls,
-			CaptureBody:   item.CaptureBody,
-			CaptureId:     plan.CaptureId,
-			CaptureStatus: item.CaptureStatus,
+			ThreadBody:   item.ThreadBody,
+			ThreadId:     plan.ThreadId,
+			ThreadStatus: item.ThreadStatus,
 			CreatedAt:     plan.CreatedAt,
 			Id:            plan.Id,
 			RunId:         plan.RunId,

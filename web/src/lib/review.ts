@@ -1,18 +1,18 @@
-import type { AwaitingPlan, Capture } from "../api/generated";
+import type { AwaitingPlan, Thread } from "../api/generated";
 
 export type ReviewItem =
-  | { kind: "clarification"; id: string; at: string; capture: Capture }
+  | { kind: "clarification"; id: string; at: string; thread: Thread }
   | { kind: "approval"; id: string; at: string; plan: AwaitingPlan };
 
-export function reviewItems(captures: Capture[], plans: AwaitingPlan[]): ReviewItem[] {
+export function reviewItems(threads: Thread[], plans: AwaitingPlan[]): ReviewItem[] {
   const items: ReviewItem[] = [
-    ...captures
-      .filter((capture) => capture.status === "clarifying")
-      .map((capture) => ({
+    ...threads
+      .filter((thread) => thread.status === "clarifying")
+      .map((thread) => ({
         kind: "clarification" as const,
-        id: `clarification:${capture.id}`,
-        at: capture.captured_at,
-        capture,
+        id: `clarification:${thread.id}`,
+        at: thread.captured_at,
+        thread,
       })),
     ...plans.map((plan) => ({
       kind: "approval" as const,

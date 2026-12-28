@@ -18,27 +18,27 @@ func renderThread(thread Thread) (string, error) {
 
 func threadData(thread Thread) prompts.ThreadData {
 	data := prompts.ThreadData{
-		Capture: captureData(thread, false),
+		Opening: openingData(thread, false),
 		Trigger: thread.Trigger,
 		Tainted: thread.Tainted,
 		Rounds:  roundData(thread.Rounds),
 	}
 
 	if thread.Parent != nil {
-		parent := captureData(*thread.Parent, true)
+		parent := openingData(*thread.Parent, true)
 		data.Parent = &parent
 	}
 
 	return data
 }
 
-func captureData(thread Thread, parent bool) prompts.CaptureData {
+func openingData(thread Thread, parent bool) prompts.OpeningData {
 	body := thread.Body
 	if body == "" {
 		body = "(no text)"
 	}
 
-	data := prompts.CaptureData{
+	data := prompts.OpeningData{
 		Parent:      parent,
 		Clock:       formatClock(thread.CapturedAt, thread.CapturedTZ),
 		Source:      thread.Source,

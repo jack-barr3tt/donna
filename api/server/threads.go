@@ -11,25 +11,25 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/plans"
 )
 
-// ListCaptures returns captures in [since, until), oldest first.
-func (s *Server) ListCaptures(c fiber.Ctx, params ListCapturesParams) error {
-	caps, err := s.captures.List(c.Context(), params.Since, params.Until)
+// ListThreads returns threads in [since, until), oldest first.
+func (s *Server) ListThreads(c fiber.Ctx, params ListThreadsParams) error {
+	caps, err := s.threads.List(c.Context(), params.Since, params.Until)
 	if err != nil {
-		if errors.Is(err, captures.ErrInvalid) {
+		if errors.Is(err, threads.ErrInvalid) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
 
 		return err
 	}
 
-	out := make([]apitypes.Capture, 0, len(caps))
+	out := make([]apitypes.Thread, 0, len(caps))
 	for _, cap := range caps {
-		detail, err := s.captureDetail(c, cap)
+		detail, err := s.threadDetail(c, cap)
 		if err != nil {
 			return err
 		}
@@ -40,14 +40,14 @@ func (s *Server) ListCaptures(c fiber.Ctx, params ListCapturesParams) error {
 	return c.Status(http.StatusOK).JSON(out)
 }
 
-// CreateCapture inserts a capture or returns the existing one for the same ID.
-func (s *Server) CreateCapture(c fiber.Ctx) error {
-	var req apitypes.CreateCaptureRequest
+// CreateThread inserts a thread or returns the existing one for the same ID.
+func (s *Server) CreateThread(c fiber.Ctx) error {
+	var req apitypes.CreateThreadRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
 
-	in := captures.CreateInput{
+	in := threads.CreateInput{
 		Source:     req.Source,
 		CapturedAt: req.CapturedAt,
 		CapturedTZ: req.CapturedTz,
@@ -75,7 +75,7 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 
 	if req.Attachments != nil {
 		for _, att := range *req.Attachments {
-			item := captures.Attachment{
+			item := threads.Attachment{
 				Kind:        string(att.Kind),
 				ContentType: att.ContentType,
 			}
@@ -87,9 +87,9 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 		}
 	}
 
-	cap, created, err := s.captures.Create(c.Context(), in)
+	cap, created, err := s.threads.Create(c.Context(), in)
 	if err != nil {
-		if errors.Is(err, captures.ErrInvalid) {
+		if errors.Is(err, threads.ErrInvalid) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
 
@@ -101,21 +101,21 @@ func (s *Server) CreateCapture(c fiber.Ctx) error {
 		status = http.StatusCreated
 	}
 
-	return c.Status(status).JSON(apitypes.CaptureID{Id: openapi_types.UUID(cap.ID)})
+	return c.Status(status).JSON(apitypes.ThreadID{Id: openapi_types.UUID(cap.ID)})
 }
 
-// GetCapture returns one capture.
-func (s *Server) GetCapture(c fiber.Ctx, id CaptureId) error {
-	cap, err := s.captures.Get(c.Context(), uuid.UUID(id))
+// GetThread returns one thread.
+func (s *Server) GetThread(c fiber.Ctx, id ThreadId) error {
+	cap, err := s.threads.Get(c.Context(), uuid.UUID(id))
 	if err != nil {
-		if errors.Is(err, captures.ErrNotFound) {
-			return fiber.NewError(http.StatusNotFound, "capture not found")
+		if errors.Is(err, threads.ErrNotFound) {
+			return fiber.NewError(http.StatusNotFound, "thread not found")
 		}
 
 		return err
 	}
 
-	detail, err := s.captureDetail(c, cap)
+	detail, err := s.threadDetail(c, cap)
 	if err != nil {
 		return err
 	}
@@ -123,27 +123,27 @@ func (s *Server) GetCapture(c fiber.Ctx, id CaptureId) error {
 	return c.Status(http.StatusOK).JSON(detail)
 }
 
-// RetryCapture requeues a failed capture.
-func (s *Server) RetryCapture(c fiber.Ctx, id CaptureId) error {
-	cap, err := s.captures.Retry(c.Context(), uuid.UUID(id))
+// RetryThread requeues a failed thread.
+func (s *Server) RetryThread(c fiber.Ctx, id ThreadId) error {
+	cap, err := s.threads.Retry(c.Context(), uuid.UUID(id))
 	if err != nil {
 		switch {
-		case errors.Is(err, captures.ErrNotFound):
-			return fiber.NewError(http.StatusNotFound, "capture not found")
-		case errors.Is(err, captures.ErrIllegalTransition):
+		case errors.Is(err, threads.ErrNotFound):
+			return fiber.NewError(http.StatusNotFound, "thread not found")
+		case errors.Is(err, threads.ErrIllegalTransition):
 			return fiber.NewError(http.StatusConflict, err.Error())
 		default:
 			return err
 		}
 	}
 
-	return c.Status(http.StatusOK).JSON(apitypes.CaptureID{Id: openapi_types.UUID(cap.ID)})
+	return c.Status(http.StatusOK).JSON(apitypes.ThreadID{Id: openapi_types.UUID(cap.ID)})
 }
 
-func (s *Server) captureDetail(c fiber.Ctx, cap captures.Capture) (apitypes.Capture, error) {
-	listed, err := s.captureJSON(c, cap)
+func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread, error) {
+	listed, err := s.threadJSON(c, cap)
 	if err != nil {
-		return apitypes.Capture{}, err
+		return apitypes.Thread{}, err
 	}
 
 	detail := listed
@@ -155,7 +155,7 @@ func (s *Server) captureDetail(c fiber.Ctx, cap captures.Capture) (apitypes.Capt
 	if s.followups != nil {
 		items, err := s.followups.ListByParent(c.Context(), cap.ID)
 		if err != nil {
-			return apitypes.Capture{}, err
+			return apitypes.Thread{}, err
 		}
 
 		detail.Followups = followupsByParent(items)
@@ -165,9 +165,9 @@ func (s *Server) captureDetail(c fiber.Ctx, cap captures.Capture) (apitypes.Capt
 		return detail, nil
 	}
 
-	rounds, err := s.plans.RoundsByCapture(c.Context(), cap.ID)
+	rounds, err := s.plans.RoundsByThread(c.Context(), cap.ID)
 	if err != nil {
-		return apitypes.Capture{}, err
+		return apitypes.Thread{}, err
 	}
 
 	for _, round := range rounds {
@@ -176,15 +176,15 @@ func (s *Server) captureDetail(c fiber.Ctx, cap captures.Capture) (apitypes.Capt
 
 	tainted, err := s.plans.EffectiveTaint(c.Context(), cap.ID)
 	if err != nil {
-		return apitypes.Capture{}, err
+		return apitypes.Thread{}, err
 	}
 
 	detail.Tainted = tainted
 
 	if s.clarifications != nil {
-		notes, err := s.clarifications.CaptureNotes(c.Context(), cap.ID)
+		notes, err := s.clarifications.ThreadNotes(c.Context(), cap.ID)
 		if err != nil {
-			return apitypes.Capture{}, err
+			return apitypes.Thread{}, err
 		}
 
 		for _, note := range notes {
@@ -200,7 +200,7 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 
 	out := apitypes.AgentRound{
 		Calls:     []apitypes.ToolCall{},
-		CaptureId: openapi_types.UUID(run.CaptureID),
+		ThreadId: openapi_types.UUID(run.ThreadID),
 		CreatedAt: run.CreatedAt,
 		Id:        openapi_types.UUID(run.ID),
 		Round:     run.Round,
@@ -269,7 +269,7 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 
 	return apitypes.Plan{
 		Calls:     calls,
-		CaptureId: openapi_types.UUID(plan.CaptureID),
+		ThreadId: openapi_types.UUID(plan.ThreadID),
 		CreatedAt: plan.CreatedAt,
 		Id:        openapi_types.UUID(plan.ID),
 		RunId:     openapi_types.UUID(plan.RunID),
@@ -281,7 +281,7 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 
 func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
 	return apitypes.RoundPlan{
-		CaptureId: openapi_types.UUID(plan.CaptureID),
+		ThreadId: openapi_types.UUID(plan.ThreadID),
 		CreatedAt: plan.CreatedAt,
 		Id:        openapi_types.UUID(plan.ID),
 		RunId:     openapi_types.UUID(plan.RunID),
@@ -294,7 +294,7 @@ func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
 func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 	return apitypes.ToolCall{
 		Arguments:    decodeArgs(call.Arguments),
-		CaptureId:    openapi_types.UUID(call.CaptureID),
+		ThreadId:    openapi_types.UUID(call.ThreadID),
 		CreatedAt:    call.CreatedAt,
 		DecidedAt:    call.DecidedAt,
 		DecidedBy:    call.DecidedBy,
@@ -326,7 +326,7 @@ func decodeArgs(raw json.RawMessage) map[string]any {
 
 func toAPIClarification(question clarifications.Question) apitypes.Clarification {
 	out := apitypes.Clarification{
-		CaptureId: openapi_types.UUID(question.CaptureID),
+		ThreadId: openapi_types.UUID(question.ThreadID),
 		CreatedAt: question.CreatedAt,
 		Id:        openapi_types.UUID(question.ID),
 		Kind:      question.Kind,
@@ -376,35 +376,35 @@ func toAPIClarification(question clarifications.Question) apitypes.Clarification
 	return out
 }
 
-func (s *Server) captureJSON(c fiber.Ctx, cap captures.Capture) (apitypes.Capture, error) {
-	byCapture, err := s.attachmentsByCapture(c, []uuid.UUID{cap.ID})
+func (s *Server) threadJSON(c fiber.Ctx, cap threads.Thread) (apitypes.Thread, error) {
+	byThread, err := s.attachmentsByThread(c, []uuid.UUID{cap.ID})
 	if err != nil {
-		return apitypes.Capture{}, err
+		return apitypes.Thread{}, err
 	}
 
-	return toAPICapture(cap, byCapture[cap.ID]), nil
+	return toAPIThread(cap, byThread[cap.ID]), nil
 }
 
-func (s *Server) attachmentsByCapture(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
+func (s *Server) attachmentsByThread(c fiber.Ctx, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
 	out := make(map[uuid.UUID][]apitypes.AttachmentMeta, len(ids))
 	if s.attachments == nil || len(ids) == 0 {
 		return out, nil
 	}
 
-	items, err := s.attachments.ListByCaptureIDs(c.Context(), ids)
+	items, err := s.attachments.ListByThreadIDs(c.Context(), ids)
 	if err != nil {
 		return nil, err
 	}
 
 	for _, item := range items {
-		out[item.CaptureID] = append(out[item.CaptureID], toAPIAttachment(item))
+		out[item.ThreadID] = append(out[item.ThreadID], toAPIAttachment(item))
 	}
 
 	return out, nil
 }
 
-func toAPICapture(cap captures.Capture, atts []apitypes.AttachmentMeta) apitypes.Capture {
-	out := apitypes.Capture{
+func toAPIThread(cap threads.Thread, atts []apitypes.AttachmentMeta) apitypes.Thread {
+	out := apitypes.Thread{
 		Body:             cap.Body,
 		CapturedAt:       cap.CapturedAt,
 		CapturedTz:       cap.CapturedTZ,
@@ -423,9 +423,9 @@ func toAPICapture(cap captures.Capture, atts []apitypes.AttachmentMeta) apitypes
 		Trust:            cap.Trust,
 		UpdatedAt:        cap.UpdatedAt,
 	}
-	if cap.ParentCaptureID != nil {
-		id := openapi_types.UUID(*cap.ParentCaptureID)
-		out.ParentCaptureId = &id
+	if cap.ParentThreadID != nil {
+		id := openapi_types.UUID(*cap.ParentThreadID)
+		out.ParentThreadId = &id
 	}
 
 	if out.Metadata == nil {
@@ -444,7 +444,7 @@ func toAPICapture(cap captures.Capture, atts []apitypes.AttachmentMeta) apitypes
 func toAPIAttachment(att attachments.Attachment) apitypes.AttachmentMeta {
 	return apitypes.AttachmentMeta{
 		Bytes:       att.Bytes,
-		CaptureId:   openapi_types.UUID(att.CaptureID),
+		ThreadId:   openapi_types.UUID(att.ThreadID),
 		ContentType: att.ContentType,
 		Height:      att.Height,
 		Id:          openapi_types.UUID(att.ID),

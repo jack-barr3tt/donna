@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -30,13 +30,13 @@ func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
 	ops := []syncsvc.Op{
 		{
 			OpID:       uuid.New(),
-			Type:       "capture.dismiss",
+			Type:       "thread.dismiss",
 			ClientTime: time.Now().UTC().Format(time.RFC3339),
 			Payload:    mustJSON(t, map[string]any{"id": missingID.String()}),
 		},
 		{
 			OpID:       uuid.New(),
-			Type:       "capture.create",
+			Type:       "thread.create",
 			ClientTime: time.Now().UTC().Format(time.RFC3339),
 			Payload: mustJSON(t, map[string]any{
 				"id":          createID.String(),
@@ -56,7 +56,7 @@ func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
 	assert.Equal(t, syncsvc.StatusApplied, first[1].Status)
 
 	var n int
-	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM threads WHERE id = $1`, createID).Scan(&n))
 	assert.Equal(t, 1, n)
 
 	second, err := svc.Push(ctx, ops)
@@ -69,7 +69,7 @@ func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
 		assert.Equal(t, first[i].Reason, res.Original.Reason)
 	}
 
-	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM captures WHERE id = $1`, createID).Scan(&n))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM threads WHERE id = $1`, createID).Scan(&n))
 	assert.Equal(t, 1, n)
 }
 
@@ -80,7 +80,7 @@ func TestPullPaginationIncludesTombstones(t *testing.T) {
 	ids := make([]uuid.UUID, 3)
 	for i := range ids {
 		ids[i] = uuid.New()
-		_, _, err := capSvc.Create(ctx, captures.CreateInput{
+		_, _, err := capSvc.Create(ctx, threads.CreateInput{
 			ID:         ids[i],
 			Source:     "text",
 			Body:       "item",
@@ -90,10 +90,10 @@ func TestPullPaginationIncludesTombstones(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	_, err := pool.Exec(ctx, `UPDATE captures SET deleted_at = now() WHERE id = $1`, ids[1])
+	_, err := pool.Exec(ctx, `UPDATE threads SET deleted_at = now() WHERE id = $1`, ids[1])
 	require.NoError(t, err)
 
-	seen := map[uuid.UUID]syncsvc.CaptureRecord{}
+	seen := map[uuid.UUID]syncsvc.ThreadRecord{}
 
 	var since int64
 	for {
@@ -101,7 +101,7 @@ func TestPullPaginationIncludesTombstones(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, raw := range page.Records {
-			rec := raw.(syncsvc.CaptureRecord)
+			rec := raw.(syncsvc.ThreadRecord)
 			_, dup := seen[rec.ID]
 			assert.Falsef(t, dup, "%s", rec.ID)
 			seen[rec.ID] = rec
@@ -134,7 +134,7 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 
 	var seqA int64
 	require.NoError(t, txA.QueryRow(ctx, `
-		INSERT INTO captures (
+		INSERT INTO threads (
 			id, source, body, captured_at, captured_tz, trust, status
 		) VALUES ($1, 'text', 'first writer', $2, 'Europe/London', 'trusted', 'queued')
 		RETURNING seq
@@ -147,7 +147,7 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 
 	var seqB int64
 	require.NoError(t, txB.QueryRow(ctx, `
-		INSERT INTO captures (
+		INSERT INTO threads (
 			id, source, body, captured_at, captured_tz, trust, status
 		) VALUES ($1, 'text', 'second writer', $2, 'Europe/London', 'trusted', 'queued')
 		RETURNING seq
@@ -159,7 +159,7 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, raw := range mid.Records {
-		rec := raw.(syncsvc.CaptureRecord)
+		rec := raw.(syncsvc.ThreadRecord)
 		assert.NotEqual(t, idB, rec.ID)
 	}
 
@@ -173,7 +173,7 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, raw := range page.Records {
-			rec := raw.(syncsvc.CaptureRecord)
+			rec := raw.(syncsvc.ThreadRecord)
 			seen[rec.ID] = true
 		}
 
@@ -188,12 +188,12 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	assert.True(t, seen[idB])
 }
 
-func TestCaptureTranscriptDismissRequeue(t *testing.T) {
+func TestThreadTranscriptDismissRequeue(t *testing.T) {
 	svc, capSvc, _ := startSync(t)
 	ctx := context.Background()
 
 	id := uuid.New()
-	_, _, err := capSvc.Create(ctx, captures.CreateInput{
+	_, _, err := capSvc.Create(ctx, threads.CreateInput{
 		ID:         id,
 		Source:     "voice",
 		CapturedAt: time.Now(),
@@ -203,7 +203,7 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 
 	results, err := svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
-		Type:       "capture.transcript",
+		Type:       "thread.transcript",
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String(), "body": "buy oat milk"}),
 	}})
@@ -212,12 +212,12 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 
 	cap, err := capSvc.Get(ctx, id)
 	require.NoError(t, err)
-	assert.Equal(t, captures.StatusQueued, cap.Status)
+	assert.Equal(t, threads.StatusQueued, cap.Status)
 	assert.Equal(t, "buy oat milk", cap.Body)
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
-		Type:       "capture.dismiss",
+		Type:       "thread.dismiss",
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String()}),
 	}})
@@ -226,7 +226,7 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
-		Type:       "capture.requeue",
+		Type:       "thread.requeue",
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String(), "note": "try again"}),
 	}})
@@ -234,12 +234,12 @@ func TestCaptureTranscriptDismissRequeue(t *testing.T) {
 	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
 }
 
-func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool) {
+func startSync(t *testing.T) (*syncsvc.Service, *threads.Service, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.Open(t)
-	capSvc := captures.New(pool, nil)
+	capSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers)
+	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	capSvc.SetJobs(client)
@@ -250,7 +250,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *captures.Service, *pgxpool.Pool
 	planSvc.SetClarifications(clarifySvc)
 
 	reg := syncsvc.NewRegistry()
-	syncsvc.RegisterCaptures(reg, capSvc)
+	syncsvc.RegisterThreads(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)

@@ -1,12 +1,12 @@
-import type { Capture, Clarification, ToolCall } from "../api/generated";
+import type { Thread, Clarification, ToolCall } from "../api/generated";
 
 export type HistoryEvent =
   | { kind: "clarification"; id: string; title: string; question: Clarification }
   | { kind: "call"; id: string; title: string; call: ToolCall };
 
-export function historyEvents(capture: Capture): HistoryEvent[] {
+export function historyEvents(thread: Thread): HistoryEvent[] {
   const events: HistoryEvent[] = [];
-  for (const round of capture.rounds) {
+  for (const round of thread.rounds) {
     for (const question of round.questions) {
       events.push({
         kind: "clarification",

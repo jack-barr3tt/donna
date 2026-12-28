@@ -6,69 +6,69 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/plans"
 )
 
 const (
-	triggerCapture = "capture"
+	triggerThread = "thread"
 	triggerRetry   = "retry"
 	triggerRequeue = "requeue"
 )
 
-// LoadThread marks a queued capture as triaging and returns its thread.
-// When the round limit is already reached, it pauses the capture instead.
-func (r *Runner) LoadThread(ctx context.Context, captureID uuid.UUID, trigger string) (Thread, error) {
-	cap, err := r.captures.Get(ctx, captureID)
+// LoadThread marks a queued thread as triaging and returns its thread.
+// When the round limit is already reached, it pauses the thread instead.
+func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger string) (Thread, error) {
+	cap, err := r.threads.Get(ctx, threadID)
 	if err != nil {
 		return Thread{}, err
 	}
 
 	if trigger == "" {
-		trigger = triggerCapture
+		trigger = triggerThread
 	}
 
-	if cap.Status == captures.StatusQueued {
-		rounds, err := r.plans.RoundsByCapture(ctx, captureID)
+	if cap.Status == threads.StatusQueued {
+		rounds, err := r.plans.RoundsByThread(ctx, threadID)
 		if err != nil {
 			return Thread{}, err
 		}
 
 		if r.maxRounds > 0 && !resetsRoundCount(trigger) && roundsSinceReset(rounds) >= r.maxRounds {
 			reason := fmt.Sprintf("Paused after %d rounds. Continue to keep going.", r.maxRounds)
-			if err := r.captures.Transition(ctx, captureID, captures.StatusPaused, &reason); err != nil {
+			if err := r.threads.Transition(ctx, threadID, threads.StatusPaused, &reason); err != nil {
 				return Thread{}, err
 			}
 
-			cap, err = r.captures.Get(ctx, captureID)
+			cap, err = r.threads.Get(ctx, threadID)
 			if err != nil {
 				return Thread{}, err
 			}
 
 			return Thread{
-				CaptureID: cap.ID,
+				ThreadID: cap.ID,
 				Status:    string(cap.Status),
 				Skip:      true,
 			}, nil
 		}
 
-		if err := r.captures.Transition(ctx, captureID, captures.StatusTriaging, nil); err != nil {
+		if err := r.threads.Transition(ctx, threadID, threads.StatusTriaging, nil); err != nil {
 			return Thread{}, err
 		}
 
-		cap, err = r.captures.Get(ctx, captureID)
+		cap, err = r.threads.Get(ctx, threadID)
 		if err != nil {
 			return Thread{}, err
 		}
 	}
 
-	return r.assembleThread(ctx, cap, trigger, cap.Status != captures.StatusTriaging)
+	return r.assembleThread(ctx, cap, trigger, cap.Status != threads.StatusTriaging)
 }
 
-func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigger string, skip bool) (Thread, error) {
+func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger string, skip bool) (Thread, error) {
 	thread := Thread{
-		CaptureID:  cap.ID,
+		ThreadID:  cap.ID,
 		Source:     cap.Source,
 		Body:       cap.Body,
 		CapturedAt: cap.CapturedAt,
@@ -83,7 +83,7 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 		return thread, nil
 	}
 
-	rounds, err := r.plans.RoundsByCapture(ctx, cap.ID)
+	rounds, err := r.plans.RoundsByThread(ctx, cap.ID)
 	if err != nil {
 		return Thread{}, err
 	}
@@ -101,7 +101,7 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 	}
 
 	if r.clarifications != nil {
-		notes, err := r.clarifications.CaptureNotes(ctx, cap.ID)
+		notes, err := r.clarifications.ThreadNotes(ctx, cap.ID)
 		if err != nil {
 			return Thread{}, err
 		}
@@ -123,8 +123,8 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 
 	thread.Attachments = atts
 
-	if cap.ParentCaptureID != nil {
-		parent, err := r.captures.Get(ctx, *cap.ParentCaptureID)
+	if cap.ParentThreadID != nil {
+		parent, err := r.threads.Get(ctx, *cap.ParentThreadID)
 		if err != nil {
 			return Thread{}, err
 		}
@@ -145,12 +145,12 @@ func (r *Runner) assembleThread(ctx context.Context, cap captures.Capture, trigg
 	return thread, nil
 }
 
-func (r *Runner) threadAttachments(ctx context.Context, cap captures.Capture) ([]Attachment, error) {
+func (r *Runner) threadAttachments(ctx context.Context, cap threads.Thread) ([]Attachment, error) {
 	if r.attachments == nil {
 		return nil, nil
 	}
 
-	rows, err := r.attachments.ListByCaptureIDs(ctx, []uuid.UUID{cap.ID})
+	rows, err := r.attachments.ListByThreadIDs(ctx, []uuid.UUID{cap.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +168,7 @@ func (r *Runner) threadAttachments(ctx context.Context, cap captures.Capture) ([
 	return out, nil
 }
 
-func (r *Runner) threadImages(ctx context.Context, cap captures.Capture) ([]Image, error) {
+func (r *Runner) threadImages(ctx context.Context, cap threads.Thread) ([]Image, error) {
 	if r.attachments == nil {
 		return nil, nil
 	}
@@ -354,7 +354,7 @@ func threadCall(call plans.Call) Call {
 
 func resetsRoundCount(trigger string) bool {
 	switch trigger {
-	case triggerCapture, triggerRequeue, "undo", "followup":
+	case triggerThread, triggerRequeue, "undo", "followup":
 		return true
 	default:
 		return false
@@ -366,7 +366,7 @@ func roundsSinceReset(rounds []plans.Round) int {
 
 	for i, round := range rounds {
 		switch round.Run.Trigger {
-		case triggerCapture, triggerRequeue, "undo", "followup":
+		case triggerThread, triggerRequeue, "undo", "followup":
 			start = i
 		}
 	}

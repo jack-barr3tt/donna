@@ -211,7 +211,7 @@ func TestUnlinkToolRemovesLink(t *testing.T) {
 	assert.Empty(t, got.Linked)
 }
 
-func TestCreateStoresSourceCaptureID(t *testing.T) {
+func TestCreateStoresSourceThreadID(t *testing.T) {
 	pool := testdb.Open(t)
 	svc := memory.New(pool, memory.Options{TopK: 15})
 	ctx := context.Background()
@@ -235,13 +235,13 @@ func TestCreateStoresSourceCaptureID(t *testing.T) {
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 
-	captureID := uuid.New()
+	threadID := uuid.New()
 	res, err := cat.Executor().Call(ctx, tools.Call{
 		Server:    memserver.ServerName,
 		Tool:      memserver.ToolCreate,
 		Arguments: json.RawMessage(`{"content":"Priya is a friend from university."}`),
 		Context: tools.CallContext{
-			CaptureID: captureID.String(),
+			ThreadID: threadID.String(),
 		},
 	})
 	require.NoError(t, err)
@@ -256,8 +256,8 @@ func TestCreateStoresSourceCaptureID(t *testing.T) {
 	require.NoError(t, err)
 	got, err := svc.Get(ctx, id)
 	require.NoError(t, err)
-	require.NotNil(t, got.SourceCaptureID)
-	assert.Equal(t, captureID, *got.SourceCaptureID)
+	require.NotNil(t, got.SourceThreadID)
+	assert.Equal(t, threadID, *got.SourceThreadID)
 }
 
 func TestSearchMatchesToolJSON(t *testing.T) {

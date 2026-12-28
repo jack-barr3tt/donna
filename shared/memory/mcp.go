@@ -14,7 +14,7 @@ import (
 	memserver "github.com/jack-barr3tt/donna/shared/servers/memory"
 )
 
-const metaCaptureID = "donna/capture_id"
+const metaThreadID = "donna/thread_id"
 
 // Handler serves the memory tools over streamable HTTP.
 func (s *Service) Handler() http.Handler {
@@ -150,7 +150,7 @@ func (s *Service) mcpCreate(ctx context.Context, req *mcp.CallToolRequest, in cr
 	m, candidates, err := s.CreateChecked(ctx, CreateInput{
 		Content:         in.Content,
 		Tags:            in.Tags,
-		SourceCaptureID: captureID(req),
+		SourceThreadID: threadID(req),
 	}, in.Force)
 	if err != nil {
 		return toolError(err), writeOut{}, nil
@@ -279,12 +279,12 @@ func toJSON(m Memory) memoryJSON {
 	return out
 }
 
-func captureID(req *mcp.CallToolRequest) *uuid.UUID {
+func threadID(req *mcp.CallToolRequest) *uuid.UUID {
 	if req == nil || req.Params == nil || req.Params.Meta == nil {
 		return nil
 	}
 
-	raw, ok := req.Params.Meta[metaCaptureID]
+	raw, ok := req.Params.Meta[metaThreadID]
 	if !ok {
 		return nil
 	}

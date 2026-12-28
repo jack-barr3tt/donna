@@ -35,7 +35,7 @@ components:
       properties:
         error:
           type: string
-    CreateCaptureRequest:
+    CreateThreadRequest:
       type: object
       required:
         - source
@@ -82,7 +82,7 @@ components:
           enum: [audio, image, file]
         content_type:
           type: string
-    Capture:
+    Thread:
       type: object
       required:
         - id
@@ -120,7 +120,7 @@ components:
           additionalProperties: true
         trust:
           type: string
-        parent_capture_id:
+        parent_thread_id:
           type: string
           format: uuid
           nullable: true
@@ -157,7 +157,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Followup"
-    CaptureID:
+    ThreadID:
       type: object
       required:
         - id
@@ -169,7 +169,7 @@ components:
       type: object
       required:
         - id
-        - capture_id
+        - thread_id
         - round
         - trigger
         - created_at
@@ -180,7 +180,7 @@ components:
         id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         round:
@@ -230,7 +230,7 @@ components:
       required:
         - id
         - run_id
-        - capture_id
+        - thread_id
         - summary
         - status
         - created_at
@@ -243,7 +243,7 @@ components:
         run_id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         summary:
@@ -265,7 +265,7 @@ components:
       required:
         - id
         - run_id
-        - capture_id
+        - thread_id
         - summary
         - status
         - created_at
@@ -277,7 +277,7 @@ components:
         run_id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         summary:
@@ -295,12 +295,12 @@ components:
         - $ref: "#/components/schemas/Plan"
         - type: object
           required:
-            - capture_body
-            - capture_status
+            - thread_body
+            - thread_status
           properties:
-            capture_body:
+            thread_body:
               type: string
-            capture_status:
+            thread_status:
               type: string
     ToolCall:
       type: object
@@ -308,7 +308,7 @@ components:
         - id
         - run_id
         - plan_id
-        - capture_id
+        - thread_id
         - position
         - server
         - tool
@@ -327,7 +327,7 @@ components:
         plan_id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         position:
@@ -428,7 +428,7 @@ components:
       type: object
       required:
         - id
-        - capture_id
+        - thread_id
         - position
         - prompt
         - kind
@@ -443,7 +443,7 @@ components:
           type: string
           format: uuid
           nullable: true
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         position:
@@ -470,14 +470,14 @@ components:
       type: object
       required:
         - id
-        - capture_id
+        - thread_id
         - kind
         - content_type
       properties:
         id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         kind:
@@ -528,24 +528,24 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including capture.create, capture.transcript, capture.dismiss, capture.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
+          description: Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.requeue, clarification.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
         client_time:
           type: string
           format: date-time
         payload:
           description: Op payload. Shape depends on type.
           oneOf:
-            - $ref: "#/components/schemas/CaptureCreatePayload"
-            - $ref: "#/components/schemas/CaptureTranscriptPayload"
-            - $ref: "#/components/schemas/CaptureDismissPayload"
-            - $ref: "#/components/schemas/CaptureRequeuePayload"
+            - $ref: "#/components/schemas/ThreadCreatePayload"
+            - $ref: "#/components/schemas/ThreadTranscriptPayload"
+            - $ref: "#/components/schemas/ThreadDismissPayload"
+            - $ref: "#/components/schemas/ThreadRequeuePayload"
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
             - $ref: "#/components/schemas/ClarificationAnswerPayload"
             - $ref: "#/components/schemas/MemoryUpdatePayload"
             - $ref: "#/components/schemas/MemoryDeletePayload"
             - $ref: "#/components/schemas/MemoryLinkDeletePayload"
-    CaptureCreatePayload:
+    ThreadCreatePayload:
       type: object
       required:
         - id
@@ -575,7 +575,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CreateAttachment"
-    CaptureTranscriptPayload:
+    ThreadTranscriptPayload:
       type: object
       required:
         - id
@@ -589,7 +589,7 @@ components:
         transcript_source:
           type: string
           enum: [device]
-    CaptureDismissPayload:
+    ThreadDismissPayload:
       type: object
       required:
         - id
@@ -597,7 +597,7 @@ components:
         id:
           type: string
           format: uuid
-    CaptureRequeuePayload:
+    ThreadRequeuePayload:
       type: object
       required:
         - id
@@ -705,7 +705,7 @@ components:
           type: boolean
     SyncRecord:
       oneOf:
-        - $ref: "#/components/schemas/CaptureSyncRecord"
+        - $ref: "#/components/schemas/ThreadSyncRecord"
         - $ref: "#/components/schemas/AttachmentSyncRecord"
         - $ref: "#/components/schemas/AgentRunSyncRecord"
         - $ref: "#/components/schemas/PlanSyncRecord"
@@ -718,7 +718,7 @@ components:
       discriminator:
         propertyName: type
         mapping:
-          capture: "#/components/schemas/CaptureSyncRecord"
+          thread: "#/components/schemas/ThreadSyncRecord"
           attachment: "#/components/schemas/AttachmentSyncRecord"
           agent_run: "#/components/schemas/AgentRunSyncRecord"
           plan: "#/components/schemas/PlanSyncRecord"
@@ -728,7 +728,7 @@ components:
           memory: "#/components/schemas/MemorySyncRecord"
           memory_link: "#/components/schemas/MemoryLinkSyncRecord"
           followup: "#/components/schemas/FollowupSyncRecord"
-    CaptureSyncRecord:
+    ThreadSyncRecord:
       type: object
       required:
         - type
@@ -746,7 +746,7 @@ components:
       properties:
         type:
           type: string
-          enum: [capture]
+          enum: [thread]
         id:
           type: string
           format: uuid
@@ -767,7 +767,7 @@ components:
           additionalProperties: true
         trust:
           type: string
-        parent_capture_id:
+        parent_thread_id:
           type: string
           format: uuid
           nullable: true
@@ -798,7 +798,7 @@ components:
       required:
         - type
         - id
-        - capture_id
+        - thread_id
         - kind
         - content_type
         - seq
@@ -809,7 +809,7 @@ components:
         id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         kind:
@@ -850,7 +850,7 @@ components:
       required:
         - type
         - id
-        - capture_id
+        - thread_id
         - round
         - trigger
         - tainted
@@ -863,7 +863,7 @@ components:
         id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         round:
@@ -906,7 +906,7 @@ components:
         - type
         - id
         - run_id
-        - capture_id
+        - thread_id
         - summary
         - status
         - created_at
@@ -922,7 +922,7 @@ components:
         run_id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         summary:
@@ -949,7 +949,7 @@ components:
         - id
         - run_id
         - plan_id
-        - capture_id
+        - thread_id
         - position
         - server
         - tool
@@ -972,7 +972,7 @@ components:
         plan_id:
           type: string
           format: uuid
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         position:
@@ -1026,7 +1026,7 @@ components:
       required:
         - type
         - id
-        - capture_id
+        - thread_id
         - position
         - prompt
         - kind
@@ -1045,7 +1045,7 @@ components:
           type: string
           format: uuid
           nullable: true
-        capture_id:
+        thread_id:
           type: string
           format: uuid
         position:
@@ -1624,7 +1624,7 @@ components:
           type: array
           items:
             type: string
-        source_capture_id:
+        source_thread_id:
           type: string
           format: uuid
           nullable: true
@@ -1735,7 +1735,7 @@ components:
           type: array
           items:
             type: string
-        source_capture_id:
+        source_thread_id:
           type: string
           format: uuid
           nullable: true
@@ -1804,7 +1804,7 @@ components:
       type: object
       required:
         - id
-        - parent_capture_id
+        - parent_thread_id
         - call_id
         - run_at
         - instruction
@@ -1816,7 +1816,7 @@ components:
         id:
           type: string
           format: uuid
-        parent_capture_id:
+        parent_thread_id:
           type: string
           format: uuid
         call_id:
@@ -1831,7 +1831,7 @@ components:
           type: integer
         status:
           type: string
-        capture_id:
+        thread_id:
           type: string
           format: uuid
           nullable: true
@@ -1846,7 +1846,7 @@ components:
       required:
         - type
         - id
-        - parent_capture_id
+        - parent_thread_id
         - call_id
         - run_at
         - instruction
@@ -1862,7 +1862,7 @@ components:
         id:
           type: string
           format: uuid
-        parent_capture_id:
+        parent_thread_id:
           type: string
           format: uuid
         call_id:
@@ -1877,7 +1877,7 @@ components:
           type: integer
         status:
           type: string
-        capture_id:
+        thread_id:
           type: string
           format: uuid
           nullable: true

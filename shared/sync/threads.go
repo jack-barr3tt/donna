@@ -8,12 +8,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
 )
 
-// CaptureRecord is a capture row as returned by pull, including tombstones.
-type CaptureRecord struct {
+// ThreadRecord is a thread row as returned by pull, including tombstones.
+type ThreadRecord struct {
 	Type             string         `json:"type"`
 	ID               uuid.UUID      `json:"id"`
 	Source           string         `json:"source"`
@@ -23,7 +23,7 @@ type CaptureRecord struct {
 	CapturedTZ       string         `json:"captured_tz"`
 	Metadata         map[string]any `json:"metadata"`
 	Trust            string         `json:"trust"`
-	ParentCaptureID  *uuid.UUID     `json:"parent_capture_id"`
+	ParentThreadID  *uuid.UUID     `json:"parent_thread_id"`
 	Status           string         `json:"status"`
 	StatusReason     *string        `json:"status_reason"`
 	ResolvedAt       *time.Time     `json:"resolved_at"`
@@ -91,16 +91,16 @@ type requeuePayload struct {
 	Note string    `json:"note"`
 }
 
-// RegisterCaptures adds capture ops and the captures pull source.
-func RegisterCaptures(r *Registry, svc *captures.Service) {
-	r.RegisterOp("capture.create", createHandler(svc))
-	r.RegisterOp("capture.transcript", transcriptHandler(svc))
-	r.RegisterOp("capture.dismiss", dismissHandler(svc))
-	r.RegisterOp("capture.requeue", requeueHandler(svc))
-	r.RegisterPull(pullCaptures)
+// RegisterThreads adds thread ops and the threads pull source.
+func RegisterThreads(r *Registry, svc *threads.Service) {
+	r.RegisterOp("thread.create", createHandler(svc))
+	r.RegisterOp("thread.transcript", transcriptHandler(svc))
+	r.RegisterOp("thread.dismiss", dismissHandler(svc))
+	r.RegisterOp("thread.requeue", requeueHandler(svc))
+	r.RegisterPull(pullThreads)
 }
 
-func createHandler(svc *captures.Service) Handler {
+func createHandler(svc *threads.Service) Handler {
 	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p createPayload
 		if err := decodePayload(op, &p); err != nil {
@@ -116,7 +116,7 @@ func createHandler(svc *captures.Service) Handler {
 			atts = p.AttachmentIDs
 		}
 
-		in := captures.CreateInput{
+		in := threads.CreateInput{
 			ID:               p.ID,
 			Source:           p.Source,
 			Body:             p.Body,
@@ -132,7 +132,7 @@ func createHandler(svc *captures.Service) Handler {
 				return Rejected(ReasonValidation), nil
 			}
 
-			in.Attachments = append(in.Attachments, captures.Attachment{
+			in.Attachments = append(in.Attachments, threads.Attachment{
 				ID:          att.ID,
 				Kind:        att.Kind,
 				ContentType: att.ContentType,
@@ -140,14 +140,14 @@ func createHandler(svc *captures.Service) Handler {
 		}
 
 		if _, _, err := svc.Using(st).Create(ctx, in); err != nil {
-			return mapCaptureErr(err)
+			return mapThreadErr(err)
 		}
 
 		return Applied(), nil
 	}
 }
 
-func transcriptHandler(svc *captures.Service) Handler {
+func transcriptHandler(svc *threads.Service) Handler {
 	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p transcriptPayload
 		if err := decodePayload(op, &p); err != nil {
@@ -159,14 +159,14 @@ func transcriptHandler(svc *captures.Service) Handler {
 		}
 
 		if err := svc.Using(st).SetTranscript(ctx, p.ID, p.Body, p.TranscriptSource); err != nil {
-			return mapCaptureErr(err)
+			return mapThreadErr(err)
 		}
 
 		return Applied(), nil
 	}
 }
 
-func dismissHandler(svc *captures.Service) Handler {
+func dismissHandler(svc *threads.Service) Handler {
 	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p idPayload
 		if err := decodePayload(op, &p); err != nil {
@@ -178,14 +178,14 @@ func dismissHandler(svc *captures.Service) Handler {
 		}
 
 		if err := svc.Using(st).Dismiss(ctx, p.ID); err != nil {
-			return mapCaptureErr(err)
+			return mapThreadErr(err)
 		}
 
 		return Applied(), nil
 	}
 }
 
-func requeueHandler(svc *captures.Service) Handler {
+func requeueHandler(svc *threads.Service) Handler {
 	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
 		var p requeuePayload
 		if err := decodePayload(op, &p); err != nil {
@@ -197,38 +197,38 @@ func requeueHandler(svc *captures.Service) Handler {
 		}
 
 		if err := svc.Using(st).Requeue(ctx, p.ID, p.Note); err != nil {
-			return mapCaptureErr(err)
+			return mapThreadErr(err)
 		}
 
 		return Applied(), nil
 	}
 }
 
-func mapCaptureErr(err error) (Result, error) {
+func mapThreadErr(err error) (Result, error) {
 	switch {
-	case errors.Is(err, captures.ErrNotFound):
+	case errors.Is(err, threads.ErrNotFound):
 		return Rejected(ReasonUnknownReference), nil
-	case errors.Is(err, captures.ErrIllegalTransition):
+	case errors.Is(err, threads.ErrIllegalTransition):
 		return Rejected(ReasonInvalidState), nil
-	case errors.Is(err, captures.ErrInvalid):
+	case errors.Is(err, threads.ErrInvalid):
 		return Rejected(ReasonValidation), nil
 	default:
 		return Result{}, err
 	}
 }
 
-func pullCaptures(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
-	rows, err := st.PullCaptures(ctx, since, limit)
+func pullThreads(ctx context.Context, st *store.Store, since int64, limit int) ([]Record, error) {
+	rows, err := st.PullThreads(ctx, since, limit)
 	if err != nil {
 		return nil, err
 	}
 
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
-		rec := CaptureRecord{
-			Type: "capture", ID: row.ID, Source: row.Source, Body: row.Body,
+		rec := ThreadRecord{
+			Type: "thread", ID: row.ID, Source: row.Source, Body: row.Body,
 			TranscriptSource: row.TranscriptSource, CapturedAt: row.CapturedAt, CapturedTZ: row.CapturedTZ,
-			Metadata: row.Metadata, Trust: row.Trust, ParentCaptureID: row.ParentCaptureID,
+			Metadata: row.Metadata, Trust: row.Trust, ParentThreadID: row.ParentThreadID,
 			Status: row.Status, StatusReason: row.StatusReason, ResolvedAt: row.ResolvedAt,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

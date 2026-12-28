@@ -12,7 +12,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
@@ -28,7 +28,7 @@ import (
 func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
-	svc := captures.New(pool, nil)
+	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
 	clarifySvc := clarifications.New(pool, svc)
 	planSvc.SetClarifications(clarifySvc)
@@ -67,7 +67,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	planSvc.SetCatalogue(cat)
 
 	runner := agent.New(agent.Options{
-		Captures:       svc,
+		Threads:       svc,
 		Plans:          planSvc,
 		Clarifications: clarifySvc,
 		Attachments:    attSvc,
@@ -95,7 +95,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	})
 
 	id := uuid.New()
-	_, _, err = svc.Create(ctx, captures.CreateInput{
+	_, _, err = svc.Create(ctx, threads.CreateInput{
 		ID: id, Source: "text", Body: "Priya is a friend from university",
 		CapturedAt: time.Now(), CapturedTZ: "Europe/London", Trust: "trusted",
 	})
@@ -107,12 +107,12 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 		cap, err := svc.Get(ctx, id)
 		require.NoError(t, err)
 
-		if cap.Status == captures.StatusActioned {
+		if cap.Status == threads.StatusActioned {
 			break
 		}
 
-		if cap.Status == captures.StatusFailed {
-			t.Fatalf("capture failed: %v", cap.StatusReason)
+		if cap.Status == threads.StatusFailed {
+			t.Fatalf("thread failed: %v", cap.StatusReason)
 		}
 
 		if time.Now().After(deadline) {
@@ -122,7 +122,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	rounds, err := planSvc.RoundsByCapture(ctx, id)
+	rounds, err := planSvc.RoundsByThread(ctx, id)
 	require.NoError(t, err)
 	require.NotEmpty(t, rounds)
 	require.NotNil(t, rounds[0].Plan)

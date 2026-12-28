@@ -41,7 +41,7 @@ func TestRenderGolden(t *testing.T) {
 	assertGolden(t, "repair.golden", repairText)
 
 	threadText, _, err := prompts.Render("thread", prompts.ThreadData{
-		Capture: prompts.CaptureData{
+		Opening: prompts.OpeningData{
 			Clock:    "Sunday 2026-12-20 09:14 (Europe/London)",
 			Source:   "text",
 			Trust:    "trusted",
@@ -49,7 +49,7 @@ func TestRenderGolden(t *testing.T) {
 			Notes:    []string{"buy the cheap one"},
 			Metadata: `{"list":"groceries"}`,
 		},
-		Parent: &prompts.CaptureData{
+		Parent: &prompts.OpeningData{
 			Parent:    true,
 			Clock:     "Sunday 2026-12-20 09:14 (Europe/London)",
 			Source:    "email",
@@ -60,7 +60,7 @@ func TestRenderGolden(t *testing.T) {
 			Metadata:  `{"from":"ada@example.com"}`,
 			Rounds: []prompts.RoundData{{
 				Round:   1,
-				Trigger: "capture",
+				Trigger: "thread",
 				Outcome: "done",
 				Summary: "Looked it up.",
 				Calls: []prompts.CallData{{
@@ -77,7 +77,7 @@ func TestRenderGolden(t *testing.T) {
 		Tainted: true,
 		Rounds: []prompts.RoundData{{
 			Round:   1,
-			Trigger: "capture",
+			Trigger: "thread",
 			Outcome: "plan",
 			Calls: []prompts.CallData{{
 				Server:    "pond",
@@ -123,9 +123,9 @@ func TestVersionIgnoresDataAndTracksSources(t *testing.T) {
 
 	agentSrc, err := os.ReadFile("agent.tmpl")
 	require.NoError(t, err)
-	threadSrc, err := os.ReadFile("thread.tmpl")
+	openingSrc, err := os.ReadFile("opening.tmpl")
 	require.NoError(t, err)
-	captureSrc, err := os.ReadFile("capture.tmpl")
+	threadSrc, err := os.ReadFile("thread.tmpl")
 	require.NoError(t, err)
 	roundSrc, err := os.ReadFile("round.tmpl")
 	require.NoError(t, err)
@@ -134,7 +134,7 @@ func TestVersionIgnoresDataAndTracksSources(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, hashSources(map[string]string{
 		"agent":   string(agentSrc),
-		"capture": string(captureSrc),
+		"opening": string(openingSrc),
 		"round":   string(roundSrc),
 		"thread":  string(threadSrc),
 	}), roundVersion)

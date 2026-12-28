@@ -160,9 +160,9 @@ func toAPIMemory(item memory.Memory) apitypes.Memory {
 		CreatedAt: item.CreatedAt,
 		UpdatedAt: item.UpdatedAt,
 	}
-	if item.SourceCaptureID != nil {
-		id := openapi_types.UUID(*item.SourceCaptureID)
-		out.SourceCaptureId = &id
+	if item.SourceThreadID != nil {
+		id := openapi_types.UUID(*item.SourceThreadID)
+		out.SourceThreadId = &id
 	}
 
 	if item.LastUsedAt != nil {

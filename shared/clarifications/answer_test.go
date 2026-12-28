@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/captures"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/store"
@@ -40,9 +40,9 @@ func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
 			assert.Equal(t, "typed instead", *got[0].Answer.Text)
 			assert.Equal(t, "answered", got[0].Status)
 
-			cap, err := env.captures.Get(context.Background(), id)
+			cap, err := env.threads.Get(context.Background(), id)
 			require.NoError(t, err)
-			assert.Equal(t, captures.StatusClarifying, cap.Status)
+			assert.Equal(t, threads.StatusClarifying, cap.Status)
 		})
 	}
 }
@@ -102,10 +102,10 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 func TestRequeueNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 	env := startClarify(t)
 	id, _ := env.seedRound(t, "free_text")
-	require.NoError(t, env.captures.Transition(context.Background(), id, captures.StatusQueued, nil))
+	require.NoError(t, env.threads.Transition(context.Background(), id, threads.StatusQueued, nil))
 	require.NoError(t, env.svc.Requeue(context.Background(), id, "look again"))
 
-	notes, err := env.svc.ByCapture(context.Background(), id)
+	notes, err := env.svc.ByThread(context.Background(), id)
 	require.NoError(t, err)
 
 	var found bool
@@ -118,7 +118,7 @@ func TestRequeueNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 
 	assert.True(t, found)
 
-	cap, err := env.captures.Get(context.Background(), id)
+	cap, err := env.threads.Get(context.Background(), id)
 	require.NoError(t, err)
 
 	_, hasNotes := cap.Metadata["notes"]
@@ -127,21 +127,21 @@ func TestRequeueNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 
 type clarifyEnv struct {
 	pool     *pgxpool.Pool
-	captures *captures.Service
+	threads *threads.Service
 	svc      *clarifications.Service
 }
 
 func startClarify(t *testing.T) *clarifyEnv {
 	t.Helper()
 	pool := testdb.Open(t)
-	svc := captures.New(pool, nil)
+	svc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
-	captures.AddWorker(workers)
+	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	svc.SetJobs(client)
 
-	return &clarifyEnv{pool: pool, captures: svc, svc: clarifications.New(pool, svc)}
+	return &clarifyEnv{pool: pool, threads: svc, svc: clarifications.New(pool, svc)}
 }
 
 func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarifications.Question) {
@@ -149,7 +149,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 
 	ctx := context.Background()
 	id := uuid.New()
-	_, _, err := e.captures.Create(ctx, captures.CreateInput{
+	_, _, err := e.threads.Create(ctx, threads.CreateInput{
 		ID:         id,
 		Source:     "text",
 		Body:       "need a date",
@@ -157,12 +157,12 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 		CapturedTZ: "Europe/London",
 	})
 	require.NoError(t, err)
-	require.NoError(t, e.captures.Transition(ctx, id, captures.StatusTriaging, nil))
+	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusTriaging, nil))
 
 	runID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, capture_id, round, trigger, outcome)
-		VALUES ($1, $2, 1, 'capture', 'questions')
+		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome)
+		VALUES ($1, $2, 1, 'thread', 'questions')
 	`, runID, id)
 	require.NoError(t, err)
 
@@ -182,7 +182,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 			return err
 		}
 
-		return e.captures.Using(st).Transition(ctx, id, captures.StatusClarifying, nil)
+		return e.threads.Using(st).Transition(ctx, id, threads.StatusClarifying, nil)
 	})
 	require.NoError(t, err)
 
