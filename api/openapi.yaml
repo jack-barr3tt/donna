@@ -229,12 +229,12 @@ paths:
     post:
       operationId: retryThread
       summary: Retry a failed thread
-      description: Requeues a failed thread and returns its ID.
+      description: Queues a failed thread for the agent again and returns its ID.
       parameters:
         - $ref: "#/components/parameters/ThreadId"
       responses:
         "200":
-          description: Thread requeued
+          description: Thread queued again
           content:
             application/json:
               schema:

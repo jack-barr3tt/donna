@@ -1,0 +1,43 @@
+-- +goose Up
+
+ALTER TABLE clarifications RENAME TO questions;
+ALTER TABLE questions RENAME CONSTRAINT clarifications_pkey TO questions_pkey;
+ALTER TABLE questions RENAME CONSTRAINT clarifications_run_id_fkey TO questions_run_id_fkey;
+ALTER TABLE questions RENAME CONSTRAINT clarifications_thread_id_fkey TO questions_thread_id_fkey;
+ALTER TABLE questions RENAME CONSTRAINT clarifications_kind_check TO questions_kind_check;
+ALTER TABLE questions RENAME CONSTRAINT clarifications_status_check TO questions_status_check;
+ALTER TRIGGER clarifications_set_sync_seq ON questions RENAME TO questions_set_sync_seq;
+ALTER INDEX clarifications_seq_idx RENAME TO questions_seq_idx;
+ALTER INDEX clarifications_thread_id_idx RENAME TO questions_thread_id_idx;
+ALTER INDEX clarifications_run_id_idx RENAME TO questions_run_id_idx;
+
+ALTER TABLE clarification_answers RENAME TO question_answers;
+ALTER TABLE question_answers RENAME COLUMN clarification_id TO question_id;
+ALTER TABLE question_answers RENAME CONSTRAINT clarification_answers_pkey TO question_answers_pkey;
+ALTER TABLE question_answers RENAME CONSTRAINT clarification_answers_clarification_id_fkey TO question_answers_question_id_fkey;
+ALTER TABLE question_answers RENAME CONSTRAINT clarification_answers_content_check TO question_answers_content_check;
+ALTER TRIGGER clarification_answers_set_sync_seq ON question_answers RENAME TO question_answers_set_sync_seq;
+ALTER INDEX clarification_answers_seq_idx RENAME TO question_answers_seq_idx;
+ALTER INDEX clarification_answers_clarification_id_idx RENAME TO question_answers_question_id_idx;
+
+-- +goose Down
+
+ALTER INDEX question_answers_question_id_idx RENAME TO clarification_answers_clarification_id_idx;
+ALTER INDEX question_answers_seq_idx RENAME TO clarification_answers_seq_idx;
+ALTER TRIGGER question_answers_set_sync_seq ON question_answers RENAME TO clarification_answers_set_sync_seq;
+ALTER TABLE question_answers RENAME CONSTRAINT question_answers_content_check TO clarification_answers_content_check;
+ALTER TABLE question_answers RENAME CONSTRAINT question_answers_question_id_fkey TO clarification_answers_clarification_id_fkey;
+ALTER TABLE question_answers RENAME CONSTRAINT question_answers_pkey TO clarification_answers_pkey;
+ALTER TABLE question_answers RENAME COLUMN question_id TO clarification_id;
+ALTER TABLE question_answers RENAME TO clarification_answers;
+
+ALTER INDEX questions_run_id_idx RENAME TO clarifications_run_id_idx;
+ALTER INDEX questions_thread_id_idx RENAME TO clarifications_thread_id_idx;
+ALTER INDEX questions_seq_idx RENAME TO clarifications_seq_idx;
+ALTER TRIGGER questions_set_sync_seq ON questions RENAME TO clarifications_set_sync_seq;
+ALTER TABLE questions RENAME CONSTRAINT questions_status_check TO clarifications_status_check;
+ALTER TABLE questions RENAME CONSTRAINT questions_kind_check TO clarifications_kind_check;
+ALTER TABLE questions RENAME CONSTRAINT questions_thread_id_fkey TO clarifications_thread_id_fkey;
+ALTER TABLE questions RENAME CONSTRAINT questions_run_id_fkey TO clarifications_run_id_fkey;
+ALTER TABLE questions RENAME CONSTRAINT questions_pkey TO clarifications_pkey;
+ALTER TABLE questions RENAME TO clarifications;

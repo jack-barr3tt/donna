@@ -1,4 +1,4 @@
-package clarifications_test
+package questions_test
 
 import (
 	"context"
@@ -11,11 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
@@ -24,16 +24,16 @@ func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
 
 	for _, kind := range kinds {
 		t.Run(kind, func(t *testing.T) {
-			id, questions := env.seedRound(t, kind)
-			require.NotEmpty(t, questions)
+			id, asked := env.seedRound(t, kind)
+			require.NotEmpty(t, asked)
 
-			env.answer(t, clarifications.AnswerInput{
-				ID:              uuid.New(),
-				ClarificationID: questions[0].ID,
-				Text:            "typed instead",
+			env.answer(t, questions.AnswerInput{
+				ID:         uuid.New(),
+				QuestionID: asked[0].ID,
+				Text:       "typed instead",
 			})
 
-			got, err := env.svc.ByRun(context.Background(), *questions[0].RunID)
+			got, err := env.svc.ByRun(context.Background(), *asked[0].RunID)
 			require.NoError(t, err)
 			require.NotNil(t, got[0].Answer)
 			require.NotNil(t, got[0].Answer.Text)
@@ -49,19 +49,19 @@ func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
 
 func TestEmptyAnswerWithoutSkippedIsRejected(t *testing.T) {
 	env := startClarify(t)
-	_, questions := env.seedRound(t, "free_text")
+	_, asked := env.seedRound(t, "free_text")
 
-	err := env.svc.Answer(context.Background(), clarifications.AnswerInput{
-		ID:              uuid.New(),
-		ClarificationID: questions[0].ID,
+	err := env.svc.Answer(context.Background(), questions.AnswerInput{
+		ID:         uuid.New(),
+		QuestionID: asked[0].ID,
 	})
-	require.ErrorIs(t, err, clarifications.ErrInvalid)
+	require.ErrorIs(t, err, questions.ErrInvalid)
 }
 
 func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	env := startClarify(t)
-	_, questions := env.seedRound(t, "free_text")
-	questionID := questions[0].ID
+	_, asked := env.seedRound(t, "free_text")
+	questionID := asked[0].ID
 
 	var wg sync.WaitGroup
 
@@ -73,11 +73,11 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 
-			errs[i] = env.svc.Answer(context.Background(), clarifications.AnswerInput{
-				ID:              uuid.New(),
-				ClarificationID: questionID,
-				Text:            texts[i],
-				AnsweredAt:      time.Now().UTC(),
+			errs[i] = env.svc.Answer(context.Background(), questions.AnswerInput{
+				ID:         uuid.New(),
+				QuestionID: questionID,
+				Text:       texts[i],
+				AnsweredAt: time.Now().UTC(),
 			})
 		}(i)
 	}
@@ -86,7 +86,7 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	require.NoError(t, errs[0])
 	require.NoError(t, errs[1])
 
-	got, err := env.svc.ByRun(context.Background(), *questions[0].RunID)
+	got, err := env.svc.ByRun(context.Background(), *asked[0].RunID)
 	require.NoError(t, err)
 	require.NotNil(t, got[0].Answer)
 	require.NotNil(t, got[0].Answer.Text)
@@ -94,16 +94,16 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 
 	var n int
 	require.NoError(t, env.pool.QueryRow(context.Background(), `
-		SELECT count(*) FROM clarification_answers WHERE clarification_id = $1
+		SELECT count(*) FROM question_answers WHERE question_id = $1
 	`, questionID).Scan(&n))
 	assert.Equal(t, 2, n)
 }
 
-func TestRequeueNoteIsStoredAsSyntheticAnswer(t *testing.T) {
+func TestReplyNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 	env := startClarify(t)
 	id, _ := env.seedRound(t, "free_text")
 	require.NoError(t, env.threads.Transition(context.Background(), id, threads.StatusQueued, nil))
-	require.NoError(t, env.svc.Requeue(context.Background(), id, "look again"))
+	require.NoError(t, env.svc.Reply(context.Background(), id, "look again"))
 
 	notes, err := env.svc.ByThread(context.Background(), id)
 	require.NoError(t, err)
@@ -111,7 +111,7 @@ func TestRequeueNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 	var found bool
 
 	for _, question := range notes {
-		if question.Prompt == "Requeue note" && question.Answer != nil && question.Answer.Text != nil && *question.Answer.Text == "look again" {
+		if question.Prompt == "Reply" && question.Answer != nil && question.Answer.Text != nil && *question.Answer.Text == "look again" {
 			found = true
 		}
 	}
@@ -126,9 +126,9 @@ func TestRequeueNoteIsStoredAsSyntheticAnswer(t *testing.T) {
 }
 
 type clarifyEnv struct {
-	pool     *pgxpool.Pool
+	pool    *pgxpool.Pool
 	threads *threads.Service
-	svc      *clarifications.Service
+	svc     *questions.Service
 }
 
 func startClarify(t *testing.T) *clarifyEnv {
@@ -141,10 +141,10 @@ func startClarify(t *testing.T) *clarifyEnv {
 	require.NoError(t, err)
 	svc.SetJobs(client)
 
-	return &clarifyEnv{pool: pool, threads: svc, svc: clarifications.New(pool, svc)}
+	return &clarifyEnv{pool: pool, threads: svc, svc: questions.New(pool, svc)}
 }
 
-func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarifications.Question) {
+func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []questions.Question) {
 	t.Helper()
 
 	ctx := context.Background()
@@ -166,16 +166,16 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 	`, runID, id)
 	require.NoError(t, err)
 
-	question := clarifications.ProposedQuestion{ID: "q1", Prompt: "When?", Kind: kind}
+	question := questions.ProposedQuestion{ID: "q1", Prompt: "When?", Kind: kind}
 	if kind == "single_choice" || kind == "multi_choice" {
-		question.Options = []clarifications.Option{
+		question.Options = []questions.Option{
 			{ID: "this", Label: "This weekend"},
 			{ID: "next", Label: "Next weekend"},
 		}
 	}
 
 	err = store.New(e.pool).WithTx(ctx, func(st *store.Store) error {
-		if err := e.svc.Using(st).StoreQuestions(ctx, runID, id, []clarifications.ProposedQuestion{
+		if err := e.svc.Using(st).StoreQuestions(ctx, runID, id, []questions.ProposedQuestion{
 			question,
 			{ID: "q2", Prompt: "Anything to add?", Kind: "free_text"},
 		}); err != nil {
@@ -186,13 +186,13 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []clarific
 	})
 	require.NoError(t, err)
 
-	questions, err := e.svc.ByRun(ctx, runID)
+	asked, err := e.svc.ByRun(ctx, runID)
 	require.NoError(t, err)
 
-	return id, questions
+	return id, asked
 }
 
-func (e *clarifyEnv) answer(t *testing.T, in clarifications.AnswerInput) {
+func (e *clarifyEnv) answer(t *testing.T, in questions.AnswerInput) {
 	t.Helper()
 
 	if in.AnsweredAt.IsZero() {

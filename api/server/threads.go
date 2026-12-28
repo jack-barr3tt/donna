@@ -11,9 +11,9 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 // ListThreads returns threads in [since, until), oldest first.
@@ -123,7 +123,7 @@ func (s *Server) GetThread(c fiber.Ctx, id ThreadId) error {
 	return c.Status(http.StatusOK).JSON(detail)
 }
 
-// RetryThread requeues a failed thread.
+// RetryThread queues a failed thread for the agent again.
 func (s *Server) RetryThread(c fiber.Ctx, id ThreadId) error {
 	cap, err := s.threads.Retry(c.Context(), uuid.UUID(id))
 	if err != nil {
@@ -148,7 +148,7 @@ func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread,
 
 	detail := listed
 	detail.Rounds = []apitypes.AgentRound{}
-	detail.Notes = []apitypes.Clarification{}
+	detail.Notes = []apitypes.Question{}
 	detail.Followups = []apitypes.Followup{}
 	detail.Tainted = cap.Trust == "untrusted"
 
@@ -181,14 +181,14 @@ func (s *Server) threadDetail(c fiber.Ctx, cap threads.Thread) (apitypes.Thread,
 
 	detail.Tainted = tainted
 
-	if s.clarifications != nil {
-		notes, err := s.clarifications.ThreadNotes(c.Context(), cap.ID)
+	if s.questions != nil {
+		notes, err := s.questions.ThreadNotes(c.Context(), cap.ID)
 		if err != nil {
 			return apitypes.Thread{}, err
 		}
 
 		for _, note := range notes {
-			detail.Notes = append(detail.Notes, toAPIClarification(note))
+			detail.Notes = append(detail.Notes, toAPIQuestion(note))
 		}
 	}
 
@@ -200,7 +200,7 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 
 	out := apitypes.AgentRound{
 		Calls:     []apitypes.ToolCall{},
-		ThreadId: openapi_types.UUID(run.ThreadID),
+		ThreadId:  openapi_types.UUID(run.ThreadID),
 		CreatedAt: run.CreatedAt,
 		Id:        openapi_types.UUID(run.ID),
 		Round:     run.Round,
@@ -246,9 +246,9 @@ func toAPIRound(round plans.Round) apitypes.AgentRound {
 		out.Plan = &plan
 	}
 
-	out.Questions = make([]apitypes.Clarification, 0, len(round.Questions))
+	out.Questions = make([]apitypes.Question, 0, len(round.Questions))
 	for _, question := range round.Questions {
-		out.Questions = append(out.Questions, toAPIClarification(question))
+		out.Questions = append(out.Questions, toAPIQuestion(question))
 	}
 
 	if len(run.ValidationErrors) > 0 {
@@ -269,7 +269,7 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 
 	return apitypes.Plan{
 		Calls:     calls,
-		ThreadId: openapi_types.UUID(plan.ThreadID),
+		ThreadId:  openapi_types.UUID(plan.ThreadID),
 		CreatedAt: plan.CreatedAt,
 		Id:        openapi_types.UUID(plan.ID),
 		RunId:     openapi_types.UUID(plan.RunID),
@@ -281,7 +281,7 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 
 func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
 	return apitypes.RoundPlan{
-		ThreadId: openapi_types.UUID(plan.ThreadID),
+		ThreadId:  openapi_types.UUID(plan.ThreadID),
 		CreatedAt: plan.CreatedAt,
 		Id:        openapi_types.UUID(plan.ID),
 		RunId:     openapi_types.UUID(plan.RunID),
@@ -294,7 +294,7 @@ func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
 func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 	return apitypes.ToolCall{
 		Arguments:    decodeArgs(call.Arguments),
-		ThreadId:    openapi_types.UUID(call.ThreadID),
+		ThreadId:     openapi_types.UUID(call.ThreadID),
 		CreatedAt:    call.CreatedAt,
 		DecidedAt:    call.DecidedAt,
 		DecidedBy:    call.DecidedBy,
@@ -324,9 +324,9 @@ func decodeArgs(raw json.RawMessage) map[string]any {
 	return args
 }
 
-func toAPIClarification(question clarifications.Question) apitypes.Clarification {
-	out := apitypes.Clarification{
-		ThreadId: openapi_types.UUID(question.ThreadID),
+func toAPIQuestion(question questions.Question) apitypes.Question {
+	out := apitypes.Question{
+		ThreadId:  openapi_types.UUID(question.ThreadID),
 		CreatedAt: question.CreatedAt,
 		Id:        openapi_types.UUID(question.ID),
 		Kind:      question.Kind,
@@ -341,9 +341,9 @@ func toAPIClarification(question clarifications.Question) apitypes.Clarification
 	}
 
 	if len(question.Options) > 0 {
-		options := make([]apitypes.ClarificationOption, 0, len(question.Options))
+		options := make([]apitypes.QuestionOption, 0, len(question.Options))
 		for _, option := range question.Options {
-			item := apitypes.ClarificationOption{Id: option.ID, Label: option.Label}
+			item := apitypes.QuestionOption{Id: option.ID, Label: option.Label}
 			if option.URL != "" {
 				url := option.URL
 				item.Url = &url
@@ -356,15 +356,15 @@ func toAPIClarification(question clarifications.Question) apitypes.Clarification
 	}
 
 	if question.Answer != nil {
-		answer := apitypes.ClarificationAnswer{
-			AnsweredAt:      question.Answer.AnsweredAt,
-			ClarificationId: openapi_types.UUID(question.Answer.ClarificationID),
-			Id:              openapi_types.UUID(question.Answer.ID),
-			OptionIds:       question.Answer.OptionIDs,
-			ReceivedAt:      question.Answer.ReceivedAt,
-			Skipped:         question.Answer.Skipped,
-			Text:            question.Answer.Text,
-			Value:           question.Answer.Value,
+		answer := apitypes.QuestionAnswer{
+			AnsweredAt: question.Answer.AnsweredAt,
+			QuestionId: openapi_types.UUID(question.Answer.QuestionID),
+			Id:         openapi_types.UUID(question.Answer.ID),
+			OptionIds:  question.Answer.OptionIDs,
+			ReceivedAt: question.Answer.ReceivedAt,
+			Skipped:    question.Answer.Skipped,
+			Text:       question.Answer.Text,
+			Value:      question.Answer.Value,
 		}
 		if answer.OptionIds == nil {
 			answer.OptionIds = []string{}
@@ -412,7 +412,7 @@ func toAPIThread(cap threads.Thread, atts []apitypes.AttachmentMeta) apitypes.Th
 		Followups:        []apitypes.Followup{},
 		Id:               openapi_types.UUID(cap.ID),
 		Metadata:         cap.Metadata,
-		Notes:            []apitypes.Clarification{},
+		Notes:            []apitypes.Question{},
 		ResolvedAt:       cap.ResolvedAt,
 		Rounds:           []apitypes.AgentRound{},
 		Source:           cap.Source,
@@ -444,7 +444,7 @@ func toAPIThread(cap threads.Thread, atts []apitypes.AttachmentMeta) apitypes.Th
 func toAPIAttachment(att attachments.Attachment) apitypes.AttachmentMeta {
 	return apitypes.AttachmentMeta{
 		Bytes:       att.Bytes,
-		ThreadId:   openapi_types.UUID(att.ThreadID),
+		ThreadId:    openapi_types.UUID(att.ThreadID),
 		ContentType: att.ContentType,
 		Height:      att.Height,
 		Id:          openapi_types.UUID(att.ID),

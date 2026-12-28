@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 // StoreRound writes the round and applies the thread status for its outcome.
@@ -47,7 +47,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 
 	if err := st.InsertAgentRun(ctx, store.AgentRun{
 		ID:               runID,
-		ThreadID:        threadID,
+		ThreadID:         threadID,
 		Round:            round,
 		Trigger:          out.Trigger,
 		Model:            out.Model,
@@ -91,15 +91,15 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 			next = threads.StatusAwaitingApproval
 		}
 	case outcomeQuestions:
-		if r.clarifications == nil {
-			return fmt.Errorf("clarifications store is not configured")
+		if r.questions == nil {
+			return fmt.Errorf("questions store is not configured")
 		}
 
 		if len(out.Questions) == 0 {
 			return fmt.Errorf("questions outcome requires questions")
 		}
 
-		if err := r.clarifications.Using(st).StoreQuestions(ctx, runID, threadID, proposedQuestions(out.Questions)); err != nil {
+		if err := r.questions.Using(st).StoreQuestions(ctx, runID, threadID, proposedQuestions(out.Questions)); err != nil {
 			return err
 		}
 
@@ -150,16 +150,16 @@ func proposedCalls(proposed ProposedPlan) []plans.ProposedCall {
 	return out
 }
 
-func proposedQuestions(in []ProposedQuestion) []clarifications.ProposedQuestion {
-	out := make([]clarifications.ProposedQuestion, 0, len(in))
+func proposedQuestions(in []ProposedQuestion) []questions.ProposedQuestion {
+	out := make([]questions.ProposedQuestion, 0, len(in))
 	for _, question := range in {
-		item := clarifications.ProposedQuestion{
+		item := questions.ProposedQuestion{
 			ID:     question.ID,
 			Prompt: question.Prompt,
 			Kind:   question.Kind,
 		}
 		for _, option := range question.Options {
-			item.Options = append(item.Options, clarifications.Option{
+			item.Options = append(item.Options, questions.Option{
 				ID:    option.ID,
 				Label: option.Label,
 				URL:   option.URL,
@@ -178,7 +178,7 @@ func triggerFor(round int, cap threads.Thread) string {
 	}
 
 	if round > 1 {
-		return triggerRequeue
+		return triggerReply
 	}
 
 	return triggerThread

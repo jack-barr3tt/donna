@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 func TestTransitions(t *testing.T) {
@@ -65,7 +65,7 @@ func TestTransitions(t *testing.T) {
 	}
 }
 
-func TestDismissAndRequeue(t *testing.T) {
+func TestDismissAndReply(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc, _ := startService(t, pool)
@@ -88,14 +88,14 @@ func TestDismissAndRequeue(t *testing.T) {
 			assert.NotNil(t, got.ResolvedAt)
 		})
 
-		t.Run("requeue_"+string(from), func(t *testing.T) {
+		t.Run("reply_"+string(from), func(t *testing.T) {
 			id := insertThread(t, pool, from)
 			if from.Final() {
 				_, err := pool.Exec(ctx, `UPDATE threads SET resolved_at = now() WHERE id = $1`, id)
 				require.NoError(t, err)
 			}
 
-			require.NoError(t, svc.Requeue(ctx, id, "try again"))
+			require.NoError(t, svc.Reply(ctx, id, "try again"))
 			got, err := svc.Get(ctx, id)
 			require.NoError(t, err)
 			assert.Equal(t, threads.StatusQueued, got.Status)

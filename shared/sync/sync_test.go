@@ -11,14 +11,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
@@ -188,7 +188,7 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	assert.True(t, seen[idB])
 }
 
-func TestThreadTranscriptDismissRequeue(t *testing.T) {
+func TestThreadTranscriptDismissReply(t *testing.T) {
 	svc, capSvc, _ := startSync(t)
 	ctx := context.Background()
 
@@ -226,7 +226,7 @@ func TestThreadTranscriptDismissRequeue(t *testing.T) {
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
-		Type:       "thread.requeue",
+		Type:       "thread.reply",
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
 		Payload:    mustJSON(t, map[string]any{"id": id.String(), "note": "try again"}),
 	}})
@@ -246,15 +246,15 @@ func startSync(t *testing.T) (*syncsvc.Service, *threads.Service, *pgxpool.Pool)
 	planSvc := plans.New(pool, capSvc)
 	planSvc.SetJobs(client)
 
-	clarifySvc := clarifications.New(pool, capSvc)
-	planSvc.SetClarifications(clarifySvc)
+	clarifySvc := questions.New(pool, capSvc)
+	planSvc.SetQuestions(clarifySvc)
 
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterThreads(reg, capSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
-	syncsvc.RegisterClarifications(reg, clarifySvc)
+	syncsvc.RegisterQuestions(reg, clarifySvc)
 	syncsvc.RegisterMemory(reg, memory.New(pool, memory.Options{TopK: 15}))
 	followSvc := followups.New(pool, capSvc, followups.Options{MaxChainDepth: 3, MaxDelay: 2160 * time.Hour})
 	followSvc.SetJobs(client)

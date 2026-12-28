@@ -25,7 +25,7 @@ type ThreadSync struct {
 	CapturedTZ       string
 	Metadata         map[string]any
 	Trust            string
-	ParentThreadID  *uuid.UUID
+	ParentThreadID   *uuid.UUID
 	Status           string
 	StatusReason     *string
 	ResolvedAt       *time.Time
@@ -38,7 +38,7 @@ type ThreadSync struct {
 // AgentRunSync is an agent run summary as returned by pull.
 type AgentRunSync struct {
 	ID            uuid.UUID
-	ThreadID     uuid.UUID
+	ThreadID      uuid.UUID
 	Round         int
 	Trigger       string
 	Model         *string
@@ -220,21 +220,21 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 	}, nil)
 }
 
-// PullClarifications returns clarification rows with seq > since.
-func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) ([]Clarification, error) {
+// PullQuestions returns question rows with seq > since.
+func (s *Store) PullQuestions(ctx context.Context, since int64, limit int) ([]Question, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, run_id, thread_id, position, prompt, kind, options, status,
 		       created_at, updated_at, seq, deleted_at
-		FROM clarifications
+		FROM questions
 		WHERE `+VisibleSeqSQL+`
 		ORDER BY seq
 		LIMIT $2
 	`, since, limit)
 	if err != nil {
-		return nil, fmt.Errorf("pull clarifications: %w", err)
+		return nil, fmt.Errorf("pull questions: %w", err)
 	}
 
-	return collectScan(rows, "pull clarifications", func(rec *Clarification) []any {
+	return collectScan(rows, "pull questions", func(rec *Question) []any {
 		return []any{
 			&rec.ID, &rec.RunID, &rec.ThreadID, &rec.Position, &rec.Prompt, &rec.Kind, &rec.Options,
 			&rec.Status, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
@@ -242,25 +242,25 @@ func (s *Store) PullClarifications(ctx context.Context, since int64, limit int) 
 	}, nil)
 }
 
-// PullClarificationAnswers returns answer rows with seq > since.
-func (s *Store) PullClarificationAnswers(ctx context.Context, since int64, limit int) ([]ClarificationAnswer, error) {
+// PullQuestionAnswers returns answer rows with seq > since.
+func (s *Store) PullQuestionAnswers(ctx context.Context, since int64, limit int) ([]QuestionAnswer, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, clarification_id, option_ids, value, text, skipped, answered_at, received_at, seq, deleted_at
-		FROM clarification_answers
+		SELECT id, question_id, option_ids, value, text, skipped, answered_at, received_at, seq, deleted_at
+		FROM question_answers
 		WHERE `+VisibleSeqSQL+`
 		ORDER BY seq
 		LIMIT $2
 	`, since, limit)
 	if err != nil {
-		return nil, fmt.Errorf("pull clarification answers: %w", err)
+		return nil, fmt.Errorf("pull question answers: %w", err)
 	}
 
-	return collectScan(rows, "pull clarification answers", func(rec *ClarificationAnswer) []any {
+	return collectScan(rows, "pull question answers", func(rec *QuestionAnswer) []any {
 		return []any{
-			&rec.ID, &rec.ClarificationID, &rec.OptionIDs, &rec.Value, &rec.Text, &rec.Skipped,
+			&rec.ID, &rec.QuestionID, &rec.OptionIDs, &rec.Value, &rec.Text, &rec.Skipped,
 			&rec.AnsweredAt, &rec.ReceivedAt, &rec.Seq, &rec.DeletedAt,
 		}
-	}, func(rec *ClarificationAnswer) {
+	}, func(rec *QuestionAnswer) {
 		if rec.OptionIDs == nil {
 			rec.OptionIDs = []string{}
 		}

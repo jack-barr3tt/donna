@@ -19,14 +19,14 @@ import (
 
 	"github.com/jack-barr3tt/donna/agent/loop"
 	"github.com/jack-barr3tt/donna/shared/attachments"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/media"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
@@ -58,12 +58,12 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 
 	childID := uuid.New()
 	_, _, err = env.threads.Create(ctx, threads.CreateInput{
-		ID:              childID,
-		Source:          "followup",
-		Body:            "Check whether Ada is in the pond.",
-		CapturedAt:      time.Now(),
-		CapturedTZ:      "Europe/London",
-		Trust:           "trusted",
+		ID:             childID,
+		Source:         "followup",
+		Body:           "Check whether Ada is in the pond.",
+		CapturedAt:     time.Now(),
+		CapturedTZ:     "Europe/London",
+		Trust:          "trusted",
 		ParentThreadID: &parentID,
 	})
 	require.NoError(t, err)
@@ -260,13 +260,13 @@ func TestPauseAtRoundLimitAndContinue(t *testing.T) {
 	env.run(t, id, "retry")
 	env.assertStatus(t, id, threads.StatusPaused)
 
-	require.NoError(t, env.threads.Requeue(context.Background(), id, "keep going"))
-	env.run(t, id, "requeue")
+	require.NoError(t, env.threads.Reply(context.Background(), id, "keep going"))
+	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusNoAction)
 	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
-	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
+	assert.Equal(t, "reply", rounds[1].Run.Trigger)
 }
 
 func TestTwoStepPlanUsesReturnedID(t *testing.T) {
@@ -326,9 +326,9 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE thread_id = $1`, id)
 	require.NoError(t, err)
 	require.NoError(t, env.threads.Transition(context.Background(), id, threads.StatusQueued, nil))
-	require.NoError(t, env.threads.Requeue(context.Background(), id, ""))
+	require.NoError(t, env.threads.Reply(context.Background(), id, ""))
 
-	env.run(t, id, "requeue")
+	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 	rounds, err = env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
@@ -396,7 +396,7 @@ func TestUntrustedResultTaintsThread(t *testing.T) {
 	assert.True(t, tainted)
 }
 
-func TestRequeueRunsAnotherRound(t *testing.T) {
+func TestReplyRunsAnotherRound(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: doneTurn("Nothing to do.")},
@@ -406,14 +406,14 @@ func TestRequeueRunsAnotherRound(t *testing.T) {
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusNoAction)
 
-	require.NoError(t, env.threads.Requeue(context.Background(), id, "look again"))
-	env.run(t, id, "requeue")
+	require.NoError(t, env.threads.Reply(context.Background(), id, "look again"))
+	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusNoAction)
 
 	rounds, err := env.plans.RoundsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 2)
-	assert.Equal(t, "requeue", rounds[1].Run.Trigger)
+	assert.Equal(t, "reply", rounds[1].Run.Trigger)
 }
 
 func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
@@ -455,15 +455,15 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 }
 
 type agentEnv struct {
-	pool           *pgxpool.Pool
-	threads       *threads.Service
-	plans          *plans.Service
-	clarifications *clarifications.Service
-	attachments    *attachments.Service
-	chat           *inference.FakeChat
-	pond           *testserver.Server
-	runner         *agent.Runner
-	vision         bool
+	pool        *pgxpool.Pool
+	threads     *threads.Service
+	plans       *plans.Service
+	questions   *questions.Service
+	attachments *attachments.Service
+	chat        *inference.FakeChat
+	pond        *testserver.Server
+	runner      *agent.Runner
+	vision      bool
 }
 
 func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
@@ -490,8 +490,8 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 	ctx := context.Background()
 	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
-	clarifySvc := clarifications.New(pool, svc)
-	planSvc.SetClarifications(clarifySvc)
+	clarifySvc := questions.New(pool, svc)
+	planSvc.SetQuestions(clarifySvc)
 
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
 		Store:    attachments.NewTestStore(t),
@@ -517,22 +517,22 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 	planSvc.SetCatalogue(cat)
 
 	env := &agentEnv{
-		pool: pool, threads: svc, plans: planSvc, clarifications: clarifySvc,
+		pool: pool, threads: svc, plans: planSvc, questions: clarifySvc,
 		attachments: attSvc, chat: chat, pond: pond,
 	}
 	runner := agent.New(agent.Options{
-		Threads:       svc,
-		Plans:          planSvc,
-		Clarifications: clarifySvc,
-		Attachments:    attSvc,
-		Images:         media.NewCache(1024),
-		Vision:         func() bool { return env.vision },
-		Store:          store.New(pool),
-		Reader:         cat.Reader(),
-		Chat:           func() inference.Chat { return chat },
-		Model:          func() string { return "fake-model" },
-		Limits:         limits,
-		MaxRounds:      maxRounds,
+		Threads:     svc,
+		Plans:       planSvc,
+		Questions:   clarifySvc,
+		Attachments: attSvc,
+		Images:      media.NewCache(1024),
+		Vision:      func() bool { return env.vision },
+		Store:       store.New(pool),
+		Reader:      cat.Reader(),
+		Chat:        func() inference.Chat { return chat },
+		Model:       func() string { return "fake-model" },
+		Limits:      limits,
+		MaxRounds:   maxRounds,
 	})
 	workers := jobs.NewWorkers()
 	opt := jobs.Options{}
@@ -706,15 +706,15 @@ func imageParts(msg inference.Message) []string {
 	return out
 }
 
-func (e *agentEnv) answerAll(t *testing.T, questions []clarifications.Question, text string) {
+func (e *agentEnv) answerAll(t *testing.T, asked []questions.Question, text string) {
 	t.Helper()
 
-	for _, question := range questions {
-		require.NoError(t, e.clarifications.Answer(context.Background(), clarifications.AnswerInput{
-			ID:              uuid.New(),
-			ClarificationID: question.ID,
-			Text:            text,
-			AnsweredAt:      time.Now().UTC(),
+	for _, question := range asked {
+		require.NoError(t, e.questions.Answer(context.Background(), questions.AnswerInput{
+			ID:         uuid.New(),
+			QuestionID: question.ID,
+			Text:       text,
+			AnsweredAt: time.Now().UTC(),
 		}))
 	}
 }

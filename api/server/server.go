@@ -7,13 +7,13 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
-	"github.com/jack-barr3tt/donna/shared/threads"
-	"github.com/jack-barr3tt/donna/shared/clarifications"
 	"github.com/jack-barr3tt/donna/shared/followups"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
+	"github.com/jack-barr3tt/donna/shared/questions"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
+	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
@@ -50,21 +50,21 @@ type robotAuth interface {
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
-	threads       *threads.Service
-	devices        deviceStore
-	account        accountAuth
-	robots         robotAuth
-	sync           *syncsvc.Service
-	attachments    *attachments.Service
-	db             Pinger
-	inference      Availability
-	embedding      Availability
-	runtime        *inference.Runtime
-	plans          *plans.Service
-	clarifications *clarifications.Service
-	tools          *tools.Catalogue
-	memory         *memory.Service
-	followups      *followups.Service
+	threads     *threads.Service
+	devices     deviceStore
+	account     accountAuth
+	robots      robotAuth
+	sync        *syncsvc.Service
+	attachments *attachments.Service
+	db          Pinger
+	inference   Availability
+	embedding   Availability
+	runtime     *inference.Runtime
+	plans       *plans.Service
+	questions   *questions.Service
+	tools       *tools.Catalogue
+	memory      *memory.Service
+	followups   *followups.Service
 }
 
 // NewServer returns the API server. threads, devices, sync and attachments may be nil in health-only tests.
@@ -93,9 +93,9 @@ func (s *Server) SetPlans(store *plans.Service) {
 	s.plans = store
 }
 
-// SetClarifications sets the store used by GET /threads/{id} to include questions.
-func (s *Server) SetClarifications(store *clarifications.Service) {
-	s.clarifications = store
+// SetQuestions sets the store used by GET /threads/{id} to include questions.
+func (s *Server) SetQuestions(store *questions.Service) {
+	s.questions = store
 }
 
 // SetTools sets the catalogue used by the /tools routes.

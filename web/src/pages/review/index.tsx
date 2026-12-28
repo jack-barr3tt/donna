@@ -14,10 +14,10 @@ import { Page } from "../../components/Page";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
 import { reviewItems } from "../../lib/review";
 import { AwaitingPlanCard } from "./AwaitingPlanCard";
-import { ClarificationReview } from "./ClarificationReview";
+import { QuestionReview } from "./QuestionReview";
 import { ReviewActionBar } from "./ReviewActionBar";
 
-const clarificationFormId = "clarification-answers";
+const questionFormId = "question-answers";
 
 export function Review() {
   const { loggedIn } = useAuth();
@@ -140,13 +140,13 @@ export function Review() {
               <p className="mt-0 mb-4 text-sm text-[#5c5348]">
                 {position} of {items.length}
                 {" · "}
-                {current.kind === "clarification" ? "Needs answer" : "Needs approval"}
+                {current.kind === "question" ? "Needs answer" : "Needs approval"}
               </p>
-              {current.kind === "clarification" ? (
-                <ClarificationReview
+              {current.kind === "question" ? (
+                <QuestionReview
                   key={current.thread.id}
                   threadId={current.thread.id}
-                  formId={clarificationFormId}
+                  formId={questionFormId}
                   onSubmitState={onSubmitState}
                 />
               ) : (
@@ -181,9 +181,9 @@ export function Review() {
           leftLabel={atEnd ? "Back to beginning" : "Skip"}
           onLeft={atEnd ? backToBeginning : skip}
           leftDisabled={busy || answerBusy}
-          showSubmit={current?.kind === "clarification"}
+          showSubmit={current?.kind === "question"}
           submitDisabled={!canSubmit || answerBusy}
-          formId={clarificationFormId}
+          formId={questionFormId}
         />
       ) : null}
     </div>

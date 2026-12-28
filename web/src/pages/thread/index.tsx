@@ -45,7 +45,7 @@ export function ThreadDetail() {
 
   async function runOps(
     ops: {
-      type: "thread.dismiss" | "thread.requeue";
+      type: "thread.dismiss" | "thread.reply";
       payload: { id: string; note?: string };
     }[],
   ) {
@@ -66,7 +66,7 @@ export function ThreadDetail() {
       if (rejected) {
         throw new Error(rejectionMessage(rejected.reason));
       }
-      if (ops.some((op) => op.type === "thread.requeue")) {
+      if (ops.some((op) => op.type === "thread.reply")) {
         setNote("");
       }
       await refresh();
@@ -77,9 +77,9 @@ export function ThreadDetail() {
     }
   }
 
-  async function onRequeue(event: SubmitEvent) {
+  async function onReply(event: SubmitEvent) {
     event.preventDefault();
-    await runOps([{ type: "thread.requeue", payload: { id: threadId, note: note.trim() || undefined } }]);
+    await runOps([{ type: "thread.reply", payload: { id: threadId, note: note.trim() || undefined } }]);
   }
 
   return (
@@ -107,13 +107,13 @@ export function ThreadDetail() {
                 </Button>
               </p>
             ) : null}
-            <form className="mt-4 grid gap-3.5" onSubmit={(event) => void onRequeue(event)}>
+            <form className="mt-4 grid gap-3.5" onSubmit={(event) => void onReply(event)}>
               <div className="grid gap-1.5">
-                <Label htmlFor="requeueNote">
-                  {thread.status === "paused" ? "Continue note" : "Requeue note"}
+                <Label htmlFor="replyNote">
+                  {thread.status === "paused" ? "Continue note" : "Reply"}
                 </Label>
                 <Textarea
-                  id="requeueNote"
+                  id="replyNote"
                   rows={3}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
@@ -121,7 +121,7 @@ export function ThreadDetail() {
               </div>
               <div>
                 <Button type="submit" disabled={busy}>
-                  {thread.status === "paused" ? "Continue" : "Requeue"}
+                  {thread.status === "paused" ? "Continue" : "Reply"}
                 </Button>
               </div>
             </form>

@@ -94,12 +94,12 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 			if err := item.FromToolCallSyncRecord(toAPIToolCallSync(rec)); err != nil {
 				return err
 			}
-		case syncsvc.ClarificationRecord:
-			if err := item.FromClarificationSyncRecord(toAPIClarificationSync(rec)); err != nil {
+		case syncsvc.QuestionRecord:
+			if err := item.FromQuestionSyncRecord(toAPIQuestionSync(rec)); err != nil {
 				return err
 			}
-		case syncsvc.ClarificationAnswerRecord:
-			if err := item.FromClarificationAnswerSyncRecord(toAPIClarificationAnswerSync(rec)); err != nil {
+		case syncsvc.QuestionAnswerRecord:
+			if err := item.FromQuestionAnswerSyncRecord(toAPIQuestionAnswerSync(rec)); err != nil {
 				return err
 			}
 		case syncsvc.MemoryRecord:
@@ -185,7 +185,7 @@ func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
 func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRecord {
 	return apitypes.AttachmentSyncRecord{
 		Bytes:       rec.Bytes,
-		ThreadId:   openapi_types.UUID(rec.ThreadID),
+		ThreadId:    openapi_types.UUID(rec.ThreadID),
 		ContentType: rec.ContentType,
 		DeletedAt:   rec.DeletedAt,
 		Height:      rec.Height,
@@ -202,7 +202,7 @@ func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRe
 
 func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
 	out := apitypes.AgentRunSyncRecord{
-		ThreadId:     openapi_types.UUID(rec.ThreadID),
+		ThreadId:      openapi_types.UUID(rec.ThreadID),
 		CreatedAt:     rec.CreatedAt,
 		DeletedAt:     rec.DeletedAt,
 		Id:            openapi_types.UUID(rec.ID),
@@ -224,7 +224,7 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
 
 func toAPIPlanSync(rec syncsvc.PlanRecord) apitypes.PlanSyncRecord {
 	return apitypes.PlanSyncRecord{
-		ThreadId: openapi_types.UUID(rec.ThreadID),
+		ThreadId:  openapi_types.UUID(rec.ThreadID),
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
@@ -245,7 +245,7 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 
 	return apitypes.ToolCallSyncRecord{
 		Arguments:    args,
-		ThreadId:    openapi_types.UUID(rec.ThreadID),
+		ThreadId:     openapi_types.UUID(rec.ThreadID),
 		CreatedAt:    rec.CreatedAt,
 		DecidedAt:    rec.DecidedAt,
 		DecidedBy:    rec.DecidedBy,
@@ -268,9 +268,9 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 	}
 }
 
-func toAPIClarificationSync(rec syncsvc.ClarificationRecord) apitypes.ClarificationSyncRecord {
-	out := apitypes.ClarificationSyncRecord{
-		ThreadId: openapi_types.UUID(rec.ThreadID),
+func toAPIQuestionSync(rec syncsvc.QuestionRecord) apitypes.QuestionSyncRecord {
+	out := apitypes.QuestionSyncRecord{
+		ThreadId:  openapi_types.UUID(rec.ThreadID),
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
@@ -279,7 +279,7 @@ func toAPIClarificationSync(rec syncsvc.ClarificationRecord) apitypes.Clarificat
 		Prompt:    rec.Prompt,
 		Seq:       rec.Seq,
 		Status:    rec.Status,
-		Type:      apitypes.ClarificationSyncRecordTypeClarification,
+		Type:      apitypes.QuestionSyncRecordTypeQuestion,
 		UpdatedAt: rec.UpdatedAt,
 	}
 	if rec.RunID != nil {
@@ -288,9 +288,9 @@ func toAPIClarificationSync(rec syncsvc.ClarificationRecord) apitypes.Clarificat
 	}
 
 	if len(rec.Options) > 0 {
-		options := make([]apitypes.ClarificationOption, 0, len(rec.Options))
+		options := make([]apitypes.QuestionOption, 0, len(rec.Options))
 		for _, option := range rec.Options {
-			item := apitypes.ClarificationOption{Id: option.ID, Label: option.Label}
+			item := apitypes.QuestionOption{Id: option.ID, Label: option.Label}
 			if option.URL != "" {
 				url := option.URL
 				item.Url = &url
@@ -305,24 +305,24 @@ func toAPIClarificationSync(rec syncsvc.ClarificationRecord) apitypes.Clarificat
 	return out
 }
 
-func toAPIClarificationAnswerSync(rec syncsvc.ClarificationAnswerRecord) apitypes.ClarificationAnswerSyncRecord {
+func toAPIQuestionAnswerSync(rec syncsvc.QuestionAnswerRecord) apitypes.QuestionAnswerSyncRecord {
 	ids := rec.OptionIDs
 	if ids == nil {
 		ids = []string{}
 	}
 
-	return apitypes.ClarificationAnswerSyncRecord{
-		AnsweredAt:      rec.AnsweredAt,
-		ClarificationId: openapi_types.UUID(rec.ClarificationID),
-		DeletedAt:       rec.DeletedAt,
-		Id:              openapi_types.UUID(rec.ID),
-		OptionIds:       ids,
-		ReceivedAt:      rec.ReceivedAt,
-		Seq:             rec.Seq,
-		Skipped:         rec.Skipped,
-		Text:            rec.Text,
-		Type:            apitypes.ClarificationAnswerSyncRecordTypeClarificationAnswer,
-		Value:           rec.Value,
+	return apitypes.QuestionAnswerSyncRecord{
+		AnsweredAt: rec.AnsweredAt,
+		QuestionId: openapi_types.UUID(rec.QuestionID),
+		DeletedAt:  rec.DeletedAt,
+		Id:         openapi_types.UUID(rec.ID),
+		OptionIds:  ids,
+		ReceivedAt: rec.ReceivedAt,
+		Seq:        rec.Seq,
+		Skipped:    rec.Skipped,
+		Text:       rec.Text,
+		Type:       apitypes.QuestionAnswerSyncRecordTypeQuestionAnswer,
+		Value:      rec.Value,
 	}
 }
 
@@ -369,18 +369,18 @@ func toAPIMemoryLinkSync(rec syncsvc.MemoryLinkRecord) apitypes.MemoryLinkSyncRe
 
 func toAPIFollowupSync(rec syncsvc.FollowupRecord) apitypes.FollowupSyncRecord {
 	out := apitypes.FollowupSyncRecord{
-		CallId:          openapi_types.UUID(rec.CallID),
-		ChainDepth:      rec.ChainDepth,
-		CreatedAt:       rec.CreatedAt,
-		DeletedAt:       rec.DeletedAt,
-		Id:              openapi_types.UUID(rec.ID),
-		Instruction:     rec.Instruction,
+		CallId:         openapi_types.UUID(rec.CallID),
+		ChainDepth:     rec.ChainDepth,
+		CreatedAt:      rec.CreatedAt,
+		DeletedAt:      rec.DeletedAt,
+		Id:             openapi_types.UUID(rec.ID),
+		Instruction:    rec.Instruction,
 		ParentThreadId: openapi_types.UUID(rec.ParentThreadID),
-		RunAt:           rec.RunAt,
-		Seq:             rec.Seq,
-		Status:          rec.Status,
-		Type:            apitypes.FollowupSyncRecordTypeFollowup,
-		UpdatedAt:       rec.UpdatedAt,
+		RunAt:          rec.RunAt,
+		Seq:            rec.Seq,
+		Status:         rec.Status,
+		Type:           apitypes.FollowupSyncRecordTypeFollowup,
+		UpdatedAt:      rec.UpdatedAt,
 	}
 	if rec.ThreadID != nil {
 		id := openapi_types.UUID(*rec.ThreadID)

@@ -1,4 +1,4 @@
-package clarifications
+package questions
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/store"
+	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
 // Answer stores an answer. The first answer received wins. When every
@@ -23,7 +23,7 @@ func (s *Service) Answer(ctx context.Context, in AnswerInput) error {
 }
 
 func (s *Service) answer(ctx context.Context, in AnswerInput) error {
-	if in.ID == uuid.Nil || in.ClarificationID == uuid.Nil {
+	if in.ID == uuid.Nil || in.QuestionID == uuid.Nil {
 		return fmt.Errorf("%w: id is required", ErrInvalid)
 	}
 
@@ -35,7 +35,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 		return fmt.Errorf("%w: answer is empty", ErrInvalid)
 	}
 
-	question, err := lockQuestion(ctx, s.db, in.ClarificationID)
+	question, err := lockQuestion(ctx, s.db, in.QuestionID)
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 		return err
 	}
 
-	if existing, err := s.db.ClarificationAnswerExists(ctx, in.ID); err != nil {
+	if existing, err := s.db.QuestionAnswerExists(ctx, in.ID); err != nil {
 		return err
 	} else if existing {
 		return nil
@@ -74,14 +74,14 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 	}
 
 	if err := insertAnswer(ctx, s.db, Answer{
-		ID:              in.ID,
-		ClarificationID: in.ClarificationID,
-		OptionIDs:       in.OptionIDs,
-		Value:           value,
-		Text:            text,
-		Skipped:         in.Skipped,
-		AnsweredAt:      answeredAt,
-		ReceivedAt:      time.Now().UTC(),
+		ID:         in.ID,
+		QuestionID: in.QuestionID,
+		OptionIDs:  in.OptionIDs,
+		Value:      value,
+		Text:       text,
+		Skipped:    in.Skipped,
+		AnsweredAt: answeredAt,
+		ReceivedAt: time.Now().UTC(),
 	}); err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 		next = statusSkipped
 	}
 
-	if err := s.db.UpdateClarificationStatus(ctx, question.ID, next); err != nil {
+	if err := s.db.UpdateQuestionStatus(ctx, question.ID, next); err != nil {
 		return err
 	}
 
@@ -103,7 +103,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 }
 
 func (s *Service) resumeIfComplete(ctx context.Context, question Question, threadID uuid.UUID) error {
-	open, err := s.db.CountOpenClarifications(ctx, threadID, question.RunID)
+	open, err := s.db.CountOpenQuestions(ctx, threadID, question.RunID)
 	if err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ func validateAnswer(question Question, in AnswerInput) error {
 }
 
 func lockQuestion(ctx context.Context, st *store.Store, id uuid.UUID) (Question, error) {
-	row, err := st.GetClarificationForUpdate(ctx, id)
+	row, err := st.GetQuestionForUpdate(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
 		return Question{}, ErrNotFound
 	}

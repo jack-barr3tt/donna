@@ -9,7 +9,7 @@ import (
 
 // Thread is the thread and earlier rounds assembled for this job.
 type Thread struct {
-	ThreadID   uuid.UUID
+	ThreadID    uuid.UUID
 	Source      string
 	Body        string
 	CapturedAt  time.Time
@@ -57,7 +57,7 @@ type Round struct {
 	Questions []Question
 }
 
-// Question is one stored clarification on a round or thread.
+// Question is one stored question on a round or thread.
 type Question struct {
 	ID      uuid.UUID
 	Prompt  string

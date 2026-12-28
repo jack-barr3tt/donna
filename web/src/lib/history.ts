@@ -1,7 +1,7 @@
-import type { Thread, Clarification, ToolCall } from "../api/generated";
+import type { Thread, Question, ToolCall } from "../api/generated";
 
 export type HistoryEvent =
-  | { kind: "clarification"; id: string; title: string; question: Clarification }
+  | { kind: "question"; id: string; title: string; question: Question }
   | { kind: "call"; id: string; title: string; call: ToolCall };
 
 export function historyEvents(thread: Thread): HistoryEvent[] {
@@ -9,7 +9,7 @@ export function historyEvents(thread: Thread): HistoryEvent[] {
   for (const round of thread.rounds) {
     for (const question of round.questions) {
       events.push({
-        kind: "clarification",
+        kind: "question",
         id: question.id,
         title: question.prompt,
         question,
