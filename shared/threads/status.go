@@ -8,7 +8,7 @@ const (
 	StatusAwaitingTranscript  Status = "awaiting_transcript"
 	StatusAwaitingAttachments Status = "awaiting_attachments"
 	StatusQueued              Status = "queued"
-	StatusTriaging            Status = "triaging"
+	StatusThinking            Status = "thinking"
 	StatusClarifying          Status = "clarifying"
 	StatusAwaitingApproval    Status = "awaiting_approval"
 	StatusExecuting           Status = "executing"
@@ -25,7 +25,7 @@ var AllStatuses = []Status{
 	StatusAwaitingTranscript,
 	StatusAwaitingAttachments,
 	StatusQueued,
-	StatusTriaging,
+	StatusThinking,
 	StatusClarifying,
 	StatusAwaitingApproval,
 	StatusExecuting,
@@ -69,8 +69,8 @@ func legalTransition(from, to Status, kind transitionKind) bool {
 	case StatusAwaitingTranscript, StatusAwaitingAttachments:
 		return to == StatusQueued
 	case StatusQueued:
-		return to == StatusTriaging || to == StatusPaused
-	case StatusTriaging:
+		return to == StatusThinking || to == StatusPaused
+	case StatusThinking:
 		return to == StatusClarifying || to == StatusAwaitingApproval || to == StatusExecuting || to == StatusActioned || to == StatusNoAction || to == StatusFailed
 	case StatusClarifying:
 		return to == StatusQueued

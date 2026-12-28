@@ -157,7 +157,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 		CapturedTZ: "Europe/London",
 	})
 	require.NoError(t, err)
-	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusTriaging, nil))
+	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusThinking, nil))
 
 	runID := uuid.New()
 	_, err = e.pool.Exec(ctx, `

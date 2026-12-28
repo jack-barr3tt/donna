@@ -41,7 +41,7 @@ CREATE TABLE threads (
     'awaiting_transcript',
     'awaiting_attachments',
     'queued',
-    'triaging',
+    'thinking',
     'clarifying',
     'awaiting_approval',
     'executing',
