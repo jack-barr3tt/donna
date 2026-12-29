@@ -1,71 +1,40 @@
 import { useEffect, useRef } from "react";
 import { useCreateThread } from "../api/generated";
-import { requestError } from "../api/errors";
-import { capturedTimeZone } from "../lib/inbox";
 import {
   getScratchpadSnapshot,
-  markScratchpadParagraphFailed,
-  markScratchpadParagraphSent,
-  scratchpadHeldIndexes,
   scratchpadIdleMs,
+  scratchpadIsFocused,
 } from "../lib/scratchpad";
+import { sendScratchpad, setScratchpadCreateThread } from "../lib/scratchpadSend";
 
 export function ScratchpadFlush() {
   const create = useCreateThread();
   const createRef = useRef(create.mutateAsync);
-  const submittingRef = useRef(new Set<string>());
-  const flushingRef = useRef(false);
 
   useEffect(() => {
     createRef.current = create.mutateAsync;
+    setScratchpadCreateThread(create.mutateAsync);
+    return () => {
+      if (createRef.current === create.mutateAsync) {
+        setScratchpadCreateThread(null);
+      }
+    };
   }, [create.mutateAsync]);
 
   useEffect(() => {
-    async function flushIdle() {
-      if (flushingRef.current) {
+    function flushIdle() {
+      const snapshot = getScratchpadSnapshot();
+      if (
+        !snapshot.text.trim() ||
+        scratchpadIsFocused() ||
+        Date.now() - snapshot.editedAt < scratchpadIdleMs
+      ) {
         return;
       }
-      flushingRef.current = true;
-      try {
-        const now = Date.now();
-        const held = scratchpadHeldIndexes();
-        const due = getScratchpadSnapshot().paragraphs.filter(
-          (paragraph, index) =>
-            paragraph.text.trim() &&
-            now - paragraph.editedAt >= scratchpadIdleMs &&
-            !held.has(index) &&
-            !submittingRef.current.has(paragraph.id),
-        );
-
-        for (const paragraph of due) {
-          submittingRef.current.add(paragraph.id);
-          const body = paragraph.text.trim();
-          try {
-            await createRef.current({
-              data: {
-                id: crypto.randomUUID(),
-                source: "text",
-                body,
-                captured_at: new Date().toISOString(),
-                captured_tz: capturedTimeZone(),
-                trust: "trusted",
-              },
-            });
-            markScratchpadParagraphSent(paragraph.id, body);
-          } catch (err) {
-            markScratchpadParagraphFailed(paragraph.id, requestError(err, "Could not send that paragraph."));
-          } finally {
-            submittingRef.current.delete(paragraph.id);
-          }
-        }
-      } finally {
-        flushingRef.current = false;
-      }
+      void sendScratchpad();
     }
 
-    const timer = window.setInterval(() => {
-      void flushIdle();
-    }, 250);
+    const timer = window.setInterval(flushIdle, 250);
     return () => window.clearInterval(timer);
   }, []);
 
