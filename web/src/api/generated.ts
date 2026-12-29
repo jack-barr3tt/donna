@@ -1016,14 +1016,35 @@ export interface RegisterDeviceRequest {
 export interface Robot {
   id: string;
   name: string;
-  /** Operation IDs this robot's JWT may call. */
+  /** Operation IDs this robot's token may call. */
   endpoints: string[];
   created_at: string;
+  /**
+     * When the token expires. Null means the token does not expire.
+     * @nullable
+     */
+  expires_at: string | null;
 }
+
+/**
+ * Token lifetime. 7d, 30d and 90d are days; 6m is six calendar months; never does not expire.
+ */
+export type CreateRobotRequestExpiry = typeof CreateRobotRequestExpiry[keyof typeof CreateRobotRequestExpiry];
+
+
+export const CreateRobotRequestExpiry = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  '6m': '6m',
+  never: 'never',
+} as const;
 
 export interface CreateRobotRequest {
   name: string;
   endpoints: string[];
+  /** Token lifetime. 7d, 30d and 90d are days; 6m is six calendar months; never does not expire. */
+  expiry: CreateRobotRequestExpiry;
 }
 
 export interface CreatedRobot {
@@ -1031,18 +1052,13 @@ export interface CreatedRobot {
   name: string;
   endpoints: string[];
   created_at: string;
-  /** Long-lived credential shown once. Exchange it at POST /robots/token. */
-  credential: string;
-}
-
-export interface RobotCredentialRequest {
-  credential: string;
-}
-
-export interface RobotTokenResponse {
-  access_token: string;
-  /** Access token lifetime in seconds. */
-  expires_in: number;
+  /**
+     * When the token expires. Null means the token does not expire.
+     * @nullable
+     */
+  expires_at: string | null;
+  /** Bearer token shown once. Send it as Authorization Bearer. */
+  token: string;
 }
 
 export interface RobotEndpoint {
@@ -1930,7 +1946,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
 
 
 /**
- * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot tokens are not accepted.
  * @summary Live thread snapshots
  */
 export const getThreadLive = (
@@ -1979,7 +1995,7 @@ export type GetThreadLiveQueryError = ErrorType<void | UnauthorizedResponse | No
 
 
 /**
- * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot tokens are not accepted.
  * @summary Live thread snapshots
  */
 export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
@@ -1993,7 +2009,7 @@ export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
 /**
- * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot tokens are not accepted.
  * @summary Live thread snapshots
  */
 export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
@@ -2007,7 +2023,7 @@ export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
 /**
- * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot tokens are not accepted.
  * @summary Live thread snapshots
  */
 export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
@@ -2015,7 +2031,7 @@ export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThreadLive>>, TError> }
 /**
- * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+ * WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot tokens are not accepted.
  * @summary Live thread snapshots
  */
 export function useGetThreadLive<TData = Awaited<ReturnType<typeof getThreadLive>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
@@ -4203,7 +4219,7 @@ export const useRegisterDevice = <TError = ErrorType<Error | UnauthorizedRespons
     }
 
 /**
- * Returns robots that have not been revoked, oldest first. Credentials are never returned.
+ * Returns robots that have not been revoked, oldest first. Tokens are never returned.
  * @summary List robots
  */
 export const listRobots = (
@@ -4252,7 +4268,7 @@ export type ListRobotsQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns robots that have not been revoked, oldest first. Credentials are never returned.
+ * Returns robots that have not been revoked, oldest first. Tokens are never returned.
  * @summary List robots
  */
 export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4266,7 +4282,7 @@ export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobots>>, TError> }
 /**
- * Returns robots that have not been revoked, oldest first. Credentials are never returned.
+ * Returns robots that have not been revoked, oldest first. Tokens are never returned.
  * @summary List robots
  */
 export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4280,7 +4296,7 @@ export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobots>>, TError> }
 /**
- * Returns robots that have not been revoked, oldest first. Credentials are never returned.
+ * Returns robots that have not been revoked, oldest first. Tokens are never returned.
  * @summary List robots
  */
 export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4288,7 +4304,7 @@ export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobots>>, TError> }
 /**
- * Returns robots that have not been revoked, oldest first. Credentials are never returned.
+ * Returns robots that have not been revoked, oldest first. Tokens are never returned.
  * @summary List robots
  */
 export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4310,7 +4326,7 @@ export function useListRobots<TData = Awaited<ReturnType<typeof listRobots>>, TE
 
 
 /**
- * Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+ * Creates a named robot with the operation IDs its token may call and an expiry preset, and returns its token once. The token is not stored in a recoverable form and is not returned again. Send it as Authorization Bearer.
  * @summary Create a robot
  */
 export const createRobot = (
@@ -4365,7 +4381,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateRobotMutationVariables = {data: BodyType<CreateRobotRequest>}
 
     /**
- * Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+ * Creates a named robot with the operation IDs its token may call and an expiry preset, and returns its token once. The token is not stored in a recoverable form and is not returned again. Send it as Authorization Bearer.
  * @summary Create a robot
  */
 export const useCreateRobot = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -4380,77 +4396,7 @@ export const useCreateRobot = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Checks a long-lived robot credential and returns a short-lived JWT for the main API.
- * @summary Exchange a robot credential
- */
-export const exchangeRobotToken = (
-    robotCredentialRequest: BodyType<RobotCredentialRequest>,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-
-
-      return customInstance<RobotTokenResponse>(
-      {url: `/api/robots/token`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: robotCredentialRequest, signal
-    },
-      options);
-    }
-
-
-
-
-export const getExchangeRobotTokenMutationKey = () => ['exchangeRobotToken'] as const;
-
-export const getExchangeRobotTokenMutationOptions = <TError = ErrorType<Error | UnauthorizedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext> => {
-
-const mutationKey = getExchangeRobotTokenMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exchangeRobotToken>>, ExchangeRobotTokenMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  exchangeRobotToken(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type ExchangeRobotTokenMutationResult = NonNullable<Awaited<ReturnType<typeof exchangeRobotToken>>>
-    export type ExchangeRobotTokenMutationBody = BodyType<RobotCredentialRequest>
-    export type ExchangeRobotTokenMutationError = ErrorType<Error | UnauthorizedResponse>
-    export type ExchangeRobotTokenMutationVariables = {data: BodyType<RobotCredentialRequest>}
-
-    /**
- * Checks a long-lived robot credential and returns a short-lived JWT for the main API.
- * @summary Exchange a robot credential
- */
-export const useExchangeRobotToken = <TError = ErrorType<Error | UnauthorizedResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeRobotToken>>, TError,ExchangeRobotTokenMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof exchangeRobotToken>>,
-        TError,
-        ExchangeRobotTokenMutationVariables,
-        TContext
-      > => {
-      return useMutation(getExchangeRobotTokenMutationOptions(options), queryClient);
-    }
-
-/**
- * Returns authenticated operations a robot JWT may be allowed to call.
+ * Returns authenticated operations a robot token may be allowed to call.
  * @summary List grantable operations
  */
 export const listRobotEndpoints = (
@@ -4499,7 +4445,7 @@ export type ListRobotEndpointsQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns authenticated operations a robot JWT may be allowed to call.
+ * Returns authenticated operations a robot token may be allowed to call.
  * @summary List grantable operations
  */
 export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4513,7 +4459,7 @@ export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
 /**
- * Returns authenticated operations a robot JWT may be allowed to call.
+ * Returns authenticated operations a robot token may be allowed to call.
  * @summary List grantable operations
  */
 export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4527,7 +4473,7 @@ export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
 /**
- * Returns authenticated operations a robot JWT may be allowed to call.
+ * Returns authenticated operations a robot token may be allowed to call.
  * @summary List grantable operations
  */
 export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4535,7 +4481,7 @@ export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRobotEndpoints>>, TError> }
 /**
- * Returns authenticated operations a robot JWT may be allowed to call.
+ * Returns authenticated operations a robot token may be allowed to call.
  * @summary List grantable operations
  */
 export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobotEndpoints>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -4557,7 +4503,7 @@ export function useListRobotEndpoints<TData = Awaited<ReturnType<typeof listRobo
 
 
 /**
- * Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.
+ * Revokes the robot so its token stops working immediately.
  * @summary Revoke a robot
  */
 export const revokeRobot = (
@@ -4610,7 +4556,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RevokeRobotMutationVariables = {id: string}
 
     /**
- * Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.
+ * Revokes the robot so its token stops working immediately.
  * @summary Revoke a robot
  */
 export const useRevokeRobot = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,

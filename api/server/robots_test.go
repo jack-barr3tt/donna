@@ -41,6 +41,7 @@ func TestRobotAPI(t *testing.T) {
 	created := request(t, app, http.MethodPost, "/api/robots", "Bearer "+appJWT, map[string]any{
 		"name":      "n8n",
 		"endpoints": []string{"CreateThread", "GetThread"},
+		"expiry":    "30d",
 	})
 	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 
@@ -48,7 +49,8 @@ func TestRobotAPI(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(created.Body), &robot))
 	assert.Equal(t, "n8n", robot.Name)
 	assert.Equal(t, []string{"CreateThread", "GetThread"}, robot.Endpoints)
-	assert.NotEmpty(t, robot.Credential)
+	assert.NotEmpty(t, robot.Token)
+	require.NotNil(t, robot.ExpiresAt)
 
 	listed := request(t, app, http.MethodGet, "/api/robots", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
@@ -58,20 +60,14 @@ func TestRobotAPI(t *testing.T) {
 	require.Len(t, robots, 1)
 	assert.Equal(t, robot.Id, robots[0].Id)
 	assert.Equal(t, []string{"CreateThread", "GetThread"}, robots[0].Endpoints)
-	assert.NotContains(t, listed.Body, robot.Credential)
+	require.NotNil(t, robots[0].ExpiresAt)
+	assert.NotContains(t, listed.Body, robot.Token)
 
-	tokenRes := request(t, app, http.MethodPost, "/api/robots/token", "", map[string]any{"credential": robot.Credential})
-	require.Equal(t, http.StatusOK, tokenRes.StatusCode, tokenRes.Body)
+	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/plans", "Bearer "+robot.Token, nil).StatusCode)
+	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/inference", "Bearer "+robot.Token, nil).StatusCode)
+	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/robots", "Bearer "+robot.Token, nil).StatusCode)
 
-	var token apitypes.RobotTokenResponse
-	require.NoError(t, json.Unmarshal([]byte(tokenRes.Body), &token))
-	assert.NotEmpty(t, token.AccessToken)
-
-	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/plans", "Bearer "+token.AccessToken, nil).StatusCode)
-	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/inference", "Bearer "+token.AccessToken, nil).StatusCode)
-	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/robots", "Bearer "+token.AccessToken, nil).StatusCode)
-
-	threadRes := request(t, app, http.MethodPost, "/api/threads", "Bearer "+token.AccessToken, map[string]any{
+	threadRes := request(t, app, http.MethodPost, "/api/threads", "Bearer "+robot.Token, map[string]any{
 		"source":      "api",
 		"body":        "pick up oat milk",
 		"captured_at": time.Now().UTC().Format(time.RFC3339),
@@ -83,7 +79,7 @@ func TestRobotAPI(t *testing.T) {
 	var robotCap apitypes.ThreadID
 	require.NoError(t, json.Unmarshal([]byte(threadRes.Body), &robotCap))
 
-	status := request(t, app, http.MethodGet, "/api/threads/"+uuid.UUID(robotCap.Id).String(), "Bearer "+token.AccessToken, nil)
+	status := request(t, app, http.MethodGet, "/api/threads/"+uuid.UUID(robotCap.Id).String(), "Bearer "+robot.Token, nil)
 	require.Equal(t, http.StatusOK, status.StatusCode, status.Body)
 
 	var robotDetail apitypes.Thread
@@ -93,7 +89,7 @@ func TestRobotAPI(t *testing.T) {
 	assert.Equal(t, "pick up oat milk", robotDetail.Body)
 	assert.Equal(t, "queued", robotDetail.Status)
 
-	trusted := request(t, app, http.MethodPost, "/api/threads", "Bearer "+token.AccessToken, map[string]any{
+	trusted := request(t, app, http.MethodPost, "/api/threads", "Bearer "+robot.Token, map[string]any{
 		"source":      "api",
 		"body":        "trusted robot note",
 		"captured_at": time.Now().UTC().Format(time.RFC3339),
@@ -138,8 +134,7 @@ func TestRobotAPI(t *testing.T) {
 
 	revoke := request(t, app, http.MethodDelete, "/api/robots/"+uuid.UUID(robot.Id).String(), "Bearer "+appJWT, nil)
 	assert.Equal(t, http.StatusNoContent, revoke.StatusCode, revoke.Body)
-	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodPost, "/api/robots/token", "", map[string]any{"credential": robot.Credential}).StatusCode)
-	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodPost, "/api/threads", "Bearer "+token.AccessToken, map[string]any{
+	assert.Equal(t, http.StatusUnauthorized, request(t, app, http.MethodPost, "/api/threads", "Bearer "+robot.Token, map[string]any{
 		"source":      "api",
 		"body":        "after revoke",
 		"captured_at": time.Now().UTC().Format(time.RFC3339),

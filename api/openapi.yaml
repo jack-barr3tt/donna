@@ -229,7 +229,7 @@ paths:
     get:
       operationId: getThreadLive
       summary: Live thread snapshots
-      description: WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot JWTs are not accepted.
+      description: WebSocket. The HTTP upgrade does not use Authorization. The first client message is JSON {"access_token":"<account access JWT>"}. After a valid account token the server sends the current Thread JSON, then a full Thread snapshot after each change to the thread. Client writes stay on the HTTP API. Robot tokens are not accepted.
       security: []
       parameters:
         - $ref: "#/components/parameters/ThreadId"
@@ -830,7 +830,7 @@ paths:
     get:
       operationId: listRobots
       summary: List robots
-      description: Returns robots that have not been revoked, oldest first. Credentials are never returned.
+      description: Returns robots that have not been revoked, oldest first. Tokens are never returned.
       responses:
         "200":
           description: Active robots
@@ -845,7 +845,7 @@ paths:
     post:
       operationId: createRobot
       summary: Create a robot
-      description: Creates a named robot with the operation IDs its JWT may call, and returns its long-lived credential once. The credential is not stored in a recoverable form and is not returned again.
+      description: Creates a named robot with the operation IDs its token may call and an expiry preset, and returns its token once. The token is not stored in a recoverable form and is not returned again. Send it as Authorization Bearer.
       requestBody:
         required: true
         content:
@@ -867,38 +867,11 @@ paths:
                 $ref: "schemas.yaml#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /api/robots/token:
-    post:
-      operationId: exchangeRobotToken
-      summary: Exchange a robot credential
-      description: Checks a long-lived robot credential and returns a short-lived JWT for the main API.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "schemas.yaml#/components/schemas/RobotCredentialRequest"
-      responses:
-        "200":
-          description: Robot JWT
-          content:
-            application/json:
-              schema:
-                $ref: "schemas.yaml#/components/schemas/RobotTokenResponse"
-        "400":
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: "schemas.yaml#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
   /api/robots/endpoints:
     get:
       operationId: listRobotEndpoints
       summary: List grantable operations
-      description: Returns authenticated operations a robot JWT may be allowed to call.
+      description: Returns authenticated operations a robot token may be allowed to call.
       responses:
         "200":
           description: Grantable operations
@@ -914,7 +887,7 @@ paths:
     delete:
       operationId: revokeRobot
       summary: Revoke a robot
-      description: Revokes the robot so it cannot exchange its credential for a new JWT. Existing robot JWTs stop working.
+      description: Revokes the robot so its token stops working immediately.
       parameters:
         - $ref: "#/components/parameters/RobotId"
       responses:

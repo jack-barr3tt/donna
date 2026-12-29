@@ -1488,6 +1488,7 @@ components:
         - name
         - endpoints
         - created_at
+        - expires_at
       properties:
         id:
           type: string
@@ -1498,15 +1499,21 @@ components:
           type: array
           items:
             type: string
-          description: Operation IDs this robot's JWT may call.
+          description: Operation IDs this robot's token may call.
         created_at:
           type: string
           format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the token expires. Null means the token does not expire.
     CreateRobotRequest:
       type: object
       required:
         - name
         - endpoints
+        - expiry
       properties:
         name:
           type: string
@@ -1514,6 +1521,10 @@ components:
           type: array
           items:
             type: string
+        expiry:
+          type: string
+          enum: [7d, 30d, 90d, 6m, never]
+          description: Token lifetime. 7d, 30d and 90d are days; 6m is six calendar months; never does not expire.
     CreatedRobot:
       type: object
       required:
@@ -1521,7 +1532,8 @@ components:
         - name
         - endpoints
         - created_at
-        - credential
+        - expires_at
+        - token
       properties:
         id:
           type: string
@@ -1535,27 +1547,14 @@ components:
         created_at:
           type: string
           format: date-time
-        credential:
+        expires_at:
           type: string
-          description: Long-lived credential shown once. Exchange it at POST /robots/token.
-    RobotCredentialRequest:
-      type: object
-      required:
-        - credential
-      properties:
-        credential:
+          format: date-time
+          nullable: true
+          description: When the token expires. Null means the token does not expire.
+        token:
           type: string
-    RobotTokenResponse:
-      type: object
-      required:
-        - access_token
-        - expires_in
-      properties:
-        access_token:
-          type: string
-        expires_in:
-          type: integer
-          description: Access token lifetime in seconds.
+          description: Bearer token shown once. Send it as Authorization Bearer.
     RobotEndpoint:
       type: object
       required:

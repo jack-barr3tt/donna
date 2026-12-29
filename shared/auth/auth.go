@@ -23,7 +23,19 @@ const (
 	accessTTL      = 15 * time.Minute
 	refreshTTL     = 30 * 24 * time.Hour
 	tokenAudience  = "app"
-	robotAudience  = "robot"
+)
+
+const (
+	// RobotExpiry7d expires a robot token after 7 days.
+	RobotExpiry7d = "7d"
+	// RobotExpiry30d expires a robot token after 30 days.
+	RobotExpiry30d = "30d"
+	// RobotExpiry90d expires a robot token after 90 days.
+	RobotExpiry90d = "90d"
+	// RobotExpiry6m expires a robot token after 6 months.
+	RobotExpiry6m = "6m"
+	// RobotExpiryNever means a robot token does not expire.
+	RobotExpiryNever = "never"
 )
 
 // ErrEmptyToken is returned when an APNs token is blank.
@@ -48,28 +60,23 @@ var (
 	ErrRobotEndpoint = errors.New("robot endpoint is required")
 	// ErrRobotNotFound is returned when the robot does not exist or is already revoked.
 	ErrRobotNotFound = errors.New("robot not found")
-	// ErrInvalidCredential is returned when a robot credential is unknown or revoked.
-	ErrInvalidCredential = errors.New("invalid robot credential")
+	// ErrRobotExpiry is returned when a robot expiry preset is unknown.
+	ErrRobotExpiry = errors.New("robot expiry is invalid")
 )
 
-// Robot is one automation client. The credential is never stored in this struct after create.
+// Robot is one automation client. The token is never stored in this struct after create.
 type Robot struct {
 	ID        uuid.UUID
 	Name      string
 	Endpoints []string
 	CreatedAt time.Time
+	ExpiresAt *time.Time
 }
 
-// CreatedRobot is a newly stored robot and the credential shown once.
+// CreatedRobot is a newly stored robot and the token shown once.
 type CreatedRobot struct {
 	Robot
-	Credential string
-}
-
-// RobotToken is a short-lived JWT for the main API.
-type RobotToken struct {
-	AccessToken string
-	ExpiresIn   int
+	Token string
 }
 
 // Tokens is an access JWT and the refresh token that can replace it.

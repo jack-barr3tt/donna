@@ -45,9 +45,8 @@ type accountAuth interface {
 
 type robotAuth interface {
 	ListRobots(ctx context.Context) ([]auth.Robot, error)
-	CreateRobot(ctx context.Context, name string, endpoints []string) (auth.CreatedRobot, error)
+	CreateRobot(ctx context.Context, name string, endpoints []string, expiry string) (auth.CreatedRobot, error)
 	RevokeRobot(ctx context.Context, id uuid.UUID) error
-	ExchangeRobotCredential(ctx context.Context, credential string) (auth.RobotToken, error)
 }
 
 // Server implements the generated OpenAPI handlers.
@@ -122,7 +121,7 @@ func (s *Server) SetAuth(account accountAuth) {
 	s.account = account
 }
 
-// SetRobots sets the robot store used by Settings and robot token exchange.
+// SetRobots sets the robot store used by Settings.
 func (s *Server) SetRobots(robots robotAuth) {
 	s.robots = robots
 }

@@ -15,7 +15,7 @@ const (
 
 // Middleware authenticates every request except CORS preflight and public
 // OpenAPI operations. last_seen_at is recorded on the session for authenticated
-// account calls. A robot JWT may call only the operation IDs stored on that
+// account calls. A robot token may call only the operation IDs stored on that
 // robot. River UI requires an account JWT.
 func Middleware(svc *Service, requiresAuth func(method, path string) bool, operationID func(method, path string) string) fiber.Handler {
 	return func(c fiber.Ctx) error {
