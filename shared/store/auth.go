@@ -17,6 +17,7 @@ type Robot struct {
 	Name      string
 	Endpoints []string
 	CreatedAt time.Time
+	ExpiresAt *time.Time
 }
 
 // Session is a stored refresh session.
@@ -188,7 +189,7 @@ func (s *Store) UpsertDevice(ctx context.Context, id uuid.UUID, name, token stri
 // ListRobots returns robots that have not been revoked, oldest first.
 func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, name, endpoints, created_at
+		SELECT id, name, endpoints, created_at, expires_at
 		FROM robots
 		WHERE revoked_at IS NULL
 		ORDER BY created_at ASC, id ASC
@@ -198,7 +199,7 @@ func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 	}
 
 	return collectScan(rows, "list robots", func(robot *Robot) []any {
-		return []any{&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt}
+		return []any{&robot.ID, &robot.Name, &robot.Endpoints, &robot.CreatedAt, &robot.ExpiresAt}
 	}, func(robot *Robot) {
 		if robot.Endpoints == nil {
 			robot.Endpoints = []string{}
@@ -207,7 +208,7 @@ func (s *Store) ListRobots(ctx context.Context) ([]Robot, error) {
 }
 
 // InsertRobot stores a named robot and returns created_at.
-func (s *Store) InsertRobot(ctx context.Context, id uuid.UUID, name, credentialHash string, endpoints []string) (time.Time, error) {
+func (s *Store) InsertRobot(ctx context.Context, id uuid.UUID, name, credentialHash string, endpoints []string, expiresAt *time.Time) (time.Time, error) {
 	var created time.Time
 
 	if endpoints == nil {
@@ -215,10 +216,10 @@ func (s *Store) InsertRobot(ctx context.Context, id uuid.UUID, name, credentialH
 	}
 
 	err := s.db.QueryRow(ctx, `
-		INSERT INTO robots (id, name, credential_hash, endpoints)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO robots (id, name, credential_hash, endpoints, expires_at)
+		VALUES ($1, $2, $3, $4, $5)
 		RETURNING created_at
-	`, id, name, credentialHash, endpoints).Scan(&created)
+	`, id, name, credentialHash, endpoints, expiresAt).Scan(&created)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("insert robot: %w", err)
 	}
@@ -240,50 +241,31 @@ func (s *Store) RevokeRobot(ctx context.Context, id uuid.UUID) (int64, error) {
 	return tag.RowsAffected(), nil
 }
 
-// GetRobotByCredentialHash returns a robot id and revoked_at.
-func (s *Store) GetRobotByCredentialHash(ctx context.Context, credentialHash string) (uuid.UUID, *time.Time, error) {
+// GetRobotByCredentialHash returns a robot id, revoked_at, expires_at and endpoints.
+func (s *Store) GetRobotByCredentialHash(ctx context.Context, credentialHash string) (uuid.UUID, *time.Time, *time.Time, []string, error) {
 	var (
 		id        uuid.UUID
 		revokedAt *time.Time
-	)
-
-	err := s.db.QueryRow(ctx, `
-		SELECT id, revoked_at FROM robots WHERE credential_hash = $1
-	`, credentialHash).Scan(&id, &revokedAt)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, nil, ErrNotFound
-		}
-
-		return uuid.Nil, nil, fmt.Errorf("lookup robot: %w", err)
-	}
-
-	return id, revokedAt, nil
-}
-
-// GetRobotAuth returns revoked_at and endpoints for a robot.
-func (s *Store) GetRobotAuth(ctx context.Context, id uuid.UUID) (*time.Time, []string, error) {
-	var (
-		revokedAt *time.Time
+		expiresAt *time.Time
 		endpoints []string
 	)
 
 	err := s.db.QueryRow(ctx, `
-		SELECT revoked_at, endpoints FROM robots WHERE id = $1
-	`, id).Scan(&revokedAt, &endpoints)
+		SELECT id, revoked_at, expires_at, endpoints FROM robots WHERE credential_hash = $1
+	`, credentialHash).Scan(&id, &revokedAt, &expiresAt, &endpoints)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil, ErrNotFound
+			return uuid.Nil, nil, nil, nil, ErrNotFound
 		}
 
-		return nil, nil, fmt.Errorf("lookup robot: %w", err)
+		return uuid.Nil, nil, nil, nil, fmt.Errorf("lookup robot: %w", err)
 	}
 
 	if endpoints == nil {
 		endpoints = []string{}
 	}
 
-	return revokedAt, endpoints, nil
+	return id, revokedAt, expiresAt, endpoints, nil
 }
 
 // IsUniqueViolation reports a Postgres unique constraint error.

@@ -122,6 +122,7 @@ CREATE TABLE robots (
   credential_hash text NOT NULL UNIQUE,
   endpoints text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz,
   revoked_at timestamptz
 );
 

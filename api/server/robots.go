@@ -27,7 +27,7 @@ func (s *Server) ListRobots(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(out)
 }
 
-// CreateRobot stores a named robot and returns its credential once.
+// CreateRobot stores a named robot and returns its token once.
 func (s *Server) CreateRobot(c fiber.Ctx) error {
 	var req apitypes.CreateRobotRequest
 	if err := c.Bind().JSON(&req); err != nil {
@@ -38,9 +38,9 @@ func (s *Server) CreateRobot(c fiber.Ctx) error {
 		return err
 	}
 
-	created, err := s.robots.CreateRobot(c.Context(), req.Name, req.Endpoints)
+	created, err := s.robots.CreateRobot(c.Context(), req.Name, req.Endpoints, string(req.Expiry))
 	if err != nil {
-		if errors.Is(err, auth.ErrRobotName) || errors.Is(err, auth.ErrRobotEndpoint) {
+		if errors.Is(err, auth.ErrRobotName) || errors.Is(err, auth.ErrRobotEndpoint) || errors.Is(err, auth.ErrRobotExpiry) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
 
@@ -48,15 +48,16 @@ func (s *Server) CreateRobot(c fiber.Ctx) error {
 	}
 
 	return c.Status(http.StatusCreated).JSON(apitypes.CreatedRobot{
-		Id:         openapi_types.UUID(created.ID),
-		Name:       created.Name,
-		Endpoints:  created.Endpoints,
-		CreatedAt:  created.CreatedAt,
-		Credential: created.Credential,
+		Id:        openapi_types.UUID(created.ID),
+		Name:      created.Name,
+		Endpoints: created.Endpoints,
+		CreatedAt: created.CreatedAt,
+		ExpiresAt: created.ExpiresAt,
+		Token:     created.Token,
 	})
 }
 
-// RevokeRobot revokes a robot so it cannot get a new JWT.
+// RevokeRobot revokes a robot so its token stops working.
 func (s *Server) RevokeRobot(c fiber.Ctx, id RobotId) error {
 	if err := s.robots.RevokeRobot(c.Context(), uuid.UUID(id)); err != nil {
 		if errors.Is(err, auth.ErrRobotNotFound) {
@@ -86,28 +87,6 @@ func (s *Server) ListRobotEndpoints(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(out)
 }
 
-// ExchangeRobotToken checks a robot credential and returns a robot JWT.
-func (s *Server) ExchangeRobotToken(c fiber.Ctx) error {
-	var req apitypes.RobotCredentialRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
-	}
-
-	token, err := s.robots.ExchangeRobotCredential(c.Context(), req.Credential)
-	if err != nil {
-		if errors.Is(err, auth.ErrInvalidCredential) {
-			return fiber.NewError(http.StatusUnauthorized, "unauthorized")
-		}
-
-		return err
-	}
-
-	return c.JSON(apitypes.RobotTokenResponse{
-		AccessToken: token.AccessToken,
-		ExpiresIn:   token.ExpiresIn,
-	})
-}
-
 func toAPIRobot(robot auth.Robot) apitypes.Robot {
 	endpoints := robot.Endpoints
 	if endpoints == nil {
@@ -119,6 +98,7 @@ func toAPIRobot(robot auth.Robot) apitypes.Robot {
 		Name:      robot.Name,
 		Endpoints: endpoints,
 		CreatedAt: robot.CreatedAt,
+		ExpiresAt: robot.ExpiresAt,
 	}
 }
 

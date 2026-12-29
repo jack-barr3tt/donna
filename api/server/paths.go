@@ -18,7 +18,7 @@ type operation struct {
 	public  bool
 }
 
-// GrantableOperation is an authenticated operation a robot JWT may be allowed to call.
+// GrantableOperation is an authenticated operation a robot token may be allowed to call.
 type GrantableOperation struct {
 	ID      string
 	Method  string
@@ -67,7 +67,7 @@ func isPublic(doc *openapi3.T, op *openapi3.Operation) bool {
 	return len(security) == 0
 }
 
-// RequiresAuth reports whether method and path need an access JWT.
+// RequiresAuth reports whether method and path need an access token.
 // CORS preflight is handled by the auth middleware. HEAD uses the GET rule
 // when the spec does not define HEAD. Unknown paths require auth.
 func RequiresAuth(method, path string) bool {

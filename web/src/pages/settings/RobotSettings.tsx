@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Label, TextInput } from "flowbite-react";
+import { Alert, Button, ClipboardWithIconText, Label, Select, TextInput } from "flowbite-react";
 import { useMemo, useState, type SubmitEvent } from "react";
 import {
+  CreateRobotRequestExpiry,
   getListRobotsQueryKey,
   useCreateRobot,
   useListRobotEndpoints,
@@ -11,6 +12,14 @@ import {
 import { requestError } from "../../api/errors";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { EndpointPicker } from "./EndpointPicker";
+
+const expiryOptions: { value: CreateRobotRequestExpiry; label: string }[] = [
+  { value: CreateRobotRequestExpiry["7d"], label: "7 days" },
+  { value: CreateRobotRequestExpiry["30d"], label: "30 days" },
+  { value: CreateRobotRequestExpiry["90d"], label: "90 days" },
+  { value: CreateRobotRequestExpiry["6m"], label: "6 months" },
+  { value: CreateRobotRequestExpiry.never, label: "No expiry" },
+];
 
 export function RobotSettings({
   enabled,
@@ -25,8 +34,9 @@ export function RobotSettings({
   const create = useCreateRobot();
   const revoke = useRevokeRobot();
   const [name, setName] = useState("");
+  const [expiry, setExpiry] = useState<CreateRobotRequestExpiry>(CreateRobotRequestExpiry["30d"]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [credential, setCredential] = useState("");
+  const [token, setToken] = useState("");
   const [createdName, setCreatedName] = useState("");
   const [error, setError] = useState("");
   const [revoking, setRevoking] = useState("");
@@ -46,10 +56,11 @@ export function RobotSettings({
     event.preventDefault();
     setError("");
     try {
-      const created = await create.mutateAsync({ data: { name, endpoints: selected } });
-      setCredential(created.credential);
+      const created = await create.mutateAsync({ data: { name, endpoints: selected, expiry } });
+      setToken(created.token);
       setCreatedName(created.name);
       setName("");
+      setExpiry(CreateRobotRequestExpiry["30d"]);
       setSelected([]);
       setShowCreateForm(false);
       await queryClient.invalidateQueries({ queryKey: getListRobotsQueryKey() });
@@ -68,7 +79,7 @@ export function RobotSettings({
     try {
       await revoke.mutateAsync({ id });
       if (createdName === robotName) {
-        setCredential("");
+        setToken("");
         setCreatedName("");
       }
       await queryClient.invalidateQueries({ queryKey: getListRobotsQueryKey() });
@@ -110,12 +121,21 @@ export function RobotSettings({
           {error}
         </Alert>
       ) : null}
-      {credential ? (
-        <Alert className="mb-4" color="warning" role="status">
-          Copy the credential for {createdName} now. It is shown once. Exchange it at POST
-          /robots/token.
-          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all">{credential}</pre>
-        </Alert>
+      {token ? (
+        <div className="mb-4 grid gap-1.5" role="status">
+          <p className="m-0">
+            Copy the token for {createdName} now. It is shown once. Send it as Authorization:
+            Bearer.
+          </p>
+          <p className="m-0 flex flex-wrap items-center gap-2">
+            <code className="min-w-0 break-all">{token}</code>
+            <ClipboardWithIconText
+              type="button"
+              valueToCopy={token}
+              aria-label="Copy robot token"
+            />
+          </p>
+        </div>
       ) : null}
       {showCreateForm ? (
         <form className="mb-6 grid gap-3" onSubmit={(event) => void onCreate(event)}>
@@ -127,6 +147,20 @@ export function RobotSettings({
               onChange={(event) => setName(event.target.value)}
               required
             />
+          </div>
+          <div>
+            <Label htmlFor="robot-expiry">Expiry</Label>
+            <Select
+              id="robot-expiry"
+              value={expiry}
+              onChange={(event) => setExpiry(event.target.value as CreateRobotRequestExpiry)}
+            >
+              {expiryOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
           </div>
           <EndpointPicker
             legend="Operations"
@@ -161,6 +195,11 @@ export function RobotSettings({
         <article key={robot.id} className="mb-4 border border-[#d9d0c1] p-3">
           <h3 className="mb-1 text-[1.1rem]">{robot.name}</h3>
           <p className="mb-2">Created {new Date(robot.created_at).toLocaleString()}</p>
+          <p className="mb-2">
+            {robot.expires_at
+              ? `Expires ${new Date(robot.expires_at).toLocaleString()}`
+              : "No expiry"}
+          </p>
           <EndpointPicker
             readOnly
             legend="Operations"

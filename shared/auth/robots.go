@@ -26,8 +26,8 @@ func (s *Service) ListRobots(ctx context.Context) ([]Robot, error) {
 	return out, nil
 }
 
-// CreateRobot stores a named robot and returns the credential once.
-func (s *Service) CreateRobot(ctx context.Context, name string, endpoints []string) (CreatedRobot, error) {
+// CreateRobot stores a named robot and returns the token once.
+func (s *Service) CreateRobot(ctx context.Context, name string, endpoints []string, expiry string) (CreatedRobot, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return CreatedRobot{}, ErrRobotName
@@ -38,24 +38,31 @@ func (s *Service) CreateRobot(ctx context.Context, name string, endpoints []stri
 		return CreatedRobot{}, err
 	}
 
-	credential, err := randomToken()
+	now := time.Now()
+
+	expiresAt, err := robotExpiresAt(expiry, now)
 	if err != nil {
 		return CreatedRobot{}, err
 	}
 
-	robot := Robot{ID: uuid.New(), Name: name, Endpoints: endpoints}
+	token, err := randomToken()
+	if err != nil {
+		return CreatedRobot{}, err
+	}
 
-	created, err := s.db.InsertRobot(ctx, robot.ID, robot.Name, hashToken(credential), robot.Endpoints)
+	robot := Robot{ID: uuid.New(), Name: name, Endpoints: endpoints, ExpiresAt: expiresAt}
+
+	created, err := s.db.InsertRobot(ctx, robot.ID, robot.Name, hashToken(token), robot.Endpoints, robot.ExpiresAt)
 	if err != nil {
 		return CreatedRobot{}, err
 	}
 
 	robot.CreatedAt = created
 
-	return CreatedRobot{Robot: robot, Credential: credential}, nil
+	return CreatedRobot{Robot: robot, Token: token}, nil
 }
 
-// RevokeRobot marks a robot revoked so it cannot get a new JWT.
+// RevokeRobot marks a robot revoked so its token stops working.
 func (s *Service) RevokeRobot(ctx context.Context, id uuid.UUID) error {
 	n, err := s.db.RevokeRobot(ctx, id)
 	if err != nil {
@@ -69,42 +76,14 @@ func (s *Service) RevokeRobot(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// ExchangeRobotCredential checks a long-lived credential and returns a robot JWT.
-func (s *Service) ExchangeRobotCredential(ctx context.Context, credential string) (RobotToken, error) {
-	credential = strings.TrimSpace(credential)
-	if credential == "" {
-		return RobotToken{}, ErrInvalidCredential
+// AuthenticateRobot verifies a robot token and that the robot is not revoked or expired.
+func (s *Service) AuthenticateRobot(ctx context.Context, token string) (uuid.UUID, []string, error) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return uuid.Nil, nil, ErrInvalidToken
 	}
 
-	id, revokedAt, err := s.db.GetRobotByCredentialHash(ctx, hashToken(credential))
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return RobotToken{}, ErrInvalidCredential
-		}
-
-		return RobotToken{}, err
-	}
-
-	if revokedAt != nil {
-		return RobotToken{}, ErrInvalidCredential
-	}
-
-	access, err := s.signRobot(id, time.Now())
-	if err != nil {
-		return RobotToken{}, err
-	}
-
-	return RobotToken{AccessToken: access, ExpiresIn: int(s.accessTTL.Seconds())}, nil
-}
-
-// AuthenticateRobot verifies a robot JWT and that the robot is not revoked.
-func (s *Service) AuthenticateRobot(ctx context.Context, accessToken string) (uuid.UUID, []string, error) {
-	robotID, err := s.parseRobot(accessToken)
-	if err != nil {
-		return uuid.Nil, nil, err
-	}
-
-	revokedAt, endpoints, err := s.db.GetRobotAuth(ctx, robotID)
+	id, revokedAt, expiresAt, endpoints, err := s.db.GetRobotByCredentialHash(ctx, hashToken(token))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return uuid.Nil, nil, ErrInvalidToken
@@ -117,7 +96,11 @@ func (s *Service) AuthenticateRobot(ctx context.Context, accessToken string) (uu
 		return uuid.Nil, nil, ErrInvalidToken
 	}
 
-	return robotID, endpoints, nil
+	if expiresAt != nil && !expiresAt.After(time.Now()) {
+		return uuid.Nil, nil, ErrInvalidToken
+	}
+
+	return id, endpoints, nil
 }
 
 func robotFromStore(row store.Robot) Robot {
@@ -126,7 +109,34 @@ func robotFromStore(row store.Robot) Robot {
 		endpoints = []string{}
 	}
 
-	return Robot{ID: row.ID, Name: row.Name, Endpoints: endpoints, CreatedAt: row.CreatedAt}
+	return Robot{
+		ID:        row.ID,
+		Name:      row.Name,
+		Endpoints: endpoints,
+		CreatedAt: row.CreatedAt,
+		ExpiresAt: row.ExpiresAt,
+	}
+}
+
+func robotExpiresAt(expiry string, now time.Time) (*time.Time, error) {
+	var expires time.Time
+
+	switch expiry {
+	case RobotExpiry7d:
+		expires = now.Add(7 * 24 * time.Hour)
+	case RobotExpiry30d:
+		expires = now.Add(30 * 24 * time.Hour)
+	case RobotExpiry90d:
+		expires = now.Add(90 * 24 * time.Hour)
+	case RobotExpiry6m:
+		expires = now.AddDate(0, 6, 0)
+	case RobotExpiryNever:
+		return nil, nil
+	default:
+		return nil, ErrRobotExpiry
+	}
+
+	return &expires, nil
 }
 
 func normalizeEndpoints(endpoints []string) ([]string, error) {
