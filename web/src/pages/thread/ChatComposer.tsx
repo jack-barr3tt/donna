@@ -1,5 +1,6 @@
 import { Button, Textarea } from "flowbite-react";
 import type { KeyboardEvent, SubmitEvent } from "react";
+import { SendButton } from "../../components/SendButton";
 
 export function ChatComposer({
   value,
@@ -38,9 +39,13 @@ export function ChatComposer({
           disabled={disabled}
         />
         <div>
-          <Button type="submit" disabled={disabled || value.trim() === ""}>
-            {sendLabel}
-          </Button>
+          {sendLabel === "Send" ? (
+            <SendButton disabled={disabled || value.trim() === ""} />
+          ) : (
+            <Button type="submit" disabled={disabled || value.trim() === ""}>
+              {sendLabel}
+            </Button>
+          )}
         </div>
       </div>
     </form>

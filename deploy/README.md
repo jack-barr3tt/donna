@@ -11,7 +11,7 @@ These need your accounts, DNS and the host. The rest of this file is the procedu
 1. Point DNS for `donna.example.com` at the host.
 2. Give the machine a public TLS reverse proxy.
 3. Create Woodpecker tag secrets `deploy_ssh_key`, `deploy_host`, `deploy_user` and `deploy_path` (see [Release secrets](#release-secrets)).
-4. Confirm on the deployed web app that a scratchpad paragraph is taken for processing.
+4. Confirm on the deployed web app that a scratchpad note is taken for processing.
 
 ## Host prerequisites
 
@@ -145,7 +145,7 @@ The first visit creates the one account. Later visits log in. The browser keeps 
 
 Open `https://donna.example.com`. The browser uses the page origin. After login, the scratchpad works without pasting a key.
 
-Write a paragraph on the scratchpad, move the cursor off it or leave the scratchpad, wait until it leaves, and confirm Donna processes it.
+Write a note on the scratchpad, use Send or leave the scratchpad, wait until it leaves, and confirm Donna processes the whole note.
 
 ## Release secrets
 
