@@ -40,6 +40,8 @@ var (
 	ErrUnknownTool = errors.New("unknown tool")
 	// ErrServerDown is returned when the server is not healthy.
 	ErrServerDown = errors.New("tool server is down")
+	// ErrUnavailable is returned when one or more MCP servers are not healthy.
+	ErrUnavailable = errors.New("mcp server unavailable")
 )
 
 // CallError is an Executor failure. Kind distinguishes a tool error, a call

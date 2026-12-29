@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, HRText } from "flowbite-react";
 import { useState } from "react";
@@ -21,15 +22,10 @@ import { OAuthCallbackUrl } from "./OAuthCallbackUrl";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
 
-export function ToolSettings({
-  enabled,
-  oauth,
-}: {
-  enabled: boolean;
-  oauth?: "ok" | "error";
-}) {
+export function SettingsTools() {
+  const search = useSearch({ from: "/settings/tools" });
   const queryClient = useQueryClient();
-  const tools = useListTools({ query: { enabled } });
+  const tools = useListTools();
   const remove = useDeleteToolServer();
   const setRule = useSetToolRule();
   const update = useUpdateToolServer();
@@ -38,6 +34,7 @@ export function ToolSettings({
   const [pendingRemove, setPendingRemove] = useState("");
   const [error, setError] = useState("");
   const busy = setRule.isPending || update.isPending;
+  const oauth = search.oauth;
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: getListToolsQueryKey() });
@@ -109,10 +106,6 @@ export function ToolSettings({
     } finally {
       setRemoving("");
     }
-  }
-
-  if (!enabled) {
-    return <p>Log in to see tool servers.</p>;
   }
 
   const servers = tools.data ?? [];

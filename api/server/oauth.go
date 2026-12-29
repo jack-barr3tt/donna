@@ -43,7 +43,7 @@ func (s *Server) StartToolOAuth(c fiber.Ctx, params StartToolOAuthParams) error 
 	return c.Status(http.StatusOK).JSON(apitypes.ToolOAuthStartResponse{AuthorizationUrl: authURL})
 }
 
-// FinishToolOAuth exchanges the authorization code and redirects to Settings.
+// FinishToolOAuth exchanges the authorization code and redirects to Settings tools.
 func (s *Server) FinishToolOAuth(c fiber.Ctx, params FinishToolOAuthParams) error {
 	if s.tools == nil {
 		return fiber.NewError(http.StatusInternalServerError, "tool catalogue is not configured")
@@ -52,7 +52,7 @@ func (s *Server) FinishToolOAuth(c fiber.Ctx, params FinishToolOAuthParams) erro
 	redirect, err := s.tools.FinishOAuth(c.Context(), deref(params.Code), deref(params.State), deref(params.Iss), deref(params.Error))
 	if err != nil {
 		if redirect == "" {
-			redirect = "/settings"
+			redirect = "/settings/tools"
 		}
 
 		return c.Redirect().Status(http.StatusFound).To(redirect + "?oauth=error")

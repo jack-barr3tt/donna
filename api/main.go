@@ -152,6 +152,7 @@ func run() error {
 
 	jobClient, err := jobs.NewWithQueues(pool, workers, map[string]int{
 		jobs.QueueDefault: 10,
+		jobs.QueueExecute: 10,
 	}, jobs.Options{FetchPollInterval: cfg.Jobs.FetchPollInterval}, attachments.PeriodicJob())
 	if err != nil {
 		return err
@@ -163,10 +164,6 @@ func run() error {
 	memSvc.SetJobs(jobClient)
 	followSvc.SetJobs(jobClient)
 
-	if err := jobClient.Start(ctx); err != nil {
-		return err
-	}
-
 	mcpStop, err := startFollowupMCP(cfg.Followups.Listen, followSvc)
 	if err != nil {
 		return err
@@ -176,6 +173,16 @@ func run() error {
 	if err := catalogue.Start(ctx); err != nil {
 		return err
 	}
+
+	if err := jobClient.Start(ctx); err != nil {
+		return err
+	}
+
+	if err := jobs.SyncQueue(ctx, jobClient, jobs.QueueExecute, catalogue.Ready); err != nil {
+		return err
+	}
+
+	jobs.HoldQueue(ctx, jobClient, jobs.QueueExecute, 2*time.Second, catalogue.Ready)
 	defer func() {
 		if err := catalogue.Close(); err != nil {
 			slog.Error("close tool catalogue", "err", err)

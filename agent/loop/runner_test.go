@@ -7,7 +7,9 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -453,6 +455,60 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 	}
 }
 
+func TestAgentWaitsWhenMCPUnavailable(t *testing.T) {
+	env := startAgentJobs(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Nothing to do.")},
+	}
+
+	serverURL := env.httpSrv.URL
+	env.httpSrv.Close()
+	require.Eventually(t, func() bool {
+		return env.cat.Ready() != nil
+	}, 3*time.Second, 20*time.Millisecond)
+	require.Eventually(t, func() bool {
+		return queuePaused(t, env.pool, jobs.QueueAgent)
+	}, 3*time.Second, 20*time.Millisecond)
+
+	id := env.createThread(t, "call the dentist")
+
+	time.Sleep(300 * time.Millisecond)
+
+	cap, err := env.threads.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Equal(t, threads.StatusQueued, cap.Status)
+
+	var state string
+
+	err = env.pool.QueryRow(context.Background(), `SELECT state FROM river.river_job WHERE args->>'thread_id' = $1`, id.String()).Scan(&state)
+	require.NoError(t, err)
+	assert.Equal(t, "available", state)
+
+	recovered := httptest.NewUnstartedServer(env.pond.Handler())
+	require.NoError(t, recovered.Listener.Close())
+	recovered.Listener = listenSame(t, serverURL)
+	recovered.Start()
+	t.Cleanup(recovered.Close)
+
+	require.Eventually(t, func() bool {
+		got, err := env.threads.Get(context.Background(), id)
+		return err == nil && got.Status == threads.StatusNoAction
+	}, 10*time.Second, 50*time.Millisecond)
+}
+
+func queuePaused(t *testing.T, pool *pgxpool.Pool, queue string) bool {
+	t.Helper()
+
+	var paused bool
+
+	err := pool.QueryRow(context.Background(), `SELECT paused_at IS NOT NULL FROM river.river_queue WHERE name = $1`, queue).Scan(&paused)
+	if err != nil {
+		return false
+	}
+
+	return paused
+}
+
 type agentEnv struct {
 	pool        *pgxpool.Pool
 	threads     *threads.Service
@@ -461,6 +517,8 @@ type agentEnv struct {
 	attachments *attachments.Service
 	chat        *inference.FakeChat
 	pond        *testserver.Server
+	cat         *tools.Catalogue
+	httpSrv     *httptest.Server
 	runner      *agent.Runner
 	vision      bool
 }
@@ -517,7 +575,7 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 
 	env := &agentEnv{
 		pool: pool, threads: svc, plans: planSvc, questions: clarifySvc,
-		attachments: attSvc, chat: chat, pond: pond,
+		attachments: attSvc, chat: chat, pond: pond, cat: cat, httpSrv: httpSrv,
 	}
 	runner := agent.New(agent.Options{
 		Threads:     svc,
@@ -551,6 +609,10 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 
 	if startJobs {
 		require.NoError(t, client.Start(ctx))
+		require.NoError(t, jobs.SyncQueue(ctx, client, jobs.QueueAgent, cat.Ready))
+		require.NoError(t, jobs.SyncQueue(ctx, client, jobs.QueueExecute, cat.Ready))
+		jobs.HoldQueue(ctx, client, jobs.QueueAgent, 50*time.Millisecond, cat.Ready)
+		jobs.HoldQueue(ctx, client, jobs.QueueExecute, 50*time.Millisecond, cat.Ready)
 		t.Cleanup(func() {
 			stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
@@ -591,6 +653,17 @@ func (e *agentEnv) assertStatus(t *testing.T, id uuid.UUID, want threads.Status)
 	cap, err := e.threads.Get(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, want, cap.Status)
+}
+
+func listenSame(t *testing.T, rawURL string) net.Listener {
+	t.Helper()
+
+	u, err := url.Parse(rawURL)
+	require.NoError(t, err)
+	ln, err := net.Listen("tcp", u.Host)
+	require.NoError(t, err, "listen %s", u.Host)
+
+	return ln
 }
 
 func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
