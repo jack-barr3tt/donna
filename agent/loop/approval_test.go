@@ -87,6 +87,10 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	planSvc.SetJobs(client)
 	planSvc.SetExecutor(cat.Executor())
 	require.NoError(t, client.Start(ctx))
+	require.NoError(t, jobs.SyncQueue(ctx, client, jobs.QueueAgent, cat.Ready))
+	require.NoError(t, jobs.SyncQueue(ctx, client, jobs.QueueExecute, cat.Ready))
+	jobs.HoldQueue(ctx, client, jobs.QueueAgent, 50*time.Millisecond, cat.Ready)
+	jobs.HoldQueue(ctx, client, jobs.QueueExecute, 50*time.Millisecond, cat.Ready)
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()

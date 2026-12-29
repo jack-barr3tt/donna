@@ -169,6 +169,12 @@ func run() error {
 		return err
 	}
 
+	if err := jobs.SyncQueue(ctx, jobClient, jobs.QueueAgent, catalogue.Ready); err != nil {
+		return err
+	}
+
+	jobs.HoldQueue(ctx, jobClient, jobs.QueueAgent, 2*time.Second, catalogue.Ready)
+
 	defer func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()

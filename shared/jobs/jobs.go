@@ -26,6 +26,9 @@ const (
 // QueueAgent is the single-worker queue used for agent jobs.
 const QueueAgent = "agent"
 
+// QueueExecute is the queue used for approved tool calls.
+const QueueExecute = "execute"
+
 // QueueEmbed is the queue used for memory embedding jobs.
 const QueueEmbed = "embed"
 
@@ -96,6 +99,7 @@ type Options struct {
 func New(pool *pgxpool.Pool, workers *Workers, opt Options, periodicJobs ...*PeriodicJob) (*Client, error) {
 	return NewWithQueues(pool, workers, map[string]int{
 		QueueAgent:         1,
+		QueueExecute:       defaultWorkers,
 		QueueEmbed:         defaultWorkers,
 		river.QueueDefault: defaultWorkers,
 	}, opt, periodicJobs...)
@@ -212,14 +216,69 @@ func ReembedInsertOpts() *InsertOpts {
 	}
 }
 
-// ExecuteInsertOpts puts an approved-call job on the default queue so calls
+// ExecuteInsertOpts puts an approved-call job on the execute queue so calls
 // in one plan can run together. Unique args keep a second enqueue of the same
 // call from starting another run. MaxAttempts stays above 1 so a crash after
 // the call is marked executing can be recovered as unknown.
 func ExecuteInsertOpts() *InsertOpts {
 	return &InsertOpts{
+		Queue:      QueueExecute,
 		UniqueOpts: river.UniqueOpts{ByArgs: true},
 	}
+}
+
+// PauseQueue stops fetching jobs from queue.
+func (c *Client) PauseQueue(ctx context.Context, queue string) error {
+	if err := c.inner.QueuePause(ctx, queue, nil); err != nil {
+		return fmt.Errorf("pause queue %s: %w", queue, err)
+	}
+
+	return nil
+}
+
+// ResumeQueue starts fetching jobs from queue again.
+func (c *Client) ResumeQueue(ctx context.Context, queue string) error {
+	if err := c.inner.QueueResume(ctx, queue, nil); err != nil {
+		return fmt.Errorf("resume queue %s: %w", queue, err)
+	}
+
+	return nil
+}
+
+// SyncQueue pauses queue when ready returns an error, and resumes it otherwise.
+func SyncQueue(ctx context.Context, client *Client, queue string, ready func() error) error {
+	if client == nil {
+		return nil
+	}
+
+	if ready != nil && ready() != nil {
+		return client.PauseQueue(ctx, queue)
+	}
+
+	return client.ResumeQueue(ctx, queue)
+}
+
+// HoldQueue keeps queue paused while ready returns an error.
+func HoldQueue(ctx context.Context, client *Client, queue string, every time.Duration, ready func() error) {
+	if every <= 0 {
+		every = 2 * time.Second
+	}
+
+	go func() {
+		ticker := time.NewTicker(every)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := SyncQueue(ctx, client, queue, ready); err != nil {
+					slog.Warn("sync job queue", "queue", queue, "err", err)
+				}
+			}
+		}
+	}()
 }
 
 // FollowupInsertOpts schedules a follow-up fire on the default queue.

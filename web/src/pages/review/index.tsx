@@ -6,16 +6,18 @@ import {
   getListPlansQueryKey,
   useListThreads,
   useListPlans,
+  useListTools,
   useSyncPush,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
-import { reviewItems } from "../../lib/review";
+import { reviewItems, reviewKindLabel } from "../../lib/review";
 import { AwaitingPlanCard } from "./AwaitingPlanCard";
 import { QuestionReview } from "./QuestionReview";
 import { ReviewActionBar } from "./ReviewActionBar";
+import { ToolOutageReview } from "./ToolOutageReview";
 
 const questionFormId = "question-answers";
 
@@ -37,6 +39,13 @@ export function Review() {
       refetchOnWindowFocus: true,
     },
   });
+  const toolsQuery = useListTools({
+    query: {
+      enabled: loggedIn,
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+    },
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
@@ -49,8 +58,8 @@ export function Review() {
     setAnswerBusy(state.busy);
   }, []);
 
-  const items = reviewItems(threadsQuery.data ?? [], plansQuery.data ?? []);
-  const listsReady = threadsQuery.isSuccess && plansQuery.isSuccess;
+  const items = reviewItems(threadsQuery.data ?? [], plansQuery.data ?? [], toolsQuery.data ?? []);
+  const listsReady = threadsQuery.isSuccess && plansQuery.isSuccess && toolsQuery.isSuccess;
   const pinned = pinnedId ? items.find((item) => item.id === pinnedId) : undefined;
   if (listsReady && items.length === 0 && atEnd) {
     setAtEnd(false);
@@ -114,13 +123,14 @@ export function Review() {
   }
 
   const showBar = Boolean(loggedIn && listsReady && (current || (atEnd && items.length > 0)));
+  const loading = threadsQuery.isPending || plansQuery.isPending || toolsQuery.isPending;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Page>
         <main className="max-w-xl">
           <h1 className="mb-2 text-[1.6rem]">Review</h1>
-          {threadsQuery.isPending || plansQuery.isPending ? <p>Loading…</p> : null}
+          {loading ? <p>Loading…</p> : null}
           {threadsQuery.isError ? (
             <Alert color="failure" role="status">
               {requestError(threadsQuery.error, "Could not load threads.")}
@@ -129,6 +139,15 @@ export function Review() {
           {plansQuery.isError ? (
             <Alert className={threadsQuery.isError ? "mt-3" : undefined} color="failure" role="status">
               {requestError(plansQuery.error, "Could not load approvals.")}
+            </Alert>
+          ) : null}
+          {toolsQuery.isError ? (
+            <Alert
+              className={threadsQuery.isError || plansQuery.isError ? "mt-3" : undefined}
+              color="failure"
+              role="status"
+            >
+              {requestError(toolsQuery.error, "Could not load tool servers.")}
             </Alert>
           ) : null}
           {loggedIn && listsReady && items.length === 0 ? <p>Good job. Nothing needs your attention.</p> : null}
@@ -140,9 +159,11 @@ export function Review() {
               <p className="mt-0 mb-4 text-sm text-[#5c5348]">
                 {position} of {items.length}
                 {" · "}
-                {current.kind === "question" ? "Needs answer" : "Needs approval"}
+                {reviewKindLabel(current.kind)}
               </p>
-              {current.kind === "question" ? (
+              {current.kind === "tools" ? (
+                <ToolOutageReview servers={current.servers} />
+              ) : current.kind === "question" ? (
                 <QuestionReview
                   key={current.thread.id}
                   threadId={current.thread.id}

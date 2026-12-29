@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, ClipboardWithIconText, Label, Select, TextInput } from "flowbite-react";
 import { useMemo, useState, type SubmitEvent } from "react";
@@ -21,16 +22,10 @@ const expiryOptions: { value: CreateRobotRequestExpiry; label: string }[] = [
   { value: CreateRobotRequestExpiry.never, label: "No expiry" },
 ];
 
-export function RobotSettings({
-  enabled,
-  onGoToTools,
-}: {
-  enabled: boolean;
-  onGoToTools: () => void;
-}) {
+export function SettingsRobots() {
   const queryClient = useQueryClient();
-  const robots = useListRobots({ query: { enabled } });
-  const endpoints = useListRobotEndpoints({ query: { enabled } });
+  const robots = useListRobots();
+  const endpoints = useListRobotEndpoints();
   const create = useCreateRobot();
   const revoke = useRevokeRobot();
   const [name, setName] = useState("");
@@ -91,19 +86,15 @@ export function RobotSettings({
     }
   }
 
-  if (!enabled) {
-    return <p>Log in to manage robots.</p>;
-  }
-
   return (
     <section>
       <p className="mb-4">
         Robot users are API keys with configurable permissions. 
         Use them to allow third-party services to control Donna. 
         If you&apos;re trying to allow Donna to connect to third-party MCPs, use the{" "}
-        <button type="button" className="underline" onClick={onGoToTools}>
+        <Link to="/settings/tools" className="underline">
           Tools
-        </button>{" "}
+        </Link>{" "}
         tab instead.
       </p>
       {robots.isError ? (

@@ -228,6 +228,29 @@ func TestHealthRecoverySameAddress(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return len(cat.Reader().List()) > 0 && serverNamed(t, cat, testserver.ServerName).Healthy
 	}, 3*time.Second, 20*time.Millisecond)
+	require.NoError(t, cat.Ready())
+}
+
+func TestReadyRequiresEveryServer(t *testing.T) {
+	ctx := context.Background()
+	srv := testserver.New()
+	httpSrv := httptest.NewServer(srv.Handler())
+	t.Cleanup(httpSrv.Close)
+	cat := startExternalOpts(t, ctx, extServer{
+		URL:   httpSrv.URL,
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}, tools.Options{
+		ReconnectEvery: 50 * time.Millisecond,
+		PingTimeout:    100 * time.Millisecond,
+	})
+	require.NoError(t, cat.Ready())
+
+	httpSrv.Close()
+	require.Eventually(t, func() bool {
+		return cat.Ready() != nil
+	}, 3*time.Second, 20*time.Millisecond)
+	assert.ErrorIs(t, cat.Ready(), tools.ErrUnavailable)
 }
 
 func TestMissingListedToolMarksUnhealthy(t *testing.T) {

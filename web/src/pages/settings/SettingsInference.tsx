@@ -12,10 +12,10 @@ import {
 import { requestError } from "../../api/errors";
 import { ModelField } from "./ModelField";
 
-export function InferenceSettings({ enabled }: { enabled: boolean }) {
+export function SettingsInference() {
   const queryClient = useQueryClient();
-  const inference = useGetInference({ query: { enabled } });
-  const models = useListInferenceModels({ query: { enabled } });
+  const inference = useGetInference();
+  const models = useListInferenceModels();
   const save = usePutInference();
 
   const [draft, setDraft] = useState<{
@@ -102,10 +102,6 @@ export function InferenceSettings({ enabled }: { enabled: boolean }) {
     } finally {
       setChecking(false);
     }
-  }
-
-  if (!enabled) {
-    return <p>Log in to change chat and embedding settings.</p>;
   }
 
   return (

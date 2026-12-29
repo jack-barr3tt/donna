@@ -1,4 +1,5 @@
-import { useListThreads, useListPlans } from "../../api/generated";
+import { useListThreads, useListPlans, useListTools } from "../../api/generated";
+import { reviewItems } from "../../lib/review";
 import { useAuth } from "../useAuth";
 
 export function ReviewNavLabel() {
@@ -17,8 +18,14 @@ export function ReviewNavLabel() {
       refetchOnWindowFocus: true,
     },
   });
-  const count =
-    (threads.data ?? []).filter((thread) => thread.status === "clarifying").length + (plans.data?.length ?? 0);
+  const tools = useListTools({
+    query: {
+      enabled: loggedIn,
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+    },
+  });
+  const count = reviewItems(threads.data ?? [], plans.data ?? [], tools.data ?? []).length;
 
   return count > 0 ? `Review (${count})` : "Review";
 }

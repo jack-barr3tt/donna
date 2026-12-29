@@ -13,6 +13,9 @@ import { Memory } from "./pages/memory";
 import { Review } from "./pages/review";
 import { Scratchpad } from "./pages/scratchpad";
 import { Settings } from "./pages/settings";
+import { SettingsInference } from "./pages/settings/SettingsInference";
+import { SettingsRobots } from "./pages/settings/SettingsRobots";
+import { SettingsTools } from "./pages/settings/SettingsTools";
 import { Setup } from "./pages/setup";
 
 const rootRoute = createRootRoute({
@@ -84,10 +87,36 @@ const memoryRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
+  component: Settings,
+});
+
+const settingsIndexRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/inference" });
+  },
+});
+
+const settingsInferenceRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/inference",
+  component: SettingsInference,
+});
+
+const settingsRobotsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/robots",
+  component: SettingsRobots,
+});
+
+const settingsToolsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/tools",
   validateSearch: (search: Record<string, unknown>): { oauth?: "ok" | "error" } => ({
     oauth: search.oauth === "ok" || search.oauth === "error" ? search.oauth : undefined,
   }),
-  component: Settings,
+  component: SettingsTools,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -101,7 +130,12 @@ const routeTree = rootRoute.addChildren([
   historyRoute,
   followupsRoute,
   memoryRoute,
-  settingsRoute,
+  settingsRoute.addChildren([
+    settingsIndexRoute,
+    settingsInferenceRoute,
+    settingsRobotsRoute,
+    settingsToolsRoute,
+  ]),
 ]);
 
 export const router = createRouter({

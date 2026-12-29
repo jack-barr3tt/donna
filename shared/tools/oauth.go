@@ -23,7 +23,7 @@ const (
 	oauthRefreshSkew      = 30 * time.Second
 	oauthClientPath       = "/api/oauth/client.json"
 	oauthCallbackPath     = "/api/tools/oauth/callback"
-	oauthSettingsPath     = "/settings"
+	oauthSettingsPath     = "/settings/tools"
 )
 
 type oauthClient struct {

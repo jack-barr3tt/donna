@@ -1,19 +1,21 @@
-import { useSearch } from "@tanstack/react-router";
-import { TabItem, Tabs, type TabsRef } from "flowbite-react";
-import { useRef } from "react";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { TabItem, Tabs } from "flowbite-react";
 import { HiOutlineCheck, HiOutlineXMark } from "react-icons/hi2";
 import { useGetHealth, useSyncPull } from "../../api/generated";
 import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
-import { InferenceSettings } from "./InferenceSettings";
-import { RobotSettings } from "./RobotSettings";
-import { ToolSettings } from "./ToolSettings";
 
 type ConnectionState =
   | { phase: "testing" }
   | { phase: "done"; ok: boolean };
 
 const connectionStaleMs = 15_000;
+
+const tabs = [
+  { to: "/settings/inference", label: "Inference" },
+  { to: "/settings/robots", label: "Robots" },
+  { to: "/settings/tools", label: "Tools" },
+] as const;
 
 function BackendConnectionStatus({ state }: { state: ConnectionState }) {
   if (state.phase === "testing") {
@@ -38,12 +40,10 @@ function BackendConnectionStatus({ state }: { state: ConnectionState }) {
   );
 }
 
-const toolsTabIndex = 2;
-
 export function Settings() {
   const auth = useAuth();
-  const search = useSearch({ from: "/settings" });
-  const tabsRef = useRef<TabsRef>(null);
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const health = useGetHealth({ query: { staleTime: connectionStaleMs } });
   const pull = useSyncPull(
     { since: 0, limit: 1 },
@@ -60,8 +60,14 @@ export function Settings() {
         <h1 className="mb-4 text-[1.6rem]">Settings</h1>
         <BackendConnectionStatus state={connection} />
         <Tabs
-          ref={tabsRef}
+          key={pathname}
           variant="underline"
+          onActiveTabChange={(index) => {
+            const tab = tabs[index];
+            if (tab && pathname !== tab.to) {
+              void navigate({ to: tab.to });
+            }
+          }}
           clearTheme={{
             tablist: {
               tabitem: {
@@ -71,18 +77,11 @@ export function Settings() {
             },
           }}
         >
-          <TabItem title="Inference">
-            <InferenceSettings enabled={auth.loggedIn} />
-          </TabItem>
-          <TabItem title="Robots">
-            <RobotSettings
-              enabled={auth.loggedIn}
-              onGoToTools={() => tabsRef.current?.setActiveTab(toolsTabIndex)}
-            />
-          </TabItem>
-          <TabItem active={search.oauth !== undefined} title="Tools">
-            <ToolSettings enabled={auth.loggedIn} oauth={search.oauth} />
-          </TabItem>
+          {tabs.map((tab) => (
+            <TabItem key={tab.to} title={tab.label} active={pathname === tab.to}>
+              {pathname === tab.to ? <Outlet /> : null}
+            </TabItem>
+          ))}
         </Tabs>
       </main>
     </Page>

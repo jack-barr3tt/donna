@@ -178,6 +178,53 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 	env.executor.AssertNotCalled(t, "Call", mock.Anything, mock.Anything)
 }
 
+func TestExecuteWaitsWhenMCPUnavailable(t *testing.T) {
+	pond := testserver.New()
+	env := startPlans(t, nil)
+	id, callIDs := env.seedPlan(t, 1)
+
+	httpSrv := httptest.NewServer(pond.Handler())
+	url := httpSrv.URL
+	httpSrv.Close()
+
+	cat := tools.New(tools.Options{
+		ResultMaxTokens: 2000,
+		ReconnectEvery:  50 * time.Millisecond,
+		PingTimeout:     100 * time.Millisecond,
+	})
+	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
+		Name:  testserver.ServerName,
+		URL:   url,
+		Trust: "trusted",
+		Note:  testserver.ServerNote,
+		Tools: map[string]tools.Allow{
+			testserver.ToolAdd: {Access: "impure", Approval: "manual"},
+		},
+	}))
+	require.NoError(t, cat.Start(context.Background()))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+	env.plans.SetExecutor(cat.Executor())
+	env.plans.SetCatalogue(cat)
+	require.ErrorIs(t, cat.Ready(), tools.ErrUnavailable)
+	require.NoError(t, jobs.SyncQueue(context.Background(), env.jobs, jobs.QueueExecute, cat.Ready))
+	jobs.HoldQueue(context.Background(), env.jobs, jobs.QueueExecute, 50*time.Millisecond, cat.Ready)
+
+	env.decide(t, callIDs[0], true, "")
+
+	time.Sleep(300 * time.Millisecond)
+
+	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	require.NoError(t, err)
+	require.Len(t, rounds, 1)
+	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
+
+	var state string
+
+	err = env.pool.QueryRow(context.Background(), `SELECT state FROM river.river_job WHERE kind = 'execute_call' AND args->>'call_id' = $1`, callIDs[0].String()).Scan(&state)
+	require.NoError(t, err)
+	assert.Equal(t, "available", state)
+}
+
 func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	pond := testserver.New()
 	env := startPlans(t, pond)
@@ -368,11 +415,14 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	planSvc.SetJobs(client)
 
 	env := &planEnv{pool: pool, threads: svc, plans: planSvc, jobs: client, pond: pond}
+
+	var cat *tools.Catalogue
+
 	if pond != nil {
 		httpSrv := httptest.NewServer(pond.Handler())
 		t.Cleanup(httpSrv.Close)
 
-		cat := tools.New(tools.Options{
+		cat = tools.New(tools.Options{
 			Store:           tools.NewStore(pool, nil),
 			ResultMaxTokens: 2000,
 			ReconnectEvery:  50 * time.Millisecond,
@@ -400,6 +450,12 @@ func startPlans(t *testing.T, pond *testserver.Server) *planEnv {
 	}
 
 	require.NoError(t, client.Start(ctx))
+
+	if cat != nil {
+		require.NoError(t, jobs.SyncQueue(ctx, client, jobs.QueueExecute, cat.Ready))
+		jobs.HoldQueue(ctx, client, jobs.QueueExecute, 50*time.Millisecond, cat.Ready)
+	}
+
 	t.Cleanup(func() {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()

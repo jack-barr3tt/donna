@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -937,6 +938,25 @@ func (c *Catalogue) List() []Tool {
 	}
 
 	return out
+}
+
+// Ready returns ErrUnavailable when any configured or registered server is not healthy.
+func (c *Catalogue) Ready() error {
+	var down []string
+
+	for _, st := range c.Status() {
+		if !st.Healthy {
+			down = append(down, st.Name)
+		}
+	}
+
+	if len(down) == 0 {
+		return nil
+	}
+
+	sort.Strings(down)
+
+	return fmt.Errorf("%w: %s", ErrUnavailable, strings.Join(down, ", "))
 }
 
 // Status returns every configured or registered server, including unhealthy ones.

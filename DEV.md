@@ -42,7 +42,7 @@ curl -sS http://127.0.0.1:8080/api/health
 
 Open `http://127.0.0.1:5173`. `make api` sets `DONNA_DEV_ACCOUNT`, so the local account password is `donna-local-dev`. Log in with that password. The browser talks to Vite, which proxies `/api` to the local api process, including the Chat WebSocket. After login, set chat and embedding URLs, keys, models and vision on Settings.
 
-Scratchpad is dump-and-forget. Chat is one thread: the Chat tab opens `/chat`, the first Send creates the thread and moves to `/chat/$threadId`, later Sends reply on that same thread, and that URL keeps the thread after refresh. History lists resolved threads; Open thread opens that thread in Chat. The Chat page opens `GET /api/threads/{id}/live`, sends the access JWT as the first message, and replaces the thread with each Thread snapshot. If the WebSocket is down, the page polls `GET /api/threads/{id}` until the socket connects again. Writes stay on the HTTP API.
+Scratchpad is dump-and-forget. Chat is one thread: the Chat tab opens `/chat`, the first Send creates the thread and moves to `/chat/$threadId`, later Sends reply on that same thread, and that URL keeps the thread after refresh. History lists resolved threads; Open thread opens that thread in Chat. Review shows questions, approvals, and any unavailable MCP servers one at a time. While a server is down, the agent and execute queues stay paused. `/settings/tools` is where those servers are restored. The Chat page opens `GET /api/threads/{id}/live`, sends the access JWT as the first message, and replaces the thread with each Thread snapshot. If the WebSocket is down, the page polls `GET /api/threads/{id}` until the socket connects again. Writes stay on the HTTP API.
 
 ## Account login
 
