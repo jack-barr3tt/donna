@@ -330,6 +330,47 @@ func TestBearerAuthAndResultTrust(t *testing.T) {
 	assert.Equal(t, tools.TrustUntrusted, res.Trust)
 }
 
+func TestUpdateAuthFromOAuthToBearer(t *testing.T) {
+	ctx := context.Background()
+	srv := testserver.New()
+	inner := srv.Handler()
+	httpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer duck-pond-token" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		inner.ServeHTTP(w, r)
+	}))
+	t.Cleanup(httpSrv.Close)
+
+	cat, _ := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour, ResultMaxTokens: 2000})
+	_, err := cat.Create(ctx, saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Auth:  "oauth",
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}))
+	require.NoError(t, err)
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	assert.Empty(t, cat.Reader().List())
+
+	_, err = cat.Update(ctx, testserver.ServerName, saveExt(testserver.ServerName, extServer{
+		URL:   httpSrv.URL,
+		Auth:  "bearer",
+		Token: "duck-pond-token",
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}))
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		return len(cat.Reader().List()) > 0
+	}, 3*time.Second, 20*time.Millisecond)
+	assertListed(t, cat, testserver.ServerName)
+}
+
 func TestSaveReloadAndDeleteWithoutRestart(t *testing.T) {
 	ctx := context.Background()
 	srv := testserver.New()

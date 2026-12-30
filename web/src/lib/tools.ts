@@ -104,21 +104,11 @@ export function classificationsFromListed(tools: ToolInfo[]): SaveToolClassifica
   }));
 }
 
-export function updateFromServer(
-  server: ToolServer,
-  patch: {
-    url?: string;
-    trust?: ToolTrust;
-    tools?: SaveToolClassification[];
-  } = {},
-): UpdateToolServerRequest {
-  return {
-    url: patch.url ?? server.url ?? "",
-    auth: server.auth,
-    trust: patch.trust ?? server.trust,
-    note: server.note ?? "",
-    ...(patch.tools ? { tools: patch.tools } : {}),
-  };
+export function parseToolAuth(auth?: string): ToolAuth {
+  if (auth === "bearer" || auth === "oauth") {
+    return auth;
+  }
+  return "none";
 }
 
 export function authLabel(auth?: string): string {
@@ -132,4 +122,28 @@ export function authLabel(auth?: string): string {
     default:
       return "own server";
   }
+}
+
+export function updateFromServer(
+  server: ToolServer,
+  patch: {
+    url?: string;
+    trust?: ToolTrust;
+    tools?: SaveToolClassification[];
+    auth?: ToolAuth;
+    token?: string;
+    client_id?: string;
+    client_secret?: string;
+  } = {},
+): UpdateToolServerRequest {
+  return {
+    url: patch.url ?? server.url ?? "",
+    auth: patch.auth ?? server.auth,
+    trust: patch.trust ?? server.trust,
+    note: server.note ?? "",
+    ...(patch.token ? { token: patch.token } : {}),
+    ...(patch.client_id ? { client_id: patch.client_id } : {}),
+    ...(patch.client_secret ? { client_secret: patch.client_secret } : {}),
+    ...(patch.tools ? { tools: patch.tools } : {}),
+  };
 }
