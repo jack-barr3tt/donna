@@ -12,9 +12,9 @@ type ConnectionState =
 const connectionStaleMs = 15_000;
 
 const tabs = [
-  { to: "/settings/inference", label: "Inference" },
-  { to: "/settings/robots", label: "Robots" },
   { to: "/settings/tools", label: "Tools" },
+  { to: "/settings/robots", label: "Robots" },
+  { to: "/settings/inference", label: "Inference" },
 ] as const;
 
 function BackendConnectionStatus({ state }: { state: ConnectionState }) {

@@ -18,7 +18,6 @@ import {
   updateFromServer,
 } from "../../lib/tools";
 import { ConfirmModal } from "../../components/ConfirmModal";
-import { OAuthCallbackUrl } from "./OAuthCallbackUrl";
 import { ToolServerCard } from "./ToolServerCard";
 import { ToolWizard } from "./ToolWizard";
 
@@ -161,13 +160,7 @@ export function SettingsTools() {
 
   return (
     <section>
-      <p className="mb-4">
-        Add an external MCP server with the setup wizard. Donna's own servers appear here and skip
-        the wizard.
-      </p>
-      <div className="mb-4">
-        <OAuthCallbackUrl />
-      </div>
+      <p className="mb-4">Add an external MCP server with the setup wizard.</p>
       {oauth === "ok" ? (
         <Alert className="mb-4" color="success" role="status">
           OAuth connected. Newly discovered tools appear disabled until you enable them.
@@ -205,6 +198,9 @@ export function SettingsTools() {
       {tools.isLoading ? <p>Loading tools…</p> : null}
       {tools.data && tools.data.length === 0 && !wizard ? (
         <p>No tool servers are configured.</p>
+      ) : null}
+      {thirdPartyServers.length > 0 ? (
+        <HRText className="my-6" text="Third-Party Servers" />
       ) : null}
       {thirdPartyServers.map(serverCard)}
       {donnaServers.length > 0 ? <HRText className="my-6" text="Donna Servers" /> : null}

@@ -94,7 +94,7 @@ const settingsIndexRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/",
   beforeLoad: () => {
-    throw redirect({ to: "/settings/inference" });
+    throw redirect({ to: "/settings/tools" });
   },
 });
 
@@ -132,9 +132,9 @@ const routeTree = rootRoute.addChildren([
   memoryRoute,
   settingsRoute.addChildren([
     settingsIndexRoute,
-    settingsInferenceRoute,
-    settingsRobotsRoute,
     settingsToolsRoute,
+    settingsRobotsRoute,
+    settingsInferenceRoute,
   ]),
 ]);
 
