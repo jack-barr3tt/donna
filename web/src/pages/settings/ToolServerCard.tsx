@@ -1,4 +1,12 @@
-import { Alert, Button, ToggleSwitch, Tooltip } from "flowbite-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionPanel,
+  AccordionTitle,
+  Alert,
+  Button,
+  ToggleSwitch,
+} from "flowbite-react";
 import { HiOutlineCheck, HiOutlineLockClosed, HiOutlineLockOpen, HiOutlineXMark } from "react-icons/hi2";
 import type { ToolServer } from "../../api/generated";
 import { authLabel, isExternalServer } from "../../lib/tools";
@@ -43,92 +51,97 @@ export function ToolServerCard({
   const authText = authLabel(server.auth ?? "none");
 
   return (
-    <article className="mb-6 border border-[#d9d0c1] p-3">
-      <div className="mb-1 flex items-center gap-2">
-        <Tooltip
-          content={server.healthy ? "Healthy" : (server.error ?? "Unhealthy")}
-          placement="top"
-          style="light"
-        >
-          <button type="button" className="inline-flex items-center border-0 bg-transparent p-0" aria-label={server.healthy ? "Healthy" : "Unhealthy"}>
-            <HealthIcon className={`h-5 w-5 ${server.healthy ? "text-[#1c1915]" : "text-[#8b3a3a]"}`} aria-hidden />
-          </button>
-        </Tooltip>
-        <h3 className="m-0 text-[1.1rem]">{server.name}</h3>
-        {external ? (
-          <Tooltip content={authText} placement="top" style="light">
-            <button type="button" className="inline-flex items-center border-0 bg-transparent p-0" aria-label={authText}>
-              <AuthIcon className="h-5 w-5 text-[#1c1915]" aria-hidden />
-            </button>
-          </Tooltip>
-        ) : null}
-      </div>
-      {external && onTrust ? (
-        <div className="mb-2">
-          <ToggleSwitch
-            checked={server.trust === "trusted"}
-            disabled={Boolean(busy)}
-            label="Trusted"
-            onChange={(checked) => onTrust(checked ? "trusted" : "untrusted")}
-          />
-        </div>
-      ) : null}
-      {external && server.url && onUrl ? (
-        <ToolServerUrl url={server.url} busy={Boolean(busy)} onSave={onUrl} />
-      ) : external && server.url ? (
-        <p className="mb-2">{server.url}</p>
-      ) : null}
-      {external && onAuth ? (
-        <ToolServerAuth
-          key={`${server.name}:${server.auth ?? "none"}:${server.token_set ? "1" : "0"}`}
-          server={server}
-          busy={Boolean(busy)}
-          onSave={onAuth}
-        />
-      ) : null}
-      {server.error ? (
-        <Alert className="mb-2" color="failure" role="status">
-          {server.error}
-        </Alert>
-      ) : null}
-      {server.note ? <p className="mb-2">{server.note}</p> : null}
-      {server.tools.length === 0 ? (
-        <p>No tools listed.</p>
-      ) : (
-        <div className="grid gap-2">
-          {[...server.tools]
-            .sort((left, right) => {
-              if (left.access === right.access) {
-                return 0;
-              }
-              return left.access === "pure" ? -1 : 1;
-            })
-            .map((tool) => (
-              <ToolAccordion
-                key={tool.name}
-                server={server.name}
-                tool={tool}
-                busy={Boolean(busy)}
-                editable={external}
-                onEnabled={onEnabled}
-                onAccess={onAccess}
-                onRule={onRule}
+    <Accordion collapseAll className="mb-4">
+      <AccordionPanel>
+        <AccordionTitle as="h3">
+          <span className="flex min-w-0 items-center gap-2 pr-2">
+            <span
+              className="inline-flex items-center"
+              aria-label={server.healthy ? "Healthy" : "Unhealthy"}
+            >
+              <HealthIcon
+                className={`h-5 w-5 ${server.healthy ? "text-[#1c1915]" : "text-[#8b3a3a]"}`}
+                aria-hidden
               />
-            ))}
-        </div>
-      )}
-      {external ? (
-        <div className="mt-3 flex flex-wrap gap-2.5">
-          {server.auth === "oauth" && onConnect && (!server.token_set || !server.healthy) ? (
-            <Button color="light" type="button" onClick={onConnect} disabled={busy}>
-              Connect
-            </Button>
+            </span>
+            <span className="min-w-0 wrap-break-word">{server.name}</span>
+            {external ? (
+              <span className="inline-flex items-center gap-1.5">
+                <AuthIcon className="h-5 w-5 text-[#1c1915]" aria-hidden />
+                <span className="text-sm text-[#5c5348]">{authText}</span>
+              </span>
+            ) : null}
+          </span>
+        </AccordionTitle>
+        <AccordionContent>
+          {external && onTrust ? (
+            <div className="mb-2">
+              <ToggleSwitch
+                checked={server.trust === "trusted"}
+                disabled={Boolean(busy)}
+                label="Trusted"
+                onChange={(checked) => onTrust(checked ? "trusted" : "untrusted")}
+              />
+            </div>
           ) : null}
-          <Button color="light" type="button" onClick={onRemove} disabled={removing}>
-            Remove
-          </Button>
-        </div>
-      ) : null}
-    </article>
+          {external && server.url && onUrl ? (
+            <ToolServerUrl url={server.url} busy={Boolean(busy)} onSave={onUrl} />
+          ) : external && server.url ? (
+            <p className="mb-2">{server.url}</p>
+          ) : null}
+          {external && onAuth ? (
+            <ToolServerAuth
+              key={`${server.name}:${server.auth ?? "none"}:${server.token_set ? "1" : "0"}`}
+              server={server}
+              busy={Boolean(busy)}
+              onSave={onAuth}
+            />
+          ) : null}
+          {server.error ? (
+            <Alert className="mb-2" color="failure" role="status">
+              {server.error}
+            </Alert>
+          ) : null}
+          {server.note ? <p className="mb-2">{server.note}</p> : null}
+          {server.tools.length === 0 ? (
+            <p>No tools listed.</p>
+          ) : (
+            <div className="grid gap-2">
+              {[...server.tools]
+                .sort((left, right) => {
+                  if (left.access === right.access) {
+                    return 0;
+                  }
+                  return left.access === "pure" ? -1 : 1;
+                })
+                .map((tool) => (
+                  <ToolAccordion
+                    key={tool.name}
+                    server={server.name}
+                    tool={tool}
+                    busy={Boolean(busy)}
+                    editable={external}
+                    onEnabled={onEnabled}
+                    onAccess={onAccess}
+                    onRule={onRule}
+                  />
+                ))}
+            </div>
+          )}
+          {external ? (
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {server.auth === "oauth" && onConnect && (!server.token_set || !server.healthy) ? (
+                <Button color="light" type="button" onClick={onConnect} disabled={busy}>
+                  Connect
+                </Button>
+              ) : null}
+              <Button color="light" type="button" onClick={onRemove} disabled={removing}>
+                Remove
+              </Button>
+            </div>
+          ) : null}
+        </AccordionContent>
+      </AccordionPanel>
+    </Accordion>
   );
 }
