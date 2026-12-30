@@ -19,23 +19,27 @@ import (
 type AuthServer struct {
 	mu sync.Mutex
 
-	CIMD      bool
-	Dynamic   bool
-	Clients   map[string]ClientReg
-	AccessTTL time.Duration
-	codes     map[string]authCode
-	access    map[string]tokenRec
-	refresh   map[string]tokenRec
-	revoked   map[string]struct{}
-	server    *httptest.Server
+	CIMD               bool
+	Dynamic            bool
+	Clients            map[string]ClientReg
+	AccessTTL          time.Duration
+	ScopesSupported    []string
+	omitRefresh        bool
+	refreshUnavailable bool
+	codes              map[string]authCode
+	access             map[string]tokenRec
+	refresh            map[string]tokenRec
+	revoked            map[string]struct{}
+	server             *httptest.Server
 }
 
 // AuthOptions configures StartAuth.
 type AuthOptions struct {
-	CIMD      bool
-	Dynamic   bool
-	Clients   map[string]ClientReg
-	AccessTTL time.Duration
+	CIMD            bool
+	Dynamic         bool
+	Clients         map[string]ClientReg
+	AccessTTL       time.Duration
+	ScopesSupported []string
 }
 
 // ClientReg is a client the fake authorization server accepts.
@@ -60,14 +64,15 @@ type tokenRec struct {
 // StartAuth starts a fake authorization server. Close it with Close.
 func StartAuth(opts AuthOptions) *AuthServer {
 	s := &AuthServer{
-		CIMD:      opts.CIMD,
-		Dynamic:   opts.Dynamic,
-		Clients:   opts.Clients,
-		AccessTTL: opts.AccessTTL,
-		codes:     make(map[string]authCode),
-		access:    make(map[string]tokenRec),
-		refresh:   make(map[string]tokenRec),
-		revoked:   make(map[string]struct{}),
+		CIMD:            opts.CIMD,
+		Dynamic:         opts.Dynamic,
+		Clients:         opts.Clients,
+		AccessTTL:       opts.AccessTTL,
+		ScopesSupported: opts.ScopesSupported,
+		codes:           make(map[string]authCode),
+		access:          make(map[string]tokenRec),
+		refresh:         make(map[string]tokenRec),
+		revoked:         make(map[string]struct{}),
 	}
 	if s.Clients == nil {
 		s.Clients = make(map[string]ClientReg)
@@ -130,6 +135,22 @@ func (s *AuthServer) ExpireAccess() {
 	}
 }
 
+// SetOmitRefresh controls whether the next authorization-code exchange omits a refresh token.
+func (s *AuthServer) SetOmitRefresh(omit bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.omitRefresh = omit
+}
+
+// SetRefreshUnavailable makes refresh-token requests fail with HTTP 503.
+func (s *AuthServer) SetRefreshUnavailable(unavailable bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.refreshUnavailable = unavailable
+}
+
 func (s *AuthServer) metadata(w http.ResponseWriter, _ *http.Request) {
 	body := map[string]any{
 		"issuer":                                s.URL(),
@@ -141,6 +162,10 @@ func (s *AuthServer) metadata(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post", "client_secret_basic"},
 		"client_id_metadata_document_supported": s.CIMD,
 	}
+	if len(s.ScopesSupported) > 0 {
+		body["scopes_supported"] = s.ScopesSupported
+	}
+
 	if s.Dynamic {
 		body["registration_endpoint"] = s.URL() + "/register"
 	}
@@ -237,33 +262,44 @@ func (s *AuthServer) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeTokens(w, pending.ClientID)
+	s.mu.Lock()
+	omitRefresh := s.omitRefresh
+	s.mu.Unlock()
+
+	s.writeTokens(w, pending.ClientID, !omitRefresh)
 }
 
 func (s *AuthServer) refreshToken(w http.ResponseWriter, r *http.Request) {
 	refresh := r.Form.Get("refresh_token")
 
 	s.mu.Lock()
+	unavailable := s.refreshUnavailable
 	rec, ok := s.refresh[refresh]
 	_, revoked := s.revoked[refresh]
 	s.mu.Unlock()
+
+	if unavailable {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "temporarily_unavailable"})
+
+		return
+	}
 
 	if !ok || revoked {
 		writeOAuthError(w, "invalid_grant")
 		return
 	}
 
-	s.writeTokens(w, rec.ClientID)
+	s.writeTokens(w, rec.ClientID, true)
 }
 
-func (s *AuthServer) writeTokens(w http.ResponseWriter, clientID string) {
+func (s *AuthServer) writeTokens(w http.ResponseWriter, clientID string, withRefresh bool) {
 	access := randomHex()
-	refresh := randomHex()
 	expiry := time.Now().Add(s.AccessTTL)
 
 	s.mu.Lock()
 	s.access[access] = tokenRec{ClientID: clientID, Expiry: expiry}
-	s.refresh[refresh] = tokenRec{ClientID: clientID, Expiry: time.Now().Add(24 * time.Hour)}
 	s.mu.Unlock()
 
 	expiresIn := int(s.AccessTTL.Seconds())
@@ -271,13 +307,24 @@ func (s *AuthServer) writeTokens(w http.ResponseWriter, clientID string) {
 		expiresIn = 1
 	}
 
+	body := map[string]any{
+		"access_token": access,
+		"token_type":   "Bearer",
+		"expires_in":   expiresIn,
+	}
+
+	if withRefresh {
+		refresh := randomHex()
+
+		s.mu.Lock()
+		s.refresh[refresh] = tokenRec{ClientID: clientID, Expiry: time.Now().Add(24 * time.Hour)}
+		s.mu.Unlock()
+
+		body["refresh_token"] = refresh
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"access_token":  access,
-		"refresh_token": refresh,
-		"token_type":    "Bearer",
-		"expires_in":    expiresIn,
-	})
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func (s *AuthServer) register(w http.ResponseWriter, r *http.Request) {
@@ -341,6 +388,7 @@ func StartOAuthMCP(inner http.Handler, auth *AuthServer) *httptest.Server {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"resource":              srv.URL,
 			"authorization_servers": []string{auth.URL()},
+			"scopes_supported":      []string{"tools"},
 		})
 	})
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

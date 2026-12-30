@@ -4,7 +4,7 @@ This file is for working on this repository. Deploying Donna is in [`deploy/READ
 
 Run `make` from the repository root to list targets. Copy `.env.example` to `.env` before starting. The api, agent and memory processes and `./migrate-local` read that file, and leave a variable that is already set.
 
-Air and `make api` load `config.example.yaml`. Set `DONNA_CONFIG` to another file, or add a local `config.yaml` at the repository root, to use that instead. `config.yaml` is gitignored. `DONNA_CONFIG` wins over both files. `server.public_url` defaults to `http://127.0.0.1:5173`; OAuth authorization servers redirect to `{public_url}/api/tools/oauth/callback`. Settings → Tools shows that callback URL with a copy button.
+Air and `make api` load `config.example.yaml`. Set `DONNA_CONFIG` to another file, or add a local `config.yaml` at the repository root, to use that instead. `config.yaml` is gitignored. `DONNA_CONFIG` wins over both files. `server.public_url` defaults to `http://127.0.0.1:5173`; OAuth authorization servers redirect to `{public_url}/api/tools/oauth/callback`. Settings → Tools shows that callback URL with a copy button. Donna stores the refresh token and renews the access token automatically. Authorization requests ask for offline access and consent so the authorization server issues a refresh token on reconnect. If a reconnect omits a new refresh token, Donna keeps the stored one. A temporary refresh failure leaves the stored tokens in place so the next call can retry.
 
 Attachment bytes are stored in RustFS. `storage.endpoint` defaults to `http://127.0.0.1:9000`. Set `STORAGE_ACCESS_KEY` and `STORAGE_SECRET_KEY` in `.env` to the same values Compose uses for local RustFS. Uploads larger than `storage.max_bytes` are rejected.
 
