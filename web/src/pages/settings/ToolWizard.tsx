@@ -6,10 +6,10 @@ import {
   probeToolServer,
   startToolOAuth,
   useCreateToolServer,
-  type ProbeTool,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import {
+  authLabel,
   classificationsFromDrafts,
   draftsFromProbe,
   isServerName,
@@ -18,7 +18,7 @@ import {
   type ToolDraft,
   type ToolTrust,
 } from "../../lib/tools";
-import { OAuthCallbackUrl } from "./OAuthCallbackUrl";
+import { ToolAuthFields } from "./ToolAuthFields";
 import { ToolClassifyList } from "./ToolClassifyList";
 
 type Step = "connect" | "auth" | "classify";
@@ -30,6 +30,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>("connect");
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [detected, setDetected] = useState<ToolAuth>("none");
   const [auth, setAuth] = useState<ToolAuth>("none");
   const [token, setToken] = useState("");
   const [clientId, setClientId] = useState("");
@@ -39,40 +40,6 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
   const [tools, setTools] = useState<ToolDraft[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  async function discover(nextToken = token) {
-    setBusy(true);
-    setError("");
-    try {
-      const probed = await probeToolServer({
-        url: url.trim(),
-        ...(nextToken.trim() ? { token: nextToken.trim() } : {}),
-      });
-      setAuth(probed.auth);
-      applyProbe(probed.tools, probed.auth, nextToken);
-      return probed;
-    } catch (err) {
-      setError(requestError(err, "Could not probe the MCP server."));
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function applyProbe(probed: ProbeTool[], detected: ToolAuth, usedToken: string) {
-    if (detected === "bearer" && probed.length === 0 && !usedToken.trim()) {
-      setStep("auth");
-      setTools([]);
-      return;
-    }
-    if (detected === "oauth" && probed.length === 0) {
-      setStep("auth");
-      setTools([]);
-      return;
-    }
-    setTools(draftsFromProbe(probed));
-    setStep("classify");
-  }
 
   async function onProbe() {
     if (!url.trim()) {
@@ -87,12 +54,62 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
       setError("Name must be a lowercase identifier.");
       return;
     }
-    await discover();
+    setBusy(true);
+    setError("");
+    try {
+      const probed = await probeToolServer({ url: url.trim() });
+      setDetected(probed.auth);
+      setAuth(probed.auth);
+      setTools(draftsFromProbe(probed.tools));
+      setStep("auth");
+    } catch (err) {
+      setError(requestError(err, "Could not probe the MCP server."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function connectOAuth(savedName: string) {
     const started = await startToolOAuth({ server: savedName });
     window.location.assign(started.authorization_url);
+  }
+
+  async function onAuthContinue() {
+    setError("");
+    if (auth === "bearer") {
+      if (!token.trim()) {
+        setError("Enter the bearer token.");
+        return;
+      }
+      setBusy(true);
+      try {
+        const probed = await probeToolServer({ url: url.trim(), token: token.trim() });
+        setTools(draftsFromProbe(probed.tools));
+        setStep("classify");
+      } catch (err) {
+        setError(requestError(err, "Could not probe the MCP server."));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (auth === "none" && tools.length === 0) {
+      setBusy(true);
+      try {
+        const probed = await probeToolServer({ url: url.trim() });
+        if (probed.tools.length === 0 && probed.auth !== "none") {
+          setError("This server needs a bearer token or OAuth.");
+          return;
+        }
+        setTools(draftsFromProbe(probed.tools));
+      } catch (err) {
+        setError(requestError(err, "Could not probe the MCP server."));
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setStep("classify");
   }
 
   async function onSave() {
@@ -181,61 +198,23 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
 
       {step === "auth" ? (
         <div className="grid gap-3.5">
-          <p className="m-0">
-            Detected auth: {auth === "oauth" ? "OAuth" : auth === "bearer" ? "bearer token" : "none"}.
-          </p>
-          {auth === "bearer" ? (
-            <div className="grid gap-1.5">
-              <Label htmlFor="toolServerToken">Bearer token</Label>
-              <TextInput
-                id="toolServerToken"
-                type="password"
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-                autoComplete="off"
-              />
-            </div>
-          ) : null}
-          {auth === "oauth" ? (
-            <>
-              <p className="m-0">
-                Save the server, then the browser will open the authorization page. Enter a client ID
-                and secret when the authorization server needs a pre-registered client, including
-                Google.
-              </p>
-              <OAuthCallbackUrl hint="Add this redirect URI to the OAuth client, then paste the client ID and secret below." />
-              <div className="grid gap-1.5">
-                <Label htmlFor="toolServerClientId">OAuth client ID</Label>
-                <TextInput
-                  id="toolServerClientId"
-                  value={clientId}
-                  onChange={(event) => setClientId(event.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="toolServerClientSecret">OAuth client secret</Label>
-                <TextInput
-                  id="toolServerClientSecret"
-                  type="password"
-                  value={clientSecret}
-                  onChange={(event) => setClientSecret(event.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-            </>
-          ) : null}
+          <p className="m-0">Detected auth: {authLabel(detected)}.</p>
+          <ToolAuthFields
+            idPrefix="toolServer"
+            auth={auth}
+            token={token}
+            clientId={clientId}
+            clientSecret={clientSecret}
+            disabled={busy}
+            onAuth={setAuth}
+            onToken={setToken}
+            onClientId={setClientId}
+            onClientSecret={setClientSecret}
+          />
           <div className="flex flex-wrap gap-2.5">
-            {auth === "bearer" ? (
-              <Button type="button" onClick={() => void discover()} disabled={busy || !token.trim()}>
-                Discover tools
-              </Button>
-            ) : null}
-            {auth === "oauth" ? (
-              <Button type="button" onClick={() => setStep("classify")} disabled={busy}>
-                Continue
-              </Button>
-            ) : null}
+            <Button type="button" onClick={() => void onAuthContinue()} disabled={busy}>
+              {auth === "bearer" ? "Discover tools" : "Continue"}
+            </Button>
             <Button color="light" type="button" onClick={() => setStep("connect")}>
               Back
             </Button>
@@ -249,44 +228,20 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
       {step === "classify" ? (
         <div className="grid gap-3.5">
           <p className="m-0">
-            {name} · {url} · {auth === "oauth" ? "OAuth" : auth === "bearer" ? "bearer token" : "no auth"}
+            {name} · {url} · {authLabel(auth)}
           </p>
-          {auth === "bearer" ? (
-            <div className="grid gap-1.5">
-              <Label htmlFor="toolServerToken">Bearer token</Label>
-              <TextInput
-                id="toolServerToken"
-                type="password"
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-                autoComplete="off"
-              />
-            </div>
-          ) : null}
-          {auth === "oauth" ? (
-            <>
-              <OAuthCallbackUrl hint="Add this redirect URI to the OAuth client, then paste the client ID and secret below." />
-              <div className="grid gap-1.5">
-                <Label htmlFor="toolServerClientId">OAuth client ID</Label>
-                <TextInput
-                  id="toolServerClientId"
-                  value={clientId}
-                  onChange={(event) => setClientId(event.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="toolServerClientSecret">OAuth client secret</Label>
-                <TextInput
-                  id="toolServerClientSecret"
-                  type="password"
-                  value={clientSecret}
-                  onChange={(event) => setClientSecret(event.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-            </>
-          ) : null}
+          <ToolAuthFields
+            idPrefix="toolServerClassify"
+            auth={auth}
+            token={token}
+            clientId={clientId}
+            clientSecret={clientSecret}
+            disabled={busy}
+            onAuth={setAuth}
+            onToken={setToken}
+            onClientId={setClientId}
+            onClientSecret={setClientSecret}
+          />
           <div className="grid gap-1.5">
             <Label htmlFor="toolServerTrust">Trust</Label>
             <Select
@@ -320,11 +275,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
             <Button type="button" onClick={() => void onSave()} disabled={busy}>
               {auth === "oauth" ? "Save and connect" : "Save"}
             </Button>
-            <Button
-              color="light"
-              type="button"
-              onClick={() => setStep(auth === "none" ? "connect" : "auth")}
-            >
+            <Button color="light" type="button" onClick={() => setStep("auth")}>
               Back
             </Button>
             <Button color="light" type="button" onClick={onClose}>

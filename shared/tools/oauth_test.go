@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,6 +128,154 @@ func TestOAuthRefreshAndRevokedToken(t *testing.T) {
 	assert.Contains(t, serverNamed(t, cat, testserver.ServerName).Error, "revoked")
 }
 
+func TestOAuthRequestsOfflineAccessAndConsent(t *testing.T) {
+	ctx := context.Background()
+	auth := testserver.StartAuth(testserver.AuthOptions{
+		Dynamic:         true,
+		ScopesSupported: []string{"tools", "offline_access"},
+	})
+	t.Cleanup(auth.Close)
+
+	mcp := testserver.New()
+	httpSrv := testserver.StartOAuthMCP(mcp.Handler(), auth)
+	t.Cleanup(httpSrv.Close)
+
+	cat, store := newStoredCatalogue(t, tools.Options{
+		PublicURL:      testPublicURL,
+		ReconnectEvery: time.Hour,
+	})
+	_, err := store.Create(ctx, tools.SaveServer{
+		Name:  testserver.ServerName,
+		URL:   httpSrv.URL,
+		Auth:  "oauth",
+		Trust: "trusted",
+		Tools: oauthAllow(),
+	})
+	require.NoError(t, err)
+
+	authURL, err := cat.StartOAuth(ctx, testserver.ServerName)
+	require.NoError(t, err)
+
+	parsed, err := url.Parse(authURL)
+	require.NoError(t, err)
+	assert.Equal(t, "offline", parsed.Query().Get("access_type"))
+	assert.Equal(t, "consent", parsed.Query().Get("prompt"))
+	assert.Contains(t, strings.Fields(parsed.Query().Get("scope")), "offline_access")
+}
+
+func TestOAuthKeepsRefreshTokenWhenOmitted(t *testing.T) {
+	ctx := context.Background()
+	auth := testserver.StartAuth(testserver.AuthOptions{Dynamic: true})
+	t.Cleanup(auth.Close)
+
+	mcp := testserver.New()
+	httpSrv := testserver.StartOAuthMCP(mcp.Handler(), auth)
+	t.Cleanup(httpSrv.Close)
+
+	cat, store := newStoredCatalogue(t, tools.Options{
+		PublicURL:      testPublicURL,
+		ReconnectEvery: 50 * time.Millisecond,
+		PingTimeout:    100 * time.Millisecond,
+	})
+	_, err := store.Create(ctx, tools.SaveServer{
+		Name:  testserver.ServerName,
+		URL:   httpSrv.URL,
+		Auth:  "oauth",
+		Trust: "trusted",
+		Tools: oauthAllow(),
+	})
+	require.NoError(t, err)
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	authorizeCatalogue(t, ctx, cat, testserver.ServerName)
+	require.Eventually(t, func() bool {
+		return len(cat.Reader().List()) > 0
+	}, 3*time.Second, 20*time.Millisecond)
+
+	first, ok, err := store.OAuthTokens(ctx, testserver.ServerName)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.NotEmpty(t, first.RefreshToken)
+
+	auth.SetOmitRefresh(true)
+	authorizeCatalogue(t, ctx, cat, testserver.ServerName)
+
+	kept, ok, err := store.OAuthTokens(ctx, testserver.ServerName)
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, first.RefreshToken, kept.RefreshToken)
+
+	auth.ExpireAccess()
+
+	res, err := cat.Reader().Call(ctx, tools.Call{
+		Server:    testserver.ServerName,
+		Tool:      testserver.ToolSearch,
+		Arguments: json.RawMessage(`{"name":"kept-refresh"}`),
+	})
+	require.NoError(t, err)
+	assert.Contains(t, res.Text, "kept-refresh")
+}
+
+func TestOAuthRefreshTemporaryFailureKeepsTokens(t *testing.T) {
+	ctx := context.Background()
+	auth := testserver.StartAuth(testserver.AuthOptions{Dynamic: true})
+	t.Cleanup(auth.Close)
+
+	mcp := testserver.New()
+	httpSrv := testserver.StartOAuthMCP(mcp.Handler(), auth)
+	t.Cleanup(httpSrv.Close)
+
+	cat, store := newStoredCatalogue(t, tools.Options{
+		PublicURL:      testPublicURL,
+		ReconnectEvery: 50 * time.Millisecond,
+		PingTimeout:    100 * time.Millisecond,
+	})
+	_, err := store.Create(ctx, tools.SaveServer{
+		Name:  testserver.ServerName,
+		URL:   httpSrv.URL,
+		Auth:  "oauth",
+		Trust: "trusted",
+		Tools: oauthAllow(),
+	})
+	require.NoError(t, err)
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	authorizeCatalogue(t, ctx, cat, testserver.ServerName)
+	require.Eventually(t, func() bool {
+		return len(cat.Reader().List()) > 0
+	}, 3*time.Second, 20*time.Millisecond)
+
+	auth.SetRefreshUnavailable(true)
+	auth.ExpireAccess()
+
+	res, err := cat.Reader().Call(ctx, tools.Call{
+		Server:    testserver.ServerName,
+		Tool:      testserver.ToolSearch,
+		Arguments: json.RawMessage(`{"name":"retry"}`),
+	})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.Contains(t, res.Text, "refresh")
+
+	saved, err := cat.Saved(ctx, testserver.ServerName)
+	require.NoError(t, err)
+	assert.True(t, saved.TokenSet)
+
+	auth.SetRefreshUnavailable(false)
+
+	require.Eventually(t, func() bool {
+		next, callErr := cat.Reader().Call(ctx, tools.Call{
+			Server:    testserver.ServerName,
+			Tool:      testserver.ToolSearch,
+			Arguments: json.RawMessage(`{"name":"retry"}`),
+		})
+
+		return callErr == nil && !next.IsError && strings.Contains(next.Text, "retry")
+	}, 3*time.Second, 20*time.Millisecond)
+}
+
 func TestOAuthPreregisteredClient(t *testing.T) {
 	ctx := context.Background()
 	redirect := testPublicURL + "/api/tools/oauth/callback"
@@ -214,6 +363,7 @@ func authorizeCatalogue(t *testing.T, ctx context.Context, cat *tools.Catalogue,
 	parsed, err := url.Parse(authURL)
 	require.NoError(t, err)
 	assert.Equal(t, "offline", parsed.Query().Get("access_type"))
+	assert.Equal(t, "consent", parsed.Query().Get("prompt"))
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse

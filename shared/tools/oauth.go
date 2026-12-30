@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -132,11 +133,15 @@ func (c *Catalogue) StartOAuth(ctx context.Context, name string) (string, error)
 
 	redirectURI := base + oauthCallbackPath
 	cfg := oauth2Config(client, style, disc.AS, redirectURI, disc.scopes())
-	authURL := cfg.AuthCodeURL(state,
+
+	opts := []oauth2.AuthCodeOption{
 		oauth2.S256ChallengeOption(verifier),
 		oauth2.SetAuthURLParam("resource", disc.Resource),
 		oauth2.SetAuthURLParam("access_type", "offline"),
-	)
+		oauth2.SetAuthURLParam("prompt", "consent"),
+	}
+
+	authURL := cfg.AuthCodeURL(state, opts...)
 
 	c.oauthMu.Lock()
 	c.oauthPending[state] = oauthPending{
@@ -194,7 +199,19 @@ func (c *Catalogue) FinishOAuth(ctx context.Context, code, state, iss, authErr s
 		return oauthSettingsPath, err
 	}
 
-	if err := c.opt.Store.putOAuthTokens(ctx, pending.Server, tokensFromOAuth(token, pending)); err != nil {
+	stored := tokensFromOAuth(token, pending)
+	if strings.TrimSpace(stored.RefreshToken) == "" {
+		prev, ok, err := c.opt.Store.OAuthTokens(ctx, pending.Server)
+		if err != nil {
+			return oauthSettingsPath, err
+		}
+
+		if ok && prev.ClientID == stored.ClientID && strings.TrimSpace(prev.RefreshToken) != "" {
+			stored.RefreshToken = prev.RefreshToken
+		}
+	}
+
+	if err := c.opt.Store.putOAuthTokens(ctx, pending.Server, stored); err != nil {
 		return oauthSettingsPath, err
 	}
 
@@ -248,8 +265,12 @@ func (c *Catalogue) refreshOAuth(ctx context.Context, name string, tokens oauthT
 
 	next, err := src.Token()
 	if err != nil {
-		_ = c.opt.Store.deleteOAuthTokens(ctx, name)
-		return oauthTokens{}, fmt.Errorf("oauth token revoked")
+		if oauthRefreshRevoked(err) {
+			_ = c.opt.Store.deleteOAuthTokens(ctx, name)
+			return oauthTokens{}, fmt.Errorf("oauth token revoked")
+		}
+
+		return oauthTokens{}, fmt.Errorf("oauth token refresh: %w", err)
 	}
 
 	updated := tokens
@@ -348,15 +369,20 @@ func (c *Catalogue) discoverOAuth(ctx context.Context, rawURL string, www []stri
 }
 
 func (d oauthDiscovery) scopes() []string {
-	if d.PRM != nil && len(d.PRM.ScopesSupported) > 0 {
-		return d.PRM.ScopesSupported
+	var scopes []string
+
+	switch {
+	case d.PRM != nil && len(d.PRM.ScopesSupported) > 0:
+		scopes = append(scopes, d.PRM.ScopesSupported...)
+	case d.AS != nil:
+		scopes = append(scopes, d.AS.ScopesSupported...)
 	}
 
-	if d.AS != nil {
-		return d.AS.ScopesSupported
+	if d.AS != nil && containsScope(d.AS.ScopesSupported, "offline_access") && !containsScope(scopes, "offline_access") {
+		scopes = append(scopes, "offline_access")
 	}
 
-	return nil
+	return scopes
 }
 
 func fetchProtectedResource(ctx context.Context, httpClient *http.Client, resourceURL string, challenges []oauthex.Challenge) (*oauthex.ProtectedResourceMetadata, string, error) {
@@ -554,6 +580,30 @@ func randomState() (string, error) {
 	}
 
 	return hex.EncodeToString(buf[:]), nil
+}
+
+func oauthRefreshRevoked(err error) bool {
+	var retrieve *oauth2.RetrieveError
+	if !errors.As(err, &retrieve) {
+		return false
+	}
+
+	switch retrieve.ErrorCode {
+	case "invalid_grant", "invalid_token":
+		return true
+	default:
+		return false
+	}
+}
+
+func containsScope(scopes []string, want string) bool {
+	for _, scope := range scopes {
+		if scope == want {
+			return true
+		}
+	}
+
+	return false
 }
 
 func containsS256(methods []string) bool {

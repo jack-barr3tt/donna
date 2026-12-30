@@ -3,6 +3,7 @@ import { HiOutlineCheck, HiOutlineLockClosed, HiOutlineLockOpen, HiOutlineXMark 
 import type { ToolServer } from "../../api/generated";
 import { authLabel, isExternalServer } from "../../lib/tools";
 import { ToolAccordion } from "./ToolAccordion";
+import { ToolServerAuth } from "./ToolServerAuth";
 import { ToolServerUrl } from "./ToolServerUrl";
 
 export function ToolServerCard({
@@ -12,6 +13,7 @@ export function ToolServerCard({
   onRemove,
   onConnect,
   onUrl,
+  onAuth,
   onTrust,
   onEnabled,
   onAccess,
@@ -23,6 +25,12 @@ export function ToolServerCard({
   onRemove?: () => void;
   onConnect?: () => void;
   onUrl?: (url: string) => void;
+  onAuth?: (patch: {
+    auth: "none" | "bearer" | "oauth";
+    token?: string;
+    client_id?: string;
+    client_secret?: string;
+  }) => void;
   onTrust?: (trust: "trusted" | "untrusted") => void;
   onEnabled?: (tool: string, enabled: boolean) => void;
   onAccess?: (tool: string, access: "pure" | "impure") => void;
@@ -69,6 +77,14 @@ export function ToolServerCard({
         <ToolServerUrl url={server.url} busy={Boolean(busy)} onSave={onUrl} />
       ) : external && server.url ? (
         <p className="mb-2">{server.url}</p>
+      ) : null}
+      {external && onAuth ? (
+        <ToolServerAuth
+          key={`${server.name}:${server.auth ?? "none"}:${server.token_set ? "1" : "0"}`}
+          server={server}
+          busy={Boolean(busy)}
+          onSave={onAuth}
+        />
       ) : null}
       {server.error ? (
         <Alert className="mb-2" color="failure" role="status">
