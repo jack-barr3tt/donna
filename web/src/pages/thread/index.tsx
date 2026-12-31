@@ -17,6 +17,7 @@ import {
 } from "../../lib/questions";
 import { capturedTimeZone, isFinalStatus } from "../../lib/inbox";
 import { latestAwaitingPlan, latestOpenQuestions, threadBusy } from "../../lib/thread";
+import { AgentMarkdown } from "../../components/Markdown";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
 import { ChatRound } from "./ChatRound";
@@ -172,7 +173,7 @@ export function Thread() {
             <div className="grid min-w-0 gap-4">
               <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
                 <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-                <p className="m-0 wrap-break-word whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+                {thread.body ? <AgentMarkdown>{thread.body}</AgentMarkdown> : <p className="m-0">(no text)</p>}
               </article>
               {(thread.rounds ?? []).map((round) => (
                 <ChatRound

@@ -1,5 +1,6 @@
 import { Button } from "flowbite-react";
 import type { AwaitingPlan } from "../../api/generated";
+import { AgentMarkdown } from "../../components/Markdown";
 import { OpenThreadButton } from "../../components/OpenThreadButton";
 import { ToolCallCard } from "../../components/ToolCallCard";
 import { proposedCalls } from "../../lib/approvals";
@@ -25,7 +26,9 @@ export function AwaitingPlanCard({
         <p className="m-0 whitespace-pre-wrap">{plan.thread_body || "(no text)"}</p>
         <OpenThreadButton threadId={plan.thread_id} />
       </div>
-      <h2 className="mb-2 text-[1.2rem]">{plan.summary}</h2>
+      <div className="mb-2 text-[1.2rem] font-semibold">
+        <AgentMarkdown>{plan.summary}</AgentMarkdown>
+      </div>
       {pending.length > 1 ? (
         <p className="mt-0 mb-3">
           <Button type="button" disabled={busy} onClick={onApproveAll}>
