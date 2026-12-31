@@ -13,26 +13,27 @@ const tinyPNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF
 
 // AcceptsImages reports whether the configured chat model can take image input.
 // known is false when the endpoint is down or the result is inconclusive.
-func (c *Client) AcceptsImages(ctx context.Context) (accepts bool, known bool, err error) {
+// probed is true when a chat completion was sent, and usage is that call's tokens.
+func (c *Client) AcceptsImages(ctx context.Context) (accepts bool, known bool, usage Usage, probed bool, err error) {
 	models, listErr := listModelsSDK(ctx, c.sdk)
 	if listErr == nil {
 		for _, model := range models {
 			if model.ID == c.model && model.Vision != nil {
-				return *model.Vision, true, nil
+				return *model.Vision, true, Usage{}, false, nil
 			}
 		}
 	}
 
-	ok, probeKnown, probeErr := c.probeVision(ctx)
+	ok, probeKnown, usage, probeErr := c.probeVision(ctx)
 	if probeErr != nil {
 		if listErr != nil {
-			return false, false, listErr
+			return false, false, usage, true, listErr
 		}
 
-		return false, false, probeErr
+		return false, false, usage, true, probeErr
 	}
 
-	return ok, probeKnown, nil
+	return ok, probeKnown, usage, true, nil
 }
 
 func listModelsSDK(ctx context.Context, sdk openai.Client) ([]ListedModel, error) {
@@ -56,8 +57,8 @@ func listModelsSDK(ctx context.Context, sdk openai.Client) ([]ListedModel, error
 	return out, nil
 }
 
-func (c *Client) probeVision(ctx context.Context) (bool, bool, error) {
-	_, err := c.sdk.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+func (c *Client) probeVision(ctx context.Context) (bool, bool, Usage, error) {
+	resp, err := c.sdk.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
 		Model:     c.model,
 		MaxTokens: openai.Int(1),
 		Messages: []openai.ChatCompletionMessageParamUnion{
@@ -67,20 +68,26 @@ func (c *Client) probeVision(ctx context.Context) (bool, bool, error) {
 			}),
 		},
 	})
+
+	var usage Usage
+	if resp != nil {
+		usage = chatUsage(resp.Usage)
+	}
+
 	if err == nil {
-		return true, true, nil
+		return true, true, usage, nil
 	}
 
 	wrapped := wrapUnavailable(err)
 	if errors.Is(wrapped, ErrUnavailable) {
-		return false, false, wrapped
+		return false, false, usage, wrapped
 	}
 
 	if imageRejected(err) {
-		return false, true, nil
+		return false, true, usage, nil
 	}
 
-	return false, false, nil
+	return false, false, usage, nil
 }
 
 func imageRejected(err error) bool {

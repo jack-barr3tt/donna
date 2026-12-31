@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Runtime holds the live chat and embedding clients. Settings changes rebuild
@@ -21,6 +23,7 @@ type Runtime struct {
 	settings Settings
 	chat     Chat
 	embed    Embedder
+	recorder Recorder
 
 	onEmbeddingChange func(context.Context) error
 }
@@ -77,7 +80,19 @@ func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, er
 			return PublicSettings{}, err
 		}
 
-		accepts, known, err := chat.AcceptsImages(ctx)
+		started := time.Now()
+
+		accepts, known, usage, probed, err := chat.AcceptsImages(ctx)
+		if probed {
+			recordCall(WithCall(ctx, PurposeVisionProbe, uuid.Nil, uuid.Nil), r.recorder, RecordedCall{
+				Kind:    kindChat,
+				Model:   update.ChatModel,
+				Usage:   usage,
+				Latency: time.Since(started),
+				Err:     err,
+			})
+		}
+
 		if err != nil {
 			slog.Info("vision check skipped", "err", err)
 		} else if known && !accepts {
@@ -139,12 +154,20 @@ func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
 	return modelIDs(chatModels), modelIDs(embedModels)
 }
 
+// SetRecorder stores usage for later chat, embedding and vision-probe calls.
+func (r *Runtime) SetRecorder(rec Recorder) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.recorder = rec
+}
+
 // Chat returns the current chat client, or nil when chat is not configured.
 func (r *Runtime) Chat() Chat {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	return r.chat
+	return wrapChat(r.chat, r.recorder, r.settings.ChatModel)
 }
 
 // Embedding returns the current embedding client, or nil when embeddings are not configured.
@@ -152,7 +175,7 @@ func (r *Runtime) Embedding() Embedder {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	return r.embed
+	return wrapEmbedder(r.embed, r.recorder, r.settings.EmbeddingModel)
 }
 
 // ChatVision reports whether Settings currently send images to the chat model.

@@ -43,14 +43,14 @@ func NewEmbedding(cfg EmbedConfig, apiKey string) (*EmbeddingClient, error) {
 	}, nil
 }
 
-// Embed returns one vector per text.
-func (c *EmbeddingClient) Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error) {
+// Embed returns one vector per text and the provider token usage.
+func (c *EmbeddingClient) Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, Usage, error) {
 	if len(texts) == 0 {
-		return [][]float32{}, nil
+		return [][]float32{}, Usage{}, nil
 	}
 
 	if kind != KindQuery && kind != KindDocument {
-		return nil, fmt.Errorf("embedding kind must be query or document")
+		return nil, Usage{}, fmt.Errorf("embedding kind must be query or document")
 	}
 
 	params := openai.EmbeddingNewParams{
@@ -63,22 +63,27 @@ func (c *EmbeddingClient) Embed(ctx context.Context, texts []string, kind Kind) 
 
 	resp, err := c.sdk.Embeddings.New(ctx, params)
 	if err != nil {
-		return nil, wrapUnavailable(fmt.Errorf("embeddings: %w", err))
+		return nil, Usage{}, wrapUnavailable(fmt.Errorf("embeddings: %w", err))
+	}
+
+	usage := Usage{
+		PromptTokens: int(resp.Usage.PromptTokens),
+		TotalTokens:  int(resp.Usage.TotalTokens),
 	}
 
 	if len(resp.Data) != len(texts) {
-		return nil, fmt.Errorf("embeddings: got %d vectors, want %d", len(resp.Data), len(texts))
+		return nil, usage, fmt.Errorf("embeddings: got %d vectors, want %d", len(resp.Data), len(texts))
 	}
 
 	out := make([][]float32, len(texts))
 	for _, item := range resp.Data {
 		if item.Index < 0 || int(item.Index) >= len(out) {
-			return nil, fmt.Errorf("embeddings: index %d out of range", item.Index)
+			return nil, usage, fmt.Errorf("embeddings: index %d out of range", item.Index)
 		}
 
 		vec := item.Embedding.AsFloatArray()
 		if len(vec) != c.dimensions {
-			return nil, fmt.Errorf("embeddings: got %d dimensions, want %d", len(vec), c.dimensions)
+			return nil, usage, fmt.Errorf("embeddings: got %d dimensions, want %d", len(vec), c.dimensions)
 		}
 
 		converted := make([]float32, len(vec))
@@ -91,11 +96,11 @@ func (c *EmbeddingClient) Embed(ctx context.Context, texts []string, kind Kind) 
 
 	for i, vec := range out {
 		if vec == nil {
-			return nil, fmt.Errorf("embeddings: missing vector %d", i)
+			return nil, usage, fmt.Errorf("embeddings: missing vector %d", i)
 		}
 	}
 
-	return out, nil
+	return out, usage, nil
 }
 
 // Probe reports whether the embedding endpoint is reachable. The result is cached briefly.

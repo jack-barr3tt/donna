@@ -41,7 +41,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	queryVec, err := fake.Embed(ctx, []string{"Book a doctor's appointment"}, inference.KindQuery)
+	queryVec, _, err := fake.Embed(ctx, []string{"Book a doctor's appointment"}, inference.KindQuery)
 	require.NoError(t, err)
 	setEmbedding(t, pool, gp.ID, queryVec[0], "fake-embed")
 
@@ -50,7 +50,7 @@ func TestHybridSearchMissingEmbeddingsAndFulltextMode(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	teaVec, err := fake.Embed(ctx, []string{tea.Content}, inference.KindDocument)
+	teaVec, _, err := fake.Embed(ctx, []string{tea.Content}, inference.KindDocument)
 	require.NoError(t, err)
 	setEmbedding(t, pool, tea.ID, teaVec[0], "fake-embed")
 

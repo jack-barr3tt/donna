@@ -91,7 +91,7 @@ func (s *Service) EmbedMemory(ctx context.Context, id uuid.UUID) error {
 
 	model := s.currentModel()
 
-	vecs, err := embedder.Embed(ctx, []string{documentText(row.Content, row.Tags)}, inference.KindDocument)
+	vecs, _, err := embedder.Embed(inference.WithCall(ctx, inference.PurposeMemoryDocumentEmbed, uuid.Nil, id), []string{documentText(row.Content, row.Tags)}, inference.KindDocument)
 	if err != nil {
 		return err
 	}
@@ -126,7 +126,7 @@ func (s *Service) Reembed(ctx context.Context) error {
 			return nil
 		}
 
-		vecs, err := embedder.Embed(ctx, texts, inference.KindDocument)
+		vecs, _, err := embedder.Embed(inference.WithCall(ctx, inference.PurposeMemoryReembed, uuid.Nil, uuid.Nil), texts, inference.KindDocument)
 		if err != nil {
 			return err
 		}

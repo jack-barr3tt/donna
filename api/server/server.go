@@ -14,6 +14,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/registry"
+	"github.com/jack-barr3tt/donna/shared/store"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -62,6 +63,7 @@ type Server struct {
 	inference       Availability
 	embedding       Availability
 	runtime         *inference.Runtime
+	usage           *store.Store
 	plans           *plans.Service
 	questions       *questions.Service
 	tools           *tools.Catalogue
@@ -97,6 +99,11 @@ func (s *Server) SetInference(chat, embedding Availability) {
 // SetInferenceRuntime sets the live settings used by GET/PUT /inference.
 func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 	s.runtime = runtime
+}
+
+// SetUsage sets the store used by GET /inference/usage.
+func (s *Server) SetUsage(usage *store.Store) {
+	s.usage = usage
 }
 
 // SetPlans sets the store used by GET /threads/{id} to include rounds, plans and tool calls.

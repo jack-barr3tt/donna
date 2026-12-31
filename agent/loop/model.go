@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/jack-barr3tt/donna/agent/loop/prompts"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -106,7 +108,7 @@ func encodeRaw(raw, reasoning string) string {
 	return string(b)
 }
 
-func repairOnce(ctx context.Context, chat inference.Chat, messages []inference.Message, schema map[string]any, first modelCall, valErrs []string) (modelCall, string, string, error) {
+func repairOnce(ctx context.Context, chat inference.Chat, messages []inference.Message, schema map[string]any, first modelCall, valErrs []string, threadID uuid.UUID) (modelCall, string, string, error) {
 	repairText, _, err := renderRepairPrompt(valErrs, first.raw)
 	if err != nil {
 		return modelCall{}, "", "", err
@@ -117,7 +119,7 @@ func repairOnce(ctx context.Context, chat inference.Chat, messages []inference.M
 		inference.Message{Role: "user", Text: repairText},
 	)
 
-	second, err := callModel(ctx, chat, repairMessages, schema)
+	second, err := callModel(inference.WithCall(ctx, inference.PurposeAgentRepair, threadID, uuid.Nil), chat, repairMessages, schema)
 	if err != nil {
 		return modelCall{}, "", "", err
 	}

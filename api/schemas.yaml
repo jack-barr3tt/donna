@@ -1191,6 +1191,154 @@ components:
           type: array
           items:
             type: string
+    InferenceUsageTotals:
+      type: object
+      required:
+        - calls
+        - prompt_tokens
+        - completion_tokens
+        - total_tokens
+        - cached_tokens
+        - reasoning_tokens
+      properties:
+        calls:
+          type: integer
+        prompt_tokens:
+          type: integer
+        completion_tokens:
+          type: integer
+        total_tokens:
+          type: integer
+        cached_tokens:
+          type: integer
+        reasoning_tokens:
+          type: integer
+    InferenceUsageGroup:
+      type: object
+      required:
+        - name
+        - calls
+        - prompt_tokens
+        - completion_tokens
+        - total_tokens
+      properties:
+        name:
+          type: string
+        calls:
+          type: integer
+        prompt_tokens:
+          type: integer
+        completion_tokens:
+          type: integer
+        total_tokens:
+          type: integer
+    InferenceUsageSeriesPoint:
+      type: object
+      required:
+        - start
+        - purpose
+        - total_tokens
+      properties:
+        start:
+          type: string
+          format: date-time
+        purpose:
+          type: string
+        total_tokens:
+          type: integer
+    InferenceUsageCall:
+      type: object
+      required:
+        - id
+        - created_at
+        - kind
+        - purpose
+        - model
+        - prompt_tokens
+        - completion_tokens
+        - total_tokens
+        - cached_tokens
+        - reasoning_tokens
+        - latency_ms
+        - ok
+        - error
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum: [chat, embedding]
+        purpose:
+          type: string
+        model:
+          type: string
+        prompt_tokens:
+          type: integer
+        completion_tokens:
+          type: integer
+        total_tokens:
+          type: integer
+        cached_tokens:
+          type: integer
+        reasoning_tokens:
+          type: integer
+        thread_id:
+          type: string
+          format: uuid
+          nullable: true
+        memory_id:
+          type: string
+          format: uuid
+          nullable: true
+        latency_ms:
+          type: integer
+        ok:
+          type: boolean
+        error:
+          type: string
+    InferenceUsage:
+      type: object
+      required:
+        - from
+        - to
+        - bucket
+        - totals
+        - by_purpose
+        - by_model
+        - series
+        - recent
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        bucket:
+          type: string
+          enum: [hour, day]
+        totals:
+          $ref: "#/components/schemas/InferenceUsageTotals"
+        by_purpose:
+          type: array
+          items:
+            $ref: "#/components/schemas/InferenceUsageGroup"
+        by_model:
+          type: array
+          items:
+            $ref: "#/components/schemas/InferenceUsageGroup"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/InferenceUsageSeriesPoint"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/InferenceUsageCall"
     ToolServer:
       type: object
       required:

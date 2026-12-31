@@ -754,6 +754,76 @@ export interface InferenceModels {
   embedding: string[];
 }
 
+export interface InferenceUsageTotals {
+  calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  cached_tokens: number;
+  reasoning_tokens: number;
+}
+
+export interface InferenceUsageGroup {
+  name: string;
+  calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+export interface InferenceUsageSeriesPoint {
+  start: string;
+  purpose: string;
+  total_tokens: number;
+}
+
+export type InferenceUsageCallKind = typeof InferenceUsageCallKind[keyof typeof InferenceUsageCallKind];
+
+
+export const InferenceUsageCallKind = {
+  chat: 'chat',
+  embedding: 'embedding',
+} as const;
+
+export interface InferenceUsageCall {
+  id: string;
+  created_at: string;
+  kind: InferenceUsageCallKind;
+  purpose: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  cached_tokens: number;
+  reasoning_tokens: number;
+  /** @nullable */
+  thread_id?: string | null;
+  /** @nullable */
+  memory_id?: string | null;
+  latency_ms: number;
+  ok: boolean;
+  error: string;
+}
+
+export type InferenceUsageBucket = typeof InferenceUsageBucket[keyof typeof InferenceUsageBucket];
+
+
+export const InferenceUsageBucket = {
+  hour: 'hour',
+  day: 'day',
+} as const;
+
+export interface InferenceUsage {
+  from: string;
+  to: string;
+  bucket: InferenceUsageBucket;
+  totals: InferenceUsageTotals;
+  by_purpose: InferenceUsageGroup[];
+  by_model: InferenceUsageGroup[];
+  series: InferenceUsageSeriesPoint[];
+  recent: InferenceUsageCall[];
+}
+
 export type ToolServerTrust = typeof ToolServerTrust[keyof typeof ToolServerTrust];
 
 
@@ -1199,6 +1269,11 @@ export type SyncPullParams = {
   since?: number;
   /** @minimum 1 */
   limit?: number;
+};
+
+export type GetInferenceUsageParams = {
+  from?: string;
+  to?: string;
 };
 
 export type ListMemoriesParams = {
@@ -2824,6 +2899,114 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
   const queryOptions = getListInferenceModelsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * @summary Get inference usage
+ */
+export const getInferenceUsage = (
+    params?: GetInferenceUsageParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<InferenceUsage>(
+      {url: `/api/inference/usage`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetInferenceUsageQueryKey = (params?: GetInferenceUsageParams,) => {
+    const queryKey = [
+    `/api/inference/usage`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInferenceUsage>>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
+
+export const getGetInferenceUsageQueryOptions = <TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: GetInferenceUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInferenceUsageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInferenceUsage>>> = ({ signal }) => getInferenceUsage(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
+}
+
+export type GetInferenceUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getInferenceUsage>>>
+export type GetInferenceUsageQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  GetInferenceUsageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInferenceUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getInferenceUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetInferenceUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInferenceUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getInferenceUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetInferenceUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetInferenceUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> } {
+
+  const queryOptions = getGetInferenceUsageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

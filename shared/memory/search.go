@@ -171,7 +171,7 @@ func (s *Service) embedQuery(ctx context.Context, text string) ([]float32, error
 		return nil, nil
 	}
 
-	vecs, err := embedder.Embed(ctx, []string{text}, inference.KindQuery)
+	vecs, _, err := embedder.Embed(inference.WithCall(ctx, inference.PurposeMemoryQueryEmbed, uuid.Nil, uuid.Nil), []string{text}, inference.KindQuery)
 	if err != nil {
 		return nil, err
 	}

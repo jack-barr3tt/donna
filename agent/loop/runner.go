@@ -150,7 +150,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 
 		turnMessages := append([]inference.Message{{Role: "system", Text: system}}, messages...)
 
-		call, err := callModel(ctx, chat, turnMessages, schema)
+		call, err := callModel(inference.WithCall(ctx, inference.PurposeAgentTurn, threadID, uuid.Nil), chat, turnMessages, schema)
 		if err != nil {
 			return err
 		}
@@ -168,7 +168,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 		}
 
 		if len(valErrs) > 0 {
-			repaired, name, repairVersion, err := repairOnce(ctx, chat, turnMessages, schema, call, valErrs)
+			repaired, name, repairVersion, err := repairOnce(ctx, chat, turnMessages, schema, call, valErrs, threadID)
 			if err != nil {
 				return err
 			}
