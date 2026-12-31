@@ -75,7 +75,12 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 
 		switch rec := raw.(type) {
 		case syncsvc.ThreadRecord:
-			if err := item.FromThreadSyncRecord(toAPIThreadSync(rec)); err != nil {
+			syncRec := toAPIThreadSync(rec)
+			if !s.threadSummaries {
+				syncRec.Summary = nil
+			}
+
+			if err := item.FromThreadSyncRecord(syncRec); err != nil {
 				return err
 			}
 		case syncsvc.AttachmentRecord:
@@ -165,6 +170,7 @@ func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
 		Source:           rec.Source,
 		Status:           rec.Status,
 		StatusReason:     rec.StatusReason,
+		Summary:          rec.Summary,
 		TranscriptSource: rec.TranscriptSource,
 		Trust:            rec.Trust,
 		Type:             apitypes.ThreadSyncRecordTypeThread,

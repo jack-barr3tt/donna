@@ -53,3 +53,7 @@ retention:
 
 registry:
   url: https://mcp.tc   # mcp.tc catalogue used by Manage
+
+threads:
+  summaries: true       # AI labels for the Chats list; make api and make agent turn this off locally
+  summary_idle: 1h      # refine a thread summary after this idle period

@@ -26,3 +26,18 @@ type FollowupArgs struct {
 
 // Kind implements JobArgs.
 func (FollowupArgs) Kind() string { return "followup" }
+
+// SummarizeThreadArgs is the River job that writes a thread sidebar summary.
+type SummarizeThreadArgs struct {
+	ThreadID uuid.UUID `json:"thread_id"`
+	Stage    string    `json:"stage"`
+}
+
+// Kind implements JobArgs.
+func (SummarizeThreadArgs) Kind() string { return "summarize_thread" }
+
+// SummarizeBackfillArgs enqueues initial summaries for threads that have none.
+type SummarizeBackfillArgs struct{}
+
+// Kind implements JobArgs.
+func (SummarizeBackfillArgs) Kind() string { return "summarize_backfill" }

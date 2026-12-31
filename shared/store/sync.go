@@ -28,6 +28,7 @@ type ThreadSync struct {
 	ParentThreadID   *uuid.UUID
 	Status           string
 	StatusReason     *string
+	Summary          *string
 	ResolvedAt       *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
@@ -117,7 +118,7 @@ func (s *Store) InsertAppliedOp(ctx context.Context, id uuid.UUID, opType string
 func (s *Store) PullThreads(ctx context.Context, since int64, limit int) ([]ThreadSync, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT id, source, body, transcript_source, captured_at, captured_tz, metadata,
-		       trust, parent_thread_id, status, status_reason, resolved_at,
+		       trust, parent_thread_id, status, status_reason, summary, resolved_at,
 		       created_at, updated_at, seq, deleted_at
 		FROM threads
 		WHERE `+VisibleSeqSQL+`
@@ -308,7 +309,7 @@ func scanThreadSync(row rowScanner) (ThreadSync, error) {
 	)
 	if err := row.Scan(
 		&rec.ID, &rec.Source, &rec.Body, &rec.TranscriptSource, &rec.CapturedAt, &rec.CapturedTZ, &meta,
-		&rec.Trust, &rec.ParentThreadID, &rec.Status, &rec.StatusReason, &rec.ResolvedAt,
+		&rec.Trust, &rec.ParentThreadID, &rec.Status, &rec.StatusReason, &rec.Summary, &rec.ResolvedAt,
 		&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 	); err != nil {
 		return ThreadSync{}, err

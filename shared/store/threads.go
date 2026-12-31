@@ -16,7 +16,8 @@ var ErrNotFound = errors.New("not found")
 
 const threadSelect = `
 	SELECT id, source, body, transcript_source, captured_at, captured_tz, metadata,
-	       trust, parent_thread_id, status, status_reason, resolved_at, created_at, updated_at
+	       trust, parent_thread_id, status, status_reason, summary, summary_stage, summary_job_id,
+	       resolved_at, created_at, updated_at
 	FROM threads
 `
 
@@ -33,6 +34,9 @@ type Thread struct {
 	ParentThreadID   *uuid.UUID
 	Status           string
 	StatusReason     *string
+	Summary          *string
+	SummaryStage     *string
+	SummaryJobID     *int64
 	ResolvedAt       *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
@@ -147,6 +151,45 @@ func (s *Store) ClearThreadResolvedAt(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// UpdateThreadSummary stores a sidebar summary without bumping updated_at.
+func (s *Store) UpdateThreadSummary(ctx context.Context, id uuid.UUID, summary, stage string) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE threads
+		SET summary = $2, summary_stage = $3
+		WHERE id = $1
+	`, id, summary, stage)
+	if err != nil {
+		return fmt.Errorf("update thread summary: %w", err)
+	}
+
+	return nil
+}
+
+// SetThreadSummaryJobID stores the pending refine job ID.
+func (s *Store) SetThreadSummaryJobID(ctx context.Context, id uuid.UUID, jobID *int64) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE threads SET summary_job_id = $2 WHERE id = $1
+	`, id, jobID)
+	if err != nil {
+		return fmt.Errorf("set summary job id: %w", err)
+	}
+
+	return nil
+}
+
+// ListThreadsMissingSummary returns live threads that have no summary yet.
+func (s *Store) ListThreadsMissingSummary(ctx context.Context) ([]Thread, error) {
+	rows, err := s.db.Query(ctx, threadSelect+`
+		WHERE deleted_at IS NULL AND summary_stage IS NULL
+		ORDER BY captured_at ASC, created_at ASC, id ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list threads missing summary: %w", err)
+	}
+
+	return collect(rows, "list threads missing summary", scanThread)
+}
+
 // UpdateThreadTranscript stores a transcript body.
 func (s *Store) UpdateThreadTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
 	_, err := s.db.Exec(ctx, `
@@ -182,7 +225,8 @@ func scanThread(row rowScanner) (Thread, error) {
 
 	err := row.Scan(
 		&cap.ID, &cap.Source, &cap.Body, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTZ, &meta,
-		&cap.Trust, &cap.ParentThreadID, &cap.Status, &cap.StatusReason, &cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
+		&cap.Trust, &cap.ParentThreadID, &cap.Status, &cap.StatusReason, &cap.Summary, &cap.SummaryStage, &cap.SummaryJobID,
+		&cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

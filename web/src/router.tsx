@@ -6,7 +6,6 @@ import {
 } from "@tanstack/react-router";
 import { Root } from "./Root";
 import { Thread } from "./pages/thread";
-import { History } from "./pages/history";
 import { Followups } from "./pages/followups";
 import { Login } from "./pages/login";
 import { Memory } from "./pages/memory";
@@ -51,14 +50,30 @@ const scratchpadRoute = createRoute({
 
 const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/chat",
+  path: "/chats",
   component: Thread,
 });
 
 const threadRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/chat/$threadId",
+  path: "/chats/$threadId",
   component: Thread,
+});
+
+const legacyChatRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chat",
+  beforeLoad: () => {
+    throw redirect({ to: "/chats" });
+  },
+});
+
+const legacyThreadRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chat/$threadId",
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/chats/$threadId", params: { threadId: params.threadId } });
+  },
 });
 
 const reviewRoute = createRoute({
@@ -70,7 +85,9 @@ const reviewRoute = createRoute({
 const historyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/history",
-  component: History,
+  beforeLoad: () => {
+    throw redirect({ to: "/chats" });
+  },
 });
 
 const followupsRoute = createRoute({
@@ -155,6 +172,8 @@ const routeTree = rootRoute.addChildren([
   scratchpadRoute,
   chatRoute,
   threadRoute,
+  legacyChatRoute,
+  legacyThreadRoute,
   reviewRoute,
   historyRoute,
   followupsRoute,

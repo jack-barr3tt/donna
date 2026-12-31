@@ -17,11 +17,14 @@ import {
 } from "../../lib/questions";
 import { capturedTimeZone } from "../../lib/inbox";
 import { latestAwaitingPlan, latestOpenQuestions, threadBusy, threadCanStop } from "../../lib/thread";
-import { AgentMarkdown } from "../../components/Markdown";
+import { readSidebarOpen, sidebarOpenByDefault, writeSidebarOpen } from "../../lib/threadList";
+import { ClampedMarkdown } from "../../components/ClampedMarkdown";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
 import { ChatRound } from "./ChatRound";
+import { ChatSidebar } from "./ChatSidebar";
 import { ChatStatus } from "./ChatStatus";
+import { SidebarToggle } from "./SidebarToggle";
 
 const answerFormId = "chat-answers";
 
@@ -38,6 +41,12 @@ export function Thread() {
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
+
+  function setSidebar(open: boolean) {
+    setSidebarOpen(open);
+    writeSidebarOpen(open);
+  }
 
   const open = thread ? latestOpenQuestions(thread) : [];
   const awaiting = thread ? latestAwaitingPlan(thread) : undefined;
@@ -105,7 +114,7 @@ export function Thread() {
           },
         });
         setDraft("");
-        await navigate({ to: "/chat/$threadId", params: { threadId: created.id } });
+        await navigate({ to: "/chats/$threadId", params: { threadId: created.id } });
       } catch (err) {
         setError(requestError(err, "Could not start the thread."));
       } finally {
@@ -169,15 +178,32 @@ export function Thread() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 pt-6 pb-4">
+    <div className="relative flex min-h-0 flex-1 overflow-hidden">
+      <ChatSidebar
+        open={sidebarOpen}
+        threadId={threadId}
+        onClose={() => setSidebar(false)}
+        onSelect={() => {
+          if (!sidebarOpenByDefault()) {
+            setSidebar(false);
+          }
+        }}
+        onNewChat={() => {
+          void navigate({ to: "/chats" });
+          if (!sidebarOpenByDefault()) {
+            setSidebar(false);
+          }
+        }}
+      />
+      <SidebarToggle open={sidebarOpen} onToggle={() => setSidebar(!sidebarOpen)} />
+      <div
+        className={`flex min-h-0 min-w-0 flex-1 flex-col ${sidebarOpen ? "md:pl-72" : ""}`}
+      >
+      <div
+        className={`min-h-0 flex-1 overflow-y-auto overscroll-y-contain pt-6 pb-4 ${sidebarOpen ? "px-5" : "pl-10 pr-5"}`}
+      >
         <div className="mx-auto min-w-0 max-w-6xl">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h1 className="m-0 text-[1.6rem]">Chat</h1>
-            <Button color="light" type="button" onClick={() => void navigate({ to: "/chat" })}>
-              New chat
-            </Button>
-          </div>
+          <h1 className="mb-3 text-[1.6rem]">Chats</h1>
           {threadId ? <ChatStatus status={thread?.status} connected={live.connected} /> : null}
           {live.error ? (
             <Alert className="mb-3" color="failure" role="status">
@@ -189,7 +215,11 @@ export function Thread() {
             <div className="grid min-w-0 gap-4">
               <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
                 <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-                {thread.body ? <AgentMarkdown>{thread.body}</AgentMarkdown> : <p className="m-0">(no text)</p>}
+                {thread.body ? (
+                  <ClampedMarkdown key={thread.id}>{thread.body}</ClampedMarkdown>
+                ) : (
+                  <p className="m-0">(no text)</p>
+                )}
               </article>
               {(thread.rounds ?? []).map((round) => (
                 <ChatRound
@@ -244,7 +274,7 @@ export function Thread() {
       </div>
       {thread?.status === "clarifying" && open.length > 0 ? (
         <ChatActionBar
-          onNewChat={() => void navigate({ to: "/chat" })}
+          onNewChat={() => void navigate({ to: "/chats" })}
           submitDisabled={busy}
           formId={answerFormId}
         />
@@ -258,6 +288,7 @@ export function Thread() {
         stopDisabled={busy}
         sendLabel={sendLabel}
       />
+      </div>
     </div>
   );
 }

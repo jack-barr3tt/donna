@@ -1453,6 +1453,7 @@ type Thread struct {
 	Source           string              `json:"source"`
 	Status           string              `json:"status"`
 	StatusReason     *string             `json:"status_reason"`
+	Summary          *string             `json:"summary"`
 	Tainted          bool                `json:"tainted"`
 	TranscriptSource *string             `json:"transcript_source"`
 	Trust            string              `json:"trust"`
@@ -1505,6 +1506,7 @@ type ThreadSyncRecord struct {
 	Source           string               `json:"source"`
 	Status           string               `json:"status"`
 	StatusReason     *string              `json:"status_reason"`
+	Summary          *string              `json:"summary"`
 	TranscriptSource *string              `json:"transcript_source"`
 	Trust            string               `json:"trust"`
 	Type             ThreadSyncRecordType `json:"type"`
@@ -2398,18 +2400,18 @@ var swaggerSpec = []string{
 	"x5K2d2Zm1bVnglFpy0p+NNM2fA/3mhwN/q0rspw3c95JbYFHlIkcPcEah3mbP57AOc20lVi6fzAWW8fL",
 	"h5+Nz26Z7PM632j0wPkJXoZZnDRlzqUpR7u46EL5SBPn3ZwwZbLbcb7K6glHfL80ySOVxhmamEKPBryC",
 	"nZ6ztvEWdsayfnASdon2iUftzb9488RTgret1o7HuuUYH77Xbt/IVqUC516OEdPsavldAiA5fTyzKsx0",
-	"2V/BdP3rX4LNIfyR85mguvkp6yX6zJca+DppLj+yjbRcKVLvQHFCOdcZc8CgfTgmokTL7WRPnZZhh2IW",
-	"VkrjaMPvDV6fR4PXWVZa113VG+i5ZmcNu+DbN0+wyCgSddpywUjxGjhm3wbx7K3xE1YZnyxhz8dyru0Q",
-	"8QRm8cKW77hw2RL9+mXL17eVoXLmUBA9Xpij36V0KWtgIPHiojM4M3dPTfp+pka6LVghnmTnKzMZqVET",
-	"fER0WjrnrJCbQLBvVTH4CMLj2SP4/Ojb87UHc7FrOkdmlfI5Tanm5Nw3vLTP2Ma986trArY88iPkzROp",
-	"fB0Bi06yzd4MsUfxNZqxD8AvD13TyqDNYn+ZGiLlrvlfu7io3bnghRJHCAdROpCws6uRPGGyfz6BvoRj",
-	"9rtSeCqlEO0WPlf1MfH7ujD/0zVGeSqdM+MLck7fsnv+hJWPi3zYPsXjNIqGgkGY21rynBeQ9AXy8U+H",
-	"Itz4bbmo/pRazT64Ht1yrr1uZ3eiX3aCxOTZoa1+715kJ9R8v5auBDOLqrGaTgkBcPmauHiVX5ru/IeV",
-	"uxYsreN7FrhephvxmJtif5Bo2xCqviMMvXt944oz5U/oHlNpx7mvXLEmYX3XcP/7xZ5BWeilKgQ73fOl",
-	"agJbhuhP1XpP50oBbflU1zM//C473Scd10T3RQ/cBmGcfQdVrQ4pEmAu49g7IK6D/LBR/ga9r4jSL7mj",
-	"gB/1SxtqddAvvXoAqM2kvBFClyTrwYH3qsS08I/poX8WVpOe+eejtrq7//PqqR/msi9VsB+zj8dV/CdU",
-	"1q9epi23j2UYN35FEPyUcunTENuO6uhjMbLDv51Cer+j8Nm+P8a4pO4eaWLvXWud4XDQcta+kT55sfm3",
-	"zQtb4AwM1yR5mfywebH5wV3V0vT4/PkfAwA=",
+	"2V/BdP3rX4LNIfyR85mguvkp6yV6EejLvQDB13Vz+ZFtVOZKUX0HihPguS6aA2buQzcR5Vxu13vqtMw9",
+	"FMmwAhtHJn5vBvs8msHOstK6TqzeoNA1u3DYBd++eYJFRlGr05YLRpXXwDH75ohnb7mfsCL5ZAl7PlZ2",
+	"bTeJZ2ZCL2wljwui7QZdvxz6+nY1VCYdCs7HC370O5ouZTkMJF5cdGZo5k6rKQuYqb1uC2GIJ4n6ykxG",
+	"atRcHxGd7s45K+QmEERcVWQ+gvB49gg+P/r23O7BXOyazulZpahOU8A5OffNMe0ztnF6oGsutjzyI+TN",
+	"E5kHHVmLTt7N3jixR/w1WrQP7C8PXdMioc2Of5naJOXaB1y7aKndueBFFUcIB1E6kLCzq5w84bd/PoG+",
+	"hBP3u1J4KqUQ7UI+V/Ux8fu69MHTNVx5Kp0z4wtyTt+ye/6EFZWLfNg+xeM0ioaCQZjbGvWcF5D0hffx",
+	"T4ci3FBuuVj/lBrQPmgf3cquvcZnd6JfdoLE5NmhrX7vXpAn1HwfmK60M4uq3ZpOCQFw+Vq7eJVfmq7/",
+	"h5W7FizZ43sWuLamG/yYG2h/kGjbEKq+Iwy9e33jij7lT+geU2nHua9cEShhfTdy/3vLnkG56aUqDzvd",
+	"86VqDVuG6E/Vek/nSgxtWVbXiz/8jjzdfx3XRPdbD9wyYZx9B1WtDikSYC752LslrjP9sAH/Br2viNIv",
+	"z6OAH/XLIGp10C/TegCozaS8EUKXOuvBgfe1xLwaIKY3/1lYTXrxn4/a6rcGPK9e/WEu+1IXAWL28fh2",
+	"wAkV+6uXacv4YxnGjV8RMD+lDPs0xLaj+vxYjOzwb6dA3+8ofLbvpTEuqbufmtj73FpnOBy0nLVvuk9e",
+	"bP5t88IWTgPDNUleJj9sXmx+cFfAND0+f/7HAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

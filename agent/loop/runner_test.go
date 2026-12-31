@@ -430,7 +430,7 @@ func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 			attempt int
 		)
 
-		err := env.pool.QueryRow(context.Background(), `SELECT state, attempt FROM river.river_job WHERE args->>'thread_id' = $1`, id.String()).Scan(&state, &attempt)
+		err := env.pool.QueryRow(context.Background(), `SELECT state, attempt FROM river.river_job WHERE kind = 'agent' AND args->>'thread_id' = $1`, id.String()).Scan(&state, &attempt)
 		require.NoError(t, err)
 
 		if state == "scheduled" {
@@ -480,7 +480,7 @@ func TestAgentWaitsWhenMCPUnavailable(t *testing.T) {
 
 	var state string
 
-	err = env.pool.QueryRow(context.Background(), `SELECT state FROM river.river_job WHERE args->>'thread_id' = $1`, id.String()).Scan(&state)
+	err = env.pool.QueryRow(context.Background(), `SELECT state FROM river.river_job WHERE kind = 'agent' AND args->>'thread_id' = $1`, id.String()).Scan(&state)
 	require.NoError(t, err)
 	assert.Equal(t, "available", state)
 

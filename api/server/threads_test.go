@@ -85,7 +85,7 @@ func TestThreadAPIAuthAndIdempotency(t *testing.T) {
 	var n int
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM threads WHERE id = $1`, id).Scan(&n))
 	assert.Equal(t, 1, n)
-	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE args->>'thread_id' = $1`, id.String()).Scan(&n))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM river.river_job WHERE kind = 'agent' AND args->>'thread_id' = $1`, id.String()).Scan(&n))
 	assert.Equal(t, 1, n)
 
 	got := request(t, app, http.MethodGet, "/api/threads/"+id.String(), "Bearer "+key, nil)
@@ -233,6 +233,54 @@ func TestGetThreadRoundCalls(t *testing.T) {
 	assert.Equal(t, "done", thread.Rounds[0].Calls[0].Status)
 	require.NotNil(t, thread.Rounds[0].Calls[0].Result)
 	assert.Equal(t, "No memories found.", *thread.Rounds[0].Calls[0].Result)
+}
+
+func TestThreadSummaryHiddenWhenDisabled(t *testing.T) {
+	pool := testdb.Open(t)
+	store, key := testAccount(t, pool)
+
+	svc := threads.New(pool, nil)
+	workers := jobs.NewWorkers()
+	threads.AddWorker(workers)
+	client, err := jobs.New(pool, workers, jobs.Options{})
+	require.NoError(t, err)
+	svc.SetJobs(client)
+
+	app := api.NewApp()
+	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
+	srv := api.NewServer(svc, store, nil, nil)
+	api.RegisterHandlers(app, srv)
+
+	id := uuid.New()
+	created := request(t, app, http.MethodPost, "/api/threads", "Bearer "+key, map[string]any{
+		"id":          id.String(),
+		"source":      "text",
+		"body":        "buy oat milk",
+		"captured_at": time.Now().UTC().Format(time.RFC3339),
+		"captured_tz": "Europe/London",
+	})
+	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
+
+	_, err = pool.Exec(context.Background(), `UPDATE threads SET summary = $2, summary_stage = 'initial' WHERE id = $1`, id, "Buy oat milk")
+	require.NoError(t, err)
+
+	shown := request(t, app, http.MethodGet, "/api/threads/"+id.String(), "Bearer "+key, nil)
+	require.Equal(t, http.StatusOK, shown.StatusCode, shown.Body)
+
+	var withSummary apitypes.Thread
+	require.NoError(t, json.Unmarshal([]byte(shown.Body), &withSummary))
+	require.NotNil(t, withSummary.Summary)
+	assert.Equal(t, "Buy oat milk", *withSummary.Summary)
+
+	srv.SetThreadSummaries(false)
+
+	hidden := request(t, app, http.MethodGet, "/api/threads/"+id.String(), "Bearer "+key, nil)
+	require.Equal(t, http.StatusOK, hidden.StatusCode, hidden.Body)
+
+	var withoutSummary apitypes.Thread
+	require.NoError(t, json.Unmarshal([]byte(hidden.Body), &withoutSummary))
+	assert.Nil(t, withoutSummary.Summary)
+	assert.Equal(t, "buy oat milk", withoutSummary.Body)
 }
 
 type result struct {

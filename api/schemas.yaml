@@ -129,6 +129,9 @@ components:
         status_reason:
           type: string
           nullable: true
+        summary:
+          type: string
+          nullable: true
         resolved_at:
           type: string
           format: date-time
@@ -774,6 +777,9 @@ components:
         status:
           type: string
         status_reason:
+          type: string
+          nullable: true
+        summary:
           type: string
           nullable: true
         resolved_at:

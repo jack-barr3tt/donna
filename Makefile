@@ -42,13 +42,13 @@ migrate:
 
 api:
 	@test -f $(ROOT)/.env || { echo ".env is missing. Copy .env.example to .env."; exit 1; }
-	cd $(ROOT) && DONNA_DEV_ACCOUNT=1 go run github.com/air-verse/air@$(AIR_VERSION) -c api/.air.toml
+	cd $(ROOT) && DONNA_DEV_ACCOUNT=1 DONNA_THREADS_SUMMARIES=false go run github.com/air-verse/air@$(AIR_VERSION) -c api/.air.toml
 
 server: api
 
 agent:
 	@test -f $(ROOT)/.env || { echo ".env is missing. Copy .env.example to .env."; exit 1; }
-	cd $(ROOT) && go run github.com/air-verse/air@$(AIR_VERSION) -c agent/.air.toml
+	cd $(ROOT) && DONNA_THREADS_SUMMARIES=false go run github.com/air-verse/air@$(AIR_VERSION) -c agent/.air.toml
 
 memory:
 	@test -f $(ROOT)/.env || { echo ".env is missing. Copy .env.example to .env."; exit 1; }
