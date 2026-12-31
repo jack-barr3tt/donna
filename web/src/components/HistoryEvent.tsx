@@ -19,18 +19,21 @@ export function HistoryEvent({
   const Icon = question ? HiOutlineQuestionMarkCircle : HiOutlineWrenchScrewdriver;
 
   return (
-    <Accordion collapseAll>
+    <Accordion
+      collapseAll
+      className="min-w-0 **:data-[testid=flowbite-accordion-heading]:min-w-0 **:data-[testid=flowbite-accordion-heading]:flex-1"
+    >
       <AccordionPanel>
         <AccordionTitle as="h3">
           <span className="flex min-w-0 items-start gap-2 pr-2">
             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#5c5348]" aria-hidden />
             <span className="sr-only">{question ? "Question: " : "Tool call: "}</span>
-            <span>{event.title}</span>
+            <span className="min-w-0 wrap-break-word">{event.title}</span>
           </span>
         </AccordionTitle>
-        <AccordionContent>
+        <AccordionContent className="min-w-0">
           {event.kind === "question" ? (
-            <p className="m-0">
+            <p className="m-0 wrap-break-word">
               {event.question.status === "open" ? "Needs answer" : formatAnswer(event.question)}
             </p>
           ) : (

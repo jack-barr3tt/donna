@@ -56,7 +56,7 @@ export function Settings() {
 
   return (
     <Page>
-      <main className="max-w-2xl">
+      <main>
         <h1 className="mb-4 text-[1.6rem]">Settings</h1>
         <BackendConnectionStatus state={connection} />
         <Tabs

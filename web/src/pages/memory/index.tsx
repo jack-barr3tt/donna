@@ -89,7 +89,7 @@ export function Memory() {
             onCancel={() => setAdding(false)}
           />
         ) : null}
-        <div className="mb-4 max-w-xl">
+        <div className="mb-4">
           <Label htmlFor="memory-search" className="sr-only">
             Search
           </Label>

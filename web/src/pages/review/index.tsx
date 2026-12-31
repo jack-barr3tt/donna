@@ -128,7 +128,7 @@ export function Review() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Page>
-        <main className="max-w-xl">
+        <main>
           <h1 className="mb-2 text-[1.6rem]">Review</h1>
           {loading ? <p>Loading…</p> : null}
           {threadsQuery.isError ? (

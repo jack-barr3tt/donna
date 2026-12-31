@@ -25,8 +25,8 @@ export function ChatRound({
   const questions = round.questions.filter((question) => !isReplyQuestion(question));
 
   return (
-    <section className="grid gap-3">
-      {round.summary ? <p className="m-0 whitespace-pre-wrap">{round.summary}</p> : null}
+    <section className="grid min-w-0 gap-3">
+      {round.summary ? <p className="m-0 wrap-break-word whitespace-pre-wrap">{round.summary}</p> : null}
       {questions.map((question) =>
         editable && question.status === "open" ? (
           <QuestionCard
@@ -63,9 +63,9 @@ export function ChatRound({
         />
       ))}
       {replies.map((question) => (
-        <article key={question.id} className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+        <article key={question.id} className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
           <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-          <p className="m-0 whitespace-pre-wrap">{replyText(question) || "(no text)"}</p>
+          <p className="m-0 wrap-break-word whitespace-pre-wrap">{replyText(question) || "(no text)"}</p>
         </article>
       ))}
     </section>

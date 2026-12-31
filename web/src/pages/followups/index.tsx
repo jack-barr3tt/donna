@@ -63,7 +63,7 @@ export function Followups() {
 
   return (
     <Page>
-      <main className="max-w-xl">
+      <main>
         <h1 className="mb-2 text-[1.6rem]">Follow-ups</h1>
         {followupsQuery.isPending ? <p>Loading…</p> : null}
         {followupsQuery.isError ? (

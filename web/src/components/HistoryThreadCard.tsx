@@ -15,13 +15,13 @@ export function HistoryThreadCard({
   const attachments = thread.attachments ?? [];
 
   return (
-    <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+    <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="mt-0 mb-2 text-sm text-[#5c5348]">
             {formatCaptureDateTime(thread.captured_at, thread.captured_tz)}
           </p>
-          <p className="m-0 whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+          <p className="m-0 wrap-break-word whitespace-pre-wrap">{thread.body || "(no text)"}</p>
         </div>
         {showOpenThread ? <OpenThreadButton threadId={thread.id} /> : null}
       </div>
@@ -33,9 +33,9 @@ export function HistoryThreadCard({
         </div>
       ) : null}
       {events.length > 0 ? (
-        <ul className="m-0 grid list-none gap-2 p-0">
+        <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
           {events.map((event) => (
-            <li key={event.id}>
+            <li key={event.id} className="min-w-0">
               <HistoryEvent event={event} />
             </li>
           ))}
