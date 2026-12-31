@@ -2,6 +2,7 @@ import { Link, useMatchRoute } from "@tanstack/react-router";
 import { Button, Navbar, NavbarBrand, NavbarLink } from "flowbite-react";
 import type { ReactNode } from "react";
 import { useAppViewport } from "../../lib/appViewport";
+import { useInstalledWebApp } from "../../lib/installedWebApp";
 import { ScratchpadFlush } from "../ScratchpadFlush";
 import { useAuth } from "../useAuth";
 import { ReviewNavLabel } from "./ReviewNavLabel";
@@ -24,6 +25,7 @@ function routerLink(to: (typeof links)[number]["to"]) {
 export default function Shell({ children }: { children: ReactNode }) {
   const matchRoute = useMatchRoute();
   const auth = useAuth();
+  const installedWebApp = useInstalledWebApp();
   useAppViewport();
 
   return (
@@ -36,12 +38,14 @@ export default function Shell({ children }: { children: ReactNode }) {
     >
       <ScratchpadFlush />
       <Navbar fluid rounded={false}>
-        <NavbarBrand
-          {...({ as: Link, to: "/scratchpad" } as unknown as { href: string })}
-          className="no-underline"
-        >
-          Donna
-        </NavbarBrand>
+        {installedWebApp ? null : (
+          <NavbarBrand
+            {...({ as: Link, to: "/scratchpad" } as unknown as { href: string })}
+            className="no-underline"
+          >
+            Donna
+          </NavbarBrand>
+        )}
         <ul className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-3 p-0">
           {links.map((link) => (
             <NavbarLink
