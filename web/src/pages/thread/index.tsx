@@ -153,8 +153,8 @@ export function Thread() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-4">
-        <div className="mx-auto max-w-xl">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 pt-6 pb-4">
+        <div className="mx-auto min-w-0 max-w-6xl">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h1 className="m-0 text-[1.6rem]">Chat</h1>
             <Button color="light" type="button" onClick={() => void navigate({ to: "/chat" })}>
@@ -169,10 +169,10 @@ export function Thread() {
           ) : null}
           {threadId && !thread && !live.error ? <p>Loading…</p> : null}
           {thread ? (
-            <div className="grid gap-4">
-              <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+            <div className="grid min-w-0 gap-4">
+              <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
                 <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-                <p className="m-0 whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+                <p className="m-0 wrap-break-word whitespace-pre-wrap">{thread.body || "(no text)"}</p>
               </article>
               {(thread.rounds ?? []).map((round) => (
                 <ChatRound

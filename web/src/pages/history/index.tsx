@@ -46,7 +46,7 @@ export function History() {
 
   return (
     <Page>
-      <main className="max-w-xl">
+      <main className="min-w-0">
         <h1 className="mb-2 text-[1.6rem]">History</h1>
         {threadsQuery.isPending ? <p>Loading…</p> : null}
         {threadsQuery.isError ? (
@@ -56,11 +56,11 @@ export function History() {
         ) : null}
         {loggedIn && threadsQuery.isSuccess && threads.length === 0 ? <p>No resolved threads yet.</p> : null}
         {days.map((group) => (
-          <section key={group.day} className="mb-6">
+          <section key={group.day} className="mb-6 min-w-0">
             <DayRule label={group.label} />
-            <ul className="m-0 grid list-none gap-4 p-0">
+            <ul className="m-0 grid min-w-0 list-none gap-4 p-0">
               {group.threads.map((thread) => (
-                <li key={thread.id}>
+                <li key={thread.id} className="min-w-0">
                   <HistoryThreadCard thread={thread} />
                 </li>
               ))}

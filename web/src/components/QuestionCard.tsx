@@ -17,10 +17,10 @@ export function QuestionCard({
   const current = draft ?? { optionIds: [], value: "", text: "" };
 
   return (
-    <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-      <p className="m-0">{question.prompt}</p>
+    <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+      <p className="m-0 wrap-break-word">{question.prompt}</p>
       {question.status !== "open" ? (
-        <p className="mt-2 mb-0 text-[#5c5348]">{formatAnswer(question)}</p>
+        <p className="mt-2 mb-0 wrap-break-word text-[#5c5348]">{formatAnswer(question)}</p>
       ) : null}
       {editable && question.status === "open" && onChange ? (
         <div className="mt-3 grid gap-3">

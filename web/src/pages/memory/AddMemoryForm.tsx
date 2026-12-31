@@ -50,7 +50,7 @@ export function AddMemoryForm({ onCreated, onCancel }: AddMemoryFormProps) {
   }
 
   return (
-    <form className="mb-6 grid max-w-xl gap-3" onSubmit={(event) => void onSubmit(event)}>
+    <form className="mb-6 grid gap-3" onSubmit={(event) => void onSubmit(event)}>
       <div>
         <Label htmlFor="memory-content">Add memory</Label>
         <Textarea
