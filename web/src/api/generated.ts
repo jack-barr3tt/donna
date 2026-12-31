@@ -3330,7 +3330,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
 
 
 /**
- * Returns each mcp.tc category with its six most popular servers. Each listing says whether Donna can add a remote streamable HTTP URL.
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
  * @summary Browse mcp.tc categories
  */
 export const getRegistryHome = (
@@ -3379,7 +3379,7 @@ export type GetRegistryHomeQueryError = ErrorType<UnauthorizedResponse | Error>
 
 
 /**
- * Returns each mcp.tc category with its six most popular servers. Each listing says whether Donna can add a remote streamable HTTP URL.
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -3393,7 +3393,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
 /**
- * Returns each mcp.tc category with its six most popular servers. Each listing says whether Donna can add a remote streamable HTTP URL.
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -3407,7 +3407,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
 /**
- * Returns each mcp.tc category with its six most popular servers. Each listing says whether Donna can add a remote streamable HTTP URL.
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -3415,7 +3415,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
 /**
- * Returns each mcp.tc category with its six most popular servers. Each listing says whether Donna can add a remote streamable HTTP URL.
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -3437,7 +3437,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
 
 
 /**
- * Returns matching mcp.tc servers in popularity order.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
  * @summary Search mcp.tc
  */
 export const searchRegistryServers = (
@@ -3487,7 +3487,7 @@ export type SearchRegistryServersQueryError = ErrorType<Error | UnauthorizedResp
 
 
 /**
- * Returns matching mcp.tc servers in popularity order.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3501,7 +3501,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3515,7 +3515,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3523,7 +3523,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3545,7 +3545,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
 
 
 /**
- * Returns every server in one mcp.tc category, popularity order.
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
  * @summary List one mcp.tc category
  */
 export const getRegistryCategory = (
@@ -3594,7 +3594,7 @@ export type GetRegistryCategoryQueryError = ErrorType<Error | UnauthorizedRespon
 
 
 /**
- * Returns every server in one mcp.tc category, popularity order.
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -3608,7 +3608,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns every server in one mcp.tc category, popularity order.
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -3622,7 +3622,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns every server in one mcp.tc category, popularity order.
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -3630,7 +3630,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns every server in one mcp.tc category, popularity order.
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
