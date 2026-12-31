@@ -28,11 +28,13 @@ const (
 // rather than fail the job.
 var ErrUnavailable = errors.New("inference unavailable")
 
-// Usage is token accounting from a chat completion.
+// Usage is token accounting from a chat completion or embedding request.
 type Usage struct {
 	PromptTokens     int
 	CompletionTokens int
 	TotalTokens      int
+	CachedTokens     int
+	ReasoningTokens  int
 }
 
 // Kind is whether an embedding is for a search query or a stored document.
@@ -67,7 +69,7 @@ type Chat interface {
 
 // Embedder turns texts into vectors of the configured dimension.
 type Embedder interface {
-	Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, error)
+	Embed(ctx context.Context, texts []string, kind Kind) ([][]float32, Usage, error)
 	Probe(ctx context.Context) error
 }
 

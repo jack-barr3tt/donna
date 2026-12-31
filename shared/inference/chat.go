@@ -68,11 +68,7 @@ func (c *Client) Plan(ctx context.Context, messages []Message, jsonSchema map[st
 	}
 
 	msg := resp.Choices[0].Message
-	usage := Usage{
-		PromptTokens:     int(resp.Usage.PromptTokens),
-		CompletionTokens: int(resp.Usage.CompletionTokens),
-		TotalTokens:      int(resp.Usage.TotalTokens),
-	}
+	usage := chatUsage(resp.Usage)
 
 	return msg.Content, reasoningText(msg), usage, nil
 }
@@ -166,6 +162,16 @@ func toSDKMessage(msg Message) (openai.ChatCompletionMessageParamUnion, error) {
 	}
 
 	return openai.UserMessage(parts), nil
+}
+
+func chatUsage(got openai.CompletionUsage) Usage {
+	return Usage{
+		PromptTokens:     int(got.PromptTokens),
+		CompletionTokens: int(got.CompletionTokens),
+		TotalTokens:      int(got.TotalTokens),
+		CachedTokens:     int(got.PromptTokensDetails.CachedTokens),
+		ReasoningTokens:  int(got.CompletionTokensDetails.ReasoningTokens),
+	}
 }
 
 func reasoningText(msg openai.ChatCompletionMessage) string {

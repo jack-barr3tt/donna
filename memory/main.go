@@ -20,6 +20,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/memory"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
+	"github.com/jack-barr3tt/donna/shared/store"
 )
 
 func main() {
@@ -74,6 +75,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
+
+	runtime.SetRecorder(inference.NewStoreRecorder(store.New(pool)))
 
 	memSvc := memory.New(pool, memory.Options{
 		TopK:   cfg.Memory.RetrievalTopK,

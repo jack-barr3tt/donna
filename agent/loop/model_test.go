@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,7 +17,7 @@ func TestRepairOnceAsksAgainWithErrors(t *testing.T) {
 	messages := []inference.Message{{Role: "user", Text: "thread"}}
 	first := modelCall{raw: `{"bad":true}`}
 
-	second, name, version, err := repairOnce(context.Background(), chat, messages, schema, first, []string{"output is not valid JSON"})
+	second, name, version, err := repairOnce(context.Background(), chat, messages, schema, first, []string{"output is not valid JSON"}, uuid.Nil)
 	require.NoError(t, err)
 	assert.Equal(t, `{"ok":true}`, second.raw)
 	assert.Equal(t, promptNameRepair, name)

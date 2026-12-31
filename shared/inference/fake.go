@@ -69,7 +69,7 @@ type EmbedCall struct {
 }
 
 // Embed implements Embedder.
-func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][]float32, error) {
+func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][]float32, Usage, error) {
 	f.mu.Lock()
 
 	copied := append([]string(nil), texts...)
@@ -78,7 +78,7 @@ func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][
 	f.mu.Unlock()
 
 	if err != nil {
-		return nil, err
+		return nil, Usage{}, err
 	}
 
 	dims := f.Dimensions
@@ -91,7 +91,7 @@ func (f *FakeEmbedding) Embed(_ context.Context, texts []string, kind Kind) ([][
 		out[i] = hashVector(string(kind)+":"+text, dims)
 	}
 
-	return out, nil
+	return out, Usage{PromptTokens: len(texts), TotalTokens: len(texts)}, nil
 }
 
 // Probe implements Embedder.

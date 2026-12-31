@@ -16,6 +16,7 @@ const tabs = [
   { to: "/settings/registry", label: "Registry" },
   { to: "/settings/robots", label: "Robots" },
   { to: "/settings/inference", label: "Inference" },
+  { to: "/settings/usage", label: "Usage" },
   { to: "/settings/memory", label: "Memory" },
   { to: "/settings/followups", label: "Follow-ups" },
 ] as const;

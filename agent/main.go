@@ -130,6 +130,8 @@ func run() error {
 		return err
 	}
 
+	runtime.SetRecorder(inference.NewStoreRecorder(store.New(pool)))
+
 	planSvc := plans.New(pool, svc)
 	clarifySvc := questions.New(pool, svc)
 	planSvc.SetQuestions(clarifySvc)

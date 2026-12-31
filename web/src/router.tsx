@@ -13,6 +13,7 @@ import { Review } from "./pages/review";
 import { Scratchpad } from "./pages/scratchpad";
 import { Settings } from "./pages/settings";
 import { SettingsInference } from "./pages/settings/SettingsInference";
+import { SettingsUsage } from "./pages/settings/SettingsUsage";
 import { SettingsRobots } from "./pages/settings/SettingsRobots";
 import { SettingsRegistry } from "./pages/settings/SettingsRegistry";
 import { SettingsTools } from "./pages/settings/SettingsTools";
@@ -126,6 +127,12 @@ const settingsInferenceRoute = createRoute({
   component: SettingsInference,
 });
 
+const settingsUsageRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/usage",
+  component: SettingsUsage,
+});
+
 const settingsMemoryRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/memory",
@@ -185,6 +192,7 @@ const routeTree = rootRoute.addChildren([
     settingsRegistryCategoryRoute,
     settingsRobotsRoute,
     settingsInferenceRoute,
+    settingsUsageRoute,
     settingsMemoryRoute,
     settingsFollowupsRoute,
   ]),

@@ -64,12 +64,13 @@ func TestEmbeddingSendsRawText(t *testing.T) {
 	}, "")
 	require.NoError(t, err)
 
-	vecs, err := client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
+	vecs, usage, err := client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
 	require.NoError(t, err)
 	require.Len(t, vecs, 1)
 	assert.Len(t, vecs[0], 4)
+	assert.Equal(t, 1, usage.TotalTokens)
 
-	_, err = client.Embed(context.Background(), []string{"book a visit"}, inference.KindDocument)
+	_, _, err = client.Embed(context.Background(), []string{"book a visit"}, inference.KindDocument)
 	require.NoError(t, err)
 	require.Len(t, inputs, 2)
 	assert.Equal(t, "dentist", inputs[0][0])
@@ -112,7 +113,7 @@ func TestOpenAIEmbeddingsDimensionsAndNoPrefixes(t *testing.T) {
 	}, "test-openai-key")
 	require.NoError(t, err)
 
-	_, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
+	_, _, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
 	require.NoError(t, err)
 	assert.Equal(t, "Bearer test-openai-key", auth)
 
@@ -152,16 +153,16 @@ func TestHTTPEmbeddingSendsAPIKey(t *testing.T) {
 		Dimensions: 4,
 	}, "local-server-key")
 	require.NoError(t, err)
-	_, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
+	_, _, err = client.Embed(context.Background(), []string{"dentist"}, inference.KindQuery)
 	require.NoError(t, err)
 	assert.Equal(t, "Bearer local-server-key", auth)
 }
 
 func TestFakeEmbeddingDeterministic(t *testing.T) {
 	f := &inference.FakeEmbedding{Dimensions: 8}
-	a, err := f.Embed(context.Background(), []string{"same"}, inference.KindQuery)
+	a, _, err := f.Embed(context.Background(), []string{"same"}, inference.KindQuery)
 	require.NoError(t, err)
-	b, err := f.Embed(context.Background(), []string{"same"}, inference.KindQuery)
+	b, _, err := f.Embed(context.Background(), []string{"same"}, inference.KindQuery)
 	require.NoError(t, err)
 	require.Len(t, a, 1)
 	assert.Len(t, a[0], 8)

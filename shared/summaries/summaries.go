@@ -114,7 +114,12 @@ func (s *Service) write(ctx context.Context, cap threads.Thread, stage string) e
 		return err
 	}
 
-	raw, _, _, err := chat.Plan(ctx, []inference.Message{
+	purpose := inference.PurposeThreadSummaryInitial
+	if stage == stageRefined {
+		purpose = inference.PurposeThreadSummaryRefined
+	}
+
+	raw, _, _, err := chat.Plan(inference.WithCall(ctx, purpose, cap.ID, uuid.Nil), []inference.Message{
 		{Role: "system", Text: "Write a short sidebar label for this chat. Use a few words, no trailing punctuation."},
 		{Role: "user", Text: prompt},
 	}, summarySchema())

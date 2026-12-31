@@ -458,6 +458,37 @@ paths:
                 $ref: "schemas.yaml#/components/schemas/InferenceModels"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/inference/usage:
+    get:
+      operationId: getInferenceUsage
+      summary: Get inference usage
+      description: Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Usage totals, series and recent calls
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/InferenceUsage"
+        "400":
+          description: Invalid range
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/memories:
     get:
       operationId: listMemories

@@ -32,6 +32,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/registry"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/servers"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/summaries"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/threads"
@@ -140,6 +141,8 @@ func run() error {
 		return err
 	}
 
+	runtime.SetRecorder(inference.NewStoreRecorder(store.New(pool)))
+
 	planSvc := plans.New(pool, svc)
 	clarifySvc := questions.New(pool, svc)
 	planSvc.SetQuestions(clarifySvc)
@@ -241,6 +244,7 @@ func run() error {
 	apiServer.SetDatabase(pool)
 	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
+	apiServer.SetUsage(store.New(pool))
 	apiServer.SetPlans(planSvc)
 	apiServer.SetQuestions(clarifySvc)
 	apiServer.SetTools(catalogue)
