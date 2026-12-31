@@ -29,7 +29,7 @@ export function AwaitingPlanCard({
       <div className="mb-2 text-[1.2rem] font-semibold">
         <AgentMarkdown>{plan.summary}</AgentMarkdown>
       </div>
-      {pending.length > 1 ? (
+      {pending.length > 0 ? (
         <p className="mt-0 mb-3">
           <Button type="button" disabled={busy} onClick={onApproveAll}>
             Approve all
