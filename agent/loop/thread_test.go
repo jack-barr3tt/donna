@@ -16,7 +16,7 @@ func TestThreadUnattended(t *testing.T) {
 	}{
 		{
 			name: "scratchpad text",
-			th: Thread{Source: "text", Body: "note"},
+			th:   Thread{Source: "text", Body: "note"},
 			want: true,
 		},
 		{
