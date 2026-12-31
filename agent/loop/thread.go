@@ -40,17 +40,21 @@ func threadUnattended(thread Thread) bool {
 		return false
 	}
 
-	if thread.Trigger == "reply" {
+	if threadWatchedByUser(thread.Trigger) {
 		return false
 	}
 
 	for _, round := range thread.Rounds {
-		if round.Trigger == "reply" {
+		if threadWatchedByUser(round.Trigger) || len(round.Questions) > 0 {
 			return false
 		}
 	}
 
 	return true
+}
+
+func threadWatchedByUser(trigger string) bool {
+	return trigger == "reply" || trigger == "answer"
 }
 
 func threadWatchedInChat(meta map[string]any) bool {
