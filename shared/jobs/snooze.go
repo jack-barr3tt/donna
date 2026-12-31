@@ -23,7 +23,18 @@ func SnoozeIfUnavailable[T JobArgs](job *Job[T], err error) error {
 		return err
 	}
 
-	return river.JobSnooze(unavailableBackoff(snoozeCount(job)))
+	delay := unavailableBackoff(snoozeCount(job))
+
+	var retryAfter *inference.RetryAfterError
+	if errors.As(err, &retryAfter) && retryAfter.After > delay {
+		delay = retryAfter.After
+	}
+
+	if delay > maxUnavailableSnooze {
+		delay = maxUnavailableSnooze
+	}
+
+	return river.JobSnooze(delay)
 }
 
 func snoozeCount[T JobArgs](job *Job[T]) int {

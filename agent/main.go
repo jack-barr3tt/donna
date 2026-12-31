@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -169,6 +170,12 @@ func run() error {
 
 	if err := jobClient.Start(ctx); err != nil {
 		return err
+	}
+
+	if n, err := svc.RecoverStuckAgent(ctx); err != nil {
+		return fmt.Errorf("recover stuck agent threads: %w", err)
+	} else if n > 0 {
+		slog.Info("recovered stuck agent threads", "count", n)
 	}
 
 	if err := jobs.SyncQueue(ctx, jobClient, jobs.QueueAgent, catalogue.Ready); err != nil {

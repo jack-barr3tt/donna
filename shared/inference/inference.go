@@ -23,8 +23,9 @@ const (
 	defaultEmbedTimeout = time.Minute
 )
 
-// ErrUnavailable means the endpoint could not be reached or rejected the key.
-// Callers should snooze rather than fail the job.
+// ErrUnavailable means the endpoint is temporarily unusable: network failure,
+// rate limiting, overload, or rejected credentials. Callers should snooze
+// rather than fail the job.
 var ErrUnavailable = errors.New("inference unavailable")
 
 // Usage is token accounting from a chat completion.
@@ -120,8 +121,8 @@ func wrapUnavailable(err error) error {
 
 	var apiErr *openai.Error
 	if errors.As(err, &apiErr) {
-		if apiErr.StatusCode == 401 || apiErr.StatusCode == 403 {
-			return fmt.Errorf("%w: %s", ErrUnavailable, apiErr.Message)
+		if apiErr.StatusCode == 401 || apiErr.StatusCode == 403 || transientHTTPStatus(apiErr.StatusCode) {
+			return unavailableFromAPI(apiErr)
 		}
 
 		return err
