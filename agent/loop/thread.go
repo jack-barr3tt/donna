@@ -18,10 +18,11 @@ func renderThread(thread Thread) (string, error) {
 
 func threadData(thread Thread) prompts.ThreadData {
 	data := prompts.ThreadData{
-		Opening: openingData(thread, false),
-		Trigger: thread.Trigger,
-		Tainted: thread.Tainted,
-		Rounds:  roundData(thread.Rounds),
+		Opening:    openingData(thread, false),
+		Trigger:    thread.Trigger,
+		Tainted:    thread.Tainted,
+		Unattended: threadUnattended(thread),
+		Rounds:     roundData(thread.Rounds),
 	}
 
 	if thread.Parent != nil {
@@ -30,6 +31,36 @@ func threadData(thread Thread) prompts.ThreadData {
 	}
 
 	return data
+}
+
+const threadMetadataUI = "ui"
+
+func threadUnattended(thread Thread) bool {
+	if threadWatchedInChat(thread.Metadata) {
+		return false
+	}
+
+	if thread.Trigger == "reply" {
+		return false
+	}
+
+	for _, round := range thread.Rounds {
+		if round.Trigger == "reply" {
+			return false
+		}
+	}
+
+	return true
+}
+
+func threadWatchedInChat(meta map[string]any) bool {
+	if meta == nil {
+		return false
+	}
+
+	ui, ok := meta[threadMetadataUI].(string)
+
+	return ok && ui == "chat"
 }
 
 func openingData(thread Thread, parent bool) prompts.OpeningData {
