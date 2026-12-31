@@ -32,9 +32,24 @@ func TestThreadUnattended(t *testing.T) {
 			want: false,
 		},
 		{
+			name: "answer trigger",
+			th:   Thread{Trigger: "answer"},
+			want: false,
+		},
+		{
 			name: "earlier reply",
 			th: Thread{
 				Rounds: []Round{{Trigger: "reply"}},
+			},
+			want: false,
+		},
+		{
+			name: "earlier questions",
+			th: Thread{
+				Rounds: []Round{{
+					Trigger:   "thread",
+					Questions: []Question{{Prompt: "When?"}},
+				}},
 			},
 			want: false,
 		},
