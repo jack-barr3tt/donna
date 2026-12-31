@@ -220,6 +220,27 @@ func TestOpenAIUnauthorizedIsUnavailable(t *testing.T) {
 	require.ErrorIs(t, client.Probe(context.Background()), inference.ErrUnavailable)
 }
 
+func TestRateLimitIsUnavailable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "120")
+		http.Error(w, `{"error":{"message":"rate limited","type":"rate_limit_error"}}`, http.StatusTooManyRequests)
+	}))
+	t.Cleanup(srv.Close)
+
+	client, err := inference.NewChat(inference.ChatConfig{
+		BaseURL: srv.URL + "/v1",
+		Model:   "gpt-test",
+		Timeout: time.Minute,
+	}, "key")
+	require.NoError(t, err)
+	_, _, _, err = client.Plan(context.Background(), []inference.Message{{Role: "user", Text: "hi"}}, map[string]any{"type": "object"})
+	require.ErrorIs(t, err, inference.ErrUnavailable)
+
+	var retryAfter *inference.RetryAfterError
+	require.ErrorAs(t, err, &retryAfter)
+	assert.Equal(t, 120*time.Second, retryAfter.After)
+}
+
 func TestConnectionRefusedIsUnavailable(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)

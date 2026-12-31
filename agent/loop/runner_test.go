@@ -417,6 +417,47 @@ func TestReplyRunsAnotherRound(t *testing.T) {
 	assert.Equal(t, "reply", rounds[1].Run.Trigger)
 }
 
+func TestAgentSnoozesOnRateLimit(t *testing.T) {
+	env := startAgentJobs(t, agent.Limits{}, 10)
+	env.chat.ProbeErr = nil
+	env.chat.Responses = []inference.ChatResponse{{
+		Err: fmt.Errorf("chat completions: OpenAI API error: 429 Too Many Requests: %w", inference.ErrUnavailable),
+	}}
+
+	id := env.createThread(t, "call the dentist")
+	deadline := time.Now().Add(10 * time.Second)
+
+	for {
+		var (
+			state   string
+			attempt int
+		)
+
+		err := env.pool.QueryRow(context.Background(), `SELECT state, attempt FROM river.river_job WHERE kind = 'agent' AND args->>'thread_id' = $1 ORDER BY id DESC LIMIT 1`, id.String()).Scan(&state, &attempt)
+		require.NoError(t, err)
+
+		if state == "scheduled" {
+			assert.Equal(t, 0, attempt)
+
+			cap, err := env.threads.Get(context.Background(), id)
+			require.NoError(t, err)
+			assert.Equal(t, threads.StatusThinking, cap.Status)
+
+			return
+		}
+
+		require.NotEqual(t, "retryable", state)
+		require.NotEqual(t, "discarded", state)
+		require.NotEqual(t, "completed", state)
+
+		if time.Now().After(deadline) {
+			t.Fatalf("job state = %s, want scheduled", state)
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func TestAgentSnoozesWhenChatUnavailable(t *testing.T) {
 	env := startAgentJobs(t, agent.Limits{}, 10)
 	env.chat.ProbeErr = fmt.Errorf("%w: down", inference.ErrUnavailable)
