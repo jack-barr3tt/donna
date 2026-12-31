@@ -123,8 +123,8 @@ export function setScratchpadSending(sending: boolean): void {
   emit({ ...snapshot, sending });
 }
 
-export function scratchpadIsFocused(): boolean {
-  return Boolean(editor && document.activeElement === editor && !document.hidden);
+export function scratchpadIsOpen(): boolean {
+  return Boolean(editor && !document.hidden);
 }
 
 export function markScratchpadSent(body: string): void {

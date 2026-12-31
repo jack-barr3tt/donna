@@ -17,10 +17,11 @@ export function HistoryEvent({
 }) {
   const question = event.kind === "question";
   const Icon = question ? HiOutlineQuestionMarkCircle : HiOutlineWrenchScrewdriver;
+  const awaitingApproval = event.kind === "call" && event.call.status === "proposed";
 
   return (
     <Accordion
-      collapseAll
+      collapseAll={!awaitingApproval}
       className="min-w-0 **:data-[testid=flowbite-accordion-heading]:min-w-0 **:data-[testid=flowbite-accordion-heading]:flex-1"
     >
       <AccordionPanel>

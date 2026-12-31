@@ -1,18 +1,23 @@
 import { Button, Textarea } from "flowbite-react";
 import type { KeyboardEvent, SubmitEvent } from "react";
 import { SendButton } from "../../components/SendButton";
+import { StopButton } from "./StopButton";
 
 export function ChatComposer({
   value,
   onChange,
   onSend,
+  onStop,
   disabled,
+  stopDisabled,
   sendLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
   onSend: (event: SubmitEvent) => void;
+  onStop?: () => void;
   disabled: boolean;
+  stopDisabled?: boolean;
   sendLabel: string;
 }) {
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -20,16 +25,25 @@ export function ChatComposer({
       return;
     }
     event.preventDefault();
-    if (disabled || value.trim() === "") {
+    if (disabled || onStop || value.trim() === "") {
       return;
     }
     event.currentTarget.form?.requestSubmit();
   }
 
   return (
-    <form className="border-t border-[#d7d0c4] bg-[#efeae1] px-5 py-4" onSubmit={onSend}>
+    <form
+      className="border-t border-[#d7d0c4] bg-[#efeae1] px-5 py-4"
+      onSubmit={(event) => {
+        if (onStop) {
+          event.preventDefault();
+          return;
+        }
+        onSend(event);
+      }}
+    >
       <div className="mx-auto max-w-6xl">
-        <div className="grid w-full gap-3">
+        <div className="relative w-full">
           <Textarea
             id="chatComposer"
             rows={3}
@@ -38,10 +52,13 @@ export function ChatComposer({
             onKeyDown={onKeyDown}
             placeholder="What's on your mind?"
             disabled={disabled}
+            className="resize-none pr-12 pb-11"
           />
-          <div>
-            {sendLabel === "Send" ? (
-              <SendButton disabled={disabled || value.trim() === ""} />
+          <div className="absolute right-2 bottom-2">
+            {onStop ? (
+              <StopButton disabled={stopDisabled} onClick={onStop} />
+            ) : sendLabel === "Send" ? (
+              <SendButton iconOnly disabled={disabled || value.trim() === ""} />
             ) : (
               <Button type="submit" disabled={disabled || value.trim() === ""}>
                 {sendLabel}

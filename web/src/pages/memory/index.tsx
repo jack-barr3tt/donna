@@ -11,7 +11,6 @@ import {
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
-import { Page } from "../../components/Page";
 import { memoryRejection } from "../../lib/memory";
 import { AddMemoryForm } from "./AddMemoryForm";
 import { MemoryCard } from "./MemoryCard";
@@ -70,26 +69,18 @@ export function Memory() {
   }
 
   return (
-    <Page>
-      <main>
-        <div className="mb-4 flex items-baseline justify-between gap-3">
-          <h1 className="m-0 text-[1.6rem]">Memory</h1>
-          {loggedIn && !adding ? (
-            <Button type="button" onClick={() => setAdding(true)}>
-              Add
-            </Button>
-          ) : null}
-        </div>
-        {loggedIn && adding ? (
-          <AddMemoryForm
-            onCreated={async () => {
-              await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
-              setAdding(false);
-            }}
-            onCancel={() => setAdding(false)}
-          />
-        ) : null}
-        <div className="mb-4">
+    <main>
+      {loggedIn && adding ? (
+        <AddMemoryForm
+          onCreated={async () => {
+            await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
+            setAdding(false);
+          }}
+          onCancel={() => setAdding(false)}
+        />
+      ) : null}
+      <div className="mb-4 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
           <Label htmlFor="memory-search" className="sr-only">
             Search
           </Label>
@@ -101,30 +92,35 @@ export function Memory() {
             placeholder="Search memories"
           />
         </div>
-        {memoriesQuery.isPending ? <p>Loading…</p> : null}
-        {memoriesQuery.isError ? (
-          <Alert color="failure" role="status">
-            {requestError(memoriesQuery.error, "Could not load memories.")}
-          </Alert>
+        {loggedIn && !adding ? (
+          <Button type="button" onClick={() => setAdding(true)}>
+            Add
+          </Button>
         ) : null}
-        {error ? (
-          <Alert color="failure" role="status">
-            {error}
-          </Alert>
-        ) : null}
-        {loggedIn && memoriesQuery.isSuccess && memories.length === 0 ? <p>No memories yet.</p> : null}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {memories.map((item) => (
-            <MemoryCard
-              key={item.id}
-              memory={item}
-              busy={busy}
-              onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
-              onDelete={() => pushOp("memory.delete", { id: item.id })}
-            />
-          ))}
-        </div>
-      </main>
-    </Page>
+      </div>
+      {memoriesQuery.isPending ? <p>Loading…</p> : null}
+      {memoriesQuery.isError ? (
+        <Alert color="failure" role="status">
+          {requestError(memoriesQuery.error, "Could not load memories.")}
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert color="failure" role="status">
+          {error}
+        </Alert>
+      ) : null}
+      {loggedIn && memoriesQuery.isSuccess && memories.length === 0 ? <p>No memories yet.</p> : null}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {memories.map((item) => (
+          <MemoryCard
+            key={item.id}
+            memory={item}
+            busy={busy}
+            onSave={(patch) => pushOp("memory.update", { id: item.id, ...patch })}
+            onDelete={() => pushOp("memory.delete", { id: item.id })}
+          />
+        ))}
+      </div>
+    </main>
   );
 }

@@ -15,8 +15,8 @@ import {
   skipPayload,
   type AnswerDraft,
 } from "../../lib/questions";
-import { capturedTimeZone, isFinalStatus } from "../../lib/inbox";
-import { latestAwaitingPlan, latestOpenQuestions, threadBusy } from "../../lib/thread";
+import { capturedTimeZone } from "../../lib/inbox";
+import { latestAwaitingPlan, latestOpenQuestions, threadBusy, threadCanStop } from "../../lib/thread";
 import { AgentMarkdown } from "../../components/Markdown";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
@@ -43,6 +43,7 @@ export function Thread() {
   const awaiting = thread ? latestAwaitingPlan(thread) : undefined;
   const pending = awaiting ? proposedCalls(awaiting.calls ?? []) : [];
   const sendDisabled = busy || create.isPending || Boolean(thread && threadBusy(thread.status));
+  const canStop = Boolean(thread && threadCanStop(thread.status));
   const sendLabel = thread?.status === "paused" ? "Continue" : "Send";
 
   const draftsForOpen: Record<string, AnswerDraft> = {};
@@ -120,6 +121,21 @@ export function Thread() {
       );
       setDraft("");
       setAnswers({});
+    } catch {
+      return;
+    }
+  }
+
+  async function onStop() {
+    if (!thread || !canStop || busy) {
+      return;
+    }
+    try {
+      await pushOps(
+        [{ type: "thread.dismiss", payload: { id: thread.id } }],
+        "Could not stop the thread.",
+        rejectionMessage,
+      );
     } catch {
       return;
     }
@@ -217,24 +233,6 @@ export function Thread() {
               {thread.status === "clarifying" && open.length > 0 ? (
                 <form id={answerFormId} onSubmit={(event) => void onSubmitAnswers(event)} />
               ) : null}
-              {!isFinalStatus(thread.status) && thread.status !== "executing" ? (
-                <p className="m-0">
-                  <Button
-                    color="light"
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void pushOps(
-                        [{ type: "thread.dismiss", payload: { id: thread.id } }],
-                        "Could not dismiss the thread.",
-                        rejectionMessage,
-                      )
-                    }
-                  >
-                    Dismiss
-                  </Button>
-                </p>
-              ) : null}
             </div>
           ) : null}
           {error ? (
@@ -255,7 +253,9 @@ export function Thread() {
         value={draft}
         onChange={setDraft}
         onSend={(event) => void onSend(event)}
+        onStop={canStop ? () => void onStop() : undefined}
         disabled={sendDisabled}
+        stopDisabled={busy}
         sendLabel={sendLabel}
       />
     </div>

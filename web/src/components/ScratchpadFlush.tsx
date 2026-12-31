@@ -3,7 +3,7 @@ import { useCreateThread } from "../api/generated";
 import {
   getScratchpadSnapshot,
   scratchpadIdleMs,
-  scratchpadIsFocused,
+  scratchpadIsOpen,
 } from "../lib/scratchpad";
 import { sendScratchpad, setScratchpadCreateThread } from "../lib/scratchpadSend";
 
@@ -22,16 +22,33 @@ export function ScratchpadFlush() {
   }, [create.mutateAsync]);
 
   useEffect(() => {
+    let awaySince = 0;
+
     function flushIdle() {
-      const snapshot = getScratchpadSnapshot();
-      if (
-        !snapshot.text.trim() ||
-        scratchpadIsFocused() ||
-        Date.now() - snapshot.editedAt < scratchpadIdleMs
-      ) {
+      if (scratchpadIsOpen()) {
+        awaySince = 0;
         return;
       }
-      void sendScratchpad();
+      const snapshot = getScratchpadSnapshot();
+      if (!snapshot.text.trim()) {
+        awaySince = 0;
+        return;
+      }
+      if (snapshot.sending) {
+        return;
+      }
+      if (!awaySince) {
+        awaySince = Date.now();
+        return;
+      }
+      if (Date.now() - awaySince < scratchpadIdleMs) {
+        return;
+      }
+      void sendScratchpad().then(() => {
+        if (getScratchpadSnapshot().text.trim() && !scratchpadIsOpen()) {
+          awaySince = Date.now();
+        }
+      });
     }
 
     const timer = window.setInterval(flushIdle, 250);

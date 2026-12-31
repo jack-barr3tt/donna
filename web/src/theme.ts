@@ -33,6 +33,54 @@ export const theme = createTheme({
       info: "border-0 bg-transparent text-[#1c1915]",
     },
   },
+  spinner: {
+    base: "inline animate-spin text-[#d7d0c4] motion-reduce:animate-none",
+    color: {
+      default: "fill-[#5c5348]",
+      failure: "fill-[#8b3a3a]",
+      gray: "fill-[#5c5348]",
+      info: "fill-[#5c5348]",
+      pink: "fill-[#5c5348]",
+      purple: "fill-[#5c5348]",
+      success: "fill-[#5c5348]",
+      warning: "fill-[#5c5348]",
+    },
+    light: {
+      off: {
+        base: "",
+        color: {
+          default: "",
+          failure: "",
+          gray: "",
+          info: "",
+          pink: "",
+          purple: "",
+          success: "",
+          warning: "",
+        },
+      },
+      on: {
+        base: "",
+        color: {
+          default: "",
+          failure: "",
+          gray: "",
+          info: "",
+          pink: "",
+          purple: "",
+          success: "",
+          warning: "",
+        },
+      },
+    },
+    size: {
+      xs: "h-3 w-3",
+      sm: "h-4 w-4",
+      md: "h-6 w-6",
+      lg: "h-8 w-8",
+      xl: "h-10 w-10",
+    },
+  },
   clipboard: {
     button: {
       base: "inline-flex items-center justify-center rounded-none border border-[#1c1915] bg-transparent px-[0.8rem] py-[0.4rem] font-[inherit] text-[#1c1915] hover:bg-[#efeae1] focus:ring-2 focus:ring-[#1c1915]/30 disabled:cursor-not-allowed disabled:opacity-50",
@@ -154,7 +202,7 @@ export const theme = createTheme({
       select: {
         base: "w-full min-w-[13rem]",
         sizes: {
-          md: "py-2.5 pr-10 pl-2.5 text-sm",
+          md: "py-2.5 pr-10 pl-2.5 text-base",
         },
         withAddon: { off: "rounded-none" },
         colors: { gray: field },
@@ -170,7 +218,7 @@ export const theme = createTheme({
       input: {
         base: "font-[inherit]",
         sizes: {
-          sm: "h-9 px-2 py-0 text-sm",
+          sm: "h-9 px-2 py-0 text-base",
           md: "px-[0.55rem] py-[0.45rem] text-base",
           lg: "px-3 py-2 text-base",
         },
@@ -207,7 +255,7 @@ export const theme = createTheme({
     },
   },
   textarea: {
-    base: "rounded-none font-[inherit]",
+    base: "rounded-none font-[inherit] text-base",
     colors: {
       gray: field,
     },
