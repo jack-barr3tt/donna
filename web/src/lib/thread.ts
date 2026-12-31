@@ -22,6 +22,10 @@ export function threadBusy(status: string): boolean {
   );
 }
 
+export function threadCanStop(status: string): boolean {
+  return threadBusy(status) && status !== "executing";
+}
+
 export function threadStatusLabel(status: string): string {
   switch (status) {
     case "received":
@@ -46,7 +50,7 @@ export function threadStatusLabel(status: string): string {
     case "no_action":
       return "Done";
     case "dismissed":
-      return "Dismissed";
+      return "Stopped";
     default:
       return status;
   }
