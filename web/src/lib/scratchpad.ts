@@ -1,17 +1,43 @@
 export const scratchpadIdleMs = 4000;
 
 const storageKey = "donna.scratchpad";
+const autoSendStorageKey = "donna.scratchpad.autoSend";
 
 export type ScratchpadSnapshot = {
   text: string;
   editedAt: number;
   error: string;
   sending: boolean;
+  autoSendOnLeave: boolean;
 };
 
 const listeners = new Set<() => void>();
 let editor: HTMLTextAreaElement | null = null;
 let snapshot: ScratchpadSnapshot = readSnapshot();
+
+function readAutoSendOnLeave(): boolean {
+  try {
+    const stored = localStorage.getItem(autoSendStorageKey);
+    if (stored === "off") {
+      return false;
+    }
+  } catch {
+    // Private mode leaves auto-send enabled.
+  }
+  return true;
+}
+
+function writeAutoSendOnLeave(enabled: boolean): void {
+  try {
+    if (enabled) {
+      localStorage.removeItem(autoSendStorageKey);
+      return;
+    }
+    localStorage.setItem(autoSendStorageKey, "off");
+  } catch {
+    // Private mode and quota errors leave the in-memory preference in place.
+  }
+}
 
 function readSnapshot(): ScratchpadSnapshot {
   const stored = readStorage();
@@ -20,6 +46,7 @@ function readSnapshot(): ScratchpadSnapshot {
     editedAt: stored.editedAt,
     error: "",
     sending: false,
+    autoSendOnLeave: readAutoSendOnLeave(),
   };
 }
 
@@ -112,15 +139,19 @@ export function setScratchpadEditor(next: HTMLTextAreaElement | null): void {
 
 export function setScratchpadText(text: string): void {
   emit({
+    ...snapshot,
     text,
     editedAt: Date.now(),
-    error: snapshot.error,
-    sending: snapshot.sending,
   });
 }
 
 export function setScratchpadSending(sending: boolean): void {
   emit({ ...snapshot, sending });
+}
+
+export function setScratchpadAutoSendOnLeave(autoSendOnLeave: boolean): void {
+  writeAutoSendOnLeave(autoSendOnLeave);
+  emit({ ...snapshot, autoSendOnLeave });
 }
 
 export function scratchpadIsOpen(): boolean {
@@ -133,6 +164,7 @@ export function markScratchpadSent(body: string): void {
     return;
   }
   emit({
+    ...snapshot,
     text: "",
     editedAt: Date.now(),
     error: "",

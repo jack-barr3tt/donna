@@ -1,9 +1,10 @@
-import { Alert } from "flowbite-react";
+import { Alert, ToggleSwitch } from "flowbite-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { SendButton } from "../../components/SendButton";
 import { sendScratchpad } from "../../lib/scratchpadSend";
 import {
   getScratchpadSnapshot,
+  setScratchpadAutoSendOnLeave,
   setScratchpadEditor,
   setScratchpadText,
   subscribeScratchpad,
@@ -52,8 +53,15 @@ export function Scratchpad() {
         }}
       >
         <div className="px-5">
-          <div className="mx-auto flex w-full max-w-6xl justify-end">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
             <div className="pointer-events-auto inline-flex">
+              <ToggleSwitch
+                checked={scratchpad.autoSendOnLeave}
+                label="Auto send"
+                onChange={setScratchpadAutoSendOnLeave}
+              />
+            </div>
+            <div className="pointer-events-auto inline-flex shrink-0">
               <SendButton disabled={!canSend} />
             </div>
           </div>

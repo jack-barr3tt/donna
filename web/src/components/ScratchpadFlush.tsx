@@ -30,6 +30,10 @@ export function ScratchpadFlush() {
         return;
       }
       const snapshot = getScratchpadSnapshot();
+      if (!snapshot.autoSendOnLeave) {
+        awaySince = 0;
+        return;
+      }
       if (!snapshot.text.trim()) {
         awaySince = 0;
         return;
