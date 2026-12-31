@@ -25,7 +25,7 @@ export function ToolOutageReview({ servers }: { servers: ToolServer[] }) {
       <h2 className="mt-0 mb-2 text-[1.2rem]">Tool servers unavailable</h2>
       <p className="mt-0 mb-3">
         Donna has paused processing until every MCP server is available. Restore the servers below,
-        or change them in Settings.
+        or change them in Manage.
       </p>
       <ul className="mt-0 mb-3 grid list-none gap-3 p-0">
         {servers.map((server) => (
@@ -55,7 +55,7 @@ export function ToolOutageReview({ servers }: { servers: ToolServer[] }) {
       </ul>
       <p className="m-0">
         <Link to="/settings/tools" className="underline">
-          Open tool settings
+          Open tools
         </Link>
       </p>
       {error ? (

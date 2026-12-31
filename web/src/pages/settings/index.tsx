@@ -16,6 +16,8 @@ const tabs = [
   { to: "/settings/registry", label: "Registry" },
   { to: "/settings/robots", label: "Robots" },
   { to: "/settings/inference", label: "Inference" },
+  { to: "/settings/memory", label: "Memory" },
+  { to: "/settings/followups", label: "Follow-ups" },
 ] as const;
 
 function tabActive(pathname: string, to: string): boolean {
@@ -62,7 +64,7 @@ export function Settings() {
   return (
     <Page>
       <main>
-        <h1 className="mb-4 text-[1.6rem]">Settings</h1>
+        <h1 className="mb-4 text-[1.6rem]">Manage</h1>
         <BackendConnectionStatus state={connection} />
         <Tabs
           key={pathname}

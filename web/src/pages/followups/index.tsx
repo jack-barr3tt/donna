@@ -9,7 +9,6 @@ import {
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
-import { Page } from "../../components/Page";
 import { FollowupCard } from "../../components/FollowupCard";
 import { followupRejection } from "../../lib/followups";
 
@@ -62,46 +61,43 @@ export function Followups() {
   }
 
   return (
-    <Page>
-      <main>
-        <h1 className="mb-2 text-[1.6rem]">Follow-ups</h1>
-        {followupsQuery.isPending ? <p>Loading…</p> : null}
-        {followupsQuery.isError ? (
-          <Alert color="failure" role="status">
-            {requestError(followupsQuery.error, "Could not load follow-ups.")}
-          </Alert>
-        ) : null}
-        {loggedIn && followupsQuery.isSuccess && items.length === 0 ? <p>Donna has not scheduled a follow-up.</p> : null}
-        {pending.length > 0 ? (
-          <section className="mb-6">
-            <h2 className="mb-2 text-[1.2rem]">Scheduled</h2>
-            <ul className="m-0 grid list-none gap-4 p-0">
-              {pending.map((followup) => (
-                <li key={followup.id}>
-                  <FollowupCard followup={followup} busy={busy} onCancel={() => void cancel(followup)} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {rest.length > 0 ? (
-          <section>
-            <h2 className="mb-2 text-[1.2rem]">Earlier</h2>
-            <ul className="m-0 grid list-none gap-4 p-0">
-              {rest.map((followup) => (
-                <li key={followup.id}>
-                  <FollowupCard followup={followup} busy={busy} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {error ? (
-          <Alert className="mt-4" color="failure" role="status">
-            {error}
-          </Alert>
-        ) : null}
-      </main>
-    </Page>
+    <main>
+      {followupsQuery.isPending ? <p>Loading…</p> : null}
+      {followupsQuery.isError ? (
+        <Alert color="failure" role="status">
+          {requestError(followupsQuery.error, "Could not load follow-ups.")}
+        </Alert>
+      ) : null}
+      {loggedIn && followupsQuery.isSuccess && items.length === 0 ? <p>Donna has not scheduled a follow-up.</p> : null}
+      {pending.length > 0 ? (
+        <section className="mb-6">
+          <h2 className="mb-2 text-[1.2rem]">Scheduled</h2>
+          <ul className="m-0 grid list-none gap-4 p-0">
+            {pending.map((followup) => (
+              <li key={followup.id}>
+                <FollowupCard followup={followup} busy={busy} onCancel={() => void cancel(followup)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {rest.length > 0 ? (
+        <section>
+          <h2 className="mb-2 text-[1.2rem]">Earlier</h2>
+          <ul className="m-0 grid list-none gap-4 p-0">
+            {rest.map((followup) => (
+              <li key={followup.id}>
+                <FollowupCard followup={followup} busy={busy} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {error ? (
+        <Alert className="mt-4" color="failure" role="status">
+          {error}
+        </Alert>
+      ) : null}
+    </main>
   );
 }

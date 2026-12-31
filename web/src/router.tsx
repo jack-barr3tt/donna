@@ -76,13 +76,17 @@ const historyRoute = createRoute({
 const followupsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/followups",
-  component: Followups,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/followups" });
+  },
 });
 
 const memoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/memory",
-  component: Memory,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/memory" });
+  },
 });
 
 const settingsRoute = createRoute({
@@ -103,6 +107,18 @@ const settingsInferenceRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/inference",
   component: SettingsInference,
+});
+
+const settingsMemoryRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/memory",
+  component: Memory,
+});
+
+const settingsFollowupsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/followups",
+  component: Followups,
 });
 
 const settingsRobotsRoute = createRoute({
@@ -150,6 +166,8 @@ const routeTree = rootRoute.addChildren([
     settingsRegistryCategoryRoute,
     settingsRobotsRoute,
     settingsInferenceRoute,
+    settingsMemoryRoute,
+    settingsFollowupsRoute,
   ]),
 ]);
 

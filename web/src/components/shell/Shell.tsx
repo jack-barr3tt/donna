@@ -11,10 +11,8 @@ const links = [
   { to: "/scratchpad", label: "Scratchpad" },
   { to: "/chat", label: "Chat" },
   { to: "/review", label: <ReviewNavLabel /> },
-  { to: "/followups", label: "Follow-ups" },
-  { to: "/memory", label: "Memory" },
   { to: "/history", label: "History" },
-  { to: "/settings", label: "Settings" },
+  { to: "/settings", label: "Manage" },
 ] as const;
 
 function routerLink(to: (typeof links)[number]["to"]) {
