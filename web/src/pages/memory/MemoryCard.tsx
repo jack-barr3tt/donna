@@ -207,7 +207,7 @@ export function MemoryCard({ memory, busy, onSave, onDelete }: MemoryCardProps) 
         <input
           ref={tagsRef}
           aria-label="Tags"
-          className="mt-2 w-full border-0 bg-transparent p-0 font-[inherit] text-sm text-[#5c5348] outline-none"
+          className="mt-2 w-full border-0 bg-transparent p-0 font-[inherit] text-base text-[#5c5348] outline-none"
           value={tags}
           disabled={busy}
           placeholder="Comma separated"

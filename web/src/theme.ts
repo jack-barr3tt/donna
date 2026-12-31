@@ -154,7 +154,7 @@ export const theme = createTheme({
       select: {
         base: "w-full min-w-[13rem]",
         sizes: {
-          md: "py-2.5 pr-10 pl-2.5 text-sm",
+          md: "py-2.5 pr-10 pl-2.5 text-base",
         },
         withAddon: { off: "rounded-none" },
         colors: { gray: field },
@@ -170,7 +170,7 @@ export const theme = createTheme({
       input: {
         base: "font-[inherit]",
         sizes: {
-          sm: "h-9 px-2 py-0 text-sm",
+          sm: "h-9 px-2 py-0 text-base",
           md: "px-[0.55rem] py-[0.45rem] text-base",
           lg: "px-3 py-2 text-base",
         },
@@ -207,7 +207,7 @@ export const theme = createTheme({
     },
   },
   textarea: {
-    base: "rounded-none font-[inherit]",
+    base: "rounded-none font-[inherit] text-base",
     colors: {
       gray: field,
     },

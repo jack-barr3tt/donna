@@ -35,6 +35,19 @@ body {
   line-height: 1.45;
 }
 
+/* iOS Safari zooms the page when a focused field is under 16px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+
+  #scratchpad {
+    font-size: 1.125rem;
+  }
+}
+
 h1,
 h2 {
   font-family: inherit;
