@@ -31,6 +31,26 @@ export function isServerName(name: string): boolean {
   return namePattern.test(name);
 }
 
+export function suggestRegistryServerName(registryName: string): string {
+  const last = registryName.split("/").pop() ?? registryName;
+  const base = last
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .replace(/^[^a-z]+/, "");
+  return isServerName(base) ? base : "server";
+}
+
+export function fillRemoteURL(rawURL: string, values: Record<string, string>): string {
+  return rawURL.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, name: string) => {
+    const value = values[name];
+    return value === undefined || value === "" ? match : value;
+  });
+}
+
+export function remoteURLReady(rawURL: string): boolean {
+  return !/\{[a-zA-Z_][a-zA-Z0-9_]*\}/.test(rawURL);
+}
+
 export function suggestServerName(rawURL: string): string {
   try {
     const host = new URL(rawURL).hostname.replace(/^www\./, "");
@@ -145,5 +165,6 @@ export function updateFromServer(
     ...(patch.client_id ? { client_id: patch.client_id } : {}),
     ...(patch.client_secret ? { client_secret: patch.client_secret } : {}),
     ...(patch.tools ? { tools: patch.tools } : {}),
+    ...(server.template ? { template: server.template } : {}),
   };
 }

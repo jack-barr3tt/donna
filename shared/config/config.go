@@ -15,6 +15,7 @@ type Config struct {
 	JS        JS        `mapstructure:"js"`
 	Followups Followups `mapstructure:"followups"`
 	Retention Retention `mapstructure:"retention"`
+	Registry  Registry  `mapstructure:"registry"`
 }
 
 // Server holds HTTP listen settings.
@@ -96,6 +97,11 @@ type Followups struct {
 type Retention struct {
 	AudioAfterResolved  time.Duration `mapstructure:"audio_after_resolved"`
 	ImagesAfterResolved time.Duration `mapstructure:"images_after_resolved"`
+}
+
+// Registry holds the mcp.tc catalogue base URL used when browsing servers in Settings.
+type Registry struct {
+	URL string `mapstructure:"url"`
 }
 
 // Secrets are loaded only from the environment, never from config.yaml.

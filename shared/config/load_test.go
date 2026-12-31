@@ -46,6 +46,7 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 2*time.Second, cfg.JS.Timeout)
 	assert.Equal(t, uint64(128<<20), cfg.JS.MemoryBytes)
 	assert.Equal(t, 64<<10, cfg.JS.MaxOutputBytes)
+	assert.Equal(t, "https://mcp.tc", cfg.Registry.URL)
 }
 
 func TestToolsServersKeyFails(t *testing.T) {

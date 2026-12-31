@@ -50,3 +50,6 @@ followups:
 retention:
   audio_after_resolved: 168h
   images_after_resolved: 0    # 0 keeps them
+
+registry:
+  url: https://mcp.tc   # mcp.tc catalogue used by Settings

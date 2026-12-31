@@ -1,4 +1,4 @@
-import { useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, HRText } from "flowbite-react";
 import { useState } from "react";
@@ -23,6 +23,7 @@ import { ToolWizard } from "./ToolWizard";
 
 export function SettingsTools() {
   const search = useSearch({ from: "/settings/tools" });
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const tools = useListTools();
   const remove = useDeleteToolServer();
@@ -160,7 +161,13 @@ export function SettingsTools() {
 
   return (
     <section>
-      <p className="mb-4">Add an external MCP server with the setup wizard.</p>
+      <p className="mb-4">
+        Add an external MCP server with the setup wizard, or browse the{" "}
+        <Link to="/settings/registry" className="underline">
+          MCP Registry
+        </Link>
+        .
+      </p>
       {oauth === "ok" ? (
         <Alert className="mb-4" color="success" role="status">
           OAuth connected. Newly discovered tools appear disabled until you enable them.
@@ -189,9 +196,12 @@ export function SettingsTools() {
           }}
         />
       ) : (
-        <div className="mb-4">
+        <div className="mb-4 flex flex-wrap gap-2.5">
           <Button type="button" onClick={() => setWizard(true)}>
             Add server
+          </Button>
+          <Button color="light" type="button" onClick={() => void navigate({ to: "/settings/registry" })}>
+            Browse registry
           </Button>
         </div>
       )}

@@ -134,6 +134,10 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("retention.images_after_resolved must be 0 or greater")
 	}
 
+	if err := RequireHTTPURL("registry.url", c.Registry.URL); err != nil {
+		return err
+	}
+
 	return nil
 }
 

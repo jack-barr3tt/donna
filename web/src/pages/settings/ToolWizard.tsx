@@ -23,20 +23,37 @@ import { ToolClassifyList } from "./ToolClassifyList";
 
 type Step = "connect" | "auth" | "classify";
 
-export function ToolWizard({ onClose }: { onClose: () => void }) {
+export type ToolWizardPrefill = {
+  name: string;
+  url: string;
+  note: string;
+  template: string;
+  preferBearer?: boolean;
+  tokenHint?: string;
+};
+
+export function ToolWizard({
+  onClose,
+  onSaved,
+  prefill,
+}: {
+  onClose: () => void;
+  onSaved?: () => void;
+  prefill?: ToolWizardPrefill;
+}) {
   const queryClient = useQueryClient();
   const create = useCreateToolServer();
 
   const [step, setStep] = useState<Step>("connect");
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
+  const [name, setName] = useState(prefill?.name ?? "");
+  const [url, setUrl] = useState(prefill?.url ?? "");
   const [detected, setDetected] = useState<ToolAuth>("none");
-  const [auth, setAuth] = useState<ToolAuth>("none");
+  const [auth, setAuth] = useState<ToolAuth>(prefill?.preferBearer ? "bearer" : "none");
   const [token, setToken] = useState("");
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [trust, setTrust] = useState<ToolTrust>("untrusted");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(prefill?.note ?? "");
   const [tools, setTools] = useState<ToolDraft[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,7 +76,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
     try {
       const probed = await probeToolServer({ url: url.trim() });
       setDetected(probed.auth);
-      setAuth(probed.auth);
+      setAuth(prefill?.preferBearer ? "bearer" : probed.auth);
       setTools(draftsFromProbe(probed.tools));
       setStep("auth");
     } catch (err) {
@@ -133,6 +150,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
           trust,
           note: note.trim(),
           tools: classificationsFromDrafts(tools),
+          ...(prefill?.template ? { template: prefill.template } : {}),
           ...(auth === "bearer" && token.trim() ? { token: token.trim() } : {}),
           ...(auth === "oauth" && clientId.trim() ? { client_id: clientId.trim() } : {}),
           ...(auth === "oauth" && clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
@@ -147,6 +165,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
         }
         return;
       }
+      onSaved?.();
       onClose();
     } catch (err) {
       setError(requestError(err, "Could not save the tool server."));
@@ -210,6 +229,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
             onToken={setToken}
             onClientId={setClientId}
             onClientSecret={setClientSecret}
+            tokenHint={prefill?.tokenHint}
           />
           <div className="flex flex-wrap gap-2.5">
             <Button type="button" onClick={() => void onAuthContinue()} disabled={busy}>
@@ -241,6 +261,7 @@ export function ToolWizard({ onClose }: { onClose: () => void }) {
             onToken={setToken}
             onClientId={setClientId}
             onClientSecret={setClientSecret}
+            tokenHint={prefill?.tokenHint}
           />
           <div className="grid gap-1.5">
             <Label htmlFor="toolServerTrust">Trust</Label>

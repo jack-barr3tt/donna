@@ -102,6 +102,7 @@ export function ToolServerCard({
               {server.error}
             </Alert>
           ) : null}
+          {server.template ? <p className="mb-2">Registry: {server.template}</p> : null}
           {server.note ? <p className="mb-2">{server.note}</p> : null}
           {server.tools.length === 0 ? (
             <p>No tools listed.</p>

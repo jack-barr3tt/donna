@@ -15,6 +15,7 @@ import { Scratchpad } from "./pages/scratchpad";
 import { Settings } from "./pages/settings";
 import { SettingsInference } from "./pages/settings/SettingsInference";
 import { SettingsRobots } from "./pages/settings/SettingsRobots";
+import { SettingsRegistry } from "./pages/settings/SettingsRegistry";
 import { SettingsTools } from "./pages/settings/SettingsTools";
 import { Setup } from "./pages/setup";
 
@@ -119,6 +120,18 @@ const settingsToolsRoute = createRoute({
   component: SettingsTools,
 });
 
+const settingsRegistryRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/registry",
+  component: SettingsRegistry,
+});
+
+const settingsRegistryCategoryRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/registry/$category",
+  component: SettingsRegistry,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -133,6 +146,8 @@ const routeTree = rootRoute.addChildren([
   settingsRoute.addChildren([
     settingsIndexRoute,
     settingsToolsRoute,
+    settingsRegistryRoute,
+    settingsRegistryCategoryRoute,
     settingsRobotsRoute,
     settingsInferenceRoute,
   ]),

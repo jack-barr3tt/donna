@@ -169,6 +169,9 @@ func (s *Store) Update(ctx context.Context, name string, in SaveServer) (ServerR
 	}
 
 	rec.Own = got.Own
+	if rec.Template == nil {
+		rec.Template = got.Template
+	}
 
 	if err := s.write(ctx, rec, in.Token, in.ClientID, in.ClientSecret, false); err != nil {
 		return ServerRecord{}, err

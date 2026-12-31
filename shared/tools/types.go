@@ -52,6 +52,7 @@ type ServerStatus struct {
 	URL      string
 	Auth     string
 	TokenSet bool
+	Template string
 	Tools    []ToolStatus
 }
 

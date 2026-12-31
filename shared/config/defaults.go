@@ -45,4 +45,6 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault(key("retention", "audio_after_resolved"), 168*time.Hour)
 	v.SetDefault(key("retention", "images_after_resolved"), time.Duration(0))
+
+	v.SetDefault(key("registry", "url"), "https://mcp.tc")
 }
