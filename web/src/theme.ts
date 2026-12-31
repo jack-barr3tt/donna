@@ -9,6 +9,7 @@ export const theme = createTheme({
       base: "inline-flex h-fit w-fit items-center gap-1.5 rounded-none border bg-transparent font-normal",
       color: {
         gray: "border-[#c4bbae] bg-transparent text-[#1c1915]",
+        dark: "border-[#1c1915] bg-[#1c1915] text-[#f4f0e8] hover:bg-[#1c1915]",
       },
       size: {
         xs: "px-2 py-0.5 text-xs",
