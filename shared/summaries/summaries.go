@@ -103,44 +103,6 @@ func (s *Service) Summarize(ctx context.Context, threadID uuid.UUID, stage strin
 	}
 }
 
-// Backfill enqueues initial summaries for threads that have none.
-func (s *Service) Backfill(ctx context.Context) error {
-	if !s.enabled {
-		return nil
-	}
-
-	if s.jobs == nil {
-		return fmt.Errorf("jobs client is not configured")
-	}
-
-	rows, err := s.store.ListThreadsMissingSummary(ctx)
-	if err != nil {
-		return err
-	}
-
-	for _, row := range rows {
-		cap := threads.Thread{
-			ID:     row.ID,
-			Body:   row.Body,
-			Status: threads.Status(row.Status),
-		}
-		if !messageReady(cap) {
-			continue
-		}
-
-		if err := s.store.InTx(ctx, func(st *store.Store) error {
-			return s.jobs.Insert(ctx, st, jobs.SummarizeThreadArgs{
-				ThreadID: row.ID,
-				Stage:    stageInitial,
-			}, jobs.SummarizeInsertOpts())
-		}); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
 func (s *Service) write(ctx context.Context, cap threads.Thread, stage string) error {
 	chat := s.chatClient()
 	if chat == nil {

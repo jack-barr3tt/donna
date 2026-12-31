@@ -177,19 +177,6 @@ func (s *Store) SetThreadSummaryJobID(ctx context.Context, id uuid.UUID, jobID *
 	return nil
 }
 
-// ListThreadsMissingSummary returns live threads that have no summary yet.
-func (s *Store) ListThreadsMissingSummary(ctx context.Context) ([]Thread, error) {
-	rows, err := s.db.Query(ctx, threadSelect+`
-		WHERE deleted_at IS NULL AND summary_stage IS NULL
-		ORDER BY captured_at ASC, created_at ASC, id ASC
-	`)
-	if err != nil {
-		return nil, fmt.Errorf("list threads missing summary: %w", err)
-	}
-
-	return collect(rows, "list threads missing summary", scanThread)
-}
-
 // UpdateThreadTranscript stores a transcript body.
 func (s *Store) UpdateThreadTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
 	_, err := s.db.Exec(ctx, `

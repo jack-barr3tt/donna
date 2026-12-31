@@ -161,7 +161,7 @@ func run() error {
 	jobClient, err := jobs.NewWithQueues(pool, workers, map[string]int{
 		jobs.QueueDefault: 10,
 		jobs.QueueExecute: 10,
-	}, jobs.Options{FetchPollInterval: cfg.Jobs.FetchPollInterval}, attachments.PeriodicJob(), summaries.PeriodicJob())
+	}, jobs.Options{FetchPollInterval: cfg.Jobs.FetchPollInterval}, attachments.PeriodicJob())
 	if err != nil {
 		return err
 	}
@@ -185,12 +185,6 @@ func run() error {
 
 	if err := jobClient.Start(ctx); err != nil {
 		return err
-	}
-
-	if cfg.Threads.Summaries {
-		if err := summarySvc.Backfill(ctx); err != nil {
-			return err
-		}
 	}
 
 	if err := jobs.SyncQueue(ctx, jobClient, jobs.QueueExecute, catalogue.Ready); err != nil {

@@ -85,6 +85,28 @@ func TestCreateEnqueuesInitialSummary(t *testing.T) {
 	assert.Equal(t, 1, n)
 }
 
+func TestExistingThreadWithoutSummaryIsLeftAlone(t *testing.T) {
+	env := startSummaries(t)
+	id := uuid.New()
+	_, err := env.pool.Exec(context.Background(), `
+		INSERT INTO threads (id, source, body, captured_at, captured_tz, trust, status)
+		VALUES ($1, 'text', 'buy oat milk', now(), 'Europe/London', 'untrusted', 'no_action')
+	`, id)
+	require.NoError(t, err)
+
+	var n int
+	require.NoError(t, env.pool.QueryRow(context.Background(), `
+		SELECT count(*) FROM river.river_job
+		WHERE kind = 'summarize_thread' AND args->>'thread_id' = $1
+	`, id.String()).Scan(&n))
+	assert.Equal(t, 0, n)
+
+	cap, err := env.threads.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Nil(t, cap.Summary)
+	assert.Nil(t, cap.SummaryStage)
+}
+
 func TestDisabledSummariesSkipJobsAndWrites(t *testing.T) {
 	env := startSummaries(t)
 	env.threads.SetSummaries(false)

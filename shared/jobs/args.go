@@ -35,9 +35,3 @@ type SummarizeThreadArgs struct {
 
 // Kind implements JobArgs.
 func (SummarizeThreadArgs) Kind() string { return "summarize_thread" }
-
-// SummarizeBackfillArgs enqueues initial summaries for threads that have none.
-type SummarizeBackfillArgs struct{}
-
-// Kind implements JobArgs.
-func (SummarizeBackfillArgs) Kind() string { return "summarize_backfill" }
