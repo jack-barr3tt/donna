@@ -1,6 +1,7 @@
 import { Checkbox, Radio, TextInput } from "flowbite-react";
 import type { Question } from "../api/generated";
 import { type AnswerDraft, formatAnswer } from "../lib/questions";
+import { AgentMarkdown } from "./Markdown";
 
 export function QuestionCard({
   question,
@@ -18,7 +19,7 @@ export function QuestionCard({
 
   return (
     <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-      <p className="m-0 wrap-break-word">{question.prompt}</p>
+      <AgentMarkdown>{question.prompt}</AgentMarkdown>
       {question.status !== "open" ? (
         <p className="mt-2 mb-0 wrap-break-word text-[#5c5348]">{formatAnswer(question)}</p>
       ) : null}

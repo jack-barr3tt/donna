@@ -1,5 +1,6 @@
 import type { Thread } from "../api/generated";
 import { formatCaptureDateTime, historyEvents } from "../lib/history";
+import { AgentMarkdown } from "./Markdown";
 import { AttachmentThumb } from "./AttachmentThumb";
 import { HistoryEvent } from "./HistoryEvent";
 import { OpenThreadButton } from "./OpenThreadButton";
@@ -21,7 +22,7 @@ export function HistoryThreadCard({
           <p className="mt-0 mb-2 text-sm text-[#5c5348]">
             {formatCaptureDateTime(thread.captured_at, thread.captured_tz)}
           </p>
-          <p className="m-0 wrap-break-word whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+          {thread.body ? <AgentMarkdown>{thread.body}</AgentMarkdown> : <p className="m-0">(no text)</p>}
         </div>
         {showOpenThread ? <OpenThreadButton threadId={thread.id} /> : null}
       </div>

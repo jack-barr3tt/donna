@@ -45,3 +45,89 @@ code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
 }
+
+.agent-markdown > :first-child {
+  margin-top: 0;
+}
+
+.agent-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.agent-markdown p,
+.agent-markdown ul,
+.agent-markdown ol,
+.agent-markdown pre,
+.agent-markdown blockquote,
+.agent-markdown table {
+  margin: 0 0 0.75rem;
+}
+
+.agent-markdown h1,
+.agent-markdown h2,
+.agent-markdown h3,
+.agent-markdown h4,
+.agent-markdown h5,
+.agent-markdown h6 {
+  margin: 0.75rem 0 0.4rem;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.agent-markdown a {
+  color: #1f4f7a;
+  text-decoration: underline;
+}
+
+.agent-markdown a:hover {
+  color: #163a5a;
+}
+
+.agent-markdown ul,
+.agent-markdown ol {
+  padding-left: 1.25rem;
+}
+
+.agent-markdown li + li {
+  margin-top: 0.2rem;
+}
+
+.agent-markdown pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d7d0c4;
+  background: #efeae1;
+}
+
+.agent-markdown :not(pre) > code {
+  padding: 0.05em 0.3em;
+  background: #efeae1;
+}
+
+.agent-markdown blockquote {
+  margin-left: 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid #c4bbae;
+  color: #5c5348;
+}
+
+.agent-markdown table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.agent-markdown th,
+.agent-markdown td {
+  border: 1px solid #d7d0c4;
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+}
+
+.agent-markdown hr {
+  margin: 0.75rem 0;
+  border: 0;
+  border-top: 1px solid #d7d0c4;
+}
