@@ -15,6 +15,7 @@ import {
   skipPayload,
   type AnswerDraft,
 } from "../../lib/questions";
+import { chatThreadMetadata } from "../../lib/chatThread";
 import { capturedTimeZone } from "../../lib/inbox";
 import { latestAwaitingPlan, latestOpenQuestions, threadBusy, threadCanStop } from "../../lib/thread";
 import { readSidebarOpen, sidebarOpenByDefault, writeSidebarOpen } from "../../lib/threadList";
@@ -110,6 +111,7 @@ export function Thread() {
             body,
             captured_at: new Date().toISOString(),
             captured_tz: capturedTimeZone(),
+            metadata: { ...chatThreadMetadata },
             trust: "trusted",
           },
         });

@@ -73,8 +73,9 @@ func TestRenderGolden(t *testing.T) {
 				}},
 			}},
 		},
-		Trigger: "followup",
-		Tainted: true,
+		Trigger:    "followup",
+		Tainted:    true,
+		Unattended: true,
 		Rounds: []prompts.RoundData{{
 			Round:   1,
 			Trigger: "thread",

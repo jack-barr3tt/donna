@@ -42,11 +42,12 @@ type RepairData struct {
 
 // ThreadData is the typed input for thread.tmpl.
 type ThreadData struct {
-	Opening OpeningData
-	Parent  *OpeningData
-	Trigger string
-	Tainted bool
-	Rounds  []RoundData
+	Opening    OpeningData
+	Parent     *OpeningData
+	Trigger    string
+	Tainted    bool
+	Unattended bool
+	Rounds     []RoundData
 }
 
 // OpeningData is one thread as opening.tmpl writes it.
