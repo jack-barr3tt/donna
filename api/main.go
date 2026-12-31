@@ -29,6 +29,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/registry"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/servers"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
@@ -235,6 +236,7 @@ func run() error {
 	apiServer.SetPlans(planSvc)
 	apiServer.SetQuestions(clarifySvc)
 	apiServer.SetTools(catalogue)
+	apiServer.SetRegistry(registry.New(cfg.Registry.URL))
 	apiServer.SetMemory(memSvc)
 	apiServer.SetFollowups(followSvc)
 	apiServer.SetLivePool(pool)

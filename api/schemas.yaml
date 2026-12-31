@@ -1216,6 +1216,10 @@ components:
           enum: [none, bearer, oauth]
         token_set:
           type: boolean
+        template:
+          type: string
+          nullable: true
+          description: mcp.tc listing slug when this server was added from the registry.
         tools:
           type: array
           items:
@@ -1315,6 +1319,7 @@ components:
         template:
           type: string
           nullable: true
+          description: mcp.tc listing slug when this server was added from the registry.
         tools:
           type: array
           items:
@@ -1893,3 +1898,135 @@ components:
           type: string
           format: date-time
           nullable: true
+    RegistryHome:
+      type: object
+      required:
+        - categories
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistryCategory"
+    RegistryCategory:
+      type: object
+      required:
+        - slug
+        - name
+        - servers
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistryServer"
+    RegistryServerList:
+      type: object
+      required:
+        - servers
+      properties:
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistryServer"
+    RegistryServer:
+      type: object
+      required:
+        - name
+        - remotes
+        - installable
+      properties:
+        name:
+          type: string
+          description: mcp.tc listing slug.
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        listing_url:
+          type: string
+        icon_url:
+          type: string
+        remotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistryRemote"
+        installable:
+          type: boolean
+        reason:
+          type: string
+    RegistryRemote:
+      type: object
+      required:
+        - type
+        - url
+        - variables
+        - headers
+        - installable
+        - bearer
+      properties:
+        type:
+          type: string
+        url:
+          type: string
+        variables:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistryVariable"
+        headers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistryHeader"
+        installable:
+          type: boolean
+        reason:
+          type: string
+        bearer:
+          type: boolean
+          description: True when the remote wants an Authorization Bearer token that Donna can store as bearer auth.
+        bearer_hint:
+          type: string
+    RegistryVariable:
+      type: object
+      required:
+        - name
+        - required
+        - secret
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        required:
+          type: boolean
+        secret:
+          type: boolean
+        default:
+          type: string
+        placeholder:
+          type: string
+        choices:
+          type: array
+          items:
+            type: string
+    RegistryHeader:
+      type: object
+      required:
+        - name
+        - required
+        - secret
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        required:
+          type: boolean
+        secret:
+          type: boolean
+        value:
+          type: string

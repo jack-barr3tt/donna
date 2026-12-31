@@ -13,6 +13,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/registry"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -64,6 +65,7 @@ type Server struct {
 	plans       *plans.Service
 	questions   *questions.Service
 	tools       *tools.Catalogue
+	registry    *registry.Client
 	memory      *memory.Service
 	followups   *followups.Service
 	livePool    *pgxpool.Pool
@@ -104,6 +106,11 @@ func (s *Server) SetQuestions(store *questions.Service) {
 // SetTools sets the catalogue used by the /tools routes.
 func (s *Server) SetTools(catalogue *tools.Catalogue) {
 	s.tools = catalogue
+}
+
+// SetRegistry sets the mcp.tc catalogue client used by Settings.
+func (s *Server) SetRegistry(client *registry.Client) {
+	s.registry = client
 }
 
 // SetMemory sets the store used by the /memories routes.

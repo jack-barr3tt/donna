@@ -80,6 +80,7 @@ type server struct {
 	transport string
 	url       string
 	authType  string
+	template  string
 
 	mu        sync.Mutex
 	sessionMu sync.RWMutex
@@ -289,6 +290,9 @@ func externalFromRecord(rec ServerRecord) *server {
 		url:       rec.URL,
 		authType:  rec.Auth,
 		tools:     make(map[string]listedTool),
+	}
+	if rec.Template != nil {
+		s.template = *rec.Template
 	}
 
 	return s
@@ -972,14 +976,15 @@ func (c *Catalogue) Status() []ServerStatus {
 		s.mu.Lock()
 
 		st := ServerStatus{
-			Name:    s.name,
-			Healthy: s.healthy,
-			Error:   s.err,
-			Trust:   s.trust,
-			Note:    s.note,
-			Own:     s.own,
-			URL:     s.url,
-			Auth:    s.authType,
+			Name:     s.name,
+			Healthy:  s.healthy,
+			Error:    s.err,
+			Trust:    s.trust,
+			Note:     s.note,
+			Own:      s.own,
+			URL:      s.url,
+			Auth:     s.authType,
+			Template: s.template,
 		}
 		for name, class := range s.allow {
 			item := ToolStatus{

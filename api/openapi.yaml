@@ -564,6 +564,126 @@ paths:
                   $ref: "schemas.yaml#/components/schemas/ToolServer"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/tools/registry:
+    get:
+      operationId: getRegistryHome
+      summary: Browse mcp.tc categories
+      description: Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+      responses:
+        "200":
+          description: Registry categories
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/RegistryHome"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          description: The registry could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/tools/registry/search:
+    get:
+      operationId: searchRegistryServers
+      summary: Search mcp.tc
+      description: Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Registry servers
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/RegistryServerList"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          description: The registry could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/tools/registry/categories/{slug}:
+    get:
+      operationId: getRegistryCategory
+      summary: List one mcp.tc category
+      description: Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Registry category
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/RegistryCategory"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          description: The registry could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+  /api/tools/registry/listings/{slug}:
+    get:
+      operationId: getRegistryServer
+      summary: Get one mcp.tc listing
+      description: Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Registry server
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/RegistryServer"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          description: The registry could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
   /api/tools/probe:
     post:
       operationId: probeToolServer

@@ -13,9 +13,14 @@ const connectionStaleMs = 15_000;
 
 const tabs = [
   { to: "/settings/tools", label: "Tools" },
+  { to: "/settings/registry", label: "Registry" },
   { to: "/settings/robots", label: "Robots" },
   { to: "/settings/inference", label: "Inference" },
 ] as const;
+
+function tabActive(pathname: string, to: string): boolean {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
 
 function BackendConnectionStatus({ state }: { state: ConnectionState }) {
   if (state.phase === "testing") {
@@ -64,7 +69,7 @@ export function Settings() {
           variant="underline"
           onActiveTabChange={(index) => {
             const tab = tabs[index];
-            if (tab && pathname !== tab.to) {
+            if (tab && !tabActive(pathname, tab.to)) {
               void navigate({ to: tab.to });
             }
           }}
@@ -78,8 +83,8 @@ export function Settings() {
           }}
         >
           {tabs.map((tab) => (
-            <TabItem key={tab.to} title={tab.label} active={pathname === tab.to}>
-              {pathname === tab.to ? <Outlet /> : null}
+            <TabItem key={tab.to} title={tab.label} active={tabActive(pathname, tab.to)}>
+              {tabActive(pathname, tab.to) ? <Outlet /> : null}
             </TabItem>
           ))}
         </Tabs>

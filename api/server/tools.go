@@ -334,6 +334,11 @@ func toAPIToolServer(srv tools.ServerStatus) apitypes.ToolServer {
 		item.Url = &url
 	}
 
+	if srv.Template != "" {
+		template := srv.Template
+		item.Template = &template
+	}
+
 	if srv.Auth != "" {
 		auth := apitypes.ToolServerAuth(srv.Auth)
 		item.Auth = &auth

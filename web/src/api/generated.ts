@@ -824,6 +824,11 @@ export interface ToolServer {
   url?: string;
   auth?: ToolServerAuth;
   token_set?: boolean;
+  /**
+     * mcp.tc listing slug when this server was added from the registry.
+     * @nullable
+     */
+  template?: string | null;
   tools: ToolInfo[];
 }
 
@@ -907,7 +912,10 @@ export interface SaveToolServerRequest {
   client_secret?: string;
   trust?: SaveToolServerRequestTrust;
   note?: string;
-  /** @nullable */
+  /**
+     * mcp.tc listing slug when this server was added from the registry.
+     * @nullable
+     */
   template?: string | null;
   tools?: SaveToolClassification[];
 }
@@ -1110,6 +1118,63 @@ export interface MemoryCloseMatches {
   candidates: Memory[];
 }
 
+export interface RegistryVariable {
+  name: string;
+  description?: string;
+  required: boolean;
+  secret: boolean;
+  default?: string;
+  placeholder?: string;
+  choices?: string[];
+}
+
+export interface RegistryHeader {
+  name: string;
+  description?: string;
+  required: boolean;
+  secret: boolean;
+  value?: string;
+}
+
+export interface RegistryRemote {
+  type: string;
+  url: string;
+  variables: RegistryVariable[];
+  headers: RegistryHeader[];
+  installable: boolean;
+  reason?: string;
+  /** True when the remote wants an Authorization Bearer token that Donna can store as bearer auth. */
+  bearer: boolean;
+  bearer_hint?: string;
+}
+
+export interface RegistryServer {
+  /** mcp.tc listing slug. */
+  name: string;
+  title?: string;
+  description?: string;
+  category?: string;
+  listing_url?: string;
+  icon_url?: string;
+  remotes: RegistryRemote[];
+  installable: boolean;
+  reason?: string;
+}
+
+export interface RegistryCategory {
+  slug: string;
+  name: string;
+  servers: RegistryServer[];
+}
+
+export interface RegistryHome {
+  categories: RegistryCategory[];
+}
+
+export interface RegistryServerList {
+  servers: RegistryServer[];
+}
+
 /**
  * Missing or invalid access token
  */
@@ -1134,6 +1199,10 @@ export type SyncPullParams = {
 
 export type ListMemoriesParams = {
   query?: string;
+};
+
+export type SearchRegistryServersParams = {
+  q: string;
 };
 
 export type StartToolOAuthParams = {
@@ -3250,6 +3319,435 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
   const queryOptions = getListToolsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * @summary Browse mcp.tc categories
+ */
+export const getRegistryHome = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RegistryHome>(
+      {url: `/api/tools/registry`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetRegistryHomeQueryKey = () => {
+    const queryKey = [
+    `/api/tools/registry`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getRegistryHome>>, ErrorType<UnauthorizedResponse | Error>>;
+    }
+
+
+export const getGetRegistryHomeQueryOptions = <TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryHome>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRegistryHomeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegistryHome>>> = ({ signal }) => getRegistryHome(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRegistryHome>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
+}
+
+export type GetRegistryHomeQueryResult = NonNullable<Awaited<ReturnType<typeof getRegistryHome>>>
+export type GetRegistryHomeQueryError = ErrorType<UnauthorizedResponse | Error>
+
+
+/**
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * @summary Browse mcp.tc categories
+ */
+export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryHome>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryHome>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryHome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
+/**
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * @summary Browse mcp.tc categories
+ */
+export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryHome>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryHome>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryHome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
+/**
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * @summary Browse mcp.tc categories
+ */
+export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryHome>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
+/**
+ * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * @summary Browse mcp.tc categories
+ */
+export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryHome>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> } {
+
+  const queryOptions = getGetRegistryHomeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * @summary Search mcp.tc
+ */
+export const searchRegistryServers = (
+    params: SearchRegistryServersParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RegistryServerList>(
+      {url: `/api/tools/registry/search`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSearchRegistryServersQueryKey = (params?: SearchRegistryServersParams,) => {
+    const queryKey = [
+    `/api/tools/registry/search`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof searchRegistryServers>>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
+
+export const getSearchRegistryServersQueryOptions = <TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(params: SearchRegistryServersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchRegistryServersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchRegistryServers>>> = ({ signal }) => searchRegistryServers(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
+}
+
+export type SearchRegistryServersQueryResult = NonNullable<Awaited<ReturnType<typeof searchRegistryServers>>>
+export type SearchRegistryServersQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchRegistryServers>>,
+          TError,
+          Awaited<ReturnType<typeof searchRegistryServers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchRegistryServers>>,
+          TError,
+          Awaited<ReturnType<typeof searchRegistryServers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> } {
+
+  const queryOptions = getSearchRegistryServersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * @summary List one mcp.tc category
+ */
+export const getRegistryCategory = (
+    slug: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RegistryCategory>(
+      {url: `/api/tools/registry/categories/${slug}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetRegistryCategoryQueryKey = (slug: string,) => {
+    const queryKey = [
+    `/api/tools/registry/categories/${slug}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getRegistryCategory>>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+
+export const getGetRegistryCategoryQueryOptions = <TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRegistryCategoryQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegistryCategory>>> = ({ signal }) => getRegistryCategory(slug, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
+}
+
+export type GetRegistryCategoryQueryResult = NonNullable<Awaited<ReturnType<typeof getRegistryCategory>>>
+export type GetRegistryCategoryQueryError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryCategory>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryCategory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
+/**
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryCategory>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryCategory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
+/**
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
+/**
+ * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> } {
+
+  const queryOptions = getGetRegistryCategoryQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * @summary Get one mcp.tc listing
+ */
+export const getRegistryServer = (
+    slug: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<RegistryServer>(
+      {url: `/api/tools/registry/listings/${slug}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetRegistryServerQueryKey = (slug: string,) => {
+    const queryKey = [
+    `/api/tools/registry/listings/${slug}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getRegistryServer>>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+
+export const getGetRegistryServerQueryOptions = <TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryServer>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRegistryServerQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegistryServer>>> = ({ signal }) => getRegistryServer(slug, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRegistryServer>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
+}
+
+export type GetRegistryServerQueryResult = NonNullable<Awaited<ReturnType<typeof getRegistryServer>>>
+export type GetRegistryServerQueryError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * @summary Get one mcp.tc listing
+ */
+export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryServer>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryServer>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryServer>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
+/**
+ * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * @summary Get one mcp.tc listing
+ */
+export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryServer>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryServer>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryServer>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
+/**
+ * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * @summary Get one mcp.tc listing
+ */
+export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryServer>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
+/**
+ * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * @summary Get one mcp.tc listing
+ */
+export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryServer>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> } {
+
+  const queryOptions = getGetRegistryServerQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
