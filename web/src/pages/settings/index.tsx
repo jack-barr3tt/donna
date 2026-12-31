@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { TabItem, Tabs } from "flowbite-react";
+import { Button, TabItem, Tabs } from "flowbite-react";
 import { HiOutlineCheck, HiOutlineXMark } from "react-icons/hi2";
 import { useGetHealth, useSyncPull } from "../../api/generated";
 import { useAuth } from "../../components/useAuth";
@@ -64,7 +64,12 @@ export function Settings() {
   return (
     <Page>
       <main>
-        <h1 className="mb-4 text-[1.6rem]">Manage</h1>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h1 className="text-[1.6rem]">Manage</h1>
+          <Button color="light" type="button" onClick={() => void auth.logOut()}>
+            Log out
+          </Button>
+        </div>
         <BackendConnectionStatus state={connection} />
         <Tabs
           key={pathname}
