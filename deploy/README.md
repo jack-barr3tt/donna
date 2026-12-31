@@ -145,7 +145,7 @@ The first visit creates the one account. Later visits log in. The browser keeps 
 
 Open `https://donna.example.com`. The browser uses the page origin. After login, the scratchpad works without pasting a key.
 
-Write a note on the scratchpad, use Send or leave the scratchpad, wait until it leaves, and confirm Donna processes the whole note.
+Write a note on the scratchpad, use Send or leave the scratchpad and wait until it leaves, and confirm Donna processes the whole note. Returning to the scratchpad before that wait keeps the note.
 
 ## Release secrets
 
