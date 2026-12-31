@@ -16,6 +16,7 @@ type Config struct {
 	Followups Followups `mapstructure:"followups"`
 	Retention Retention `mapstructure:"retention"`
 	Registry  Registry  `mapstructure:"registry"`
+	Threads   Threads   `mapstructure:"threads"`
 }
 
 // Server holds HTTP listen settings.
@@ -102,6 +103,12 @@ type Retention struct {
 // Registry holds the mcp.tc catalogue base URL used when browsing servers in Settings.
 type Registry struct {
 	URL string `mapstructure:"url"`
+}
+
+// Threads holds thread summary settings.
+type Threads struct {
+	Summaries   bool          `mapstructure:"summaries"`
+	SummaryIdle time.Duration `mapstructure:"summary_idle"`
 }
 
 // Secrets are loaded only from the environment, never from config.yaml.

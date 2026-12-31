@@ -227,6 +227,15 @@ func ExecuteInsertOpts() *InsertOpts {
 	}
 }
 
+// JobSnooze delays a running job by d.
+func JobSnooze(d time.Duration) error {
+	if d <= 0 {
+		d = time.Minute
+	}
+
+	return river.JobSnooze(d)
+}
+
 // PauseQueue stops fetching jobs from queue.
 func (c *Client) PauseQueue(ctx context.Context, queue string) error {
 	if err := c.inner.QueuePause(ctx, queue, nil); err != nil {
@@ -283,6 +292,21 @@ func HoldQueue(ctx context.Context, client *Client, queue string, every time.Dur
 
 // FollowupInsertOpts schedules a follow-up fire on the default queue.
 func FollowupInsertOpts(at time.Time) *InsertOpts {
+	return &InsertOpts{
+		ScheduledAt: at,
+		UniqueOpts:  river.UniqueOpts{ByArgs: true},
+	}
+}
+
+// SummarizeInsertOpts enqueues a thread summary job on the default queue.
+func SummarizeInsertOpts() *InsertOpts {
+	return &InsertOpts{
+		UniqueOpts: river.UniqueOpts{ByArgs: true},
+	}
+}
+
+// SummarizeRefineInsertOpts schedules a refined summary on the default queue.
+func SummarizeRefineInsertOpts(at time.Time) *InsertOpts {
 	return &InsertOpts{
 		ScheduledAt: at,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true},

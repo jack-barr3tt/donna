@@ -383,7 +383,12 @@ func (s *Server) threadJSON(ctx context.Context, cap threads.Thread) (apitypes.T
 		return apitypes.Thread{}, err
 	}
 
-	return toAPIThread(cap, byThread[cap.ID]), nil
+	out := toAPIThread(cap, byThread[cap.ID])
+	if !s.threadSummaries {
+		out.Summary = nil
+	}
+
+	return out, nil
 }
 
 func (s *Server) attachmentsByThread(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
@@ -419,6 +424,7 @@ func toAPIThread(cap threads.Thread, atts []apitypes.AttachmentMeta) apitypes.Th
 		Source:           cap.Source,
 		Status:           string(cap.Status),
 		StatusReason:     cap.StatusReason,
+		Summary:          cap.Summary,
 		Tainted:          cap.Trust == "untrusted",
 		TranscriptSource: cap.TranscriptSource,
 		Trust:            cap.Trust,

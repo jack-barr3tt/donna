@@ -138,6 +138,10 @@ func (c *Config) Validate() error {
 		return err
 	}
 
+	if c.Threads.SummaryIdle <= 0 {
+		return fmt.Errorf("threads.summary_idle must be greater than 0")
+	}
+
 	return nil
 }
 

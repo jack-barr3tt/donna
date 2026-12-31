@@ -44,6 +44,9 @@ type Thread struct {
 	ParentThreadID   *uuid.UUID
 	Status           Status
 	StatusReason     *string
+	Summary          *string
+	SummaryStage     *string
+	SummaryJobID     *int64
 	ResolvedAt       *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
@@ -65,8 +68,10 @@ type CreateInput struct {
 
 // Service creates threads and applies lifecycle transitions.
 type Service struct {
-	store *store.Store
-	jobs  *jobs.Client
+	store       *store.Store
+	jobs        *jobs.Client
+	summaries   bool
+	summaryIdle time.Duration
 }
 
 type createResult struct {
@@ -81,7 +86,12 @@ func New(pool *pgxpool.Pool, jobsClient *jobs.Client) *Service {
 
 // NewStore returns a threads service over store.
 func NewStore(st *store.Store, jobsClient *jobs.Client) *Service {
-	return &Service{store: st, jobs: jobsClient}
+	return &Service{store: st, jobs: jobsClient, summaries: true}
+}
+
+// SetSummaries enables or disables enqueueing thread summary jobs.
+func (s *Service) SetSummaries(enabled bool) {
+	s.summaries = enabled
 }
 
 // Using returns a service that runs on st.
@@ -95,6 +105,19 @@ func (s *Service) Using(st *store.Store) *Service {
 // SetJobs attaches the River client used to enqueue the agent.
 func (s *Service) SetJobs(jobsClient *jobs.Client) {
 	s.jobs = jobsClient
+}
+
+// SetSummaryIdle sets how long a thread must stay idle before a refined summary.
+func (s *Service) SetSummaryIdle(idle time.Duration) {
+	s.summaryIdle = idle
+}
+
+func (s *Service) idleAfter() time.Duration {
+	if s.summaryIdle > 0 {
+		return s.summaryIdle
+	}
+
+	return time.Hour
 }
 
 func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
@@ -384,7 +407,59 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, to Status, reaso
 		resolved = time.Now().UTC()
 	}
 
-	return s.store.UpdateThreadStatus(ctx, id, string(to), reason, resolved)
+	if err := s.store.UpdateThreadStatus(ctx, id, string(to), reason, resolved); err != nil {
+		return err
+	}
+
+	return s.noteSummary(ctx, id)
+}
+
+func firstMessageReady(cap Thread) bool {
+	if cap.Status == StatusAwaitingTranscript {
+		return false
+	}
+
+	if cap.Status == StatusAwaitingAttachments && strings.TrimSpace(cap.Body) == "" {
+		return false
+	}
+
+	return true
+}
+
+func (s *Service) noteSummary(ctx context.Context, id uuid.UUID) error {
+	if !s.summaries || s.jobs == nil {
+		return nil
+	}
+
+	cap, err := getThread(ctx, s.store, id)
+	if err != nil {
+		return err
+	}
+
+	if firstMessageReady(cap) && cap.SummaryStage == nil {
+		if err := s.jobs.Insert(ctx, s.store, jobs.SummarizeThreadArgs{
+			ThreadID: id,
+			Stage:    "initial",
+		}, jobs.SummarizeInsertOpts()); err != nil {
+			return err
+		}
+	}
+
+	if cap.SummaryJobID != nil {
+		if err := s.jobs.Cancel(ctx, s.store, *cap.SummaryJobID); err != nil {
+			return err
+		}
+	}
+
+	jobID, err := s.jobs.InsertID(ctx, s.store, jobs.SummarizeThreadArgs{
+		ThreadID: id,
+		Stage:    "refined",
+	}, jobs.SummarizeRefineInsertOpts(cap.UpdatedAt.Add(s.idleAfter())))
+	if err != nil {
+		return err
+	}
+
+	return s.store.SetThreadSummaryJobID(ctx, id, &jobID)
 }
 
 // EnqueueAgent inserts an agent job in the current transaction.
@@ -477,6 +552,9 @@ func fromStore(cap store.Thread) Thread {
 		ParentThreadID:   cap.ParentThreadID,
 		Status:           Status(cap.Status),
 		StatusReason:     cap.StatusReason,
+		Summary:          cap.Summary,
+		SummaryStage:     cap.SummaryStage,
+		SummaryJobID:     cap.SummaryJobID,
 		ResolvedAt:       cap.ResolvedAt,
 		CreatedAt:        cap.CreatedAt,
 		UpdatedAt:        cap.UpdatedAt,

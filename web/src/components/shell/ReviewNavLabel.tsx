@@ -1,3 +1,4 @@
+import { Badge } from "flowbite-react";
 import { useListThreads, useListPlans, useListTools } from "../../api/generated";
 import { reviewItems } from "../../lib/review";
 import { useAuth } from "../useAuth";
@@ -27,5 +28,18 @@ export function ReviewNavLabel() {
   });
   const count = reviewItems(threads.data ?? [], plans.data ?? [], tools.data ?? []).length;
 
-  return count > 0 ? `Review (${count})` : "Review";
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      Review
+      {count > 0 ? (
+        <Badge
+          color="dark"
+          className="min-w-[22px] justify-center rounded-none px-1 no-underline"
+          aria-label={`${count} pending`}
+        >
+          {count}
+        </Badge>
+      ) : null}
+    </span>
+  );
 }

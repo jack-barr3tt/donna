@@ -52,29 +52,35 @@ type robotAuth interface {
 
 // Server implements the generated OpenAPI handlers.
 type Server struct {
-	threads     *threads.Service
-	devices     deviceStore
-	account     accountAuth
-	robots      robotAuth
-	sync        *syncsvc.Service
-	attachments *attachments.Service
-	db          Pinger
-	inference   Availability
-	embedding   Availability
-	runtime     *inference.Runtime
-	plans       *plans.Service
-	questions   *questions.Service
-	tools       *tools.Catalogue
-	registry    *registry.Client
-	memory      *memory.Service
-	followups   *followups.Service
-	livePool    *pgxpool.Pool
-	hub         *liveHub
+	threads         *threads.Service
+	devices         deviceStore
+	account         accountAuth
+	robots          robotAuth
+	sync            *syncsvc.Service
+	attachments     *attachments.Service
+	db              Pinger
+	inference       Availability
+	embedding       Availability
+	runtime         *inference.Runtime
+	plans           *plans.Service
+	questions       *questions.Service
+	tools           *tools.Catalogue
+	registry        *registry.Client
+	memory          *memory.Service
+	followups       *followups.Service
+	livePool        *pgxpool.Pool
+	hub             *liveHub
+	threadSummaries bool
 }
 
 // NewServer returns the API server. threads, devices, sync and attachments may be nil in health-only tests.
 func NewServer(svc *threads.Service, devices deviceStore, syncSvc *syncsvc.Service, atts *attachments.Service) *Server {
-	return &Server{threads: svc, devices: devices, sync: syncSvc, attachments: atts}
+	return &Server{threads: svc, devices: devices, sync: syncSvc, attachments: atts, threadSummaries: true}
+}
+
+// SetThreadSummaries controls whether thread JSON includes stored AI summaries.
+func (s *Server) SetThreadSummaries(enabled bool) {
+	s.threadSummaries = enabled
 }
 
 // SetDatabase sets the pool used by GET /api/health to report database reachability.

@@ -163,6 +163,8 @@ func run() error {
 	}
 
 	svc.SetJobs(jobClient)
+	svc.SetSummaries(cfg.Threads.Summaries)
+	svc.SetSummaryIdle(cfg.Threads.SummaryIdle)
 	planSvc.SetJobs(jobClient)
 
 	if err := jobClient.Start(ctx); err != nil {

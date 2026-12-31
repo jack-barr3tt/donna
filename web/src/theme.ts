@@ -9,6 +9,7 @@ export const theme = createTheme({
       base: "inline-flex h-fit w-fit items-center gap-1.5 rounded-none border bg-transparent font-normal",
       color: {
         gray: "border-[#c4bbae] bg-transparent text-[#1c1915]",
+        dark: "border-[#1c1915] bg-[#1c1915] text-[#f4f0e8] hover:bg-[#1c1915]",
       },
       size: {
         xs: "px-2 py-0.5 text-xs",
@@ -291,11 +292,44 @@ export const theme = createTheme({
       },
     },
   },
+  drawer: {
+    root: {
+      base: "absolute z-40 h-full overflow-hidden border-r border-[#d7d0c4] bg-[#efeae1] p-0 text-[#1c1915] transition-transform",
+      backdrop: "absolute inset-0 z-30 bg-[#1c1915]/20 md:hidden",
+      position: {
+        left: {
+          on: "left-0 top-0 h-full w-72 transform-none",
+          off: "left-0 top-0 h-full w-72 -translate-x-full",
+        },
+      },
+    },
+  },
   hr: {
     text: {
       base: "relative mb-4 inline-flex w-full items-center justify-center",
       hrLine: "my-4 h-px w-full border-0 bg-[#d7d0c4]",
       text: "absolute left-1/2 -translate-x-1/2 bg-[#f4f0e8] px-3 text-sm text-[#5c5348]",
+    },
+  },
+  sidebar: {
+    root: {
+      base: "h-full",
+      collapsed: {
+        on: "w-16",
+        off: "w-full",
+      },
+      inner:
+        "flex h-full min-h-0 flex-col overflow-hidden rounded-none bg-[#efeae1] px-3 py-3",
+    },
+    item: {
+      base: "flex w-full items-center rounded-none p-2 text-left text-base font-normal text-[#1c1915] no-underline hover:bg-[#fffdf8]",
+      active: "bg-[#fffdf8]",
+      content: {
+        base: "min-w-0 flex-1 truncate px-0",
+      },
+    },
+    itemGroup: {
+      base: "mt-0 space-y-1 border-0 pt-0",
     },
   },
   tabs: {

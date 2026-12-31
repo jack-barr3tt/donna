@@ -26,6 +26,7 @@ type ThreadRecord struct {
 	ParentThreadID   *uuid.UUID     `json:"parent_thread_id"`
 	Status           string         `json:"status"`
 	StatusReason     *string        `json:"status_reason"`
+	Summary          *string        `json:"summary"`
 	ResolvedAt       *time.Time     `json:"resolved_at"`
 	CreatedAt        time.Time      `json:"created_at"`
 	UpdatedAt        time.Time      `json:"updated_at"`
@@ -229,7 +230,7 @@ func pullThreads(ctx context.Context, st *store.Store, since int64, limit int) (
 			Type: "thread", ID: row.ID, Source: row.Source, Body: row.Body,
 			TranscriptSource: row.TranscriptSource, CapturedAt: row.CapturedAt, CapturedTZ: row.CapturedTZ,
 			Metadata: row.Metadata, Trust: row.Trust, ParentThreadID: row.ParentThreadID,
-			Status: row.Status, StatusReason: row.StatusReason, ResolvedAt: row.ResolvedAt,
+			Status: row.Status, StatusReason: row.StatusReason, Summary: row.Summary, ResolvedAt: row.ResolvedAt,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}
 		out = append(out, Record{Seq: rec.Seq, Body: rec})

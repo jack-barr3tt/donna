@@ -40,28 +40,44 @@ export function captureDayKey(capturedAt: string, timeZone: string): string {
   }).format(date);
 }
 
-export function formatCaptureDay(capturedAt: string, timeZone: string): string {
-  const date = new Date(capturedAt);
-  if (Number.isNaN(date.getTime())) {
-    return capturedAt;
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date);
+function shiftDayKey(key: string, days: number): string {
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
-export function formatCaptureDateTime(capturedAt: string, timeZone: string): string {
+function mondayOfWeek(key: string): string {
+  const [year, month, day] = key.split("-").map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const offset = weekday === 0 ? 6 : weekday - 1;
+  return shiftDayKey(key, -offset);
+}
+
+export function formatCaptureDay(capturedAt: string, timeZone: string, now = new Date()): string {
   const date = new Date(capturedAt);
   if (Number.isNaN(date.getTime())) {
     return capturedAt;
   }
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+
+  const key = captureDayKey(capturedAt, timeZone);
+  const today = captureDayKey(now.toISOString(), timeZone);
+  if (key === today) {
+    return "Today";
+  }
+  if (key === shiftDayKey(today, -1)) {
+    return "Yesterday";
+  }
+  if (key >= mondayOfWeek(today) && key < today) {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      weekday: "long",
+    }).format(date);
+  }
+
+  const [year, month, day] = key.split("-");
+  return `${day}/${month}/${year}`;
 }
+

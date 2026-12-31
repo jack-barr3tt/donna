@@ -247,6 +247,8 @@ export interface Thread {
   /** @nullable */
   status_reason?: string | null;
   /** @nullable */
+  summary?: string | null;
+  /** @nullable */
   resolved_at?: string | null;
   created_at: string;
   updated_at: string;
@@ -453,6 +455,8 @@ export interface ThreadSyncRecord {
   status: string;
   /** @nullable */
   status_reason?: string | null;
+  /** @nullable */
+  summary?: string | null;
   /** @nullable */
   resolved_at?: string | null;
   created_at: string;

@@ -286,7 +286,7 @@ func jobCount(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) int {
 
 	var n int
 	require.NoError(t, pool.QueryRow(context.Background(), `
-		SELECT count(*) FROM river.river_job WHERE args->>'thread_id' = $1
+		SELECT count(*) FROM river.river_job WHERE kind = 'agent' AND args->>'thread_id' = $1
 	`, id.String()).Scan(&n))
 
 	return n

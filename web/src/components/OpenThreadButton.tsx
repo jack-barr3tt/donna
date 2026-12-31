@@ -12,7 +12,7 @@ export function OpenThreadButton({
     <Button
       {...({
         as: Link,
-        to: "/chat/$threadId",
+        to: "/chats/$threadId",
         params: { threadId },
       } as unknown as { href: string })}
       color="alternative"

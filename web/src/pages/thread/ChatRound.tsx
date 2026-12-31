@@ -1,6 +1,6 @@
 import type { AgentRound } from "../../api/generated";
 import { HistoryEvent } from "../../components/HistoryEvent";
-import { AgentMarkdown } from "../../components/Markdown";
+import { ClampedMarkdown } from "../../components/ClampedMarkdown";
 import { QuestionCard } from "../../components/QuestionCard";
 import { type AnswerDraft } from "../../lib/questions";
 import { isReplyQuestion, replyText } from "../../lib/thread";
@@ -27,7 +27,7 @@ export function ChatRound({
 
   return (
     <section className="grid min-w-0 gap-3">
-      {round.summary ? <AgentMarkdown>{round.summary}</AgentMarkdown> : null}
+      {round.summary ? <ClampedMarkdown key={round.id}>{round.summary}</ClampedMarkdown> : null}
       {questions.map((question) =>
         editable && question.status === "open" ? (
           <QuestionCard
@@ -67,7 +67,7 @@ export function ChatRound({
         <article key={question.id} className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
           <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
           {replyText(question) ? (
-            <AgentMarkdown>{replyText(question)}</AgentMarkdown>
+            <ClampedMarkdown key={question.id}>{replyText(question)}</ClampedMarkdown>
           ) : (
             <p className="m-0">(no text)</p>
           )}

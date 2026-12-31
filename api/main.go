@@ -32,6 +32,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/registry"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
 	"github.com/jack-barr3tt/donna/shared/servers"
+	"github.com/jack-barr3tt/donna/shared/summaries"
 	syncsvc "github.com/jack-barr3tt/donna/shared/sync"
 	"github.com/jack-barr3tt/donna/shared/threads"
 	"github.com/jack-barr3tt/donna/shared/tools"
@@ -144,10 +145,16 @@ func run() error {
 	planSvc.SetQuestions(clarifySvc)
 	planSvc.SetCatalogue(catalogue)
 
+	svc.SetSummaries(cfg.Threads.Summaries)
+	svc.SetSummaryIdle(cfg.Threads.SummaryIdle)
+	summarySvc := summaries.New(pool, svc, planSvc, clarifySvc, func() inference.Chat { return runtime.Chat() }, cfg.Threads.SummaryIdle)
+	summarySvc.SetEnabled(cfg.Threads.Summaries)
+
 	workers := jobs.NewWorkers()
 	plans.AddWorker(workers, planSvc)
 	followups.AddWorker(workers, followSvc)
 	attachments.AddWorker(workers, attSvc)
+	summaries.AddWorker(workers, summarySvc)
 	memSvc.SetEmbedder(func() inference.Embedder { return runtime.Embedding() }, runtime.EmbeddingModel)
 	runtime.SetOnEmbeddingChange(memSvc.OnEmbeddingSettingsChanged)
 
@@ -161,6 +168,7 @@ func run() error {
 
 	svc.SetJobs(jobClient)
 	planSvc.SetJobs(jobClient)
+	summarySvc.SetJobs(jobClient)
 	planSvc.SetExecutor(catalogue.Executor())
 	memSvc.SetJobs(jobClient)
 	followSvc.SetJobs(jobClient)
@@ -239,6 +247,7 @@ func run() error {
 	apiServer.SetRegistry(registry.New(cfg.Registry.URL))
 	apiServer.SetMemory(memSvc)
 	apiServer.SetFollowups(followSvc)
+	apiServer.SetThreadSummaries(cfg.Threads.Summaries)
 	apiServer.SetLivePool(pool)
 	apiServer.StartLive(ctx)
 	api.RegisterHandlers(app, apiServer)

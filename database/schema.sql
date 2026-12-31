@@ -28,6 +28,9 @@ CREATE TABLE threads (
   status text NOT NULL,
   status_reason text,
   resolved_at timestamptz,
+  summary text,
+  summary_stage text,
+  summary_job_id bigint,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   seq bigint NOT NULL,
@@ -50,7 +53,10 @@ CREATE TABLE threads (
     'no_action',
     'failed',
     'dismissed'
-  ))
+  )),
+  CONSTRAINT threads_summary_stage_check CHECK (
+    summary_stage IS NULL OR summary_stage IN ('initial', 'refined')
+  )
 );
 
 CREATE TRIGGER threads_set_sync_seq

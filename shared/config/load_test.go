@@ -47,6 +47,8 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, uint64(128<<20), cfg.JS.MemoryBytes)
 	assert.Equal(t, 64<<10, cfg.JS.MaxOutputBytes)
 	assert.Equal(t, "https://mcp.tc", cfg.Registry.URL)
+	assert.True(t, cfg.Threads.Summaries)
+	assert.Equal(t, time.Hour, cfg.Threads.SummaryIdle)
 }
 
 func TestToolsServersKeyFails(t *testing.T) {
@@ -63,6 +65,13 @@ tools:
 	_, err = config.Load(writeConfig(t, contents))
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "tools")
+}
+
+func TestThreadSummariesEnvOff(t *testing.T) {
+	t.Setenv("DONNA_THREADS_SUMMARIES", "false")
+	cfg, err := config.Load(examplePath(t))
+	require.NoError(t, err)
+	assert.False(t, cfg.Threads.Summaries)
 }
 
 func TestUnknownKeyFails(t *testing.T) {

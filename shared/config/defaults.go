@@ -47,4 +47,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("retention", "images_after_resolved"), time.Duration(0))
 
 	v.SetDefault(key("registry", "url"), "https://mcp.tc")
+
+	v.SetDefault(key("threads", "summaries"), true)
+	v.SetDefault(key("threads", "summary_idle"), time.Hour)
 }
