@@ -62,14 +62,14 @@ type searchIn struct {
 }
 
 type createIn struct {
-	Content string   `json:"content" jsonschema:"One or two sentences that name who or what the memory is about"`
+	Content string   `json:"content" jsonschema:"One or two sentences about the user. Do not name the assistant."`
 	Tags    []string `json:"tags,omitempty"`
 	Force   bool     `json:"force,omitempty" jsonschema:"Store the memory even when close matches exist"`
 }
 
 type updateIn struct {
 	MemoryID string   `json:"memory_id" jsonschema:"ID of the memory to change"`
-	Content  *string  `json:"content,omitempty"`
+	Content  *string  `json:"content,omitempty" jsonschema:"One or two sentences about the user. Do not name the assistant."`
 	Tags     []string `json:"tags,omitempty"`
 }
 
