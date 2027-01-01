@@ -1,7 +1,6 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { Navbar, NavbarBrand, NavbarLink } from "flowbite-react";
 import type { ReactNode } from "react";
-import { useAppViewport } from "../../lib/appViewport";
 import { useInstalledWebApp } from "../../lib/installedWebApp";
 import { ScratchpadFlush } from "../ScratchpadFlush";
 import { ReviewNavLabel } from "./ReviewNavLabel";
@@ -21,16 +20,9 @@ function routerLink(to: (typeof links)[number]["to"]) {
 export default function Shell({ children }: { children: ReactNode }) {
   const matchRoute = useMatchRoute();
   const installedWebApp = useInstalledWebApp();
-  useAppViewport();
 
   return (
-    <div
-      className="fixed inset-x-0 flex flex-col overflow-hidden"
-      style={{
-        top: "var(--app-offset-top, 0px)",
-        height: "var(--app-height, 100dvh)",
-      }}
-    >
+    <div className="flex h-dvh flex-col overflow-hidden">
       <ScratchpadFlush />
       <Navbar fluid rounded={false}>
         {installedWebApp ? null : (
