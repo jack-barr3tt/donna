@@ -19,10 +19,11 @@ var files embed.FS
 
 // Tool is one tool listed in the agent prompt.
 type Tool struct {
-	Server string
-	Name   string
-	Access string
-	Trust  string
+	Server   string
+	Name     string
+	Access   string
+	Trust    string
+	Required string
 }
 
 // AgentData is the typed input for agent.tmpl.
@@ -116,6 +117,8 @@ type CallData struct {
 	Result       string
 	Error        string
 	RejectReason string
+	Cut          bool
+	Pure         bool
 }
 
 var (

@@ -11,6 +11,7 @@ components:
         - status
         - database
         - inference
+        - summary
         - embedding
       properties:
         status:
@@ -23,6 +24,10 @@ components:
         inference:
           type: string
           description: ok when the chat URL answers a probe, otherwise unavailable
+          example: ok
+        summary:
+          type: string
+          description: ok when the summary URL answers a probe, otherwise unavailable
           example: ok
         embedding:
           type: string
@@ -1133,8 +1138,11 @@ components:
         - vision
         - embedding_base_url
         - embedding_model
+        - summary_base_url
+        - summary_model
         - chat_key_set
         - embedding_key_set
+        - summary_key_set
       properties:
         chat_base_url:
           type: string
@@ -1146,12 +1154,19 @@ components:
           type: string
         embedding_model:
           type: string
+        summary_base_url:
+          type: string
+        summary_model:
+          type: string
         chat_key_set:
           type: boolean
           description: True when a chat API key is stored from Settings. The key is never returned.
         embedding_key_set:
           type: boolean
           description: True when an embedding API key is stored from Settings. The key is never returned.
+        summary_key_set:
+          type: boolean
+          description: True when a summary API key is stored from Settings. The key is never returned.
     UpdateInferenceRequest:
       type: object
       required:
@@ -1160,6 +1175,8 @@ components:
         - vision
         - embedding_base_url
         - embedding_model
+        - summary_base_url
+        - summary_model
       properties:
         chat_base_url:
           type: string
@@ -1171,19 +1188,31 @@ components:
           type: string
         embedding_model:
           type: string
+        summary_base_url:
+          type: string
+        summary_model:
+          type: string
         chat_api_key:
           type: string
           description: When non-empty, replaces the stored chat API key. Omit or leave empty to keep the current key.
         embedding_api_key:
           type: string
           description: When non-empty, replaces the stored embedding API key. Omit or leave empty to keep the current key.
+        summary_api_key:
+          type: string
+          description: When non-empty, replaces the stored summary API key. Omit or leave empty to keep the current key.
     InferenceModels:
       type: object
       required:
         - chat
+        - summary
         - embedding
       properties:
         chat:
+          type: array
+          items:
+            type: string
+        summary:
           type: array
           items:
             type: string

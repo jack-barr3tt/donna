@@ -15,8 +15,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	catserver "github.com/jack-barr3tt/donna/shared/servers/catalogue"
 )
 
 const (
@@ -910,6 +908,7 @@ func (s *server) closeSession() error {
 }
 
 // List implements Reader. Tools on a down server are omitted.
+// The result is sorted by server name, then tool name, so the agent prompt prefix stays stable.
 func (c *Catalogue) List() []Tool {
 	c.syncFromStore(context.Background())
 
@@ -942,6 +941,14 @@ func (c *Catalogue) List() []Tool {
 		}
 		s.mu.Unlock()
 	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Server != out[j].Server {
+			return out[i].Server < out[j].Server
+		}
+
+		return out[i].Name < out[j].Name
+	})
 
 	return out
 }
@@ -1198,10 +1205,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 		secrets = append(secrets, uploadSecrets...)
 	}
 
-	text := redactFileResult(resultText(res), secrets)
-	if call.Server != catserver.ServerName || call.Tool != catserver.ToolDescribe {
-		text = cutTokens(text, c.opt.ResultMaxTokens)
-	}
+	text := cutTokens(redactFileResult(resultText(res), secrets), c.opt.ResultMaxTokens)
 
 	out := Result{
 		Text:    text,

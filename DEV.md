@@ -16,7 +16,7 @@ The memory process listens on `memory.listen` (default `127.0.0.1:8092`) and is 
 - Node.js 22.19 or later, and npm
 - Docker with Compose
 - tmux (`brew install tmux` on macOS)
-- A copy of `.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS, `ENCRYPTION_KEY` set to 32 bytes as hex (`openssl rand -hex 32`) so Manage can store chat and embedding API keys, and `DONNA_JWT_SECRET` set to at least 32 bytes (`openssl rand -hex 32`)
+- A copy of `.env` with `DATABASE_URL` pointing at `127.0.0.1:5433`, `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` matching local RustFS, `ENCRYPTION_KEY` set to 32 bytes as hex (`openssl rand -hex 32`) so Manage can store chat, summary and embedding API keys, and `DONNA_JWT_SECRET` set to at least 32 bytes (`openssl rand -hex 32`)
 
 Air is run with `go run`, so a separate install is not required.
 
@@ -32,7 +32,7 @@ In the session, switch windows with `Ctrl-b` then `n` or `p`, or `Ctrl-b` then `
 
 Postgres listens on `127.0.0.1:5433`. The user, password, and database are `donna`. RustFS listens on `127.0.0.1:9000` (console on `9001`). The JavaScript MCP server listens on `127.0.0.1:8091`. The memory process listens on `127.0.0.1:8092`. The follow-ups MCP server listens on `127.0.0.1:8093`. The catalogue lookup MCP server listens on `127.0.0.1:8094`. Local Compose uses access key `donna` and secret `donna-local-secret`. Named volumes keep data across `make down`.
 
-`GET /api/health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so new threads are still accepted while the agent job waits:
+`GET /api/health` needs no token. It reports process status, whether Postgres is reachable, and whether the chat, summary and embedding URLs answer a probe. Inference being down still returns 200 with `status: degraded`, so new threads are still accepted while the agent job waits:
 
 ```bash
 curl -sS http://127.0.0.1:8080/api/health
@@ -40,7 +40,7 @@ curl -sS http://127.0.0.1:8080/api/health
 
 ## Web app
 
-Open `http://127.0.0.1:5173`. `make api` sets `DONNA_DEV_ACCOUNT`, so the local account password is `donna-local-dev`. Log in with that password. The browser talks to Vite, which proxies `/api` to the local api process, including the Chat WebSocket. After login, set chat and embedding URLs, keys, models and vision on Manage. Manage Usage shows recorded chat and embedding token counts for the last seven days, including a chart of tokens over time split by purpose.
+Open `http://127.0.0.1:5173`. `make api` sets `DONNA_DEV_ACCOUNT`, so the local account password is `donna-local-dev`. Log in with that password. The browser talks to Vite, which proxies `/api` to the local api process, including the Chat WebSocket. After login, set chat, summary and embedding URLs, keys, models and vision on Manage. Manage Usage shows recorded chat and embedding token counts for the last seven days, including a chart of tokens over time split by purpose.
 
 The web app ships `manifest.webmanifest` with `start_url` and `scope` set to `/`, so an installed iOS Home Screen app keeps in-app routes in standalone mode. iOS reads the manifest when the icon is added; after a manifest change, remove and re-add the Home Screen icon. In a browser tab the menu bar shows the Donna brand. An installed standalone, fullscreen, or Home Screen window omits that brand.
 

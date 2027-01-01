@@ -98,6 +98,8 @@ type Call struct {
 	Result       string
 	Error        string
 	RejectReason string
+	ReplayCut    bool
+	Pure         bool
 }
 
 // RoundOutcome is one finished round to store.

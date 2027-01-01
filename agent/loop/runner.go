@@ -120,18 +120,11 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	started := time.Now()
 	listed := r.listTools()
 
-	threadText, err := renderThread(thread)
-	if err != nil {
-		return err
-	}
-
-	messages := []inference.Message{threadMessage(threadText, thread)}
-
 	tainted := thread.Tainted
 
 	var lastRaw, lastReasoning, promptName, promptVersion string
 
-	doneCalls := doneCallsFrom(thread)
+	doneCalls := doneCallsFrom(thread, listed)
 
 	for {
 		schema := turnSchema(schemaOpts{
@@ -148,6 +141,12 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 		promptName = promptNameAgent
 		promptVersion = version
 
+		fitted, err := fitThread(thread, listed, system, r.limits.ContextMaxTokens)
+		if err != nil {
+			return err
+		}
+
+		messages := []inference.Message{threadMessage(fitted, thread)}
 		turnMessages := append([]inference.Message{{Role: "system", Text: system}}, messages...)
 
 		call, err := callModel(inference.WithCall(ctx, inference.PurposeAgentTurn, threadID, uuid.Nil), chat, turnMessages, schema)
@@ -296,18 +295,23 @@ func (r *Runner) modelName() string {
 	return r.model()
 }
 
-func doneCallsFrom(thread Thread) []Call {
+func doneCallsFrom(thread Thread, listed []tools.Tool) []Call {
 	var out []Call
 
-	collect := func(rounds []Round) {
-		for _, round := range rounds {
-			out = append(out, round.Calls...)
+	collect := func(rounds []Round, compactAll bool) {
+		for i, round := range rounds {
+			compact := compactRound(rounds, i, compactAll)
+			for _, call := range round.Calls {
+				call.ReplayCut = resultCut(call, compact)
+				call.Pure = toolIsPure(listed, call.Server, call.Tool)
+				out = append(out, call)
+			}
 		}
 	}
-	collect(thread.Rounds)
+	collect(thread.Rounds, false)
 
 	if thread.Parent != nil {
-		collect(thread.Parent.Rounds)
+		collect(thread.Parent.Rounds, true)
 	}
 
 	return out

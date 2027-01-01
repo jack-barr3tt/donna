@@ -29,13 +29,17 @@ func TestSettingsDefaultAndIndependentURLs(t *testing.T) {
 	assert.Equal(t, store.Defaults().EmbeddingBaseURL, got.EmbeddingBaseURL)
 	assert.Empty(t, got.ChatBaseURL)
 	assert.Empty(t, got.EmbeddingBaseURL)
+	assert.Empty(t, got.SummaryBaseURL)
 	assert.Nil(t, runtime.Chat())
 	assert.Nil(t, runtime.Embedding())
+	assert.Nil(t, runtime.Summary())
 	assert.False(t, got.ChatKeySet)
 	assert.False(t, got.EmbeddingKeySet)
+	assert.False(t, got.SummaryKeySet)
 
 	chatSrv := modelsServer(t, "chat-model", "")
 	embedSrv := modelsServer(t, "embed-model", "")
+	summarySrv := modelsServer(t, "summary-model", "")
 	updated, err := runtime.Update(context.Background(), inference.Update{
 		Settings: inference.Settings{
 			ChatBaseURL:      chatSrv.URL + "/v1",
@@ -43,17 +47,23 @@ func TestSettingsDefaultAndIndependentURLs(t *testing.T) {
 			Vision:           false,
 			EmbeddingBaseURL: embedSrv.URL + "/v1",
 			EmbeddingModel:   "embed-model",
+			SummaryBaseURL:   summarySrv.URL + "/v1",
+			SummaryModel:     "summary-model",
 		},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, chatSrv.URL+"/v1", updated.ChatBaseURL)
 	assert.Equal(t, embedSrv.URL+"/v1", updated.EmbeddingBaseURL)
+	assert.Equal(t, summarySrv.URL+"/v1", updated.SummaryBaseURL)
 	assert.Equal(t, "chat-model", runtime.ChatModel())
+	assert.Equal(t, "summary-model", runtime.SummaryModel())
 	require.NoError(t, runtime.ProbeChat(context.Background()))
 	require.NoError(t, runtime.ProbeEmbedding(context.Background()))
+	require.NoError(t, runtime.ProbeSummary(context.Background()))
 
-	chat, embedding := runtime.Models(context.Background())
+	chat, summary, embedding := runtime.Models(context.Background())
 	assert.Equal(t, []string{"chat-model"}, chat)
+	assert.Equal(t, []string{"summary-model"}, summary)
 	assert.Equal(t, []string{"embed-model"}, embedding)
 }
 
@@ -86,10 +96,12 @@ func TestStoredEndpointKeysAreEncrypted(t *testing.T) {
 	runtime, _, pool := startRuntime(t, hex.EncodeToString(bytes.Repeat([]byte{0x55}, crypto.KeySize)))
 	chatPlain := "chat-settings-key"
 	embedPlain := "embed-settings-key"
+	summaryPlain := "summary-settings-key"
 	_, err := runtime.Update(context.Background(), inference.Update{
 		Settings:        runtimeDefaults(),
 		ChatAPIKey:      chatPlain,
 		EmbeddingAPIKey: embedPlain,
+		SummaryAPIKey:   summaryPlain,
 	})
 	require.NoError(t, err)
 
@@ -97,17 +109,21 @@ func TestStoredEndpointKeysAreEncrypted(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, got.ChatKeySet)
 	assert.True(t, got.EmbeddingKeySet)
+	assert.True(t, got.SummaryKeySet)
 
-	var chatCipher, embedCipher []byte
+	var chatCipher, embedCipher, summaryCipher []byte
 	require.NoError(t, pool.QueryRow(context.Background(), `SELECT ciphertext FROM app_secrets WHERE name = 'chat_api_key'`).Scan(&chatCipher))
 	require.NoError(t, pool.QueryRow(context.Background(), `SELECT ciphertext FROM app_secrets WHERE name = 'embedding_api_key'`).Scan(&embedCipher))
+	require.NoError(t, pool.QueryRow(context.Background(), `SELECT ciphertext FROM app_secrets WHERE name = 'summary_api_key'`).Scan(&summaryCipher))
 	assert.False(t, bytes.Contains(chatCipher, []byte(chatPlain)))
 	assert.False(t, bytes.Contains(embedCipher, []byte(embedPlain)))
+	assert.False(t, bytes.Contains(summaryCipher, []byte(summaryPlain)))
 }
 
 func TestEndpointKeysAreIndependent(t *testing.T) {
 	chatSrv := modelsServer(t, "chat-model", "chat-key")
 	embedSrv := modelsServer(t, "embed-model", "embed-key")
+	summarySrv := modelsServer(t, "summary-model", "summary-key")
 	runtime, _, _ := startRuntime(t, hex.EncodeToString(bytes.Repeat([]byte{0x55}, crypto.KeySize)))
 	_, err := runtime.Update(context.Background(), inference.Update{
 		Settings: inference.Settings{
@@ -116,13 +132,17 @@ func TestEndpointKeysAreIndependent(t *testing.T) {
 			Vision:           false,
 			EmbeddingBaseURL: embedSrv.URL + "/v1",
 			EmbeddingModel:   "embed-model",
+			SummaryBaseURL:   summarySrv.URL + "/v1",
+			SummaryModel:     "summary-model",
 		},
 		ChatAPIKey:      "chat-key",
 		EmbeddingAPIKey: "embed-key",
+		SummaryAPIKey:   "summary-key",
 	})
 	require.NoError(t, err)
 	require.NoError(t, runtime.ProbeChat(context.Background()))
 	require.NoError(t, runtime.ProbeEmbedding(context.Background()))
+	require.NoError(t, runtime.ProbeSummary(context.Background()))
 }
 
 func TestVisionForcedOffWhenModelRejectsImages(t *testing.T) {
@@ -149,6 +169,8 @@ func TestVisionForcedOffWhenModelRejectsImages(t *testing.T) {
 			Vision:           true,
 			EmbeddingBaseURL: srv.URL + "/v1",
 			EmbeddingModel:   "embed",
+			SummaryBaseURL:   srv.URL + "/v1",
+			SummaryModel:     "text-only",
 		},
 	})
 	require.NoError(t, err)
@@ -177,6 +199,8 @@ func TestOpenAIMissingKeyIsUnavailable(t *testing.T) {
 			Vision:           false,
 			EmbeddingBaseURL: srv.URL + "/v1",
 			EmbeddingModel:   "embed",
+			SummaryBaseURL:   srv.URL + "/v1",
+			SummaryModel:     "gpt-test",
 		},
 	})
 	require.NoError(t, err)
@@ -206,6 +230,8 @@ func runtimeDefaults() inference.Settings {
 		Vision:           false,
 		EmbeddingBaseURL: "http://embed.example/v1",
 		EmbeddingModel:   "embed-model",
+		SummaryBaseURL:   "http://summary.example/v1",
+		SummaryModel:     "summary-model",
 	}
 }
 

@@ -17,16 +17,19 @@ import (
 const (
 	chatSecretName      = "chat_api_key"
 	embeddingSecretName = "embedding_api_key"
+	summarySecretName   = "summary_api_key"
 	legacyOpenAISecret  = "openai_api_key"
 )
 
-// Settings are the chat and embedding values the user can change from the app.
+// Settings are the chat, summary and embedding values the user can change from the app.
 type Settings struct {
 	ChatBaseURL      string
 	ChatModel        string
 	Vision           bool
 	EmbeddingBaseURL string
 	EmbeddingModel   string
+	SummaryBaseURL   string
+	SummaryModel     string
 }
 
 // PublicSettings is Settings plus whether each endpoint key is stored.
@@ -34,6 +37,7 @@ type PublicSettings struct {
 	Settings
 	ChatKeySet      bool
 	EmbeddingKeySet bool
+	SummaryKeySet   bool
 }
 
 // Update is a Settings write. A key is stored only when non-empty.
@@ -41,6 +45,7 @@ type Update struct {
 	Settings
 	ChatAPIKey      string
 	EmbeddingAPIKey string
+	SummaryAPIKey   string
 }
 
 // Store persists inference settings and the encrypted endpoint keys.
@@ -81,6 +86,8 @@ func (s *Store) Load(ctx context.Context) (Settings, error) {
 		Vision:           got.Vision,
 		EmbeddingBaseURL: got.EmbeddingBaseURL,
 		EmbeddingModel:   got.EmbeddingModel,
+		SummaryBaseURL:   got.SummaryBaseURL,
+		SummaryModel:     got.SummaryModel,
 	}, nil
 }
 
@@ -105,7 +112,12 @@ func (s *Store) Public(ctx context.Context) (PublicSettings, error) {
 		return PublicSettings{}, err
 	}
 
-	return PublicSettings{Settings: settings, ChatKeySet: chatSet, EmbeddingKeySet: embedSet}, nil
+	summarySet, err := s.secrets.Has(ctx, summarySecretName)
+	if err != nil {
+		return PublicSettings{}, err
+	}
+
+	return PublicSettings{Settings: settings, ChatKeySet: chatSet, EmbeddingKeySet: embedSet, SummaryKeySet: summarySet}, nil
 }
 
 // Save writes settings and, when a key is non-empty, the encrypted key.
@@ -120,6 +132,8 @@ func (s *Store) Save(ctx context.Context, update Update) error {
 		Vision:           update.Vision,
 		EmbeddingBaseURL: update.EmbeddingBaseURL,
 		EmbeddingModel:   update.EmbeddingModel,
+		SummaryBaseURL:   update.SummaryBaseURL,
+		SummaryModel:     update.SummaryModel,
 	}); err != nil {
 		return err
 	}
@@ -128,7 +142,11 @@ func (s *Store) Save(ctx context.Context, update Update) error {
 		return err
 	}
 
-	return s.putKey(ctx, embeddingSecretName, update.EmbeddingAPIKey)
+	if err := s.putKey(ctx, embeddingSecretName, update.EmbeddingAPIKey); err != nil {
+		return err
+	}
+
+	return s.putKey(ctx, summarySecretName, update.SummaryAPIKey)
 }
 
 // ChatKey returns the chat key stored from Settings. An empty string means none is stored.
@@ -147,6 +165,15 @@ func (s *Store) EmbeddingKey(ctx context.Context) (string, error) {
 	}
 
 	return s.getKey(ctx, embeddingSecretName)
+}
+
+// SummaryKey returns the summary key stored from Settings. An empty string means none is stored.
+func (s *Store) SummaryKey(ctx context.Context) (string, error) {
+	if err := s.migrateLegacyOpenAIKey(ctx); err != nil {
+		return "", err
+	}
+
+	return s.getKey(ctx, summarySecretName)
 }
 
 func (s *Store) putKey(ctx context.Context, name, key string) error {
@@ -216,6 +243,19 @@ func (s *Store) migrateLegacyOpenAIKey(ctx context.Context) error {
 		}
 	}
 
+	if IsOpenAI(settings.SummaryBaseURL) {
+		has, err := s.secrets.Has(ctx, summarySecretName)
+		if err != nil {
+			return err
+		}
+
+		if !has {
+			if err := s.secrets.Put(ctx, summarySecretName, legacy); err != nil {
+				return err
+			}
+		}
+	}
+
 	return nil
 }
 
@@ -235,6 +275,14 @@ func ValidateSettings(s Settings) error {
 
 	if strings.TrimSpace(s.EmbeddingModel) == "" {
 		return fmt.Errorf("embedding_model is required")
+	}
+
+	if err := config.RequireHTTPURL("summary_base_url", s.SummaryBaseURL); err != nil {
+		return err
+	}
+
+	if strings.TrimSpace(s.SummaryModel) == "" {
+		return fmt.Errorf("summary_model is required")
 	}
 
 	return nil

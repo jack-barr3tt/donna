@@ -70,6 +70,8 @@ func TestRuntimeRecordsChatAndEmbeddingUsage(t *testing.T) {
 			ChatModel:        "chat-a",
 			EmbeddingBaseURL: embedSrv.URL + "/v1",
 			EmbeddingModel:   "embed-a",
+			SummaryBaseURL:   chatSrv.URL + "/v1",
+			SummaryModel:     "chat-a",
 		},
 	}))
 

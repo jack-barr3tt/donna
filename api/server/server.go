@@ -25,7 +25,7 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// Availability is a chat or embedding probe used by GET /api/health.
+// Availability is a chat, summary or embedding probe used by GET /api/health.
 type Availability interface {
 	Probe(ctx context.Context) error
 }
@@ -61,6 +61,7 @@ type Server struct {
 	attachments     *attachments.Service
 	db              Pinger
 	inference       Availability
+	summary         Availability
 	embedding       Availability
 	runtime         *inference.Runtime
 	usage           *store.Store
@@ -90,9 +91,10 @@ func (s *Server) SetDatabase(db Pinger) {
 	s.db = db
 }
 
-// SetInference sets the chat and embedding probes used by GET /api/health.
-func (s *Server) SetInference(chat, embedding Availability) {
+// SetInference sets the chat, summary and embedding probes used by GET /api/health.
+func (s *Server) SetInference(chat, summary, embedding Availability) {
 	s.inference = chat
+	s.summary = summary
 	s.embedding = embedding
 }
 

@@ -3,6 +3,8 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -41,10 +43,11 @@ func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, versio
 	toolsData := make([]prompts.Tool, 0, len(listed))
 	for _, tool := range listed {
 		toolsData = append(toolsData, prompts.Tool{
-			Server: tool.Server,
-			Name:   tool.Name,
-			Access: string(tool.Access),
-			Trust:  string(tool.Trust),
+			Server:   tool.Server,
+			Name:     tool.Name,
+			Access:   string(tool.Access),
+			Trust:    string(tool.Trust),
+			Required: requiredArgNames(tool.InputSchema),
 		})
 	}
 
@@ -89,6 +92,37 @@ func renderRepairPrompt(errors []string, previous string) (text, version string,
 	}
 
 	return text, version, nil
+}
+
+func requiredArgNames(schema json.RawMessage) string {
+	if len(schema) == 0 {
+		return ""
+	}
+
+	var doc struct {
+		Required []string `json:"required"`
+	}
+
+	if err := json.Unmarshal(schema, &doc); err != nil {
+		return ""
+	}
+
+	names := make([]string, 0, len(doc.Required))
+	seen := map[string]bool{}
+
+	for _, name := range doc.Required {
+		name = strings.TrimSpace(name)
+		if name == "" || seen[name] {
+			continue
+		}
+
+		seen[name] = true
+		names = append(names, name)
+	}
+
+	sort.Strings(names)
+
+	return strings.Join(names, ", ")
 }
 
 func encodeRaw(raw, reasoning string) string {

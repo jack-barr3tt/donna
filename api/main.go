@@ -151,7 +151,7 @@ func run() error {
 
 	svc.SetSummaries(cfg.Threads.Summaries)
 	svc.SetSummaryIdle(cfg.Threads.SummaryIdle)
-	summarySvc := summaries.New(pool, svc, planSvc, clarifySvc, func() inference.Chat { return runtime.Chat() }, cfg.Threads.SummaryIdle)
+	summarySvc := summaries.New(pool, svc, planSvc, clarifySvc, func() inference.Chat { return runtime.Summary() }, cfg.Threads.SummaryIdle)
 	summarySvc.SetEnabled(cfg.Threads.Summaries)
 
 	workers := jobs.NewWorkers()
@@ -249,7 +249,7 @@ func run() error {
 	apiServer.SetAuth(accounts)
 	apiServer.SetRobots(accounts)
 	apiServer.SetDatabase(pool)
-	apiServer.SetInference(runtime.ChatProbe(), runtime.EmbeddingProbe())
+	apiServer.SetInference(runtime.ChatProbe(), runtime.SummaryProbe(), runtime.EmbeddingProbe())
 	apiServer.SetInferenceRuntime(runtime)
 	apiServer.SetUsage(store.New(pool))
 	apiServer.SetPlans(planSvc)

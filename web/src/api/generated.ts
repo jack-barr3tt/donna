@@ -31,6 +31,8 @@ export interface Health {
   database: string;
   /** ok when the chat URL answers a probe, otherwise unavailable */
   inference: string;
+  /** ok when the summary URL answers a probe, otherwise unavailable */
+  summary: string;
   /** ok when the embedding URL answers a probe, otherwise unavailable */
   embedding: string;
 }
@@ -731,10 +733,14 @@ export interface InferenceSettings {
   vision: boolean;
   embedding_base_url: string;
   embedding_model: string;
+  summary_base_url: string;
+  summary_model: string;
   /** True when a chat API key is stored from Settings. The key is never returned. */
   chat_key_set: boolean;
   /** True when an embedding API key is stored from Settings. The key is never returned. */
   embedding_key_set: boolean;
+  /** True when a summary API key is stored from Settings. The key is never returned. */
+  summary_key_set: boolean;
 }
 
 export interface UpdateInferenceRequest {
@@ -743,14 +749,19 @@ export interface UpdateInferenceRequest {
   vision: boolean;
   embedding_base_url: string;
   embedding_model: string;
+  summary_base_url: string;
+  summary_model: string;
   /** When non-empty, replaces the stored chat API key. Omit or leave empty to keep the current key. */
   chat_api_key?: string;
   /** When non-empty, replaces the stored embedding API key. Omit or leave empty to keep the current key. */
   embedding_api_key?: string;
+  /** When non-empty, replaces the stored summary API key. Omit or leave empty to keep the current key. */
+  summary_api_key?: string;
 }
 
 export interface InferenceModels {
   chat: string[];
+  summary: string[];
   embedding: string[];
 }
 
@@ -1315,7 +1326,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat, summary and embedding URLs are reachable.
  * @summary Service health
  */
 export const getHealth = (
@@ -1364,7 +1375,7 @@ export type GetHealthQueryError = ErrorType<Health>
 
 
 /**
- * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat, summary and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -1378,7 +1389,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat, summary and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -1392,7 +1403,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat, summary and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -1400,7 +1411,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHealth>>, TError> }
 /**
- * Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+ * Returns whether the process is up, whether Postgres is reachable, and whether the chat, summary and embedding URLs are reachable.
  * @summary Service health
  */
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = ErrorType<Health>>(
@@ -2626,7 +2637,7 @@ export function useGetAttachment<TData = Awaited<ReturnType<typeof getAttachment
 
 
 /**
- * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * Returns the chat, summary and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
  * @summary Get inference settings
  */
 export const getInference = (
@@ -2675,7 +2686,7 @@ export type GetInferenceQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * Returns the chat, summary and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
  * @summary Get inference settings
  */
 export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2689,7 +2700,7 @@ export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
 /**
- * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * Returns the chat, summary and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
  * @summary Get inference settings
  */
 export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2703,7 +2714,7 @@ export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
 /**
- * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * Returns the chat, summary and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
  * @summary Get inference settings
  */
 export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2711,7 +2722,7 @@ export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInference>>, TError> }
 /**
- * Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+ * Returns the chat, summary and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
  * @summary Get inference settings
  */
 export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2733,7 +2744,7 @@ export function useGetInference<TData = Awaited<ReturnType<typeof getInference>>
 
 
 /**
- * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
+ * Updates chat, summary and embedding settings. Chat, summaries and embeddings are independent. A non-empty chat_api_key, summary_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent, summary or embedding job without a restart.
  * @summary Update inference settings
  */
 export const putInference = (
@@ -2788,7 +2799,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutInferenceMutationVariables = {data: BodyType<UpdateInferenceRequest>}
 
     /**
- * Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
+ * Updates chat, summary and embedding settings. Chat, summaries and embeddings are independent. A non-empty chat_api_key, summary_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent, summary or embedding job without a restart.
  * @summary Update inference settings
  */
 export const usePutInference = <TError = ErrorType<Error | UnauthorizedResponse>,
@@ -2803,7 +2814,7 @@ export const usePutInference = <TError = ErrorType<Error | UnauthorizedResponse>
     }
 
 /**
- * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * Lists model IDs from the configured chat, summary and embedding URLs. An unreachable URL yields an empty list for that side.
  * @summary List inference models
  */
 export const listInferenceModels = (
@@ -2852,7 +2863,7 @@ export type ListInferenceModelsQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * Lists model IDs from the configured chat, summary and embedding URLs. An unreachable URL yields an empty list for that side.
  * @summary List inference models
  */
 export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2866,7 +2877,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
 /**
- * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * Lists model IDs from the configured chat, summary and embedding URLs. An unreachable URL yields an empty list for that side.
  * @summary List inference models
  */
 export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2880,7 +2891,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
 /**
- * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * Lists model IDs from the configured chat, summary and embedding URLs. An unreachable URL yields an empty list for that side.
  * @summary List inference models
  */
 export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -2888,7 +2899,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInferenceModels>>, TError> }
 /**
- * Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+ * Lists model IDs from the configured chat, summary and embedding URLs. An unreachable URL yields an empty list for that side.
  * @summary List inference models
  */
 export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInferenceModels>>, TError = ErrorType<UnauthorizedResponse>>(
