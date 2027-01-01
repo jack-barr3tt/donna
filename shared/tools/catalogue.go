@@ -694,9 +694,14 @@ func mcpClient() *mcp.Client {
 		"download": map[string]any{},
 	})
 
+	caps.Elicitation = &mcp.ElicitationCapabilities{
+		Form: &mcp.FormElicitationCapabilities{},
+	}
+
 	return mcp.NewClient(&mcp.Implementation{Name: "donna", Version: "v0.0.1"}, &mcp.ClientOptions{
-		Capabilities:   caps,
-		MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true},
+		Capabilities:       caps,
+		ElicitationHandler: handleElicit,
+		MultiRoundTrip:     &mcp.MultiRoundTripOptions{Disabled: true},
 	})
 }
 
@@ -1237,7 +1242,42 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 
 	secrets := fileSecrets(resolved.bindings, nil)
 
-	if res != nil && res.NeedsInput() {
+	for round := 0; res != nil && res.NeedsInput(); round++ {
+		if round >= maxElicitationRounds {
+			return Result{Text: "the tool asked for too many confirmations", Trust: Trust(trust), IsError: true}, nil
+		}
+
+		pending, elicitErr := elicitationFromResult(res)
+		if elicitErr != nil {
+			return Result{Text: elicitErr.Error(), Trust: Trust(trust), IsError: true}, nil
+		}
+
+		if pending != nil {
+			resume, allowErr := allowOnceResume(*pending)
+			if allowErr != nil {
+				return Result{Text: allowErr.Error(), Trust: Trust(trust), IsError: true}, nil
+			}
+
+			if err := applyResume(params, resume); err != nil {
+				return Result{Text: err.Error(), Trust: Trust(trust), IsError: true}, nil
+			}
+
+			retried, retryErr := c.callTool(callCtx, s, session, params)
+			if retryErr != nil {
+				kind := classifyCallError(retryErr)
+				if kind == FailureUnknown || kind == FailureNeverSent {
+					s.markDown(retryErr.Error())
+					_ = s.closeSession()
+				}
+
+				return Result{}, &CallError{Kind: kind, Err: retryErr}
+			}
+
+			res = retried
+
+			continue
+		}
+
 		retried, uploadSecrets, uploadErr := c.finishFileUpload(callCtx, s, session, params, resolved, res)
 		if uploadErr != nil {
 			var callErr *CallError
