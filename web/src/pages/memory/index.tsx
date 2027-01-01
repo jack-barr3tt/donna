@@ -3,13 +3,14 @@ import { Alert, Button, Label, TextInput } from "flowbite-react";
 import { useState } from "react";
 import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
 import {
-  getListMemoriesQueryKey,
-  useListMemories,
+  getListMemoriesInfiniteQueryKey,
+  useListMemoriesInfinite,
   useSyncPush,
   type MemoryDeletePayload,
   type MemoryUpdatePayload,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { LoadMore } from "../../components/LoadMore";
 import { useAuth } from "../../components/useAuth";
 import { memoryRejection } from "../../lib/memory";
 import { AddMemoryForm } from "./AddMemoryForm";
@@ -27,14 +28,16 @@ export function Memory() {
   const params = {
     query: query.trim() || undefined,
   };
-  const memoriesQuery = useListMemories(params, {
+  const memoriesQuery = useListMemoriesInfinite(params, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) => lastPage.cursor,
     },
   });
-  const memories = memoriesQuery.data?.memories ?? [];
+  const memories = memoriesQuery.data?.pages.flatMap((page) => page.memories) ?? [];
 
   async function pushOp(
     type: "memory.update" | "memory.delete",
@@ -59,7 +62,7 @@ export function Memory() {
       if (rejected) {
         throw new Error(memoryRejection(rejected.reason));
       }
-      await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
+      await queryClient.invalidateQueries({ queryKey: getListMemoriesInfiniteQueryKey() });
     } catch (err) {
       setError(err instanceof Error ? err.message : requestError(err, "Could not update memory."));
       throw err;
@@ -73,7 +76,7 @@ export function Memory() {
       {loggedIn && adding ? (
         <AddMemoryForm
           onCreated={async () => {
-            await queryClient.invalidateQueries({ queryKey: getListMemoriesQueryKey() });
+            await queryClient.invalidateQueries({ queryKey: getListMemoriesInfiniteQueryKey() });
             setAdding(false);
           }}
           onCancel={() => setAdding(false)}
@@ -121,6 +124,11 @@ export function Memory() {
           />
         ))}
       </div>
+      <LoadMore
+        hasMore={Boolean(memoriesQuery.hasNextPage)}
+        loading={memoriesQuery.isFetchingNextPage}
+        onLoadMore={() => void memoriesQuery.fetchNextPage()}
+      />
     </main>
   );
 }

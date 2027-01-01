@@ -284,8 +284,14 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Followup, error) {
 }
 
 // List returns live follow-ups, scheduled first by run_at.
-func (s *Service) List(ctx context.Context) ([]Followup, error) {
-	return s.store.ListFollowups(ctx)
+// A limit of 0 or less returns every live follow-up.
+func (s *Service) List(ctx context.Context, limit int, after *store.FollowupAfter) ([]Followup, error) {
+	return s.store.ListFollowups(ctx, limit, after)
+}
+
+// Count returns how many live follow-ups exist.
+func (s *Service) Count(ctx context.Context) (int, error) {
+	return s.store.CountFollowups(ctx)
 }
 
 // ListByParent returns live follow-ups scheduled from a thread.

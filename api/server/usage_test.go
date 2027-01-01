@@ -51,6 +51,8 @@ func TestInferenceUsageAPI(t *testing.T) {
 	require.Len(t, usage.ByPurpose, 2)
 	require.NotEmpty(t, usage.Series)
 	require.Len(t, usage.Recent, 2)
+	assert.Equal(t, 2, usage.RecentTotal)
+	assert.Nil(t, usage.RecentCursor)
 
 	bad := request(t, app, http.MethodGet, "/api/inference/usage?from="+time.Now().UTC().Format(time.RFC3339)+"&to="+time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, bad.StatusCode)

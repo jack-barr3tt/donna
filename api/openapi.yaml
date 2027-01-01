@@ -147,7 +147,7 @@ paths:
     get:
       operationId: listThreads
       summary: List threads
-      description: Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+      description: Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
       parameters:
         - name: since
           in: query
@@ -159,15 +159,33 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - received
+              - awaiting_transcript
+              - awaiting_attachments
+              - queued
+              - thinking
+              - clarifying
+              - awaiting_approval
+              - executing
+              - paused
+              - actioned
+              - no_action
+              - failed
+              - dismissed
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
           description: Threads in the requested window
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "schemas.yaml#/components/schemas/Thread"
+                $ref: "schemas.yaml#/components/schemas/ThreadList"
         "400":
           description: Invalid query
           content:
@@ -462,7 +480,7 @@ paths:
     get:
       operationId: getInferenceUsage
       summary: Get inference usage
-      description: Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+      description: Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
       parameters:
         - name: from
           in: query
@@ -474,6 +492,8 @@ paths:
           schema:
             type: string
             format: date-time
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
           description: Usage totals, series and recent calls
@@ -493,12 +513,14 @@ paths:
     get:
       operationId: listMemories
       summary: List or search memories
-      description: Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
+      description: Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
       parameters:
         - name: query
           in: query
           schema:
             type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
           description: Memories
@@ -619,13 +641,15 @@ paths:
     get:
       operationId: searchRegistryServers
       summary: Search mcp.tc
-      description: Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+      description: Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
       parameters:
         - name: q
           in: query
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Registry servers
@@ -651,13 +675,15 @@ paths:
     get:
       operationId: getRegistryCategory
       summary: List one mcp.tc category
-      description: Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+      description: Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
       parameters:
         - name: slug
           in: path
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
           description: Registry category
@@ -870,16 +896,23 @@ paths:
     get:
       operationId: listFollowups
       summary: List follow-ups
-      description: Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+      description: Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
           description: Follow-ups
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "schemas.yaml#/components/schemas/Followup"
+                $ref: "schemas.yaml#/components/schemas/FollowupList"
+        "400":
+          description: Invalid query
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/tools/oauth/start:
@@ -1091,6 +1124,29 @@ components:
       schema:
         type: string
         format: uuid
+    Limit:
+      name: limit
+      in: query
+      description: Page size. Defaults to 50. Maximum 200.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      description: Number of items to skip. Defaults to 0.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous page. Omit for the first page.
+      schema:
+        type: string
   responses:
     Unauthorized:
       description: Missing or invalid access token

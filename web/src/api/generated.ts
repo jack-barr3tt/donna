@@ -5,18 +5,23 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -40,56 +45,6 @@ export interface Health {
 export interface Error {
   error: string;
 }
-
-export type CreateThreadRequestMetadata = { [key: string]: unknown };
-
-export type CreateThreadRequestTranscriptSource = typeof CreateThreadRequestTranscriptSource[keyof typeof CreateThreadRequestTranscriptSource];
-
-
-export const CreateThreadRequestTranscriptSource = {
-  device: 'device',
-} as const;
-
-/**
- * Defaults to untrusted when omitted. The web app sends trusted.
- */
-export type CreateThreadRequestTrust = typeof CreateThreadRequestTrust[keyof typeof CreateThreadRequestTrust];
-
-
-export const CreateThreadRequestTrust = {
-  trusted: 'trusted',
-  untrusted: 'untrusted',
-} as const;
-
-export type CreateAttachmentKind = typeof CreateAttachmentKind[keyof typeof CreateAttachmentKind];
-
-
-export const CreateAttachmentKind = {
-  audio: 'audio',
-  image: 'image',
-  file: 'file',
-} as const;
-
-export interface CreateAttachment {
-  id?: string;
-  kind: CreateAttachmentKind;
-  content_type: string;
-}
-
-export interface CreateThreadRequest {
-  id?: string;
-  body?: string;
-  source: string;
-  captured_at: string;
-  captured_tz: string;
-  metadata?: CreateThreadRequestMetadata;
-  transcript_source?: CreateThreadRequestTranscriptSource;
-  /** Defaults to untrusted when omitted. The web app sends trusted. */
-  trust?: CreateThreadRequestTrust;
-  attachments?: CreateAttachment[];
-}
-
-export type ThreadMetadata = { [key: string]: unknown };
 
 export type AttachmentMetaKind = typeof AttachmentMetaKind[keyof typeof AttachmentMetaKind];
 
@@ -233,6 +188,8 @@ export interface Followup {
   updated_at: string;
 }
 
+export type ThreadMetadata = { [key: string]: unknown };
+
 export interface Thread {
   id: string;
   source: string;
@@ -259,6 +216,70 @@ export interface Thread {
   rounds: AgentRound[];
   notes: Question[];
   followups: Followup[];
+}
+
+export interface ThreadList {
+  threads: Thread[];
+  /** Number of threads matching the request, across every page. */
+  total: number;
+  /** Pass as cursor to fetch the next page. Omitted when there is no further page. */
+  cursor?: string;
+}
+
+export interface FollowupList {
+  followups: Followup[];
+  /** Number of live follow-ups, across every page. */
+  total: number;
+  /** Pass as cursor to fetch the next page. Omitted when there is no further page. */
+  cursor?: string;
+}
+
+export type CreateThreadRequestMetadata = { [key: string]: unknown };
+
+export type CreateThreadRequestTranscriptSource = typeof CreateThreadRequestTranscriptSource[keyof typeof CreateThreadRequestTranscriptSource];
+
+
+export const CreateThreadRequestTranscriptSource = {
+  device: 'device',
+} as const;
+
+/**
+ * Defaults to untrusted when omitted. The web app sends trusted.
+ */
+export type CreateThreadRequestTrust = typeof CreateThreadRequestTrust[keyof typeof CreateThreadRequestTrust];
+
+
+export const CreateThreadRequestTrust = {
+  trusted: 'trusted',
+  untrusted: 'untrusted',
+} as const;
+
+export type CreateAttachmentKind = typeof CreateAttachmentKind[keyof typeof CreateAttachmentKind];
+
+
+export const CreateAttachmentKind = {
+  audio: 'audio',
+  image: 'image',
+  file: 'file',
+} as const;
+
+export interface CreateAttachment {
+  id?: string;
+  kind: CreateAttachmentKind;
+  content_type: string;
+}
+
+export interface CreateThreadRequest {
+  id?: string;
+  body?: string;
+  source: string;
+  captured_at: string;
+  captured_tz: string;
+  metadata?: CreateThreadRequestMetadata;
+  transcript_source?: CreateThreadRequestTranscriptSource;
+  /** Defaults to untrusted when omitted. The web app sends trusted. */
+  trust?: CreateThreadRequestTrust;
+  attachments?: CreateAttachment[];
 }
 
 export interface ThreadID {
@@ -833,6 +854,10 @@ export interface InferenceUsage {
   by_model: InferenceUsageGroup[];
   series: InferenceUsageSeriesPoint[];
   recent: InferenceUsageCall[];
+  /** Number of recent calls in the requested window, across every page. */
+  recent_total: number;
+  /** Pass as cursor to fetch the next page of recent calls. Omitted when there is no further page. */
+  recent_cursor?: string;
 }
 
 export type ToolServerTrust = typeof ToolServerTrust[keyof typeof ToolServerTrust];
@@ -1188,6 +1213,10 @@ export interface Memory {
 
 export interface MemoryList {
   memories: Memory[];
+  /** Number of matching memories, across every page. */
+  total: number;
+  /** Pass as cursor to fetch the next page. Omitted when there is no further page. */
+  cursor?: string;
 }
 
 export interface CreateMemoryRequest {
@@ -1250,6 +1279,10 @@ export interface RegistryCategory {
   slug: string;
   name: string;
   servers: RegistryServer[];
+  /** Number of servers in this category, across every page. */
+  total: number;
+  /** True when another page of servers is available after this one. */
+  has_more: boolean;
 }
 
 export interface RegistryHome {
@@ -1258,6 +1291,10 @@ export interface RegistryHome {
 
 export interface RegistryServerList {
   servers: RegistryServer[];
+  /** Number of matching servers, across every page. */
+  total: number;
+  /** True when another page is available after this one. */
+  has_more: boolean;
 }
 
 /**
@@ -1270,10 +1307,53 @@ export type UnauthorizedResponse = Error;
  */
 export type NotFoundResponse = Error;
 
+/**
+ * Page size. Defaults to 50. Maximum 200.
+ */
+export type LimitParameter = number;
+
+/**
+ * Number of items to skip. Defaults to 0.
+ */
+export type OffsetParameter = number;
+
+/**
+ * Opaque cursor from the previous page. Omit for the first page.
+ */
+export type CursorParameter = string;
+
 export type ListThreadsParams = {
   since?: string;
   until?: string;
+  status?: ListThreadsStatus;
+  /**
+   * Page size. Defaults to 50. Maximum 200.
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from the previous page. Omit for the first page. */
+  cursor?: CursorParameter;
 };
+
+export type ListThreadsStatus = typeof ListThreadsStatus[keyof typeof ListThreadsStatus];
+
+
+export const ListThreadsStatus = {
+  received: 'received',
+  awaiting_transcript: 'awaiting_transcript',
+  awaiting_attachments: 'awaiting_attachments',
+  queued: 'queued',
+  thinking: 'thinking',
+  clarifying: 'clarifying',
+  awaiting_approval: 'awaiting_approval',
+  executing: 'executing',
+  paused: 'paused',
+  actioned: 'actioned',
+  no_action: 'no_action',
+  failed: 'failed',
+  dismissed: 'dismissed',
+} as const;
 
 export type SyncPullParams = {
   /** @minimum 0 */
@@ -1285,14 +1365,66 @@ export type SyncPullParams = {
 export type GetInferenceUsageParams = {
   from?: string;
   to?: string;
+  /**
+   * Page size. Defaults to 50. Maximum 200.
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from the previous page. Omit for the first page. */
+  cursor?: CursorParameter;
 };
 
 export type ListMemoriesParams = {
   query?: string;
+  /**
+   * Page size. Defaults to 50. Maximum 200.
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from the previous page. Omit for the first page. */
+  cursor?: CursorParameter;
 };
 
 export type SearchRegistryServersParams = {
   q: string;
+  /**
+   * Page size. Defaults to 50. Maximum 200.
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /**
+   * Number of items to skip. Defaults to 0.
+   * @minimum 0
+   */
+  offset?: OffsetParameter;
+};
+
+export type GetRegistryCategoryParams = {
+  /**
+   * Page size. Defaults to 50. Maximum 200.
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /**
+   * Number of items to skip. Defaults to 0.
+   * @minimum 0
+   */
+  offset?: OffsetParameter;
+};
+
+export type ListFollowupsParams = {
+  /**
+   * Page size. Defaults to 50. Maximum 200.
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: LimitParameter;
+  /** Opaque cursor from the previous page. Omit for the first page. */
+  cursor?: CursorParameter;
 };
 
 export type StartToolOAuthParams = {
@@ -1820,7 +1952,7 @@ export const useLogout = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export const listThreads = (
@@ -1829,7 +1961,7 @@ export const listThreads = (
 ) => {
 
 
-      return customInstance<Thread[]>(
+      return customInstance<ThreadList>(
       {url: `/api/threads`, method: 'GET',
         params, signal
     },
@@ -1839,12 +1971,98 @@ export const listThreads = (
 
 
 
+export const getListThreadsInfiniteQueryKey = (params?: ListThreadsParams,) => {
+    const queryKey = [
+    'infinite', `/api/threads`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
 export const getListThreadsQueryKey = (params?: ListThreadsParams,) => {
     const queryKey = [
     `/api/threads`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listThreads>>, ErrorType<Error | UnauthorizedResponse>>;
     }
+
+
+export const getListThreadsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListThreadsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData, QueryKey, ListThreadsParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListThreadsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listThreads>>, QueryKey, ListThreadsParams['cursor']> = ({ signal, pageParam }) => listThreads({...params, 'cursor': pageParam ?? params?.['cursor']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData, QueryKey, ListThreadsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
+}
+
+export type ListThreadsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listThreads>>>
+export type ListThreadsInfiniteQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * @summary List threads
+ */
+export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListThreadsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData, QueryKey, ListThreadsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listThreads>>,
+          TError,
+          Awaited<ReturnType<typeof listThreads>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
+/**
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * @summary List threads
+ */
+export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListThreadsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData, QueryKey, ListThreadsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listThreads>>,
+          TError,
+          Awaited<ReturnType<typeof listThreads>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
+/**
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * @summary List threads
+ */
+export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListThreadsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData, QueryKey, ListThreadsParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
+/**
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * @summary List threads
+ */
+export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListThreadsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData, QueryKey, ListThreadsParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> } {
+
+  const queryOptions = getListThreadsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 export const getListThreadsQueryOptions = <TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListThreadsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listThreads>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -1870,7 +2088,7 @@ export type ListThreadsQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1884,7 +2102,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1898,7 +2116,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -1906,7 +2124,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), oldest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open.
+ * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2921,7 +3139,7 @@ export function useListInferenceModels<TData = Awaited<ReturnType<typeof listInf
 
 
 /**
- * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
  * @summary Get inference usage
  */
 export const getInferenceUsage = (
@@ -2940,12 +3158,98 @@ export const getInferenceUsage = (
 
 
 
+export const getGetInferenceUsageInfiniteQueryKey = (params?: GetInferenceUsageParams,) => {
+    const queryKey = [
+    'infinite', `/api/inference/usage`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
 export const getGetInferenceUsageQueryKey = (params?: GetInferenceUsageParams,) => {
     const queryKey = [
     `/api/inference/usage`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInferenceUsage>>, ErrorType<Error | UnauthorizedResponse>>;
     }
+
+
+export const getGetInferenceUsageInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: GetInferenceUsageParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData, QueryKey, GetInferenceUsageParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInferenceUsageInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInferenceUsage>>, QueryKey, GetInferenceUsageParams['cursor']> = ({ signal, pageParam }) => getInferenceUsage({...params, 'cursor': pageParam ?? params?.['cursor']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData, QueryKey, GetInferenceUsageParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError> }
+}
+
+export type GetInferenceUsageInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getInferenceUsage>>>
+export type GetInferenceUsageInfiniteQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsageInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  GetInferenceUsageParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData, QueryKey, GetInferenceUsageParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInferenceUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getInferenceUsage>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError> }
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsageInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetInferenceUsageParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData, QueryKey, GetInferenceUsageParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInferenceUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getInferenceUsage>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError> }
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsageInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetInferenceUsageParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData, QueryKey, GetInferenceUsageParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError> }
+/**
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
+ * @summary Get inference usage
+ */
+export function useGetInferenceUsageInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetInferenceUsageParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData, QueryKey, GetInferenceUsageParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError> } {
+
+  const queryOptions = getGetInferenceUsageInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getInferenceUsage>>, GetInferenceUsageParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 export const getGetInferenceUsageQueryOptions = <TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: GetInferenceUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInferenceUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -2971,7 +3275,7 @@ export type GetInferenceUsageQueryError = ErrorType<Error | UnauthorizedResponse
 
 
 /**
- * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
  * @summary Get inference usage
  */
 export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2985,7 +3289,7 @@ export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInfere
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
 /**
- * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
  * @summary Get inference usage
  */
 export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2999,7 +3303,7 @@ export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInfere
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
 /**
- * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
  * @summary Get inference usage
  */
 export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3007,7 +3311,7 @@ export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInfere
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInferenceUsage>>, TError> }
 /**
- * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens.
+ * Returns recorded chat and embedding token usage. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero tokens. Recent calls are newest first and paged with limit and cursor.
  * @summary Get inference usage
  */
 export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInferenceUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3029,7 +3333,7 @@ export function useGetInferenceUsage<TData = Awaited<ReturnType<typeof getInfere
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
  * @summary List or search memories
  */
 export const listMemories = (
@@ -3048,12 +3352,98 @@ export const listMemories = (
 
 
 
+export const getListMemoriesInfiniteQueryKey = (params?: ListMemoriesParams,) => {
+    const queryKey = [
+    'infinite', `/api/memories`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
 export const getListMemoriesQueryKey = (params?: ListMemoriesParams,) => {
     const queryKey = [
     `/api/memories`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listMemories>>, ErrorType<Error | UnauthorizedResponse>>;
     }
+
+
+export const getListMemoriesInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListMemoriesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData, QueryKey, ListMemoriesParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMemoriesInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMemories>>, QueryKey, ListMemoriesParams['cursor']> = ({ signal, pageParam }) => listMemories({...params, 'cursor': pageParam ?? params?.['cursor']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData, QueryKey, ListMemoriesParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError> }
+}
+
+export type ListMemoriesInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listMemories>>>
+export type ListMemoriesInfiniteQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
+ * @summary List or search memories
+ */
+export function useListMemoriesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListMemoriesParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData, QueryKey, ListMemoriesParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMemories>>,
+          TError,
+          Awaited<ReturnType<typeof listMemories>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError> }
+/**
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
+ * @summary List or search memories
+ */
+export function useListMemoriesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListMemoriesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData, QueryKey, ListMemoriesParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMemories>>,
+          TError,
+          Awaited<ReturnType<typeof listMemories>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError> }
+/**
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
+ * @summary List or search memories
+ */
+export function useListMemoriesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListMemoriesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData, QueryKey, ListMemoriesParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError> }
+/**
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
+ * @summary List or search memories
+ */
+export function useListMemoriesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListMemoriesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData, QueryKey, ListMemoriesParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError> } {
+
+  const queryOptions = getListMemoriesInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listMemories>>, ListMemoriesParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 export const getListMemoriesQueryOptions = <TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListMemoriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMemories>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -3079,7 +3469,7 @@ export type ListMemoriesQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3093,7 +3483,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3107,7 +3497,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3115,7 +3505,7 @@ export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMemories>>, TError> }
 /**
- * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, every live memory is listed, newest edit first. Linked memories include the link id and direction.
+ * Returns memories for the Memory screen. A query uses the same search as memory_search, including linked memories, without recording a use. Without a query, live memories are listed, newest edit first. Linked memories include the link id and direction. Pages with limit and cursor.
  * @summary List or search memories
  */
 export function useListMemories<TData = Awaited<ReturnType<typeof listMemories>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3635,7 +4025,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
 
 
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export const searchRegistryServers = (
@@ -3654,12 +4044,98 @@ export const searchRegistryServers = (
 
 
 
+export const getSearchRegistryServersInfiniteQueryKey = (params?: SearchRegistryServersParams,) => {
+    const queryKey = [
+    'infinite', `/api/tools/registry/search`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
 export const getSearchRegistryServersQueryKey = (params?: SearchRegistryServersParams,) => {
     const queryKey = [
     `/api/tools/registry/search`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof searchRegistryServers>>, ErrorType<Error | UnauthorizedResponse>>;
     }
+
+
+export const getSearchRegistryServersInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(params: SearchRegistryServersParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData, QueryKey, SearchRegistryServersParams['offset']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchRegistryServersInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchRegistryServers>>, QueryKey, SearchRegistryServersParams['offset']> = ({ signal, pageParam }) => searchRegistryServers({...params, 'offset': pageParam ?? params?.['offset']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData, QueryKey, SearchRegistryServersParams['offset']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
+}
+
+export type SearchRegistryServersInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof searchRegistryServers>>>
+export type SearchRegistryServersInfiniteQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData, QueryKey, SearchRegistryServersParams['offset']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchRegistryServers>>,
+          TError,
+          Awaited<ReturnType<typeof searchRegistryServers>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData, QueryKey, SearchRegistryServersParams['offset']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchRegistryServers>>,
+          TError,
+          Awaited<ReturnType<typeof searchRegistryServers>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData, QueryKey, SearchRegistryServersParams['offset']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
+/**
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * @summary Search mcp.tc
+ */
+export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: SearchRegistryServersParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData, QueryKey, SearchRegistryServersParams['offset']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> } {
+
+  const queryOptions = getSearchRegistryServersInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 export const getSearchRegistryServersQueryOptions = <TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(params: SearchRegistryServersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchRegistryServers>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -3685,7 +4161,7 @@ export type SearchRegistryServersQueryError = ErrorType<Error | UnauthorizedResp
 
 
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3699,7 +4175,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3713,7 +4189,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3721,7 +4197,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add.
+ * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3743,17 +4219,19 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
 
 
 /**
- * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export const getRegistryCategory = (
     slug: string,
+    params?: GetRegistryCategoryParams,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
       return customInstance<RegistryCategory>(
-      {url: `/api/tools/registry/categories/${slug}`, method: 'GET', signal
+      {url: `/api/tools/registry/categories/${slug}`, method: 'GET',
+        params, signal
     },
       options);
     }
@@ -3761,24 +4239,118 @@ export const getRegistryCategory = (
 
 
 
-export const getGetRegistryCategoryQueryKey = (slug: string,) => {
+export const getGetRegistryCategoryInfiniteQueryKey = (slug: string,
+    params?: GetRegistryCategoryParams,) => {
     const queryKey = [
-    `/api/tools/registry/categories/${slug}`
+    'infinite', `/api/tools/registry/categories/${slug}`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
+    }
+
+export const getGetRegistryCategoryQueryKey = (slug: string,
+    params?: GetRegistryCategoryParams,) => {
+    const queryKey = [
+    `/api/tools/registry/categories/${slug}`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getRegistryCategory>>, ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>;
     }
 
 
-export const getGetRegistryCategoryQueryOptions = <TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetRegistryCategoryInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData, QueryKey, GetRegistryCategoryParams['offset']>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetRegistryCategoryQueryKey(slug);
+  const queryKey =  queryOptions?.queryKey ?? getGetRegistryCategoryInfiniteQueryKey(slug,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegistryCategory>>> = ({ signal }) => getRegistryCategory(slug, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegistryCategory>>, QueryKey, GetRegistryCategoryParams['offset']> = ({ signal, pageParam }) => getRegistryCategory(slug,{...params, 'offset': pageParam ?? params?.['offset']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData, QueryKey, GetRegistryCategoryParams['offset']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
+}
+
+export type GetRegistryCategoryInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getRegistryCategory>>>
+export type GetRegistryCategoryInfiniteQueryError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string,
+    params: undefined |  GetRegistryCategoryParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData, QueryKey, GetRegistryCategoryParams['offset']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryCategory>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryCategory>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
+/**
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData, QueryKey, GetRegistryCategoryParams['offset']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegistryCategory>>,
+          TError,
+          Awaited<ReturnType<typeof getRegistryCategory>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
+/**
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData, QueryKey, GetRegistryCategoryParams['offset']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
+/**
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * @summary List one mcp.tc category
+ */
+export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
+ slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData, QueryKey, GetRegistryCategoryParams['offset']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> } {
+
+  const queryOptions = getGetRegistryCategoryInfiniteQueryOptions(slug,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetRegistryCategoryQueryOptions = <TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRegistryCategoryQueryKey(slug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegistryCategory>>> = ({ signal }) => getRegistryCategory(slug,params, requestOptions, signal);
 
 
 
@@ -3792,11 +4364,12 @@ export type GetRegistryCategoryQueryError = ErrorType<Error | UnauthorizedRespon
 
 
 /**
- * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
- slug: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>> & Pick<
+ slug: string,
+    params: undefined |  GetRegistryCategoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRegistryCategory>>,
           TError,
@@ -3806,11 +4379,12 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
- slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>> & Pick<
+ slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRegistryCategory>>,
           TError,
@@ -3820,23 +4394,25 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
- slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns every remote streamable HTTP server in one mcp.tc category, popularity order.
+ * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
- slug: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ slug: string,
+    params?: GetRegistryCategoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegistryCategory>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> } {
 
-  const queryOptions = getGetRegistryCategoryQueryOptions(slug,options)
+  const queryOptions = getGetRegistryCategoryQueryOptions(slug,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> };
 
@@ -4415,17 +4991,18 @@ export const useSetToolRule = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
  * @summary List follow-ups
  */
 export const listFollowups = (
-
+    params?: ListFollowupsParams,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
-      return customInstance<Followup[]>(
-      {url: `/api/followups`, method: 'GET', signal
+      return customInstance<FollowupList>(
+      {url: `/api/followups`, method: 'GET',
+        params, signal
     },
       options);
     }
@@ -4433,24 +5010,110 @@ export const listFollowups = (
 
 
 
-export const getListFollowupsQueryKey = () => {
+export const getListFollowupsInfiniteQueryKey = (params?: ListFollowupsParams,) => {
     const queryKey = [
-    `/api/followups`
+    'infinite', `/api/followups`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listFollowups>>, ErrorType<UnauthorizedResponse>>;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
+export const getListFollowupsQueryKey = (params?: ListFollowupsParams,) => {
+    const queryKey = [
+    `/api/followups`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listFollowups>>, ErrorType<Error | UnauthorizedResponse>>;
     }
 
 
-export const getListFollowupsQueryOptions = <TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListFollowupsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListFollowupsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData, QueryKey, ListFollowupsParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListFollowupsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListFollowupsInfiniteQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFollowups>>> = ({ signal }) => listFollowups(requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFollowups>>, QueryKey, ListFollowupsParams['cursor']> = ({ signal, pageParam }) => listFollowups({...params, 'cursor': pageParam ?? params?.['cursor']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData, QueryKey, ListFollowupsParams['cursor']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError> }
+}
+
+export type ListFollowupsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listFollowups>>>
+export type ListFollowupsInfiniteQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
+ * @summary List follow-ups
+ */
+export function useListFollowupsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListFollowupsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData, QueryKey, ListFollowupsParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowups>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowups>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError> }
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
+ * @summary List follow-ups
+ */
+export function useListFollowupsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListFollowupsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData, QueryKey, ListFollowupsParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowups>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowups>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError> }
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
+ * @summary List follow-ups
+ */
+export function useListFollowupsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListFollowupsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData, QueryKey, ListFollowupsParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError> }
+/**
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
+ * @summary List follow-ups
+ */
+export function useListFollowupsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListFollowupsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData, QueryKey, ListFollowupsParams['cursor']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError> } {
+
+  const queryOptions = getListFollowupsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listFollowups>>, ListFollowupsParams['cursor']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListFollowupsQueryOptions = <TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: ListFollowupsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFollowupsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFollowups>>> = ({ signal }) => listFollowups(params, requestOptions, signal);
 
 
 
@@ -4460,15 +5123,15 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFollowupsQueryResult = NonNullable<Awaited<ReturnType<typeof listFollowups>>>
-export type ListFollowupsQueryError = ErrorType<UnauthorizedResponse>
+export type ListFollowupsQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
  * @summary List follow-ups
  */
-export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>> & Pick<
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  ListFollowupsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFollowups>>,
           TError,
@@ -4478,11 +5141,11 @@ export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
 /**
- * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
  * @summary List follow-ups
  */
-export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>> & Pick<
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListFollowupsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFollowups>>,
           TError,
@@ -4492,23 +5155,23 @@ export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
 /**
- * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
  * @summary List follow-ups
  */
-export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListFollowupsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> }
 /**
- * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel.
+ * Returns scheduled follow-ups by time, then fired and cancelled ones. Pending items can be cancelled with followup.cancel. Pages with limit and cursor.
  * @summary List follow-ups
  */
-export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useListFollowups<TData = Awaited<ReturnType<typeof listFollowups>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: ListFollowupsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowups>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> } {
 
-  const queryOptions = getListFollowupsQueryOptions(options)
+  const queryOptions = getListFollowupsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFollowups>>, TError> };
 

@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Alert, Button, Drawer, Sidebar, SidebarItem, SidebarItemGroup, SidebarItems } from "flowbite-react";
-import { useListThreads, type Thread } from "../../api/generated";
+import { useListThreadsInfinite, type Thread } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
 import { captureDayKey, formatCaptureDay } from "../../lib/history";
 import { threadListLabel } from "../../lib/threadList";
+import { LoadMore } from "../../components/LoadMore";
 import { DayRule } from "./DayRule";
 
 type ChatDay = {
@@ -45,14 +46,16 @@ export function ChatSidebar({
   onNewChat: () => void;
 }) {
   const { loggedIn } = useAuth();
-  const threadsQuery = useListThreads(undefined, {
+  const threadsQuery = useListThreadsInfinite(undefined, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) => lastPage.cursor,
     },
   });
-  const threads = [...(threadsQuery.data ?? [])].reverse();
+  const threads = threadsQuery.data?.pages.flatMap((page) => page.threads) ?? [];
   const days = groupByDay(threads);
 
   return (
@@ -94,6 +97,11 @@ export function ChatSidebar({
               </div>
             ))}
           </SidebarItems>
+          <LoadMore
+            hasMore={Boolean(threadsQuery.hasNextPage)}
+            loading={threadsQuery.isFetchingNextPage}
+            onLoadMore={() => void threadsQuery.fetchNextPage()}
+          />
         </div>
       </Sidebar>
     </Drawer>

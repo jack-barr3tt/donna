@@ -88,19 +88,58 @@ func (s *Store) GetMemory(ctx context.Context, id uuid.UUID) (Memory, error) {
 	return m, nil
 }
 
+// MemoryAfter is the keyset position after the last memory of a page.
+type MemoryAfter struct {
+	UpdatedAt time.Time `json:"updated_at"`
+	ID        uuid.UUID `json:"id"`
+}
+
 // ListMemories returns live memories, newest first.
-func (s *Store) ListMemories(ctx context.Context) ([]Memory, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT `+memoryColumns+`
+// A limit of 0 or less returns every live memory. after continues from that memory.
+func (s *Store) ListMemories(ctx context.Context, limit int, after *MemoryAfter) ([]Memory, error) {
+	query := `
+		SELECT ` + memoryColumns + `
 		FROM memories
 		WHERE deleted_at IS NULL
-		ORDER BY updated_at DESC, id
-	`)
+	`
+	args := []any{}
+
+	if after != nil {
+		query += ` AND (updated_at < $1 OR (updated_at = $1 AND id > $2))`
+
+		args = append(args, after.UpdatedAt, after.ID)
+	}
+
+	query += ` ORDER BY updated_at DESC, id`
+
+	if limit > 0 {
+		query += fmt.Sprintf(` LIMIT $%d`, len(args)+1)
+
+		args = append(args, limit)
+	}
+
+	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list memories: %w", err)
 	}
 
 	return scanMemories(rows, "list memories")
+}
+
+// CountMemories returns how many live memories exist.
+func (s *Store) CountMemories(ctx context.Context) (int, error) {
+	var n int
+
+	err := s.db.QueryRow(ctx, `
+		SELECT count(*)::int
+		FROM memories
+		WHERE deleted_at IS NULL
+	`).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count memories: %w", err)
+	}
+
+	return n, nil
 }
 
 // ListMemoriesLimited returns live memories for an empty search, newest first.

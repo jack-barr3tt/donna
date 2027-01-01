@@ -26,8 +26,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Memory, error) {
 }
 
 // List returns live memories, newest first.
+// A limit of 0 or less returns every live memory.
 func (s *Service) List(ctx context.Context, q Query) ([]Memory, error) {
-	rows, err := s.db.ListMemories(ctx)
+	rows, err := s.db.ListMemories(ctx, q.Limit, q.After)
 	if err != nil {
 		return nil, err
 	}
@@ -44,6 +45,11 @@ func (s *Service) List(ctx context.Context, q Query) ([]Memory, error) {
 	}
 
 	return out, nil
+}
+
+// Count returns how many live memories exist.
+func (s *Service) Count(ctx context.Context) (int, error) {
+	return s.db.CountMemories(ctx)
 }
 
 // Search finds memories with the configured searcher, then attaches links.

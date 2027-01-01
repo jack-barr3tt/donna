@@ -1,17 +1,20 @@
 import { Badge } from "flowbite-react";
-import { useListThreads, useListPlans, useListTools } from "../../api/generated";
-import { reviewItems } from "../../lib/review";
+import { useListPlans, useListThreads, useListTools } from "../../api/generated";
+import { unavailableServers } from "../../lib/review";
 import { useAuth } from "../useAuth";
 
 export function ReviewNavLabel() {
   const { loggedIn } = useAuth();
-  const threads = useListThreads(undefined, {
-    query: {
-      enabled: loggedIn,
-      refetchInterval: 5000,
-      refetchOnWindowFocus: true,
+  const threads = useListThreads(
+    { status: "clarifying", limit: 1 },
+    {
+      query: {
+        enabled: loggedIn,
+        refetchInterval: 5000,
+        refetchOnWindowFocus: true,
+      },
     },
-  });
+  );
   const plans = useListPlans({
     query: {
       enabled: loggedIn,
@@ -26,7 +29,10 @@ export function ReviewNavLabel() {
       refetchOnWindowFocus: true,
     },
   });
-  const count = reviewItems(threads.data ?? [], plans.data ?? [], tools.data ?? []).length;
+  const count =
+    (threads.data?.total ?? 0) +
+    (plans.data?.length ?? 0) +
+    (unavailableServers(tools.data ?? []).length > 0 ? 1 : 0);
 
   return (
     <span className="inline-flex items-center gap-1.5">

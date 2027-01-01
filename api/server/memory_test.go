@@ -42,6 +42,8 @@ func TestMemoryAPIListsAndGets(t *testing.T) {
 	var list apitypes.MemoryList
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &list))
 	require.Len(t, list.Memories, 1)
+	assert.Equal(t, 1, list.Total)
+	assert.Nil(t, list.Cursor)
 	assert.Equal(t, created.ID.String(), list.Memories[0].Id.String())
 	assert.Equal(t, created.Content, list.Memories[0].Content)
 

@@ -228,14 +228,14 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Thread, error) {
 	return getThread(ctx, s.store, id)
 }
 
-// List returns threads whose captured_at is in [since, until), oldest first.
-// A nil bound leaves that side open.
-func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Thread, error) {
-	if since != nil && until != nil && !since.Before(*until) {
-		return nil, fmt.Errorf("%w: since must be before until", ErrInvalid)
+// List returns threads whose captured_at is in [since, until), newest first.
+// A nil bound leaves that side open. A nil status keeps every status. A limit of 0 or less returns every matching thread.
+func (s *Service) List(ctx context.Context, since, until *time.Time, status *string, limit int, after *store.ThreadAfter) ([]Thread, error) {
+	if err := validListFilter(since, until, status); err != nil {
+		return nil, err
 	}
 
-	rows, err := s.store.ListThreads(ctx, since, until)
+	rows, err := s.store.ListThreads(ctx, since, until, status, limit, after)
 	if err != nil {
 		return nil, err
 	}
@@ -246,6 +246,27 @@ func (s *Service) List(ctx context.Context, since, until *time.Time) ([]Thread, 
 	}
 
 	return out, nil
+}
+
+// Count returns how many threads match the same filters as List.
+func (s *Service) Count(ctx context.Context, since, until *time.Time, status *string) (int, error) {
+	if err := validListFilter(since, until, status); err != nil {
+		return 0, err
+	}
+
+	return s.store.CountThreads(ctx, since, until, status)
+}
+
+func validListFilter(since, until *time.Time, status *string) error {
+	if since != nil && until != nil && !since.Before(*until) {
+		return fmt.Errorf("%w: since must be before until", ErrInvalid)
+	}
+
+	if status != nil && !ValidStatus(*status) {
+		return fmt.Errorf("%w: invalid status", ErrInvalid)
+	}
+
+	return nil
 }
 
 // Transition moves a thread to to, enforcing the thread state machine.

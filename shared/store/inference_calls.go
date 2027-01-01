@@ -8,8 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const recentInferenceCalls = 50
-
 // InferenceCall is one recorded chat or embedding request.
 type InferenceCall struct {
 	ID               uuid.UUID
@@ -209,16 +207,38 @@ func (s *Store) InferenceUsageSeries(ctx context.Context, from, to time.Time, bu
 	return out, nil
 }
 
+// InferenceCallAfter is the keyset position after the last call of a page.
+type InferenceCallAfter struct {
+	CreatedAt time.Time `json:"created_at"`
+	ID        uuid.UUID `json:"id"`
+}
+
 // ListRecentInferenceCalls returns the newest calls in [from, to).
-func (s *Store) ListRecentInferenceCalls(ctx context.Context, from, to time.Time) ([]InferenceCall, error) {
-	rows, err := s.db.Query(ctx, `
+// A limit of 0 or less returns every matching call. after continues from that call.
+func (s *Store) ListRecentInferenceCalls(ctx context.Context, from, to time.Time, limit int, after *InferenceCallAfter) ([]InferenceCall, error) {
+	query := `
 		SELECT id, created_at, kind, purpose, model, prompt_tokens, completion_tokens, total_tokens,
 		       cached_tokens, reasoning_tokens, thread_id, memory_id, latency_ms, ok, error
 		FROM inference_calls
 		WHERE created_at >= $1 AND created_at < $2
-		ORDER BY created_at DESC, id DESC
-		LIMIT $3
-	`, from, to, recentInferenceCalls)
+	`
+	args := []any{from, to}
+
+	if after != nil {
+		query += ` AND (created_at, id) < ($3, $4)`
+
+		args = append(args, after.CreatedAt, after.ID)
+	}
+
+	query += ` ORDER BY created_at DESC, id DESC`
+
+	if limit > 0 {
+		query += fmt.Sprintf(` LIMIT $%d`, len(args)+1)
+
+		args = append(args, limit)
+	}
+
+	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list inference calls: %w", err)
 	}

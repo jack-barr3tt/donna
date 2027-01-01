@@ -62,6 +62,7 @@ type Category struct {
 	Slug    string
 	Name    string
 	Servers []Server
+	Total   int
 }
 
 // Server is one catalogue listing after Donna classifies how it can be added.
@@ -182,11 +183,13 @@ func (c *Client) Home(ctx context.Context) (Home, error) {
 			}
 
 			servers = installableServers(servers)
+			total := len(servers)
+
 			if len(servers) > homeLimit {
 				servers = servers[:homeLimit]
 			}
 
-			out.Categories[i] = Category{Slug: cat.Slug, Name: cat.Name, Servers: servers}
+			out.Categories[i] = Category{Slug: cat.Slug, Name: cat.Name, Servers: servers, Total: total}
 		}()
 	}
 
@@ -251,7 +254,9 @@ func (c *Client) Category(ctx context.Context, slug string) (Category, error) {
 		return Category{}, err
 	}
 
-	return Category{Slug: slug, Name: name, Servers: installableServers(servers)}, nil
+	servers = installableServers(servers)
+
+	return Category{Slug: slug, Name: name, Servers: servers, Total: len(servers)}, nil
 }
 
 // Search returns matching servers in popularity order.

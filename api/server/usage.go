@@ -65,20 +65,39 @@ func (s *Server) GetInferenceUsage(c fiber.Ctx, params GetInferenceUsageParams) 
 		return err
 	}
 
-	recent, err := s.usage.ListRecentInferenceCalls(ctx, from, to)
+	limit, err := parseListLimit(params.Limit)
+	if err != nil {
+		return err
+	}
+
+	after, err := listCursor[store.InferenceCallAfter](params.Cursor)
+	if err != nil {
+		return err
+	}
+
+	recent, err := s.usage.ListRecentInferenceCalls(ctx, from, to, limit+1, after)
+	if err != nil {
+		return err
+	}
+
+	recent, recentCursor, err := pageAfter(recent, limit, func(call store.InferenceCall) any {
+		return store.InferenceCallAfter{CreatedAt: call.CreatedAt, ID: call.ID}
+	})
 	if err != nil {
 		return err
 	}
 
 	return c.Status(http.StatusOK).JSON(apitypes.InferenceUsage{
-		From:      from,
-		To:        to,
-		Bucket:    apiBucket,
-		Totals:    toAPIUsageTotals(totals),
-		ByPurpose: toAPIUsageGroups(byPurpose),
-		ByModel:   toAPIUsageGroups(byModel),
-		Series:    fillUsageSeries(from, to, step, bucket, byPurpose, rawSeries),
-		Recent:    toAPIUsageCalls(recent),
+		From:         from,
+		To:           to,
+		Bucket:       apiBucket,
+		Totals:       toAPIUsageTotals(totals),
+		ByPurpose:    toAPIUsageGroups(byPurpose),
+		ByModel:      toAPIUsageGroups(byModel),
+		Series:       fillUsageSeries(from, to, step, bucket, byPurpose, rawSeries),
+		Recent:       toAPIUsageCalls(recent),
+		RecentTotal:  totals.Calls,
+		RecentCursor: recentCursor,
 	})
 }
 

@@ -10,15 +10,24 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/apitypes"
 	"github.com/jack-barr3tt/donna/shared/memory"
+	"github.com/jack-barr3tt/donna/shared/store"
 )
+
+const memorySearchMatchLimit = 10000
 
 // ListMemories returns memories for the Memory screen. A query uses the same
 // search as memory_search without recording a use; otherwise every live memory
 // is listed, newest edit first.
 func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
+	limit, err := parseListLimit(params.Limit)
+	if err != nil {
+		return err
+	}
+
 	if s.memory == nil {
 		return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
 			Memories: []apitypes.Memory{},
+			Total:    0,
 		})
 	}
 
@@ -29,7 +38,29 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 
 	out := make([]apitypes.Memory, 0)
 
+	var (
+		cursor *string
+		total  int
+	)
+
 	if q.Text != "" {
+		searchCursor, err := listCursor[memorySearchCursor](params.Cursor)
+		if err != nil {
+			return err
+		}
+
+		offset := 0
+
+		if searchCursor != nil {
+			if searchCursor.Offset < 0 {
+				return fiber.NewError(http.StatusBadRequest, "invalid cursor")
+			}
+
+			offset = searchCursor.Offset
+		}
+
+		q.Limit = memorySearchMatchLimit
+
 		hits, err := s.memory.Search(c.Context(), q)
 		if err != nil {
 			if errors.Is(err, memory.ErrInvalid) {
@@ -39,16 +70,43 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 			return err
 		}
 
-		for _, hit := range hits {
+		total = len(hits)
+
+		page, hasMore := slicePage(hits, listPage{Limit: limit, Offset: offset})
+		for _, hit := range page {
 			out = append(out, toAPIMemory(hit.Memory))
 		}
+
+		if hasMore {
+			cursor, err = nextCursor(true, memorySearchCursor{Offset: offset + len(page)})
+			if err != nil {
+				return err
+			}
+		}
 	} else {
-		listed, err := s.memory.List(c.Context(), q)
+		after, err := listCursor[store.MemoryAfter](params.Cursor)
+		if err != nil {
+			return err
+		}
+
+		listed, err := s.memory.List(c.Context(), memory.Query{Limit: limit + 1, After: after})
 		if err != nil {
 			if errors.Is(err, memory.ErrInvalid) {
 				return fiber.NewError(http.StatusBadRequest, err.Error())
 			}
 
+			return err
+		}
+
+		total, err = s.memory.Count(c.Context())
+		if err != nil {
+			return err
+		}
+
+		listed, cursor, err = pageAfter(listed, limit, func(item memory.Memory) any {
+			return store.MemoryAfter{UpdatedAt: item.UpdatedAt, ID: item.ID}
+		})
+		if err != nil {
 			return err
 		}
 
@@ -59,6 +117,8 @@ func (s *Server) ListMemories(c fiber.Ctx, params ListMemoriesParams) error {
 
 	return c.Status(http.StatusOK).JSON(apitypes.MemoryList{
 		Memories: out,
+		Total:    total,
+		Cursor:   cursor,
 	})
 }
 

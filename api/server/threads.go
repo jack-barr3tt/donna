@@ -14,17 +14,51 @@ import (
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
-// ListThreads returns threads in [since, until), oldest first.
+// ListThreads returns threads in [since, until), newest first.
 func (s *Server) ListThreads(c fiber.Ctx, params ListThreadsParams) error {
-	caps, err := s.threads.List(c.Context(), params.Since, params.Until)
+	limit, err := parseListLimit(params.Limit)
+	if err != nil {
+		return err
+	}
+
+	after, err := listCursor[store.ThreadAfter](params.Cursor)
+	if err != nil {
+		return err
+	}
+
+	var status *string
+
+	if params.Status != nil {
+		value := string(*params.Status)
+		status = &value
+	}
+
+	caps, err := s.threads.List(c.Context(), params.Since, params.Until, status, limit+1, after)
 	if err != nil {
 		if errors.Is(err, threads.ErrInvalid) {
 			return fiber.NewError(http.StatusBadRequest, err.Error())
 		}
 
+		return err
+	}
+
+	total, err := s.threads.Count(c.Context(), params.Since, params.Until, status)
+	if err != nil {
+		if errors.Is(err, threads.ErrInvalid) {
+			return fiber.NewError(http.StatusBadRequest, err.Error())
+		}
+
+		return err
+	}
+
+	caps, cursor, err := pageAfter(caps, limit, func(cap threads.Thread) any {
+		return store.ThreadAfter{CapturedAt: cap.CapturedAt, CreatedAt: cap.CreatedAt, ID: cap.ID}
+	})
+	if err != nil {
 		return err
 	}
 
@@ -38,7 +72,11 @@ func (s *Server) ListThreads(c fiber.Ctx, params ListThreadsParams) error {
 		out = append(out, detail)
 	}
 
-	return c.Status(http.StatusOK).JSON(out)
+	return c.Status(http.StatusOK).JSON(apitypes.ThreadList{
+		Threads: out,
+		Total:   total,
+		Cursor:  cursor,
+	})
 }
 
 // CreateThread inserts a thread or returns the existing one for the same ID.
