@@ -76,13 +76,12 @@ func threadView(thread Thread, compactAll bool, listed []tools.Tool) prompts.Thr
 		Clock:       formatClock(thread.CapturedAt, thread.CapturedTZ),
 		Source:      thread.Source,
 		Trust:       thread.Trust,
-		Notes:       metadataNotes(thread.Metadata),
 		Images:      imageData(thread.Images),
 		Attachments: attachmentData(thread.Attachments),
 		Messages:    conversationData(thread, compactAll, listed),
 	}
 
-	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
+	if meta := metadataWithoutImages(thread.Metadata); len(meta) > 0 {
 		if encoded, err := json.Marshal(meta); err == nil {
 			data.Metadata = string(encoded)
 		}
@@ -216,40 +215,14 @@ func formatClock(at time.Time, zone string) string {
 	return fmt.Sprintf("%s (%s)", local.Format("Monday 2006-01-02 15:04"), zone)
 }
 
-func metadataNotes(meta map[string]any) []string {
-	if meta == nil {
-		return nil
-	}
-
-	raw, ok := meta["notes"]
-	if !ok {
-		return nil
-	}
-
-	items, ok := raw.([]any)
-	if !ok {
-		return nil
-	}
-
-	var notes []string
-
-	for _, item := range items {
-		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-			notes = append(notes, s)
-		}
-	}
-
-	return notes
-}
-
-func metadataWithoutNotes(meta map[string]any) map[string]any {
+func metadataWithoutImages(meta map[string]any) map[string]any {
 	if len(meta) == 0 {
 		return nil
 	}
 
 	out := make(map[string]any, len(meta))
 	for k, v := range meta {
-		if k == "notes" || k == "images" {
+		if k == "images" {
 			continue
 		}
 

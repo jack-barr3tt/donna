@@ -103,7 +103,7 @@ func (s *Service) answer(ctx context.Context, in AnswerInput) error {
 }
 
 func (s *Service) resumeIfComplete(ctx context.Context, question Question, threadID uuid.UUID) error {
-	open, err := s.db.CountOpenQuestions(ctx, threadID, question.RunID)
+	open, err := s.db.CountOpenQuestions(ctx, question.MessageID)
 	if err != nil {
 		return err
 	}

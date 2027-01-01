@@ -43,7 +43,6 @@ func TestRenderGolden(t *testing.T) {
 			Clock:    "Sunday 2026-12-20 09:14 (Europe/London)",
 			Source:   "text",
 			Trust:    "trusted",
-			Notes:    []string{"buy the cheap one"},
 			Metadata: `{"list":"groceries"}`,
 			Messages: []prompts.MessageData{{
 				Role: "user",
@@ -81,7 +80,6 @@ func TestRenderGolden(t *testing.T) {
 			Clock:    "Sunday 2026-12-20 09:14 (Europe/London)",
 			Source:   "email",
 			Trust:    "untrusted",
-			Notes:    []string{"from the pond"},
 			Metadata: `{"from":"ada@example.com"}`,
 			Messages: []prompts.MessageData{{
 				Role:      "user",

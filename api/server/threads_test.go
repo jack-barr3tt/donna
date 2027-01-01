@@ -161,7 +161,7 @@ func TestListThreadsDateFilter(t *testing.T) {
 	assert.Equal(t, 1, got.Total)
 	assert.Nil(t, got.Cursor)
 	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
-	assert.NotEmpty(t, got.Threads[0].Messages)
+	assert.Equal(t, "newer note", got.Threads[0].Opening)
 
 	all := request(t, app, http.MethodGet, "/api/threads", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, all.StatusCode, all.Body)
@@ -171,7 +171,7 @@ func TestListThreadsDateFilter(t *testing.T) {
 	assert.Nil(t, got.Cursor)
 	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
 	assert.Equal(t, oldID, uuid.UUID(got.Threads[1].Id))
-	assert.NotEmpty(t, got.Threads[0].Messages)
+	assert.Equal(t, "newer note", got.Threads[0].Opening)
 
 	paged := request(t, app, http.MethodGet, "/api/threads?limit=1", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, paged.StatusCode, paged.Body)
@@ -247,29 +247,23 @@ func TestGetThreadRoundCalls(t *testing.T) {
 	})
 	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 
-	runID := uuid.New()
 	messageID := uuid.New()
 	planID := uuid.New()
 	_, err = pool.Exec(ctx, `
-		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
-		VALUES ($1, $2, 'agent', 'Checked memory.', now(), nextval('sync_seq'))
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Checked memory.', 'thread', 'plan', now(), nextval('sync_seq'))
 	`, messageID, id)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 'thread', 'plan', 'Checked memory.')
-	`, runID, id, messageID)
-	require.NoError(t, err)
-	_, err = pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, $4, 'Checked memory.', 'finished')
-	`, planID, runID, messageID, id)
+		INSERT INTO plans (id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, 'Checked memory.', 'finished')
+	`, planID, messageID, id)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
-		) VALUES ($1, $2, $3, $4, 0, 'memory', 'memory_search', '{"query":"shopping list"}', 'Look up the shopping list', 'done', 'No memories found.')
-	`, uuid.New(), runID, planID, id)
+			id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
+		) VALUES ($1, $2, $3, 0, 'memory', 'memory_search', '{"query":"shopping list"}', 'Look up the shopping list', 'done', 'No memories found.')
+	`, uuid.New(), planID, id)
 	require.NoError(t, err)
 
 	got := request(t, app, http.MethodGet, "/api/threads/"+id.String(), "Bearer "+key, nil)

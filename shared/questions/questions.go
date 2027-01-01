@@ -48,7 +48,6 @@ type Option struct {
 // Question is one stored question.
 type Question struct {
 	ID        uuid.UUID
-	RunID     *uuid.UUID
 	MessageID uuid.UUID
 	ThreadID  uuid.UUID
 	Position  int
@@ -123,12 +122,11 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 }
 
 // StoreQuestions inserts the agent's questions.
-func (s *Service) StoreQuestions(ctx context.Context, runID, messageID, threadID uuid.UUID, questions []ProposedQuestion) error {
+func (s *Service) StoreQuestions(ctx context.Context, messageID, threadID uuid.UUID, questions []ProposedQuestion) error {
 	return s.inTx(ctx, func(s *Service) error {
 		for i, question := range questions {
 			if err := insertQuestion(ctx, s.db, Question{
 				ID:        uuid.New(),
-				RunID:     &runID,
 				MessageID: messageID,
 				ThreadID:  threadID,
 				Position:  i,
@@ -145,18 +143,6 @@ func (s *Service) StoreQuestions(ctx context.Context, runID, messageID, threadID
 	})
 }
 
-// Reply continues a thread, supersedes open questions, and stores an optional
-// reply as a user message.
-func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
-	return s.inTx(ctx, func(s *Service) error {
-		if err := s.db.SupersedeOpenQuestions(ctx, threadID); err != nil {
-			return err
-		}
-
-		return s.threads.Reply(ctx, threadID, note)
-	})
-}
-
 // SupersedeOpen marks open questions on a thread as superseded.
 func (s *Service) SupersedeOpen(ctx context.Context, threadID uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
@@ -169,9 +155,9 @@ func (s *Service) ByThread(ctx context.Context, threadID uuid.UUID) ([]Question,
 	return s.byThread(ctx, s.db, threadID)
 }
 
-// ByRun returns questions stored on one run.
-func (s *Service) ByRun(ctx context.Context, runID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.ListQuestionsByRun(ctx, runID)
+// ByMessage returns questions stored on one message.
+func (s *Service) ByMessage(ctx context.Context, messageID uuid.UUID) ([]Question, error) {
+	rows, err := s.db.ListQuestionsByMessage(ctx, messageID)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +204,7 @@ func fromStoreQuestions(rows []store.Question) ([]Question, error) {
 
 func fromStoreQuestion(row store.Question) (Question, error) {
 	question := Question{
-		ID: row.ID, RunID: row.RunID, MessageID: row.MessageID, ThreadID: row.ThreadID, Position: row.Position,
+		ID: row.ID, MessageID: row.MessageID, ThreadID: row.ThreadID, Position: row.Position,
 		Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
@@ -278,7 +264,7 @@ func insertQuestion(ctx context.Context, st *store.Store, question Question) err
 	}
 
 	return st.InsertQuestion(ctx, store.Question{
-		ID: question.ID, RunID: question.RunID, MessageID: question.MessageID, ThreadID: question.ThreadID,
+		ID: question.ID, MessageID: question.MessageID, ThreadID: question.ThreadID,
 		Position: question.Position, Prompt: question.Prompt, Kind: question.Kind,
 		Options: options, Status: question.Status,
 	})

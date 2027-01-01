@@ -62,14 +62,33 @@ func (s *Server) ListThreads(c fiber.Ctx, params ListThreadsParams) error {
 		return err
 	}
 
-	out := make([]apitypes.Thread, 0, len(caps))
+	ids := make([]uuid.UUID, 0, len(caps))
 	for _, cap := range caps {
-		detail, err := s.threadDetail(c.Context(), cap)
-		if err != nil {
-			return err
+		ids = append(ids, cap.ID)
+	}
+
+	openings, err := s.threads.ListOpeningBodies(c.Context(), ids)
+	if err != nil {
+		return err
+	}
+
+	out := make([]apitypes.ThreadListItem, 0, len(caps))
+	for _, cap := range caps {
+		item := apitypes.ThreadListItem{
+			Id:         openapi_types.UUID(cap.ID),
+			Status:     string(cap.Status),
+			CapturedAt: cap.CapturedAt,
+			CapturedTz: cap.CapturedTZ,
+			CreatedAt:  cap.CreatedAt,
+			UpdatedAt:  cap.UpdatedAt,
+			ResolvedAt: cap.ResolvedAt,
+			Opening:    openings[cap.ID],
+		}
+		if s.threadSummaries {
+			item.Summary = cap.Summary
 		}
 
-		out = append(out, detail)
+		out = append(out, item)
 	}
 
 	return c.Status(http.StatusOK).JSON(apitypes.ThreadList{
@@ -208,7 +227,7 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 		}
 
 		for _, turn := range turns {
-			turnsByMessage[turn.Run.MessageID] = turn
+			turnsByMessage[turn.Message.ID] = turn
 		}
 
 		tainted, err := s.plans.EffectiveTaint(ctx, cap.ID)
@@ -232,6 +251,21 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 			Body:      message.Body,
 			CreatedAt: message.CreatedAt,
 		}
+		if message.Trigger != "" {
+			trigger := message.Trigger
+			item.Trigger = &trigger
+		}
+
+		if message.Outcome != "" {
+			outcome := message.Outcome
+			item.Outcome = &outcome
+		}
+
+		if message.Role == store.MessageRoleAgent {
+			tainted := message.Tainted
+			item.Tainted = &tainted
+		}
+
 		if turn, ok := turnsByMessage[message.ID]; ok {
 			questions := make([]apitypes.Question, 0, len(turn.Questions))
 			for _, question := range turn.Questions {
@@ -259,32 +293,12 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 	return detail, nil
 }
 
-func toAPIPlan(plan plans.Plan) apitypes.Plan {
-	calls := make([]apitypes.ToolCall, 0, len(plan.Calls))
-	for _, call := range plan.Calls {
-		calls = append(calls, toAPIToolCall(call))
-	}
-
-	return apitypes.Plan{
-		Calls:     calls,
-		ThreadId:  openapi_types.UUID(plan.ThreadID),
-		CreatedAt: plan.CreatedAt,
-		Id:        openapi_types.UUID(plan.ID),
-		MessageId: openapi_types.UUID(plan.MessageID),
-		RunId:     openapi_types.UUID(plan.RunID),
-		Status:    plan.Status,
-		Summary:   plan.Summary,
-		UpdatedAt: plan.UpdatedAt,
-	}
-}
-
 func toAPIMessagePlan(plan plans.Plan) apitypes.MessagePlan {
 	return apitypes.MessagePlan{
 		ThreadId:  openapi_types.UUID(plan.ThreadID),
 		CreatedAt: plan.CreatedAt,
 		Id:        openapi_types.UUID(plan.ID),
 		MessageId: openapi_types.UUID(plan.MessageID),
-		RunId:     openapi_types.UUID(plan.RunID),
 		Status:    plan.Status,
 		Summary:   plan.Summary,
 		UpdatedAt: plan.UpdatedAt,
@@ -305,7 +319,6 @@ func toAPIToolCall(call plans.Call) apitypes.ToolCall {
 		Position:     call.Position,
 		RejectReason: call.RejectReason,
 		Result:       call.Result,
-		RunId:        openapi_types.UUID(call.RunID),
 		Server:       call.Server,
 		Status:       call.Status,
 		Summary:      call.Summary,
@@ -335,10 +348,6 @@ func toAPIQuestion(question questions.Question) apitypes.Question {
 		Prompt:    question.Prompt,
 		Status:    question.Status,
 		UpdatedAt: question.UpdatedAt,
-	}
-	if question.RunID != nil {
-		id := openapi_types.UUID(*question.RunID)
-		out.RunId = &id
 	}
 
 	if len(question.Options) > 0 {

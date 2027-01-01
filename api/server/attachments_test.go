@@ -29,14 +29,14 @@ func TestAttachmentUploadDownload(t *testing.T) {
 	ctx := context.Background()
 	store, key := testAccount(t, pool)
 
-	capSvc := threads.New(pool, nil)
+	threadSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
 	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
-	capSvc.SetJobs(client)
+	threadSvc.SetJobs(client)
 
-	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
+	attSvc, err := attachments.New(pool, threadSvc, attachments.Options{
 		Store:      attachments.NewTestStore(t),
 		MaxBytes:   1 << 20,
 		CopyBuffer: 64,
@@ -45,11 +45,11 @@ func TestAttachmentUploadDownload(t *testing.T) {
 
 	app := api.NewAppWithBodyLimit(1 << 20)
 	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
-	api.RegisterHandlers(app, api.NewServer(capSvc, store, nil, attSvc))
+	api.RegisterHandlers(app, api.NewServer(threadSvc, store, nil, attSvc))
 
 	threadID := uuid.New()
 	attID := uuid.New()
-	_, _, err = capSvc.Create(ctx, threads.CreateInput{
+	_, _, err = threadSvc.Create(ctx, threads.CreateInput{
 		ID:         threadID,
 		Source:     "photo",
 		CapturedAt: time.Now(),

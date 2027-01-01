@@ -46,127 +46,26 @@ export interface Error {
   error: string;
 }
 
-export type AttachmentMetaKind = typeof AttachmentMetaKind[keyof typeof AttachmentMetaKind];
-
-
-export const AttachmentMetaKind = {
-  audio: 'audio',
-  image: 'image',
-  file: 'file',
-} as const;
-
-export interface AttachmentMeta {
+export interface ThreadListItem {
   id: string;
-  thread_id: string;
-  kind: AttachmentMetaKind;
-  content_type: string;
-  /** @nullable */
-  bytes?: number | null;
-  /** @nullable */
-  sha256?: string | null;
-  /** @nullable */
-  width?: number | null;
-  /** @nullable */
-  height?: number | null;
-  /** @nullable */
-  uploaded_at?: string | null;
-  /** @nullable */
-  purged_at?: string | null;
-}
-
-export type MessageRole = typeof MessageRole[keyof typeof MessageRole];
-
-
-export const MessageRole = {
-  user: 'user',
-  agent: 'agent',
-} as const;
-
-export interface QuestionOption {
-  id: string;
-  label: string;
-  /** @nullable */
-  url?: string | null;
-}
-
-export interface QuestionAnswer {
-  id: string;
-  question_id: string;
-  option_ids: string[];
-  /** @nullable */
-  value?: string | null;
-  /** @nullable */
-  text?: string | null;
-  skipped: boolean;
-  answered_at: string;
-  received_at: string;
-}
-
-export interface Question {
-  id: string;
-  /** @nullable */
-  run_id?: string | null;
-  message_id: string;
-  thread_id: string;
-  position: number;
-  prompt: string;
-  kind: string;
-  options?: QuestionOption[];
-  status: string;
-  answer?: QuestionAnswer;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface MessagePlan {
-  id: string;
-  run_id: string;
-  message_id: string;
-  thread_id: string;
-  summary: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export type ToolCallArguments = { [key: string]: unknown };
-
-export interface ToolCall {
-  id: string;
-  run_id: string;
-  plan_id: string;
-  thread_id: string;
-  position: number;
-  server: string;
-  tool: string;
-  arguments: ToolCallArguments;
-  summary: string;
   status: string;
   /** @nullable */
-  decided_by?: string | null;
-  /** @nullable */
-  reject_reason?: string | null;
-  /** @nullable */
-  result?: string | null;
-  /** @nullable */
-  error?: string | null;
-  /** @nullable */
-  decided_at?: string | null;
-  /** @nullable */
-  executed_at?: string | null;
+  summary?: string | null;
+  captured_at: string;
+  captured_tz: string;
   created_at: string;
   updated_at: string;
+  /** @nullable */
+  resolved_at?: string | null;
+  opening: string;
 }
 
-export interface Message {
-  id: string;
-  thread_id: string;
-  role: MessageRole;
-  body: string;
-  created_at: string;
-  questions?: Question[];
-  plan?: MessagePlan;
-  calls?: ToolCall[];
+export interface ThreadList {
+  threads: ThreadListItem[];
+  /** Number of threads matching the request, across every page. */
+  total: number;
+  /** Pass as cursor to fetch the next page. Omitted when there is no further page. */
+  cursor?: string;
 }
 
 export interface Followup {
@@ -181,42 +80,6 @@ export interface Followup {
   thread_id?: string | null;
   created_at: string;
   updated_at: string;
-}
-
-export type ThreadMetadata = { [key: string]: unknown };
-
-export interface Thread {
-  id: string;
-  source: string;
-  /** @nullable */
-  transcript_source?: string | null;
-  captured_at: string;
-  captured_tz: string;
-  metadata: ThreadMetadata;
-  trust: string;
-  /** @nullable */
-  parent_thread_id?: string | null;
-  status: string;
-  /** @nullable */
-  status_reason?: string | null;
-  /** @nullable */
-  summary?: string | null;
-  /** @nullable */
-  resolved_at?: string | null;
-  created_at: string;
-  updated_at: string;
-  attachments?: AttachmentMeta[];
-  tainted: boolean;
-  messages: Message[];
-  followups: Followup[];
-}
-
-export interface ThreadList {
-  threads: Thread[];
-  /** Number of threads matching the request, across every page. */
-  total: number;
-  /** Pass as cursor to fetch the next page. Omitted when there is no further page. */
-  cursor?: string;
 }
 
 export interface FollowupList {
@@ -275,13 +138,164 @@ export interface CreateThreadRequest {
   attachments?: CreateAttachment[];
 }
 
+export type ThreadMetadata = { [key: string]: unknown };
+
+export type AttachmentMetaKind = typeof AttachmentMetaKind[keyof typeof AttachmentMetaKind];
+
+
+export const AttachmentMetaKind = {
+  audio: 'audio',
+  image: 'image',
+  file: 'file',
+} as const;
+
+export interface AttachmentMeta {
+  id: string;
+  thread_id: string;
+  kind: AttachmentMetaKind;
+  content_type: string;
+  /** @nullable */
+  bytes?: number | null;
+  /** @nullable */
+  sha256?: string | null;
+  /** @nullable */
+  width?: number | null;
+  /** @nullable */
+  height?: number | null;
+  /** @nullable */
+  uploaded_at?: string | null;
+  /** @nullable */
+  purged_at?: string | null;
+}
+
+export type MessageRole = typeof MessageRole[keyof typeof MessageRole];
+
+
+export const MessageRole = {
+  user: 'user',
+  agent: 'agent',
+} as const;
+
+export interface QuestionOption {
+  id: string;
+  label: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface QuestionAnswer {
+  id: string;
+  question_id: string;
+  option_ids: string[];
+  /** @nullable */
+  value?: string | null;
+  /** @nullable */
+  text?: string | null;
+  skipped: boolean;
+  answered_at: string;
+  received_at: string;
+}
+
+export interface Question {
+  id: string;
+  message_id: string;
+  thread_id: string;
+  position: number;
+  prompt: string;
+  kind: string;
+  options?: QuestionOption[];
+  status: string;
+  answer?: QuestionAnswer;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MessagePlan {
+  id: string;
+  message_id: string;
+  thread_id: string;
+  summary: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ToolCallArguments = { [key: string]: unknown };
+
+export interface ToolCall {
+  id: string;
+  plan_id: string;
+  thread_id: string;
+  position: number;
+  server: string;
+  tool: string;
+  arguments: ToolCallArguments;
+  summary: string;
+  status: string;
+  /** @nullable */
+  decided_by?: string | null;
+  /** @nullable */
+  reject_reason?: string | null;
+  /** @nullable */
+  result?: string | null;
+  /** @nullable */
+  error?: string | null;
+  /** @nullable */
+  decided_at?: string | null;
+  /** @nullable */
+  executed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Message {
+  id: string;
+  thread_id: string;
+  role: MessageRole;
+  body: string;
+  created_at: string;
+  /** @nullable */
+  trigger?: string | null;
+  /** @nullable */
+  outcome?: string | null;
+  tainted?: boolean;
+  questions?: Question[];
+  plan?: MessagePlan;
+  calls?: ToolCall[];
+}
+
+export interface Thread {
+  id: string;
+  source: string;
+  /** @nullable */
+  transcript_source?: string | null;
+  captured_at: string;
+  captured_tz: string;
+  metadata: ThreadMetadata;
+  trust: string;
+  /** @nullable */
+  parent_thread_id?: string | null;
+  status: string;
+  /** @nullable */
+  status_reason?: string | null;
+  /** @nullable */
+  summary?: string | null;
+  /** @nullable */
+  resolved_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  attachments?: AttachmentMeta[];
+  tainted: boolean;
+  messages: Message[];
+  followups: Followup[];
+}
+
 export interface ThreadID {
   id: string;
 }
 
 export interface Plan {
   id: string;
-  run_id: string;
   message_id: string;
   thread_id: string;
   summary: string;
@@ -290,11 +304,6 @@ export interface Plan {
   updated_at: string;
   calls: ToolCall[];
 }
-
-export type AwaitingPlan = Plan & {
-  thread_body: string;
-  thread_status: string;
-};
 
 export type SetToolRuleRequestMode = typeof SetToolRuleRequestMode[keyof typeof SetToolRuleRequestMode];
 
@@ -345,9 +354,9 @@ export interface ThreadDismissPayload {
   id: string;
 }
 
-export interface ThreadReplyPayload {
-  id: string;
-  note?: string;
+export interface MessageCreatePayload {
+  thread_id: string;
+  body?: string;
 }
 
 export interface CallApprovePayload {
@@ -385,11 +394,11 @@ export interface MemoryLinkDeletePayload {
 
 export interface SyncOp {
   op_id: string;
-  /** Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.reply, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
+  /** Registered op type, including thread.create, thread.transcript, thread.dismiss, message.create, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete. */
   type: string;
   client_time: string;
   /** Op payload. Shape depends on type. */
-  payload: ThreadCreatePayload | ThreadTranscriptPayload | ThreadDismissPayload | ThreadReplyPayload | CallApprovePayload | CallRejectPayload | QuestionAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
+  payload: ThreadCreatePayload | ThreadTranscriptPayload | ThreadDismissPayload | MessageCreatePayload | CallApprovePayload | CallRejectPayload | QuestionAnswerPayload | MemoryUpdatePayload | MemoryDeletePayload | MemoryLinkDeletePayload;
 }
 
 export interface SyncPushRequest {
@@ -504,6 +513,11 @@ export interface MessageSyncRecord {
   role: MessageSyncRecordRole;
   body: string;
   created_at: string;
+  /** @nullable */
+  trigger?: string | null;
+  /** @nullable */
+  outcome?: string | null;
+  tainted?: boolean;
   seq: number;
   /** @nullable */
   deleted_at?: string | null;
@@ -529,6 +543,7 @@ export interface AttachmentSyncRecord {
   type: AttachmentSyncRecordType;
   id: string;
   thread_id: string;
+  message_id: string;
   kind: AttachmentSyncRecordKind;
   content_type: string;
   /** @nullable */
@@ -548,37 +563,6 @@ export interface AttachmentSyncRecord {
   deleted_at?: string | null;
 }
 
-export type AgentRunSyncRecordType = typeof AgentRunSyncRecordType[keyof typeof AgentRunSyncRecordType];
-
-
-export const AgentRunSyncRecordType = {
-  agent_run: 'agent_run',
-} as const;
-
-export interface AgentRunSyncRecord {
-  type: AgentRunSyncRecordType;
-  id: string;
-  thread_id: string;
-  trigger: string;
-  /** @nullable */
-  model?: string | null;
-  /** @nullable */
-  prompt_name?: string | null;
-  /** @nullable */
-  prompt_version?: string | null;
-  /** @nullable */
-  outcome?: string | null;
-  /** @nullable */
-  summary?: string | null;
-  tainted: boolean;
-  /** @nullable */
-  latency_ms?: number | null;
-  created_at: string;
-  seq: number;
-  /** @nullable */
-  deleted_at?: string | null;
-}
-
 export type PlanSyncRecordType = typeof PlanSyncRecordType[keyof typeof PlanSyncRecordType];
 
 
@@ -589,7 +573,6 @@ export const PlanSyncRecordType = {
 export interface PlanSyncRecord {
   type: PlanSyncRecordType;
   id: string;
-  run_id: string;
   message_id: string;
   thread_id: string;
   summary: string;
@@ -613,7 +596,6 @@ export type ToolCallSyncRecordArguments = { [key: string]: unknown };
 export interface ToolCallSyncRecord {
   type: ToolCallSyncRecordType;
   id: string;
-  run_id: string;
   plan_id: string;
   thread_id: string;
   position: number;
@@ -651,8 +633,6 @@ export const QuestionSyncRecordType = {
 export interface QuestionSyncRecord {
   type: QuestionSyncRecordType;
   id: string;
-  /** @nullable */
-  run_id?: string | null;
   message_id: string;
   thread_id: string;
   position: number;
@@ -761,7 +741,7 @@ export interface FollowupSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = ThreadSyncRecord | MessageSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | QuestionSyncRecord | QuestionAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
+export type SyncRecord = ThreadSyncRecord | MessageSyncRecord | AttachmentSyncRecord | PlanSyncRecord | ToolCallSyncRecord | QuestionSyncRecord | QuestionAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -2074,7 +2054,7 @@ export const useLogout = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export const listThreads = (
@@ -2131,7 +2111,7 @@ export type ListThreadsInfiniteQueryError = ErrorType<Error | UnauthorizedRespon
 
 
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2145,7 +2125,7 @@ export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<t
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2159,7 +2139,7 @@ export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<t
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2167,7 +2147,7 @@ export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<t
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2210,7 +2190,7 @@ export type ListThreadsQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2224,7 +2204,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2238,7 +2218,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2246,7 +2226,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, as list rows with id, status, summary, clocks and opening text. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -3815,113 +3795,6 @@ export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TErr
   const queryOptions = getGetMemoryQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMemory>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-/**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
- * @summary List plans awaiting a decision
- */
-export const listPlans = (
-
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-
-
-      return customInstance<AwaitingPlan[]>(
-      {url: `/api/plans`, method: 'GET', signal
-    },
-      options);
-    }
-
-
-
-
-export const getListPlansQueryKey = () => {
-    const queryKey = [
-    `/api/plans`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listPlans>>, ErrorType<UnauthorizedResponse>>;
-    }
-
-
-export const getListPlansQueryOptions = <TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListPlansQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlans>>> = ({ signal }) => listPlans(requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
-}
-
-export type ListPlansQueryResult = NonNullable<Awaited<ReturnType<typeof listPlans>>>
-export type ListPlansQueryError = ErrorType<UnauthorizedResponse>
-
-
-/**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
- * @summary List plans awaiting a decision
- */
-export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listPlans>>,
-          TError,
-          Awaited<ReturnType<typeof listPlans>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
-/**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
- * @summary List plans awaiting a decision
- */
-export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listPlans>>,
-          TError,
-          Awaited<ReturnType<typeof listPlans>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
-/**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
- * @summary List plans awaiting a decision
- */
-export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
-/**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
- * @summary List plans awaiting a decision
- */
-export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlans>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> } {
-
-  const queryOptions = getListPlansQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useCallback, useEffect, useState } from "react";
 import {
+  getGetThreadQueryKey,
   getListThreadsInfiniteQueryKey,
   getListThreadsQueryKey,
-  getListPlansQueryKey,
-  useListPlans,
+  useGetThread,
   useListThreadsInfinite,
   useListTools,
   useSyncPush,
@@ -15,6 +15,7 @@ import { useAuth } from "../../components/useAuth";
 import { Page } from "../../components/Page";
 import { proposedCalls, rejectionMessage } from "../../lib/approvals";
 import { reviewItems, reviewKindLabel } from "../../lib/review";
+import { latestAwaitingPlan } from "../../lib/thread";
 import { AwaitingPlanCard } from "./AwaitingPlanCard";
 import { QuestionReview } from "./QuestionReview";
 import { ReviewActionBar } from "./ReviewActionBar";
@@ -22,6 +23,7 @@ import { ToolOutageReview } from "./ToolOutageReview";
 
 const questionFormId = "question-answers";
 const clarifyingThreads = { status: "clarifying" as const };
+const awaitingThreads = { status: "awaiting_approval" as const };
 
 export function Review() {
   const { loggedIn } = useAuth();
@@ -36,19 +38,31 @@ export function Review() {
       getNextPageParam: (lastPage) => lastPage.cursor,
     },
   });
+  const awaitingQuery = useListThreadsInfinite(awaitingThreads, {
+    query: {
+      enabled: loggedIn,
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) => lastPage.cursor,
+    },
+  });
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = threadsQuery;
+  const {
+    fetchNextPage: fetchNextAwaiting,
+    hasNextPage: hasNextAwaiting,
+    isFetchingNextPage: isFetchingNextAwaiting,
+  } = awaitingQuery;
   useEffect(() => {
     if (hasNextPage && !isFetchingNextPage) {
       void fetchNextPage();
     }
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
-  const plansQuery = useListPlans({
-    query: {
-      enabled: loggedIn,
-      refetchInterval: 5000,
-      refetchOnWindowFocus: true,
-    },
-  });
+  useEffect(() => {
+    if (hasNextAwaiting && !isFetchingNextAwaiting) {
+      void fetchNextAwaiting();
+    }
+  }, [fetchNextAwaiting, hasNextAwaiting, isFetchingNextAwaiting]);
   const toolsQuery = useListTools({
     query: {
       enabled: loggedIn,
@@ -68,13 +82,16 @@ export function Review() {
     setAnswerBusy(state.busy);
   }, []);
 
-  const threads = threadsQuery.data?.pages.flatMap((page) => page.threads) ?? [];
-  const items = reviewItems(threads, plansQuery.data ?? [], toolsQuery.data ?? []);
+  const clarifying = threadsQuery.data?.pages.flatMap((page) => page.threads) ?? [];
+  const awaiting = awaitingQuery.data?.pages.flatMap((page) => page.threads) ?? [];
+  const items = reviewItems(clarifying, awaiting, toolsQuery.data ?? []);
   const listsReady =
     threadsQuery.isSuccess &&
     !threadsQuery.hasNextPage &&
     !threadsQuery.isFetchingNextPage &&
-    plansQuery.isSuccess &&
+    awaitingQuery.isSuccess &&
+    !awaitingQuery.hasNextPage &&
+    !awaitingQuery.isFetchingNextPage &&
     toolsQuery.isSuccess;
   const pinned = pinnedId ? items.find((item) => item.id === pinnedId) : undefined;
   if (listsReady && items.length === 0 && atEnd) {
@@ -88,6 +105,14 @@ export function Review() {
   }
   const current = atEnd ? undefined : (pinned ?? items[0]);
   const position = current ? items.findIndex((item) => item.id === current.id) + 1 : 0;
+  const currentThreadId = current?.kind === "approval" ? current.thread.id : undefined;
+  const currentThreadQuery = useGetThread(currentThreadId ?? "", {
+    query: {
+      enabled: loggedIn && Boolean(currentThreadId),
+      refetchInterval: 5000,
+      refetchOnWindowFocus: true,
+    },
+  });
 
   function skip() {
     if (!current) {
@@ -126,11 +151,13 @@ export function Review() {
         throw new Error(rejectionMessage(rejected.reason));
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListThreadsInfiniteQueryKey() }),
-        plansQuery.refetch(),
+        currentThreadId
+          ? queryClient.invalidateQueries({ queryKey: getGetThreadQueryKey(currentThreadId) })
+          : Promise.resolve(),
         threadsQuery.refetch(),
+        awaitingQuery.refetch(),
       ]);
     } catch (err) {
       setError(requestError(err, "Could not save the decision."));
@@ -140,12 +167,17 @@ export function Review() {
   }
 
   const showBar = Boolean(loggedIn && listsReady && (current || (atEnd && items.length > 0)));
-  const pendingApprovals = current?.kind === "approval" ? proposedCalls(current.plan.calls) : [];
+  const pendingApprovals =
+    current?.kind === "approval" && currentThreadQuery.data
+      ? proposedCalls(latestAwaitingPlan(currentThreadQuery.data)?.calls ?? [])
+      : [];
   const loading =
     threadsQuery.isPending ||
     threadsQuery.hasNextPage ||
     threadsQuery.isFetchingNextPage ||
-    plansQuery.isPending ||
+    awaitingQuery.isPending ||
+    awaitingQuery.hasNextPage ||
+    awaitingQuery.isFetchingNextPage ||
     toolsQuery.isPending;
 
   return (
@@ -154,19 +186,14 @@ export function Review() {
         <main className="min-w-0">
           <h1 className="mb-2 text-[1.6rem]">Review</h1>
           {loading ? <p>Loading…</p> : null}
-          {threadsQuery.isError ? (
+          {threadsQuery.isError || awaitingQuery.isError ? (
             <Alert color="failure" role="status">
-              {requestError(threadsQuery.error, "Could not load threads.")}
-            </Alert>
-          ) : null}
-          {plansQuery.isError ? (
-            <Alert className={threadsQuery.isError ? "mt-3" : undefined} color="failure" role="status">
-              {requestError(plansQuery.error, "Could not load approvals.")}
+              {requestError(threadsQuery.error ?? awaitingQuery.error, "Could not load threads.")}
             </Alert>
           ) : null}
           {toolsQuery.isError ? (
             <Alert
-              className={threadsQuery.isError || plansQuery.isError ? "mt-3" : undefined}
+              className={threadsQuery.isError || awaitingQuery.isError ? "mt-3" : undefined}
               color="failure"
               role="status"
             >
@@ -195,8 +222,8 @@ export function Review() {
                 />
               ) : (
                 <AwaitingPlanCard
-                  key={current.plan.id}
-                  plan={current.plan}
+                  key={current.thread.id}
+                  threadId={current.thread.id}
                   busy={busy}
                   onApprove={(callId) => void pushOps([{ type: "call.approve", payload: { id: callId } }])}
                   onReject={(callId, reason) =>

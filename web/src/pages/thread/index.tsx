@@ -61,7 +61,7 @@ export function Thread() {
 
   async function pushOps(
     ops: {
-      type: "thread.reply" | "thread.dismiss" | "question.answer" | "call.approve" | "call.reject";
+      type: "message.create" | "thread.dismiss" | "question.answer" | "call.approve" | "call.reject";
       payload: SyncOp["payload"];
     }[],
     fallback: string,
@@ -125,8 +125,8 @@ export function Thread() {
     }
     try {
       await pushOps(
-        [{ type: "thread.reply", payload: { id: threadId, note: body } }],
-        "Could not send the reply.",
+        [{ type: "message.create", payload: { thread_id: threadId, body } }],
+        "Could not send the message.",
         rejectionMessage,
       );
       setDraft("");
@@ -141,7 +141,7 @@ export function Thread() {
     }
     try {
       await pushOps(
-        [{ type: "thread.reply", payload: { id: threadId, note: draft.trim() } }],
+        [{ type: "message.create", payload: { thread_id: threadId, body: draft.trim() } }],
         "Could not continue the thread.",
         rejectionMessage,
       );

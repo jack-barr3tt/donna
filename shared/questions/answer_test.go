@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/jobs"
+	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
 	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/testdb"
@@ -24,7 +25,7 @@ func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
 
 	for _, kind := range kinds {
 		t.Run(kind, func(t *testing.T) {
-			id, asked := env.seedRound(t, kind)
+			id, asked := env.seedTurn(t, kind)
 			require.NotEmpty(t, asked)
 
 			env.answer(t, questions.AnswerInput{
@@ -33,7 +34,7 @@ func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
 				Text:       "typed instead",
 			})
 
-			got, err := env.svc.ByRun(context.Background(), *asked[0].RunID)
+			got, err := env.svc.ByMessage(context.Background(), asked[0].MessageID)
 			require.NoError(t, err)
 			require.NotNil(t, got[0].Answer)
 			require.NotNil(t, got[0].Answer.Text)
@@ -49,7 +50,7 @@ func TestTextOnlyAnswersWorkForEveryKind(t *testing.T) {
 
 func TestEmptyAnswerWithoutSkippedIsRejected(t *testing.T) {
 	env := startClarify(t)
-	_, asked := env.seedRound(t, "free_text")
+	_, asked := env.seedTurn(t, "free_text")
 
 	err := env.svc.Answer(context.Background(), questions.AnswerInput{
 		ID:         uuid.New(),
@@ -60,7 +61,7 @@ func TestEmptyAnswerWithoutSkippedIsRejected(t *testing.T) {
 
 func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	env := startClarify(t)
-	_, asked := env.seedRound(t, "free_text")
+	_, asked := env.seedTurn(t, "free_text")
 	questionID := asked[0].ID
 
 	var wg sync.WaitGroup
@@ -86,7 +87,7 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	require.NoError(t, errs[0])
 	require.NoError(t, errs[1])
 
-	got, err := env.svc.ByRun(context.Background(), *asked[0].RunID)
+	got, err := env.svc.ByMessage(context.Background(), asked[0].MessageID)
 	require.NoError(t, err)
 	require.NotNil(t, got[0].Answer)
 	require.NotNil(t, got[0].Answer.Text)
@@ -99,10 +100,10 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	assert.Equal(t, 2, n)
 }
 
-func TestReplyIsStoredAsMessage(t *testing.T) {
+func TestSendIsStoredAsMessage(t *testing.T) {
 	env := startClarify(t)
-	id, asked := env.seedRound(t, "free_text")
-	require.NoError(t, env.svc.Reply(context.Background(), id, "look again"))
+	id, asked := env.seedTurn(t, "free_text")
+	require.NoError(t, env.plans.Send(context.Background(), id, "look again"))
 
 	notes, err := env.svc.ByThread(context.Background(), id)
 	require.NoError(t, err)
@@ -128,15 +129,14 @@ func TestReplyIsStoredAsMessage(t *testing.T) {
 
 	cap, err := env.threads.Get(context.Background(), id)
 	require.NoError(t, err)
-
-	_, hasNotes := cap.Metadata["notes"]
-	assert.False(t, hasNotes)
+	assert.Equal(t, threads.StatusQueued, cap.Status)
 }
 
 type clarifyEnv struct {
 	pool    *pgxpool.Pool
 	threads *threads.Service
 	svc     *questions.Service
+	plans   *plans.Service
 }
 
 func startClarify(t *testing.T) *clarifyEnv {
@@ -148,11 +148,16 @@ func startClarify(t *testing.T) *clarifyEnv {
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 	svc.SetJobs(client)
+	planSvc := plans.New(pool, svc)
+	planSvc.SetJobs(client)
 
-	return &clarifyEnv{pool: pool, threads: svc, svc: questions.New(pool, svc)}
+	questionsSvc := questions.New(pool, svc)
+	planSvc.SetQuestions(questionsSvc)
+
+	return &clarifyEnv{pool: pool, threads: svc, svc: questionsSvc, plans: planSvc}
 }
 
-func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []questions.Question) {
+func (e *clarifyEnv) seedTurn(t *testing.T, kind string) (uuid.UUID, []questions.Question) {
 	t.Helper()
 
 	ctx := context.Background()
@@ -167,17 +172,11 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	require.NoError(t, err)
 	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusThinking, nil))
 
-	runID := uuid.New()
 	messageID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
-		VALUES ($1, $2, 'agent', '', now(), nextval('sync_seq'))
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', '', 'thread', 'questions', now(), nextval('sync_seq'))
 	`, messageID, id)
-	require.NoError(t, err)
-	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome)
-		VALUES ($1, $2, $3, 'thread', 'questions')
-	`, runID, id, messageID)
 	require.NoError(t, err)
 
 	question := questions.ProposedQuestion{ID: "q1", Prompt: "When?", Kind: kind}
@@ -189,7 +188,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	}
 
 	err = store.New(e.pool).WithTx(ctx, func(st *store.Store) error {
-		if err := e.svc.Using(st).StoreQuestions(ctx, runID, messageID, id, []questions.ProposedQuestion{
+		if err := e.svc.Using(st).StoreQuestions(ctx, messageID, id, []questions.ProposedQuestion{
 			question,
 			{ID: "q2", Prompt: "Anything to add?", Kind: "free_text"},
 		}); err != nil {
@@ -200,7 +199,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	})
 	require.NoError(t, err)
 
-	questions, err := e.svc.ByRun(ctx, runID)
+	questions, err := e.svc.ByMessage(ctx, messageID)
 	require.NoError(t, err)
 
 	return id, questions

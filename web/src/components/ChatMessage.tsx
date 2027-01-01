@@ -1,5 +1,5 @@
 import type { Message } from "../api/generated";
-import { HistoryEvent } from "./HistoryEvent";
+import { MessageEvent } from "./MessageEvent";
 import { ClampedMarkdown } from "./ClampedMarkdown";
 import { QuestionCard } from "./QuestionCard";
 import { type AnswerDraft } from "../lib/questions";
@@ -57,7 +57,7 @@ export function ChatMessage({
             onChange={(draft) => onDraft?.(question.id, draft)}
           />
         ) : (
-          <HistoryEvent
+          <MessageEvent
             key={question.id}
             event={{
               kind: "question",
@@ -69,7 +69,7 @@ export function ChatMessage({
         ),
       )}
       {(message.calls ?? []).map((call) => (
-        <HistoryEvent
+        <MessageEvent
           key={call.id}
           event={{
             kind: "call",

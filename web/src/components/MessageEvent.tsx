@@ -2,15 +2,19 @@ import { Accordion, AccordionContent, AccordionPanel, AccordionTitle } from "flo
 import { HiOutlineQuestionMarkCircle, HiOutlineWrenchScrewdriver } from "react-icons/hi2";
 import { ToolCallCard } from "./ToolCallCard";
 import { formatAnswer } from "../lib/questions";
-import type { HistoryEvent as HistoryEventItem } from "../lib/history";
+import type { Question, ToolCall } from "../api/generated";
 
-export function HistoryEvent({
+export type MessageEventItem =
+  | { kind: "question"; id: string; title: string; question: Question }
+  | { kind: "call"; id: string; title: string; call: ToolCall };
+
+export function MessageEvent({
   event,
   busy,
   onApprove,
   onReject,
 }: {
-  event: HistoryEventItem;
+  event: MessageEventItem;
   busy?: boolean;
   onApprove?: () => void;
   onReject?: (reason: string) => void;

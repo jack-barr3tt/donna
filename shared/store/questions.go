@@ -14,7 +14,6 @@ import (
 // Question is one stored question.
 type Question struct {
 	ID        uuid.UUID
-	RunID     *uuid.UUID
 	MessageID uuid.UUID
 	ThreadID  uuid.UUID
 	Position  int
@@ -43,7 +42,7 @@ type QuestionAnswer struct {
 }
 
 const questionSelect = `
-	SELECT id, run_id, message_id, thread_id, position, prompt, kind, options, status, created_at, updated_at
+	SELECT id, message_id, thread_id, position, prompt, kind, options, status, created_at, updated_at
 	FROM questions
 `
 
@@ -60,17 +59,17 @@ func (s *Store) ListQuestionsByThread(ctx context.Context, threadID uuid.UUID) (
 	return collect(rows, "list thread questions", scanQuestion)
 }
 
-// ListQuestionsByRun returns live questions stored on one run.
-func (s *Store) ListQuestionsByRun(ctx context.Context, runID uuid.UUID) ([]Question, error) {
+// ListQuestionsByMessage returns live questions stored on one message.
+func (s *Store) ListQuestionsByMessage(ctx context.Context, messageID uuid.UUID) ([]Question, error) {
 	rows, err := s.db.Query(ctx, questionSelect+`
-		WHERE run_id = $1 AND deleted_at IS NULL
+		WHERE message_id = $1 AND deleted_at IS NULL
 		ORDER BY position ASC, created_at ASC
-	`, runID)
+	`, messageID)
 	if err != nil {
-		return nil, fmt.Errorf("list run questions: %w", err)
+		return nil, fmt.Errorf("list message questions: %w", err)
 	}
 
-	return collect(rows, "list run questions", scanQuestion)
+	return collect(rows, "list message questions", scanQuestion)
 }
 
 // GetQuestionForUpdate locks a live question.
@@ -99,9 +98,9 @@ func (s *Store) InsertQuestion(ctx context.Context, q Question) error {
 
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO questions (
-			id, run_id, message_id, thread_id, position, prompt, kind, options, status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-	`, q.ID, q.RunID, q.MessageID, q.ThreadID, q.Position, q.Prompt, q.Kind, options, q.Status)
+			id, message_id, thread_id, position, prompt, kind, options, status
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`, q.ID, q.MessageID, q.ThreadID, q.Position, q.Prompt, q.Kind, options, q.Status)
 	if err != nil {
 		return fmt.Errorf("insert question: %w", err)
 	}
@@ -135,28 +134,13 @@ func (s *Store) SupersedeOpenQuestions(ctx context.Context, threadID uuid.UUID) 
 	return nil
 }
 
-// NextQuestionPosition returns the next position for a thread and run.
-func (s *Store) NextQuestionPosition(ctx context.Context, threadID uuid.UUID, runID *uuid.UUID) (int, error) {
-	var n int
-	if err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(MAX(position), -1) + 1
-		FROM questions
-		WHERE thread_id = $1 AND run_id IS NOT DISTINCT FROM $2 AND deleted_at IS NULL
-	`, threadID, runID).Scan(&n); err != nil {
-		return 0, fmt.Errorf("next question position: %w", err)
-	}
-
-	return n, nil
-}
-
-// CountOpenQuestions counts open questions for a thread and run.
-func (s *Store) CountOpenQuestions(ctx context.Context, threadID uuid.UUID, runID *uuid.UUID) (int, error) {
+// CountOpenQuestions counts open questions on a message.
+func (s *Store) CountOpenQuestions(ctx context.Context, messageID uuid.UUID) (int, error) {
 	var open int
 	if err := s.db.QueryRow(ctx, `
 		SELECT count(*) FROM questions
-		WHERE thread_id = $1 AND run_id IS NOT DISTINCT FROM $2
-		  AND status = 'open' AND deleted_at IS NULL
-	`, threadID, runID).Scan(&open); err != nil {
+		WHERE message_id = $1 AND status = 'open' AND deleted_at IS NULL
+	`, messageID).Scan(&open); err != nil {
 		return 0, fmt.Errorf("count open questions: %w", err)
 	}
 
@@ -244,7 +228,7 @@ func scanQuestion(row rowScanner) (Question, error) {
 	var q Question
 
 	err := row.Scan(
-		&q.ID, &q.RunID, &q.MessageID, &q.ThreadID, &q.Position,
+		&q.ID, &q.MessageID, &q.ThreadID, &q.Position,
 		&q.Prompt, &q.Kind, &q.Options, &q.Status,
 		&q.CreatedAt, &q.UpdatedAt,
 	)

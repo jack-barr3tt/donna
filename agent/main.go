@@ -133,15 +133,15 @@ func run() error {
 	runtime.SetRecorder(inference.NewStoreRecorder(store.New(pool)))
 
 	planSvc := plans.New(pool, svc)
-	clarifySvc := questions.New(pool, svc)
-	planSvc.SetQuestions(clarifySvc)
+	questionsSvc := questions.New(pool, svc)
+	planSvc.SetQuestions(questionsSvc)
 	planSvc.SetCatalogue(catalogue)
 
 	workers := jobs.NewWorkers()
 	runner := agent.New(agent.Options{
 		Threads:     svc,
 		Plans:       planSvc,
-		Questions:   clarifySvc,
+		Questions:   questionsSvc,
 		Attachments: attSvc,
 		Images:      media.NewCache(cfg.Agent.ImageMaxEdgePx),
 		Vision:      runtime.ChatVision,
@@ -149,11 +149,11 @@ func run() error {
 		Reader:      catalogue.Reader(),
 		Chat:        func() inference.Chat { return runtime.Chat() },
 		Model:       runtime.ChatModel,
-		MaxRounds:   cfg.Agent.MaxRounds,
+		MaxTurns:    cfg.Agent.MaxTurns,
 		Limits: agent.Limits{
-			MaxCallsPerPlan:      cfg.Agent.MaxCallsPerPlan,
-			MaxQuestionsPerRound: cfg.Agent.MaxQuestionsPerRound,
-			ContextMaxTokens:     cfg.Agent.ContextMaxTokens,
+			MaxCallsPerPlan:     cfg.Agent.MaxCallsPerPlan,
+			MaxQuestionsPerTurn: cfg.Agent.MaxQuestionsPerTurn,
+			ContextMaxTokens:    cfg.Agent.ContextMaxTokens,
 		},
 	})
 	agent.AddWorker(workers, runner, func() inference.Chat { return runtime.Chat() }, runtime.ChatModel)

@@ -180,7 +180,12 @@ func (s *Service) settleCall(ctx context.Context, call Call, status string, resu
 		}
 
 		if untrusted {
-			if err := st.MarkRunTainted(ctx, current.RunID); err != nil {
+			plan, err := lockPlan(ctx, st, current.PlanID)
+			if err != nil {
+				return err
+			}
+
+			if err := st.MarkMessageTainted(ctx, plan.MessageID); err != nil {
 				return err
 			}
 		}

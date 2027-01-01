@@ -186,7 +186,7 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Thread, bool, err
 		return Thread{}, false, err
 	}
 
-	if err := s.insertAttachments(ctx, in.ID, in.Attachments); err != nil {
+	if err := s.insertAttachments(ctx, in.ID, messageID, in.Attachments); err != nil {
 		return Thread{}, false, err
 	}
 
@@ -274,46 +274,50 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-// Reply sends a thread back so the agent can continue the thread.
-// A note is stored as a user message. Reply is refused while the thread is
-// queued, thinking or executing.
-func (s *Service) Reply(ctx context.Context, id uuid.UUID, note string) error {
+// Send stores a later user message and queues the agent.
+// An empty body is allowed only while the thread is paused.
+// Send is refused while the thread is queued, thinking or executing.
+func (s *Service) Send(ctx context.Context, id uuid.UUID, body string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.reply(ctx, id, note)
+		return s.send(ctx, id, body)
 	})
 }
 
-func (s *Service) reply(ctx context.Context, id uuid.UUID, note string) error {
-	cap, err := getForUpdate(ctx, s.store, id)
+func (s *Service) send(ctx context.Context, id uuid.UUID, body string) error {
+	thread, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
 
-	switch cap.Status {
+	switch thread.Status {
 	case StatusQueued, StatusThinking, StatusExecuting:
-		return fmt.Errorf("%w: reply refused while %s", ErrIllegalTransition, cap.Status)
+		return fmt.Errorf("%w: send refused while %s", ErrIllegalTransition, thread.Status)
 	}
 
-	note = strings.TrimSpace(note)
-	if note != "" {
+	body = strings.TrimSpace(body)
+	if body == "" && thread.Status != StatusPaused {
+		return fmt.Errorf("%w: body is required", ErrInvalid)
+	}
+
+	if body != "" {
 		if err := s.store.InsertMessage(ctx, store.Message{
 			ID:       uuid.New(),
-			ThreadID: cap.ID,
+			ThreadID: thread.ID,
 			Role:     store.MessageRoleUser,
-			Body:     note,
+			Body:     body,
 		}); err != nil {
 			return err
 		}
 	}
 
-	if err := s.transition(ctx, id, StatusQueued, nil, kindReply); err != nil {
+	if err := s.transition(ctx, id, StatusQueued, nil, kindSend); err != nil {
 		return err
 	}
 
 	return s.EnqueueAgent(ctx, id, "reply")
 }
 
-func (s *Service) insertAttachments(ctx context.Context, threadID uuid.UUID, attachments []Attachment) error {
+func (s *Service) insertAttachments(ctx context.Context, threadID, messageID uuid.UUID, attachments []Attachment) error {
 	for _, att := range attachments {
 		if att.ID == uuid.Nil {
 			att.ID = uuid.New()
@@ -327,7 +331,7 @@ func (s *Service) insertAttachments(ctx context.Context, threadID uuid.UUID, att
 			return fmt.Errorf("%w: attachment content_type", ErrInvalid)
 		}
 
-		if err := s.store.InsertThreadAttachment(ctx, threadID, store.AttachmentInsert{
+		if err := s.store.InsertThreadAttachment(ctx, threadID, messageID, store.AttachmentInsert{
 			ID:          att.ID,
 			Kind:        att.Kind,
 			ContentType: att.ContentType,
@@ -337,6 +341,11 @@ func (s *Service) insertAttachments(ctx context.Context, threadID uuid.UUID, att
 	}
 
 	return nil
+}
+
+// ListOpeningBodies returns the opening user turn for each thread.
+func (s *Service) ListOpeningBodies(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return s.store.ListOpeningBodies(ctx, ids)
 }
 
 // ListMessages returns live turns on a thread, oldest first.

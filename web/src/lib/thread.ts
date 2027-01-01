@@ -1,10 +1,6 @@
 import type { Message, Thread, Question } from "../api/generated";
 import { openQuestions } from "./questions";
 
-export function firstUserMessage(thread: Thread): Message | undefined {
-  return (thread.messages ?? []).find((message) => message.role === "user");
-}
-
 export function threadBusy(status: string): boolean {
   return (
     status === "received" ||

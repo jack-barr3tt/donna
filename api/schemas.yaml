@@ -49,7 +49,7 @@ components:
         threads:
           type: array
           items:
-            $ref: "#/components/schemas/Thread"
+            $ref: "#/components/schemas/ThreadListItem"
         total:
           type: integer
           description: Number of threads matching the request, across every page.
@@ -189,6 +189,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Followup"
+    ThreadListItem:
+      type: object
+      required:
+        - id
+        - status
+        - captured_at
+        - captured_tz
+        - created_at
+        - updated_at
+        - opening
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        summary:
+          type: string
+          nullable: true
+        captured_at:
+          type: string
+          format: date-time
+        captured_tz:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        opening:
+          type: string
     ThreadID:
       type: object
       required:
@@ -201,7 +237,6 @@ components:
       type: object
       required:
         - id
-        - run_id
         - message_id
         - thread_id
         - summary
@@ -211,9 +246,6 @@ components:
         - calls
       properties:
         id:
-          type: string
-          format: uuid
-        run_id:
           type: string
           format: uuid
         message_id:
@@ -240,7 +272,6 @@ components:
       type: object
       required:
         - id
-        - run_id
         - message_id
         - thread_id
         - summary
@@ -249,9 +280,6 @@ components:
         - updated_at
       properties:
         id:
-          type: string
-          format: uuid
-        run_id:
           type: string
           format: uuid
         message_id:
@@ -270,23 +298,10 @@ components:
         updated_at:
           type: string
           format: date-time
-    AwaitingPlan:
-      allOf:
-        - $ref: "#/components/schemas/Plan"
-        - type: object
-          required:
-            - thread_body
-            - thread_status
-          properties:
-            thread_body:
-              type: string
-            thread_status:
-              type: string
     ToolCall:
       type: object
       required:
         - id
-        - run_id
         - plan_id
         - thread_id
         - position
@@ -299,9 +314,6 @@ components:
         - updated_at
       properties:
         id:
-          type: string
-          format: uuid
-        run_id:
           type: string
           format: uuid
         plan_id:
@@ -420,10 +432,6 @@ components:
         id:
           type: string
           format: uuid
-        run_id:
-          type: string
-          format: uuid
-          nullable: true
         message_id:
           type: string
           format: uuid
@@ -473,6 +481,14 @@ components:
         created_at:
           type: string
           format: date-time
+        trigger:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        tainted:
+          type: boolean
         questions:
           type: array
           items:
@@ -545,7 +561,7 @@ components:
           format: uuid
         type:
           type: string
-          description: Registered op type, including thread.create, thread.transcript, thread.dismiss, thread.reply, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
+          description: Registered op type, including thread.create, thread.transcript, thread.dismiss, message.create, question.answer, call.approve, call.reject, followup.cancel, memory.update, memory.delete and memory_link.delete.
         client_time:
           type: string
           format: date-time
@@ -555,7 +571,7 @@ components:
             - $ref: "#/components/schemas/ThreadCreatePayload"
             - $ref: "#/components/schemas/ThreadTranscriptPayload"
             - $ref: "#/components/schemas/ThreadDismissPayload"
-            - $ref: "#/components/schemas/ThreadReplyPayload"
+            - $ref: "#/components/schemas/MessageCreatePayload"
             - $ref: "#/components/schemas/CallApprovePayload"
             - $ref: "#/components/schemas/CallRejectPayload"
             - $ref: "#/components/schemas/QuestionAnswerPayload"
@@ -614,15 +630,15 @@ components:
         id:
           type: string
           format: uuid
-    ThreadReplyPayload:
+    MessageCreatePayload:
       type: object
       required:
-        - id
+        - thread_id
       properties:
-        id:
+        thread_id:
           type: string
           format: uuid
-        note:
+        body:
           type: string
     CallApprovePayload:
       type: object
@@ -725,7 +741,6 @@ components:
         - $ref: "#/components/schemas/ThreadSyncRecord"
         - $ref: "#/components/schemas/MessageSyncRecord"
         - $ref: "#/components/schemas/AttachmentSyncRecord"
-        - $ref: "#/components/schemas/AgentRunSyncRecord"
         - $ref: "#/components/schemas/PlanSyncRecord"
         - $ref: "#/components/schemas/ToolCallSyncRecord"
         - $ref: "#/components/schemas/QuestionSyncRecord"
@@ -739,7 +754,6 @@ components:
           thread: "#/components/schemas/ThreadSyncRecord"
           message: "#/components/schemas/MessageSyncRecord"
           attachment: "#/components/schemas/AttachmentSyncRecord"
-          agent_run: "#/components/schemas/AgentRunSyncRecord"
           plan: "#/components/schemas/PlanSyncRecord"
           tool_call: "#/components/schemas/ToolCallSyncRecord"
           question: "#/components/schemas/QuestionSyncRecord"
@@ -840,6 +854,14 @@ components:
         created_at:
           type: string
           format: date-time
+        trigger:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        tainted:
+          type: boolean
         seq:
           type: integer
           format: int64
@@ -853,6 +875,7 @@ components:
         - type
         - id
         - thread_id
+        - message_id
         - kind
         - content_type
         - seq
@@ -864,6 +887,9 @@ components:
           type: string
           format: uuid
         thread_id:
+          type: string
+          format: uuid
+        message_id:
           type: string
           format: uuid
         kind:
@@ -899,64 +925,11 @@ components:
           type: string
           format: date-time
           nullable: true
-    AgentRunSyncRecord:
-      type: object
-      required:
-        - type
-        - id
-        - thread_id
-        - trigger
-        - tainted
-        - created_at
-        - seq
-      properties:
-        type:
-          type: string
-          enum: [agent_run]
-        id:
-          type: string
-          format: uuid
-        thread_id:
-          type: string
-          format: uuid
-        trigger:
-          type: string
-        model:
-          type: string
-          nullable: true
-        prompt_name:
-          type: string
-          nullable: true
-        prompt_version:
-          type: string
-          nullable: true
-        outcome:
-          type: string
-          nullable: true
-        summary:
-          type: string
-          nullable: true
-        tainted:
-          type: boolean
-        latency_ms:
-          type: integer
-          nullable: true
-        created_at:
-          type: string
-          format: date-time
-        seq:
-          type: integer
-          format: int64
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
     PlanSyncRecord:
       type: object
       required:
         - type
         - id
-        - run_id
         - message_id
         - thread_id
         - summary
@@ -969,9 +942,6 @@ components:
           type: string
           enum: [plan]
         id:
-          type: string
-          format: uuid
-        run_id:
           type: string
           format: uuid
         message_id:
@@ -1002,7 +972,6 @@ components:
       required:
         - type
         - id
-        - run_id
         - plan_id
         - thread_id
         - position
@@ -1019,9 +988,6 @@ components:
           type: string
           enum: [tool_call]
         id:
-          type: string
-          format: uuid
-        run_id:
           type: string
           format: uuid
         plan_id:
@@ -1097,10 +1063,6 @@ components:
         id:
           type: string
           format: uuid
-        run_id:
-          type: string
-          format: uuid
-          nullable: true
         message_id:
           type: string
           format: uuid

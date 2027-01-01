@@ -154,12 +154,12 @@ func (s *Store) InsertThread(ctx context.Context, in ThreadInsert) error {
 	return nil
 }
 
-// InsertThreadAttachment inserts an attachment placeholder for a thread.
-func (s *Store) InsertThreadAttachment(ctx context.Context, threadID uuid.UUID, att AttachmentInsert) error {
+// InsertThreadAttachment inserts an attachment placeholder for a message.
+func (s *Store) InsertThreadAttachment(ctx context.Context, threadID, messageID uuid.UUID, att AttachmentInsert) error {
 	_, err := s.db.Exec(ctx, `
-		INSERT INTO attachments (id, thread_id, kind, content_type)
-		VALUES ($1, $2, $3, $4)
-	`, att.ID, threadID, att.Kind, att.ContentType)
+		INSERT INTO attachments (id, thread_id, message_id, kind, content_type)
+		VALUES ($1, $2, $3, $4, $5)
+	`, att.ID, threadID, messageID, att.Kind, att.ContentType)
 	if err != nil {
 		return fmt.Errorf("insert attachment: %w", err)
 	}

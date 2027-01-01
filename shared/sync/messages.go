@@ -16,6 +16,9 @@ type MessageRecord struct {
 	ThreadID  uuid.UUID  `json:"thread_id"`
 	Role      string     `json:"role"`
 	Body      string     `json:"body"`
+	Trigger   *string    `json:"trigger"`
+	Outcome   *string    `json:"outcome"`
+	Tainted   bool       `json:"tainted"`
 	CreatedAt time.Time  `json:"created_at"`
 	Seq       int64      `json:"seq"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -36,8 +39,18 @@ func pullMessages(ctx context.Context, st *store.Store, since int64, limit int) 
 	for _, row := range rows {
 		rec := MessageRecord{
 			Type: "message", ID: row.ID, ThreadID: row.ThreadID, Role: row.Role, Body: row.Body,
-			CreatedAt: row.CreatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
+			Tainted: row.Tainted, CreatedAt: row.CreatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}
+		if row.Trigger != "" {
+			trigger := row.Trigger
+			rec.Trigger = &trigger
+		}
+
+		if row.Outcome != "" {
+			outcome := row.Outcome
+			rec.Outcome = &outcome
+		}
+
 		out = append(out, Record{Seq: rec.Seq, Body: rec})
 	}
 

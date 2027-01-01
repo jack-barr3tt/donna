@@ -35,7 +35,7 @@ func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger str
 			return Thread{}, err
 		}
 
-		if r.maxRounds > 0 && !resetsTurnCount(trigger) && turnsSinceReset(turns) >= r.maxRounds {
+		if r.maxTurns > 0 && !resetsTurnCount(trigger) && turnsSinceReset(turns) >= r.maxTurns {
 			if err := r.threads.Transition(ctx, threadID, threads.StatusPaused, nil); err != nil {
 				return Thread{}, err
 			}
@@ -91,11 +91,11 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 
 	for _, turn := range turns {
 		assembled = append(assembled, assembledAgent{
-			messageID: turn.Run.MessageID,
+			messageID: turn.Message.ID,
 			agent:     threadAgent(turn),
 		})
 
-		if turn.Run.Tainted {
+		if turn.Message.Tainted {
 			tainted = true
 		}
 	}
@@ -272,8 +272,8 @@ type assembledAgent struct {
 
 func threadAgent(turn plans.Turn) Message {
 	item := Message{
-		Trigger:   turn.Run.Trigger,
-		Outcome:   turn.Run.Outcome,
+		Trigger:   turn.Message.Trigger,
+		Outcome:   turn.Message.Outcome,
 		Questions: threadQuestions(turn.Questions),
 	}
 	for _, call := range turn.Calls {
@@ -376,7 +376,7 @@ func threadCall(call plans.Call) Call {
 
 func resetsTurnCount(trigger string) bool {
 	switch trigger {
-	case triggerThread, triggerReply, "undo", "followup":
+	case triggerThread, triggerReply, "followup":
 		return true
 	default:
 		return false
@@ -387,8 +387,8 @@ func turnsSinceReset(turns []plans.Turn) int {
 	start := 0
 
 	for i, turn := range turns {
-		switch turn.Run.Trigger {
-		case triggerThread, triggerReply, "undo", "followup":
+		switch turn.Message.Trigger {
+		case triggerThread, triggerReply, "followup":
 			start = i
 		}
 	}

@@ -62,12 +62,12 @@ type transitionKind int
 const (
 	kindNormal transitionKind = iota
 	kindDismiss
-	kindReply
+	kindSend
 )
 
 func legalTransition(from, to Status, kind transitionKind) bool {
-	if kind == kindReply {
-		return to == StatusQueued || to == StatusAwaitingAttachments
+	if kind == kindSend {
+		return to == StatusQueued
 	}
 
 	if kind == kindDismiss {

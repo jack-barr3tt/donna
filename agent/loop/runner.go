@@ -35,9 +35,9 @@ var ErrContextLimit = errors.New("thread exceeds the context token limit")
 
 // Limits are the agent.* caps the loop enforces.
 type Limits struct {
-	MaxCallsPerPlan      int
-	MaxQuestionsPerRound int
-	ContextMaxTokens     int
+	MaxCallsPerPlan     int
+	MaxQuestionsPerTurn int
+	ContextMaxTokens    int
 }
 
 // Runner works through one thread in turns.
@@ -53,7 +53,7 @@ type Runner struct {
 	chat        ChatFunc
 	model       func() string
 	limits      Limits
-	maxRounds   int
+	maxTurns    int
 }
 
 // Options configures a Runner.
@@ -69,7 +69,7 @@ type Options struct {
 	Chat        ChatFunc
 	Model       func() string
 	Limits      Limits
-	MaxRounds   int
+	MaxTurns    int
 }
 
 // New returns a runner.
@@ -79,17 +79,17 @@ func New(opt Options) *Runner {
 		limits.MaxCallsPerPlan = 10
 	}
 
-	if limits.MaxQuestionsPerRound <= 0 {
-		limits.MaxQuestionsPerRound = 4
+	if limits.MaxQuestionsPerTurn <= 0 {
+		limits.MaxQuestionsPerTurn = 4
 	}
 
 	if limits.ContextMaxTokens <= 0 {
 		limits.ContextMaxTokens = 24000
 	}
 
-	maxRounds := opt.MaxRounds
-	if maxRounds <= 0 {
-		maxRounds = 10
+	maxTurns := opt.MaxTurns
+	if maxTurns <= 0 {
+		maxTurns = 10
 	}
 
 	return &Runner{
@@ -104,7 +104,7 @@ func New(opt Options) *Runner {
 		chat:        opt.Chat,
 		model:       opt.Model,
 		limits:      limits,
-		maxRounds:   maxRounds,
+		maxTurns:    maxTurns,
 	}
 }
 
@@ -136,7 +136,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	for {
 		schema := turnSchema(schemaOpts{
 			maxPlanCalls: r.limits.MaxCallsPerPlan,
-			maxQuestions: r.limits.MaxQuestionsPerRound,
+			maxQuestions: r.limits.MaxQuestionsPerTurn,
 			tools:        listed,
 		})
 
@@ -176,7 +176,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 		if len(valErrs) == 0 {
 			valErrs = validateTurn(parsed, validateOpts{
 				maxPlanCalls: r.limits.MaxCallsPerPlan,
-				maxQuestions: r.limits.MaxQuestionsPerRound,
+				maxQuestions: r.limits.MaxQuestionsPerTurn,
 				tools:        listed,
 				doneCalls:    doneCalls,
 			})
@@ -195,7 +195,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 			if len(valErrs) == 0 {
 				valErrs = validateTurn(parsed, validateOpts{
 					maxPlanCalls: r.limits.MaxCallsPerPlan,
-					maxQuestions: r.limits.MaxQuestionsPerRound,
+					maxQuestions: r.limits.MaxQuestionsPerTurn,
 					tools:        listed,
 					doneCalls:    doneCalls,
 				})

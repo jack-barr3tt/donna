@@ -198,7 +198,7 @@ func (s *Service) prompt(ctx context.Context, cap threads.Thread) (string, error
 
 	byMessage := make(map[uuid.UUID]plans.Turn, len(turns))
 	for _, turn := range turns {
-		byMessage[turn.Run.MessageID] = turn
+		byMessage[turn.Message.ID] = turn
 	}
 
 	messages, err := s.store.ListMessagesByThreadIDs(ctx, []uuid.UUID{cap.ID})

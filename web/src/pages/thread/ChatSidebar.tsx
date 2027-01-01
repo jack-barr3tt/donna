@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Alert, Button, Drawer, Sidebar, SidebarItem, SidebarItemGroup, SidebarItems } from "flowbite-react";
-import { useListThreadsInfinite, type Thread } from "../../api/generated";
+import { useListThreadsInfinite, type ThreadListItem } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
-import { captureDayKey, formatCaptureDay } from "../../lib/history";
+import { captureDayKey, formatCaptureDay } from "../../lib/days";
 import { threadListLabel } from "../../lib/threadList";
 import { LoadMore } from "../../components/LoadMore";
 import { DayRule } from "./DayRule";
@@ -11,10 +11,10 @@ import { DayRule } from "./DayRule";
 type ChatDay = {
   day: string;
   label: string;
-  threads: Thread[];
+  threads: ThreadListItem[];
 };
 
-function groupByDay(threads: Thread[]): ChatDay[] {
+function groupByDay(threads: ThreadListItem[]): ChatDay[] {
   const groups: ChatDay[] = [];
   for (const thread of threads) {
     const day = captureDayKey(thread.captured_at, thread.captured_tz);

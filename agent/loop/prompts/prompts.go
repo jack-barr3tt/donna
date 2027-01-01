@@ -52,7 +52,6 @@ type ThreadView struct {
 	Clock       string
 	Source      string
 	Trust       string
-	Notes       []string
 	Metadata    string
 	Images      []ImageData
 	Attachments []AttachmentData

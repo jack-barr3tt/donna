@@ -35,23 +35,6 @@ type ThreadSync struct {
 	DeletedAt        *time.Time
 }
 
-// AgentRunSync is an agent run summary as returned by pull.
-type AgentRunSync struct {
-	ID            uuid.UUID
-	ThreadID      uuid.UUID
-	Trigger       string
-	Model         *string
-	PromptName    *string
-	PromptVersion *string
-	Outcome       *string
-	Summary       *string
-	Tainted       bool
-	LatencyMS     *int
-	CreatedAt     time.Time
-	Seq           int64
-	DeletedAt     *time.Time
-}
-
 // BeginRepeatableRead starts a read-only repeatable-read transaction.
 func (s *Store) BeginRepeatableRead(ctx context.Context) (pgx.Tx, error) {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{
@@ -133,7 +116,7 @@ func (s *Store) PullThreads(ctx context.Context, since int64, limit int) ([]Thre
 // PullAttachments returns attachment rows with seq > since.
 func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]Attachment, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, thread_id, kind, content_type, bytes, sha256, width, height,
+		SELECT id, thread_id, message_id, kind, content_type, bytes, sha256, width, height,
 		       uploaded_at, purged_at, seq, deleted_at
 		FROM attachments
 		WHERE `+VisibleSeqSQL+`
@@ -146,30 +129,8 @@ func (s *Store) PullAttachments(ctx context.Context, since int64, limit int) ([]
 
 	return collectScan(rows, "pull attachments", func(rec *Attachment) []any {
 		return []any{
-			&rec.ID, &rec.ThreadID, &rec.Kind, &rec.ContentType, &rec.Bytes, &rec.SHA256,
+			&rec.ID, &rec.ThreadID, &rec.MessageID, &rec.Kind, &rec.ContentType, &rec.Bytes, &rec.SHA256,
 			&rec.Width, &rec.Height, &rec.UploadedAt, &rec.PurgedAt, &rec.Seq, &rec.DeletedAt,
-		}
-	}, nil)
-}
-
-// PullAgentRuns returns agent run rows with seq > since.
-func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]AgentRunSync, error) {
-	rows, err := s.db.Query(ctx, `
-		SELECT id, thread_id, trigger, model, prompt_name, prompt_version,
-		       outcome, summary, tainted, latency_ms, created_at, seq, deleted_at
-		FROM agent_runs
-		WHERE `+VisibleSeqSQL+`
-		ORDER BY seq
-		LIMIT $2
-	`, since, limit)
-	if err != nil {
-		return nil, fmt.Errorf("pull agent runs: %w", err)
-	}
-
-	return collectScan(rows, "pull agent runs", func(rec *AgentRunSync) []any {
-		return []any{
-			&rec.ID, &rec.ThreadID, &rec.Trigger, &rec.Model, &rec.PromptName,
-			&rec.PromptVersion, &rec.Outcome, &rec.Summary, &rec.Tainted, &rec.LatencyMS, &rec.CreatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)
 }
@@ -177,7 +138,7 @@ func (s *Store) PullAgentRuns(ctx context.Context, since int64, limit int) ([]Ag
 // PullPlans returns plan rows with seq > since.
 func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, message_id, thread_id, summary, status, created_at, updated_at, seq, deleted_at
+		SELECT id, message_id, thread_id, summary, status, created_at, updated_at, seq, deleted_at
 		FROM plans
 		WHERE `+VisibleSeqSQL+`
 		ORDER BY seq
@@ -189,7 +150,7 @@ func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, 
 
 	return collectScan(rows, "pull plans", func(rec *Plan) []any {
 		return []any{
-			&rec.ID, &rec.RunID, &rec.MessageID, &rec.ThreadID, &rec.Summary, &rec.Status,
+			&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Summary, &rec.Status,
 			&rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)
@@ -198,7 +159,7 @@ func (s *Store) PullPlans(ctx context.Context, since int64, limit int) ([]Plan, 
 // PullToolCalls returns tool call rows with seq > since.
 func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status,
+		SELECT id, plan_id, thread_id, position, server, tool, arguments, summary, status,
 		       decided_by, reject_reason, result, error, decided_at, executed_at,
 		       created_at, updated_at, seq, deleted_at
 		FROM tool_calls
@@ -212,7 +173,7 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 
 	return collectScan(rows, "pull tool calls", func(rec *ToolCall) []any {
 		return []any{
-			&rec.ID, &rec.RunID, &rec.PlanID, &rec.ThreadID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
+			&rec.ID, &rec.PlanID, &rec.ThreadID, &rec.Position, &rec.Server, &rec.Tool, &rec.Arguments,
 			&rec.Summary, &rec.Status, &rec.DecidedBy, &rec.RejectReason, &rec.Result, &rec.Error,
 			&rec.DecidedAt, &rec.ExecutedAt, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}
@@ -222,7 +183,7 @@ func (s *Store) PullToolCalls(ctx context.Context, since int64, limit int) ([]To
 // PullQuestions returns question rows with seq > since.
 func (s *Store) PullQuestions(ctx context.Context, since int64, limit int) ([]Question, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, message_id, thread_id, position, prompt, kind, options, status,
+		SELECT id, message_id, thread_id, position, prompt, kind, options, status,
 		       created_at, updated_at, seq, deleted_at
 		FROM questions
 		WHERE `+VisibleSeqSQL+`
@@ -235,7 +196,7 @@ func (s *Store) PullQuestions(ctx context.Context, since int64, limit int) ([]Qu
 
 	return collectScan(rows, "pull questions", func(rec *Question) []any {
 		return []any{
-			&rec.ID, &rec.RunID, &rec.MessageID, &rec.ThreadID, &rec.Position, &rec.Prompt, &rec.Kind, &rec.Options,
+			&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Position, &rec.Prompt, &rec.Kind, &rec.Options,
 			&rec.Status, &rec.CreatedAt, &rec.UpdatedAt, &rec.Seq, &rec.DeletedAt,
 		}
 	}, nil)

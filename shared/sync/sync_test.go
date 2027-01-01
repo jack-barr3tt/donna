@@ -74,13 +74,13 @@ func TestPushIdempotentAndRejectedDoesNotStopBatch(t *testing.T) {
 }
 
 func TestPullPaginationIncludesTombstones(t *testing.T) {
-	svc, capSvc, pool := startSync(t)
+	svc, threadSvc, pool := startSync(t)
 	ctx := context.Background()
 
 	ids := make([]uuid.UUID, 3)
 	for i := range ids {
 		ids[i] = uuid.New()
-		_, _, err := capSvc.Create(ctx, threads.CreateInput{
+		_, _, err := threadSvc.Create(ctx, threads.CreateInput{
 			ID:         ids[i],
 			Source:     "text",
 			Body:       "item",
@@ -200,12 +200,12 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	assert.True(t, seen[idB])
 }
 
-func TestThreadTranscriptDismissReply(t *testing.T) {
-	svc, capSvc, _ := startSync(t)
+func TestThreadTranscriptDismissSend(t *testing.T) {
+	svc, threadSvc, _ := startSync(t)
 	ctx := context.Background()
 
 	id := uuid.New()
-	_, _, err := capSvc.Create(ctx, threads.CreateInput{
+	_, _, err := threadSvc.Create(ctx, threads.CreateInput{
 		ID:         id,
 		Source:     "voice",
 		CapturedAt: time.Now(),
@@ -222,11 +222,11 @@ func TestThreadTranscriptDismissReply(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
 
-	cap, err := capSvc.Get(ctx, id)
+	cap, err := threadSvc.Get(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusQueued, cap.Status)
 
-	messages, err := capSvc.ListMessages(ctx, id)
+	messages, err := threadSvc.ListMessages(ctx, id)
 	require.NoError(t, err)
 	require.NotEmpty(t, messages)
 	assert.Equal(t, "buy oat milk", messages[0].Body)
@@ -242,9 +242,9 @@ func TestThreadTranscriptDismissReply(t *testing.T) {
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
-		Type:       "thread.reply",
+		Type:       "message.create",
 		ClientTime: time.Now().UTC().Format(time.RFC3339),
-		Payload:    mustJSON(t, map[string]any{"id": id.String(), "note": "try again"}),
+		Payload:    mustJSON(t, map[string]any{"thread_id": id.String(), "body": "try again"}),
 	}})
 	require.NoError(t, err)
 	assert.Equal(t, syncsvc.StatusApplied, results[0].Status)
@@ -253,31 +253,31 @@ func TestThreadTranscriptDismissReply(t *testing.T) {
 func startSync(t *testing.T) (*syncsvc.Service, *threads.Service, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.Open(t)
-	capSvc := threads.New(pool, nil)
+	threadSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
 	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
-	capSvc.SetJobs(client)
-	planSvc := plans.New(pool, capSvc)
+	threadSvc.SetJobs(client)
+	planSvc := plans.New(pool, threadSvc)
 	planSvc.SetJobs(client)
 
-	clarifySvc := questions.New(pool, capSvc)
-	planSvc.SetQuestions(clarifySvc)
+	questionsSvc := questions.New(pool, threadSvc)
+	planSvc.SetQuestions(questionsSvc)
 
 	reg := syncsvc.NewRegistry()
-	syncsvc.RegisterThreads(reg, capSvc)
+	syncsvc.RegisterThreads(reg, threadSvc)
 	syncsvc.RegisterMessages(reg)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)
-	syncsvc.RegisterQuestions(reg, clarifySvc)
+	syncsvc.RegisterQuestions(reg, questionsSvc)
 	syncsvc.RegisterMemory(reg, memory.New(pool, memory.Options{TopK: 15}))
-	followSvc := followups.New(pool, capSvc, followups.Options{MaxChainDepth: 3, MaxDelay: 2160 * time.Hour})
+	followSvc := followups.New(pool, threadSvc, followups.Options{MaxChainDepth: 3, MaxDelay: 2160 * time.Hour})
 	followSvc.SetJobs(client)
 	syncsvc.RegisterFollowups(reg, followSvc)
 
-	return syncsvc.New(pool, reg, 100, 500), capSvc, pool
+	return syncsvc.New(pool, reg, 100, 500), threadSvc, pool
 }
 
 func mustJSON(t *testing.T, v any) json.RawMessage {

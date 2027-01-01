@@ -21,31 +21,21 @@ func (r *Runner) StoreTurn(ctx context.Context, threadID uuid.UUID, out TurnOutc
 }
 
 func (r *Runner) storeTurn(ctx context.Context, st *store.Store, threadID uuid.UUID, out TurnOutcome) error {
-	cap, err := r.threads.Using(st).Get(ctx, threadID)
+	thread, err := r.threads.Using(st).Get(ctx, threadID)
 	if err != nil {
 		return err
 	}
 
-	prior, err := st.CountAgentRuns(ctx, threadID)
+	prior, err := st.CountAgentMessages(ctx, threadID)
 	if err != nil {
 		return err
 	}
 
 	if out.Trigger == "" {
-		out.Trigger = triggerFor(prior, cap)
+		out.Trigger = triggerFor(prior, thread)
 	}
 
-	runID := uuid.New()
 	messageID := uuid.New()
-
-	if err := st.InsertMessage(ctx, store.Message{
-		ID:       messageID,
-		ThreadID: threadID,
-		Role:     store.MessageRoleAgent,
-		Body:     out.Summary,
-	}); err != nil {
-		return err
-	}
 
 	var errJSON []byte
 	if len(out.ValidationErrors) > 0 {
@@ -55,10 +45,11 @@ func (r *Runner) storeTurn(ctx context.Context, st *store.Store, threadID uuid.U
 		}
 	}
 
-	if err := st.InsertAgentRun(ctx, store.AgentRun{
-		ID:               runID,
+	if err := st.InsertMessage(ctx, store.Message{
+		ID:               messageID,
 		ThreadID:         threadID,
-		MessageID:        messageID,
+		Role:             store.MessageRoleAgent,
+		Body:             out.Summary,
 		Trigger:          out.Trigger,
 		Model:            out.Model,
 		PromptName:       out.PromptName,
@@ -66,7 +57,6 @@ func (r *Runner) storeTurn(ctx context.Context, st *store.Store, threadID uuid.U
 		Tainted:          out.Tainted,
 		RawOutput:        out.RawOutput,
 		Outcome:          out.Outcome,
-		Summary:          out.Summary,
 		ValidationErrors: errJSON,
 		LatencyMS:        out.LatencyMS,
 	}); err != nil {
@@ -92,7 +82,7 @@ func (r *Runner) storeTurn(ctx context.Context, st *store.Store, threadID uuid.U
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		awaiting, err := r.plans.Using(st).StorePlan(ctx, runID, messageID, threadID, out.Plan.Summary, proposedCalls(*out.Plan))
+		awaiting, err := r.plans.Using(st).StorePlan(ctx, messageID, threadID, out.Plan.Summary, proposedCalls(*out.Plan))
 		if err != nil {
 			return err
 		}
@@ -109,7 +99,7 @@ func (r *Runner) storeTurn(ctx context.Context, st *store.Store, threadID uuid.U
 			return fmt.Errorf("questions outcome requires questions")
 		}
 
-		if err := r.questions.Using(st).StoreQuestions(ctx, runID, messageID, threadID, proposedQuestions(out.Questions)); err != nil {
+		if err := r.questions.Using(st).StoreQuestions(ctx, messageID, threadID, proposedQuestions(out.Questions)); err != nil {
 			return err
 		}
 
@@ -182,12 +172,12 @@ func proposedQuestions(in []ProposedQuestion) []questions.ProposedQuestion {
 	return out
 }
 
-func triggerFor(prior int, cap threads.Thread) string {
+func triggerFor(prior int, thread threads.Thread) string {
 	if prior == 0 {
 		return triggerThread
 	}
 
-	if cap.StatusReason != nil {
+	if thread.StatusReason != nil {
 		return triggerRetry
 	}
 

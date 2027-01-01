@@ -63,7 +63,6 @@ func TestRobotAPI(t *testing.T) {
 	require.NotNil(t, robots[0].ExpiresAt)
 	assert.NotContains(t, listed.Body, robot.Token)
 
-	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/plans", "Bearer "+robot.Token, nil).StatusCode)
 	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/inference", "Bearer "+robot.Token, nil).StatusCode)
 	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/robots", "Bearer "+robot.Token, nil).StatusCode)
 

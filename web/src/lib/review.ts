@@ -1,18 +1,22 @@
-import type { AwaitingPlan, Thread, ToolServer } from "../api/generated";
+import type { ThreadListItem, ToolServer } from "../api/generated";
 
 export type ReviewItem =
   | { kind: "tools"; id: string; at: string; servers: ToolServer[] }
-  | { kind: "question"; id: string; at: string; thread: Thread }
-  | { kind: "approval"; id: string; at: string; plan: AwaitingPlan };
+  | { kind: "question"; id: string; at: string; thread: ThreadListItem }
+  | { kind: "approval"; id: string; at: string; thread: ThreadListItem };
 
 export function unavailableServers(servers: ToolServer[]): ToolServer[] {
   return servers.filter((server) => !server.healthy);
 }
 
-export function reviewItems(threads: Thread[], plans: AwaitingPlan[], servers: ToolServer[] = []): ReviewItem[] {
+export function reviewItems(
+  clarifying: ThreadListItem[],
+  awaiting: ThreadListItem[],
+  servers: ToolServer[] = [],
+): ReviewItem[] {
   const down = unavailableServers(servers);
   const items: ReviewItem[] = [
-    ...threads
+    ...clarifying
       .filter((thread) => thread.status === "clarifying")
       .map((thread) => ({
         kind: "question" as const,
@@ -20,12 +24,14 @@ export function reviewItems(threads: Thread[], plans: AwaitingPlan[], servers: T
         at: thread.captured_at,
         thread,
       })),
-    ...plans.map((plan) => ({
-      kind: "approval" as const,
-      id: `approval:${plan.id}`,
-      at: plan.created_at,
-      plan,
-    })),
+    ...awaiting
+      .filter((thread) => thread.status === "awaiting_approval")
+      .map((thread) => ({
+        kind: "approval" as const,
+        id: `approval:${thread.id}`,
+        at: thread.captured_at,
+        thread,
+      })),
   ];
   items.sort((left, right) => {
     const byTime = left.at.localeCompare(right.at);

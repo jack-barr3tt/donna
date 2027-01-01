@@ -45,7 +45,7 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, "127.0.0.1:8095", cfg.MCPRunner.Listen)
 	assert.Equal(t, "http://127.0.0.1:8095", cfg.MCPRunner.URL)
 	assert.Equal(t, time.Second, cfg.Jobs.FetchPollInterval)
-	assert.Equal(t, 10, cfg.Agent.MaxRounds)
+	assert.Equal(t, 10, cfg.Agent.MaxTurns)
 	assert.Equal(t, "http://127.0.0.1:8091/mcp", cfg.JS.URL)
 	assert.Equal(t, 2*time.Second, cfg.JS.Timeout)
 	assert.Equal(t, uint64(128<<20), cfg.JS.MemoryBytes)
@@ -88,10 +88,10 @@ func TestUnknownKeyFails(t *testing.T) {
 }
 
 func TestEnvOverride(t *testing.T) {
-	t.Setenv("DONNA_AGENT_MAX_ROUNDS", "7")
+	t.Setenv("DONNA_AGENT_MAX_TURNS", "7")
 	cfg, err := config.Load(examplePath(t))
 	require.NoError(t, err)
-	assert.Equal(t, 7, cfg.Agent.MaxRounds)
+	assert.Equal(t, 7, cfg.Agent.MaxTurns)
 }
 
 func TestMCPRunnerEnvOverride(t *testing.T) {
@@ -105,10 +105,10 @@ func TestOutOfRangeFails(t *testing.T) {
 	src, err := os.ReadFile(examplePath(t))
 	require.NoError(t, err)
 
-	contents := strings.Replace(string(src), "max_rounds: 10", "max_rounds: 0", 1)
+	contents := strings.Replace(string(src), "max_turns: 10", "max_turns: 0", 1)
 	_, err = config.Load(writeConfig(t, contents))
 	require.Error(t, err)
-	assert.ErrorContains(t, err, "agent.max_rounds")
+	assert.ErrorContains(t, err, "agent.max_turns")
 }
 
 func TestSecretInYAMLIsNotRead(t *testing.T) {

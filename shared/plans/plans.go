@@ -1,4 +1,4 @@
-// Package plans owns agent runs, plans and tool calls.
+// Package plans owns plans and tool calls.
 package plans
 
 import (
@@ -35,10 +35,7 @@ const (
 	decidedByRule = "rule"
 )
 
-// Run is one stored agent turn.
-type Run = store.AgentRun
-
-// Plan is the calls proposed by one run.
+// Plan is the calls proposed on one agent message.
 type Plan struct {
 	store.Plan
 	Calls []Call
@@ -47,15 +44,15 @@ type Plan struct {
 // Call is one stored tool call.
 type Call = store.ToolCall
 
-// Turn is a run with its calls, optional plan and questions, as shown on an agent message.
+// Turn is an agent message with its calls, optional plan and questions.
 type Turn struct {
-	Run       Run
+	Message   store.Message
 	Calls     []Call
 	Plan      *Plan
 	Questions []questions.Question
 }
 
-// Service reads and writes runs, plans and tool calls.
+// Service reads and writes plans and tool calls.
 type Service struct {
 	pool      *pgxpool.Pool
 	db        *store.Store
@@ -115,35 +112,35 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 
 // EffectiveTaint reports whether the thread is tainted.
 func (s *Service) EffectiveTaint(ctx context.Context, threadID uuid.UUID) (bool, error) {
-	cap, err := s.threads.Get(ctx, threadID)
+	thread, err := s.threads.Get(ctx, threadID)
 	if err != nil {
 		return false, err
 	}
 
-	return s.threadTainted(ctx, cap)
+	return s.threadTainted(ctx, thread)
 }
 
-func (s *Service) threadTainted(ctx context.Context, cap threads.Thread) (bool, error) {
-	if cap.Trust == "untrusted" {
+func (s *Service) threadTainted(ctx context.Context, thread threads.Thread) (bool, error) {
+	if thread.Trust == "untrusted" {
 		return true, nil
 	}
 
-	runs, err := s.db.ListAgentRuns(ctx, cap.ID)
+	messages, err := s.db.ListAgentMessages(ctx, thread.ID)
 	if err != nil {
 		return false, err
 	}
 
-	for _, run := range runs {
-		if run.Tainted {
+	for _, message := range messages {
+		if message.Tainted {
 			return true, nil
 		}
 	}
 
-	if cap.ParentThreadID == nil {
+	if thread.ParentThreadID == nil {
 		return false, nil
 	}
 
-	parent, err := s.threads.Get(ctx, *cap.ParentThreadID)
+	parent, err := s.threads.Get(ctx, *thread.ParentThreadID)
 	if err != nil {
 		return false, err
 	}
@@ -153,17 +150,17 @@ func (s *Service) threadTainted(ctx context.Context, cap threads.Thread) (bool, 
 
 // TurnsByThread returns agent turns for a thread, oldest first.
 func (s *Service) TurnsByThread(ctx context.Context, threadID uuid.UUID) ([]Turn, error) {
-	runs, err := s.runsByThread(ctx, threadID)
+	messages, err := s.db.ListAgentMessages(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
 
-	plansByRun, err := s.plansByThread(ctx, threadID)
+	plansByMessage, err := s.plansByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
 
-	questionsByRun := map[uuid.UUID][]questions.Question{}
+	questionsByMessage := map[uuid.UUID][]questions.Question{}
 
 	if s.questions != nil {
 		all, err := s.questions.ByThread(ctx, threadID)
@@ -172,29 +169,32 @@ func (s *Service) TurnsByThread(ctx context.Context, threadID uuid.UUID) ([]Turn
 		}
 
 		for _, question := range all {
-			if question.RunID == nil {
-				continue
-			}
-
-			questionsByRun[*question.RunID] = append(questionsByRun[*question.RunID], question)
+			questionsByMessage[question.MessageID] = append(questionsByMessage[question.MessageID], question)
 		}
 	}
 
-	callsByRun, err := s.callsByThread(ctx, threadID)
+	callsByPlan, err := s.callsByThreadPlan(ctx, threadID)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]Turn, 0, len(runs))
-	for _, run := range runs {
-		turn := Turn{Run: run, Calls: callsByRun[run.ID], Questions: questionsByRun[run.ID]}
-		if turn.Calls == nil {
-			turn.Calls = []Call{}
+	out := make([]Turn, 0, len(messages))
+	for _, message := range messages {
+		turn := Turn{Message: message, Questions: questionsByMessage[message.ID]}
+		if plan, ok := plansByMessage[message.ID]; ok {
+			p := plan
+
+			p.Calls = callsByPlan[plan.ID]
+			if p.Calls == nil {
+				p.Calls = []Call{}
+			}
+
+			turn.Plan = &p
+			turn.Calls = p.Calls
 		}
 
-		if plan, ok := plansByRun[run.ID]; ok {
-			p := plan
-			turn.Plan = &p
+		if turn.Calls == nil {
+			turn.Calls = []Call{}
 		}
 
 		if turn.Questions == nil {
@@ -207,15 +207,6 @@ func (s *Service) TurnsByThread(ctx context.Context, threadID uuid.UUID) ([]Turn
 	return out, nil
 }
 
-func (s *Service) runsByThread(ctx context.Context, threadID uuid.UUID) ([]Run, error) {
-	rows, err := s.db.ListAgentRuns(ctx, threadID)
-	if err != nil {
-		return nil, err
-	}
-
-	return rows, nil
-}
-
 func (s *Service) plansByThread(ctx context.Context, threadID uuid.UUID) (map[uuid.UUID]Plan, error) {
 	rows, err := s.db.ListPlansByThread(ctx, threadID)
 	if err != nil {
@@ -224,28 +215,13 @@ func (s *Service) plansByThread(ctx context.Context, threadID uuid.UUID) (map[uu
 
 	out := make(map[uuid.UUID]Plan)
 	for _, row := range rows {
-		out[row.RunID] = fromStorePlan(row)
+		out[row.MessageID] = fromStorePlan(row)
 	}
 
 	return out, nil
 }
 
-func (s *Service) callsByPlanIDs(ctx context.Context, planIDs []uuid.UUID) (map[uuid.UUID][]Call, error) {
-	rows, err := s.db.ListToolCallsByPlanIDs(ctx, planIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make(map[uuid.UUID][]Call)
-
-	for _, row := range rows {
-		out[row.PlanID] = append(out[row.PlanID], row)
-	}
-
-	return out, nil
-}
-
-func (s *Service) callsByThread(ctx context.Context, threadID uuid.UUID) (map[uuid.UUID][]Call, error) {
+func (s *Service) callsByThreadPlan(ctx context.Context, threadID uuid.UUID) (map[uuid.UUID][]Call, error) {
 	rows, err := s.db.ListToolCallsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
@@ -253,7 +229,7 @@ func (s *Service) callsByThread(ctx context.Context, threadID uuid.UUID) (map[uu
 
 	out := make(map[uuid.UUID][]Call)
 	for _, row := range rows {
-		out[row.RunID] = append(out[row.RunID], row)
+		out[row.PlanID] = append(out[row.PlanID], row)
 	}
 
 	return out, nil

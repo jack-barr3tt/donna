@@ -24,12 +24,12 @@ import (
 )
 
 func TestUploadIdempotentAndConflict(t *testing.T) {
-	svc, capSvc, _, store := start(t, attachments.Options{})
+	svc, threadSvc, _, store := start(t, attachments.Options{})
 	ctx := context.Background()
 
 	threadID := uuid.New()
 	attID := uuid.New()
-	createPhoto(t, capSvc, threadID, attID)
+	createPhoto(t, threadSvc, threadID, attID)
 
 	payload := []byte("same-bytes")
 	first, err := svc.Upload(ctx, attID, threadID, "image/png", bytes.NewReader(payload), int64(len(payload)))
@@ -51,13 +51,13 @@ func TestUploadIdempotentAndConflict(t *testing.T) {
 }
 
 func TestFinalImageQueuesOnceConcurrently(t *testing.T) {
-	svc, capSvc, pool, _ := start(t, attachments.Options{})
+	svc, threadSvc, pool, _ := start(t, attachments.Options{})
 	ctx := context.Background()
 
 	threadID := uuid.New()
 	a := uuid.New()
 	b := uuid.New()
-	_, _, err := capSvc.Create(ctx, threads.CreateInput{
+	_, _, err := threadSvc.Create(ctx, threads.CreateInput{
 		ID:         threadID,
 		Source:     "photo",
 		CapturedAt: time.Now(),
@@ -96,7 +96,7 @@ func TestFinalImageQueuesOnceConcurrently(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	cap, err := capSvc.Get(ctx, threadID)
+	cap, err := threadSvc.Get(ctx, threadID)
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusQueued, cap.Status)
 	assert.Equal(t, 1, jobCount(t, pool, threadID))
@@ -114,14 +114,14 @@ func TestFinalImageQueuesOnceConcurrently(t *testing.T) {
 func TestUploadStreamsWithSmallBuffer(t *testing.T) {
 	const bufSize = 64
 
-	svc, capSvc, _, store := start(t, attachments.Options{CopyBuffer: bufSize, MaxBytes: 1 << 20})
+	svc, threadSvc, _, store := start(t, attachments.Options{CopyBuffer: bufSize, MaxBytes: 1 << 20})
 	assert.Equal(t, bufSize, svc.CopyBuffer())
 
 	ctx := context.Background()
 
 	threadID := uuid.New()
 	attID := uuid.New()
-	_, _, err := capSvc.Create(ctx, threads.CreateInput{
+	_, _, err := threadSvc.Create(ctx, threads.CreateInput{
 		ID:         threadID,
 		Source:     "voice",
 		Body:       "remember the bins",
@@ -146,7 +146,7 @@ func TestUploadStreamsWithSmallBuffer(t *testing.T) {
 func TestRetentionFakeClock(t *testing.T) {
 	resolved := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	clock := resolved
-	svc, capSvc, pool, store := start(t, attachments.Options{
+	svc, threadSvc, pool, store := start(t, attachments.Options{
 		AudioAfterResolved:  168 * time.Hour,
 		ImagesAfterResolved: 0,
 		Now:                 func() time.Time { return clock },
@@ -156,7 +156,7 @@ func TestRetentionFakeClock(t *testing.T) {
 	resolvedID := uuid.New()
 	audioID := uuid.New()
 	imageID := uuid.New()
-	_, _, err := capSvc.Create(ctx, threads.CreateInput{
+	_, _, err := threadSvc.Create(ctx, threads.CreateInput{
 		ID:         resolvedID,
 		Source:     "share",
 		Body:       "weekend photos",
@@ -178,7 +178,7 @@ func TestRetentionFakeClock(t *testing.T) {
 
 	openID := uuid.New()
 	openAudio := uuid.New()
-	_, _, err = capSvc.Create(ctx, threads.CreateInput{
+	_, _, err = threadSvc.Create(ctx, threads.CreateInput{
 		ID:         openID,
 		Source:     "voice",
 		Body:       "still open",
@@ -194,7 +194,7 @@ func TestRetentionFakeClock(t *testing.T) {
 
 	repliedID := uuid.New()
 	repliedAudio := uuid.New()
-	_, _, err = capSvc.Create(ctx, threads.CreateInput{
+	_, _, err = threadSvc.Create(ctx, threads.CreateInput{
 		ID:         repliedID,
 		Source:     "voice",
 		Body:       "try again",
@@ -209,7 +209,7 @@ func TestRetentionFakeClock(t *testing.T) {
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `UPDATE threads SET status = 'no_action', resolved_at = $2 WHERE id = $1`, repliedID, resolved)
 	require.NoError(t, err)
-	require.NoError(t, capSvc.Reply(ctx, repliedID, "retry"))
+	require.NoError(t, threadSvc.Send(ctx, repliedID, "retry"))
 
 	clock = resolved.Add(7 * 24 * time.Hour)
 
@@ -228,12 +228,12 @@ func TestRetentionFakeClock(t *testing.T) {
 func start(t *testing.T, opt attachments.Options) (*attachments.Service, *threads.Service, *pgxpool.Pool, *attachments.S3Store) {
 	t.Helper()
 	pool := testdb.Open(t)
-	capSvc := threads.New(pool, nil)
+	threadSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
 	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
-	capSvc.SetJobs(client)
+	threadSvc.SetJobs(client)
 
 	store := attachments.NewTestStore(t)
 	if opt.Store == nil {
@@ -244,16 +244,16 @@ func start(t *testing.T, opt attachments.Options) (*attachments.Service, *thread
 		opt.MaxBytes = 1 << 20
 	}
 
-	svc, err := attachments.New(pool, capSvc, opt)
+	svc, err := attachments.New(pool, threadSvc, opt)
 	require.NoError(t, err)
 
-	return svc, capSvc, pool, store
+	return svc, threadSvc, pool, store
 }
 
-func createPhoto(t *testing.T, capSvc *threads.Service, threadID, attID uuid.UUID) {
+func createPhoto(t *testing.T, threadSvc *threads.Service, threadID, attID uuid.UUID) {
 	t.Helper()
 
-	_, _, err := capSvc.Create(context.Background(), threads.CreateInput{
+	_, _, err := threadSvc.Create(context.Background(), threads.CreateInput{
 		ID:         threadID,
 		Source:     "photo",
 		CapturedAt: time.Now(),

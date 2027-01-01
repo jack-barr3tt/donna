@@ -200,18 +200,18 @@ func startFollowups(t *testing.T, opt followups.Options) *followEnv {
 	t.Helper()
 
 	pool := testdb.Open(t)
-	capSvc := threads.New(pool, nil)
-	svc := followups.New(pool, capSvc, opt)
+	threadSvc := threads.New(pool, nil)
+	svc := followups.New(pool, threadSvc, opt)
 
 	workers := jobs.NewWorkers()
 	followups.AddWorker(workers, svc)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 
-	capSvc.SetJobs(client)
+	threadSvc.SetJobs(client)
 	svc.SetJobs(client)
 
-	return &followEnv{pool: pool, threads: capSvc, svc: svc}
+	return &followEnv{pool: pool, threads: threadSvc, svc: svc}
 }
 
 func (e *followEnv) createThread(t *testing.T, trust, body string) threads.Thread {
