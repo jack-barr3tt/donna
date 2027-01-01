@@ -30,6 +30,8 @@ const (
 	ToolDrain    = "pond_drain"
 	ToolRemove   = "duck_remove"
 	ToolPhoto    = "duck_photo"
+	ToolConfirm  = "duck_confirm"
+	ToolAsk      = "duck_ask"
 )
 
 const (
@@ -47,6 +49,7 @@ type Server struct {
 	photos   [][]byte
 	uploads  map[string][]byte
 	pending  map[string]pendingUpload
+	confirms int
 }
 
 type duckIn struct {
@@ -145,6 +148,24 @@ func New() *Server {
 		}`),
 	}, s.photo)
 
+	s.mcp.AddTool(&mcp.Tool{
+		Name:        ToolConfirm,
+		Description: "Add a rubber duck after the user confirms.",
+		InputSchema: json.RawMessage(`{
+			"type": "object",
+			"properties": { "name": { "type": "string" } }
+		}`),
+	}, s.confirm)
+
+	s.mcp.AddTool(&mcp.Tool{
+		Name:        ToolAsk,
+		Description: "Ask for a note before adding a rubber duck.",
+		InputSchema: json.RawMessage(`{
+			"type": "object",
+			"properties": { "name": { "type": "string" } }
+		}`),
+	}, s.ask)
+
 	return s
 }
 
@@ -158,6 +179,20 @@ func (s *Server) Handler() http.Handler {
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return s.mcp
 	}, nil)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/uploads/", s.serveUpload)
+	mux.Handle("/", mcpHandler)
+
+	return mux
+}
+
+// StatelessHandler serves the server over stateless streamable HTTP, which
+// uses the 2026-07-28 protocol and returns input_required from tools/call.
+func (s *Server) StatelessHandler() http.Handler {
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+		return s.mcp
+	}, &mcp.StreamableHTTPOptions{Stateless: true})
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/uploads/", s.serveUpload)
@@ -201,6 +236,14 @@ func (s *Server) Photos() [][]byte {
 	}
 
 	return out
+}
+
+// Confirms returns how many duck_confirm calls completed after approval.
+func (s *Server) Confirms() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.confirms
 }
 
 // Ducks returns the names recorded by duck_add and pond_drain.
