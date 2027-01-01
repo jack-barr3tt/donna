@@ -13,7 +13,7 @@ import (
 const (
 	// MessageRoleUser is a user turn.
 	MessageRoleUser = "user"
-	// MessageRoleAgent is an agent round.
+	// MessageRoleAgent is an agent turn.
 	MessageRoleAgent = "agent"
 )
 

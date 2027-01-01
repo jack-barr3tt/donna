@@ -24,7 +24,7 @@ var (
 )
 
 // Approve marks a proposed call approved. The last decision starts execution
-// or, if every call was rejected, the next round.
+// or, if every call was rejected, the next turn.
 func (s *Service) Approve(ctx context.Context, callID uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
 		return s.decide(ctx, callID, true, "")
@@ -39,7 +39,7 @@ func (s *Service) Reject(ctx context.Context, callID uuid.UUID, reason string) e
 }
 
 // Reply cancels undecided calls and awaiting plans, supersedes open questions,
-// stores an optional reply, and queues the thread for another agent round.
+// stores an optional reply, and queues the thread for another agent turn.
 // Execution in progress is refused.
 func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
 	return s.inTx(ctx, func(s *Service) error {

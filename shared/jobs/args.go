@@ -2,7 +2,7 @@ package jobs
 
 import "github.com/google/uuid"
 
-// AgentArgs is the River job that runs one agent round on a thread.
+// AgentArgs is the River job that runs one agent turn on a thread.
 type AgentArgs struct {
 	ThreadID uuid.UUID `json:"thread_id"`
 	Trigger  string    `json:"trigger,omitempty"`

@@ -14,7 +14,7 @@ import (
 )
 
 // Answer stores an answer. The first answer received wins. When every
-// question of the round is answered or skipped, the thread is queued and a
+// question of the turn is answered or skipped, the thread is queued and a
 // run with trigger answer is enqueued.
 func (s *Service) Answer(ctx context.Context, in AnswerInput) error {
 	return s.inTx(ctx, func(s *Service) error {

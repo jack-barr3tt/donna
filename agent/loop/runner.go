@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jack-barr3tt/donna/agent/loop/prompts"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/media"
@@ -107,7 +108,7 @@ func New(opt Options) *Runner {
 	}
 }
 
-// Run loads the thread and works through turns until the round ends.
+// Run loads the thread and works through turns until the turn ends.
 func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) error {
 	thread, err := r.LoadThread(ctx, threadID, trigger)
 	if err != nil {
@@ -201,7 +202,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 			}
 
 			if len(valErrs) > 0 {
-				return r.store(ctx, threadID, thread, RoundOutcome{
+				return r.store(ctx, threadID, thread, TurnOutcome{
 					Trigger:          triggerOr(thread, trigger),
 					Model:            r.modelName(),
 					PromptName:       promptName,
@@ -222,7 +223,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				plan.Calls = append(plan.Calls, ProposedCall(call))
 			}
 
-			return r.store(ctx, threadID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, TurnOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -249,7 +250,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				proposed = append(proposed, item)
 			}
 
-			return r.store(ctx, threadID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, TurnOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -261,7 +262,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				Questions:     proposed,
 			})
 		case kindDone:
-			return r.store(ctx, threadID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, TurnOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -278,12 +279,12 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	}
 }
 
-func (r *Runner) store(ctx context.Context, threadID uuid.UUID, thread Thread, out RoundOutcome) error {
+func (r *Runner) store(ctx context.Context, threadID uuid.UUID, thread Thread, out TurnOutcome) error {
 	if out.Trigger == "" {
 		out.Trigger = thread.Trigger
 	}
 
-	return r.StoreRound(ctx, threadID, out)
+	return r.StoreTurn(ctx, threadID, out)
 }
 
 func (r *Runner) listTools() []tools.Tool {
@@ -314,14 +315,21 @@ func doneCallsFrom(thread Thread, listed []tools.Tool) []Call {
 	var out []Call
 
 	collect := func(messages []Message, compactAll bool) {
-		rounds := messageRounds(messages)
-		for i, round := range rounds {
-			compact := compactRound(rounds, i, compactAll)
-			for _, call := range round.Calls {
+		agentIndex := 0
+
+		for _, msg := range messages {
+			if msg.Role != "agent" {
+				continue
+			}
+
+			compact := compactAgent(messages, agentIndex, compactAll)
+			for _, call := range msg.Calls {
 				call.ReplayCut = resultCut(call, compact)
 				call.Pure = toolIsPure(listed, call.Server, call.Tool)
 				out = append(out, call)
 			}
+
+			agentIndex++
 		}
 	}
 	collect(thread.Messages, false)
@@ -375,7 +383,7 @@ func triggerOr(thread Thread, trigger string) string {
 }
 
 func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int) (string, error) {
-	text, err := renderThread(thread, listed)
+	text, _, err := prompts.Render("thread", threadData(thread, listed))
 	if err != nil {
 		return "", err
 	}

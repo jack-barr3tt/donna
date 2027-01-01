@@ -70,7 +70,7 @@ func TestPlanWaitsUntilAllDecidedThenRunsApprovedConcurrently(t *testing.T) {
 	close(release)
 	env.waitPlan(t, id, "finished")
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	require.NotNil(t, rounds[0].Plan)
@@ -92,7 +92,7 @@ func TestAllRejectedStartsExactlyOneRound(t *testing.T) {
 	env.waitStatus(t, id, threads.StatusQueued)
 	env.waitAgentJobs(t, id, 1)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	assert.Equal(t, "finished", rounds[0].Plan.Status)
@@ -142,7 +142,7 @@ func TestFailedCallStillFinishesPlan(t *testing.T) {
 	env.waitPlan(t, id, "finished")
 	env.waitAgentJobs(t, id, 1)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 
 	statuses := []string{rounds[0].Calls[0].Status, rounds[0].Calls[1].Status}
@@ -170,7 +170,7 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 	env.waitPlan(t, id, "finished")
 	env.waitAgentJobs(t, id, 1)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, "unknown", rounds[0].Calls[0].Status)
 	require.NotNil(t, rounds[0].Calls[0].Error)
@@ -213,7 +213,7 @@ func TestExecuteWaitsWhenMCPUnavailable(t *testing.T) {
 
 	time.Sleep(300 * time.Millisecond)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 	require.Len(t, rounds, 1)
 	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
@@ -287,8 +287,8 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	`, messageID, threadID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Attach photo')
+		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 'thread', 'plan', 'Attach photo')
 	`, runID, threadID, messageID)
 	require.NoError(t, err)
 
@@ -317,7 +317,7 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	env.decide(t, callID, true, "")
 	env.waitPlan(t, threadID, "finished")
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), threadID)
+	rounds, err := env.plans.TurnsByThread(context.Background(), threadID)
 	require.NoError(t, err)
 	require.NotNil(t, rounds[0].Plan)
 	assert.Equal(t, "done", rounds[0].Calls[0].Status)
@@ -350,7 +350,7 @@ func TestDismissCancelsUndecidedCalls(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusDismissed, cap.Status)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
 	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
@@ -378,7 +378,7 @@ func TestReplyCancelsAwaitingPlan(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusQueued, cap.Status)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	rounds, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
 	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
@@ -497,8 +497,8 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 	`, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Add ducks')
+		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 'thread', 'plan', 'Add ducks')
 	`, runID, threadID, messageID)
 	require.NoError(t, err)
 
@@ -563,7 +563,7 @@ func (e *planEnv) waitPlan(t *testing.T, threadID uuid.UUID, want string) {
 	deadline := time.Now().Add(10 * time.Second)
 
 	for {
-		rounds, err := e.plans.RoundsByThread(context.Background(), threadID)
+		rounds, err := e.plans.TurnsByThread(context.Background(), threadID)
 		require.NoError(t, err)
 
 		if len(rounds) == 1 && rounds[0].Plan != nil && rounds[0].Plan.Status == want {

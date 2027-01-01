@@ -1,4 +1,4 @@
-import { Button, Textarea } from "flowbite-react";
+import { Textarea } from "flowbite-react";
 import { useEffect, useRef, type KeyboardEvent, type SubmitEvent } from "react";
 import { SendButton } from "../../components/SendButton";
 import { StopButton } from "./StopButton";
@@ -10,7 +10,6 @@ export function ChatComposer({
   onStop,
   disabled,
   stopDisabled,
-  sendLabel,
   focusKey,
 }: {
   value: string;
@@ -19,7 +18,6 @@ export function ChatComposer({
   onStop?: () => void;
   disabled: boolean;
   stopDisabled?: boolean;
-  sendLabel: string;
   focusKey: string;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -67,12 +65,8 @@ export function ChatComposer({
           <div className="absolute right-2 bottom-2">
             {onStop ? (
               <StopButton disabled={stopDisabled} onClick={onStop} />
-            ) : sendLabel === "Send" ? (
-              <SendButton iconOnly disabled={disabled || value.trim() === ""} />
             ) : (
-              <Button type="submit" disabled={disabled || value.trim() === ""}>
-                {sendLabel}
-              </Button>
+              <SendButton iconOnly disabled={disabled || value.trim() === ""} />
             )}
           </div>
         </div>

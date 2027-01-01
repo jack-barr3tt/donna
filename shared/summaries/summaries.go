@@ -191,14 +191,14 @@ func (s *Service) prompt(ctx context.Context, cap threads.Thread) (string, error
 		fmt.Fprintf(&b, "Attachments: %s\n", strings.Join(kinds, ", "))
 	}
 
-	rounds, err := s.plans.RoundsByThread(ctx, cap.ID)
+	turns, err := s.plans.TurnsByThread(ctx, cap.ID)
 	if err != nil {
 		return "", err
 	}
 
-	byMessage := make(map[uuid.UUID]plans.Round, len(rounds))
-	for _, round := range rounds {
-		byMessage[round.Run.MessageID] = round
+	byMessage := make(map[uuid.UUID]plans.Turn, len(turns))
+	for _, turn := range turns {
+		byMessage[turn.Run.MessageID] = turn
 	}
 
 	messages, err := s.store.ListMessagesByThreadIDs(ctx, []uuid.UUID{cap.ID})
@@ -212,12 +212,12 @@ func (s *Service) prompt(ctx context.Context, cap threads.Thread) (string, error
 				fmt.Fprintf(&b, "Agent: %s\n", strings.TrimSpace(msg.Body))
 			}
 
-			round, ok := byMessage[msg.ID]
+			turn, ok := byMessage[msg.ID]
 			if !ok {
 				continue
 			}
 
-			for _, question := range round.Questions {
+			for _, question := range turn.Questions {
 				fmt.Fprintf(&b, "Question: %s\n", question.Prompt)
 
 				if question.Answer != nil && question.Answer.Text != nil {
@@ -225,7 +225,7 @@ func (s *Service) prompt(ctx context.Context, cap threads.Thread) (string, error
 				}
 			}
 
-			for _, call := range round.Calls {
+			for _, call := range turn.Calls {
 				label := call.Summary
 				if label == "" {
 					label = call.Server + "." + call.Tool

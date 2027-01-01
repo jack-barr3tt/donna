@@ -175,8 +175,8 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	`, messageID, id)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome)
-		VALUES ($1, $2, $3, 1, 'thread', 'questions')
+		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome)
+		VALUES ($1, $2, $3, 'thread', 'questions')
 	`, runID, id, messageID)
 	require.NoError(t, err)
 

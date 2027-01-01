@@ -35,7 +35,7 @@ const (
 	decidedByRule = "rule"
 )
 
-// Run is one stored agent round.
+// Run is one stored agent turn.
 type Run = store.AgentRun
 
 // Plan is the calls proposed by one run.
@@ -47,8 +47,8 @@ type Plan struct {
 // Call is one stored tool call.
 type Call = store.ToolCall
 
-// Round is a run with its calls, optional plan and questions, as shown on thread detail.
-type Round struct {
+// Turn is a run with its calls, optional plan and questions, as shown on an agent message.
+type Turn struct {
 	Run       Run
 	Calls     []Call
 	Plan      *Plan
@@ -71,7 +71,7 @@ func New(pool *pgxpool.Pool, svc *threads.Service) *Service {
 	return &Service{pool: pool, db: store.New(pool), threads: svc}
 }
 
-// SetJobs attaches the River client used to enqueue execution and the next round.
+// SetJobs attaches the River client used to enqueue execution and the next turn.
 func (s *Service) SetJobs(jobsClient *jobs.Client) {
 	s.jobs = jobsClient
 }
@@ -81,7 +81,7 @@ func (s *Service) SetExecutor(executor tools.Executor) {
 	s.executor = executor
 }
 
-// SetQuestions attaches the questions store used for rounds and dismiss.
+// SetQuestions attaches the questions store used for turns and dismiss.
 func (s *Service) SetQuestions(store *questions.Service) {
 	s.questions = store
 }
@@ -151,8 +151,8 @@ func (s *Service) threadTainted(ctx context.Context, cap threads.Thread) (bool, 
 	return s.threadTainted(ctx, parent)
 }
 
-// RoundsByThread returns rounds for a thread, oldest first.
-func (s *Service) RoundsByThread(ctx context.Context, threadID uuid.UUID) ([]Round, error) {
+// TurnsByThread returns agent turns for a thread, oldest first.
+func (s *Service) TurnsByThread(ctx context.Context, threadID uuid.UUID) ([]Turn, error) {
 	runs, err := s.runsByThread(ctx, threadID)
 	if err != nil {
 		return nil, err
@@ -185,23 +185,23 @@ func (s *Service) RoundsByThread(ctx context.Context, threadID uuid.UUID) ([]Rou
 		return nil, err
 	}
 
-	out := make([]Round, 0, len(runs))
+	out := make([]Turn, 0, len(runs))
 	for _, run := range runs {
-		round := Round{Run: run, Calls: callsByRun[run.ID], Questions: questionsByRun[run.ID]}
-		if round.Calls == nil {
-			round.Calls = []Call{}
+		turn := Turn{Run: run, Calls: callsByRun[run.ID], Questions: questionsByRun[run.ID]}
+		if turn.Calls == nil {
+			turn.Calls = []Call{}
 		}
 
 		if plan, ok := plansByRun[run.ID]; ok {
 			p := plan
-			round.Plan = &p
+			turn.Plan = &p
 		}
 
-		if round.Questions == nil {
-			round.Questions = []questions.Question{}
+		if turn.Questions == nil {
+			turn.Questions = []questions.Question{}
 		}
 
-		out = append(out, round)
+		out = append(out, turn)
 	}
 
 	return out, nil

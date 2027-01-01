@@ -235,7 +235,6 @@ func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
 		Outcome:       rec.Outcome,
 		PromptName:    rec.PromptName,
 		PromptVersion: rec.PromptVersion,
-		Round:         rec.Round,
 		Seq:           rec.Seq,
 		Summary:       rec.Summary,
 		Tainted:       rec.Tainted,

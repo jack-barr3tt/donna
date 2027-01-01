@@ -12,22 +12,16 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-func renderThread(thread Thread, listed []tools.Tool) (string, error) {
-	text, _, err := prompts.Render("thread", threadData(thread, listed))
-	return text, err
-}
-
 func threadData(thread Thread, listed []tools.Tool) prompts.ThreadData {
 	data := prompts.ThreadData{
-		Opening:    openingData(thread, false, listed),
+		ThreadView: threadView(thread, false, listed),
 		Trigger:    thread.Trigger,
 		Tainted:    thread.Tainted,
 		Unattended: threadUnattended(thread),
-		Messages:   conversationData(thread, false, listed),
 	}
 
 	if thread.Parent != nil {
-		parent := openingData(*thread.Parent, true, listed)
+		parent := threadView(*thread.Parent, true, listed)
 		data.Parent = &parent
 	}
 
@@ -77,19 +71,15 @@ func threadWatchedInChat(meta map[string]any) bool {
 	return ok && ui == "chat"
 }
 
-func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.OpeningData {
-	data := prompts.OpeningData{
-		Parent:      parent,
+func threadView(thread Thread, compactAll bool, listed []tools.Tool) prompts.ThreadView {
+	data := prompts.ThreadView{
 		Clock:       formatClock(thread.CapturedAt, thread.CapturedTZ),
 		Source:      thread.Source,
 		Trust:       thread.Trust,
-		Untrusted:   thread.Trust == "untrusted",
 		Notes:       metadataNotes(thread.Metadata),
 		Images:      imageData(thread.Images),
 		Attachments: attachmentData(thread.Attachments),
-	}
-	if parent {
-		data.Messages = conversationData(thread, true, listed)
+		Messages:    conversationData(thread, compactAll, listed),
 	}
 
 	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
@@ -102,8 +92,7 @@ func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.Openin
 }
 
 func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []prompts.MessageData {
-	rounds := messageRounds(thread.Messages)
-	roundIndex := 0
+	agentIndex := 0
 
 	out := make([]prompts.MessageData, 0, len(thread.Messages))
 	for _, msg := range thread.Messages {
@@ -118,9 +107,9 @@ func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []pro
 			Untrusted: thread.Trust == "untrusted" && msg.Role != "agent",
 		}
 		if msg.Role == "agent" {
-			round := roundData(rounds[roundIndex], compactRound(rounds, roundIndex, compactAll), listed)
-			item.Round = &round
-			roundIndex++
+			turn := agentData(msg, compactAgent(thread.Messages, agentIndex, compactAll), listed)
+			item.Turn = &turn
+			agentIndex++
 		}
 
 		out = append(out, item)
@@ -129,34 +118,13 @@ func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []pro
 	return out
 }
 
-func messageRounds(messages []Message) []Round {
-	out := make([]Round, 0, len(messages))
-	for _, msg := range messages {
-		if msg.Role != "agent" {
-			continue
-		}
-
-		out = append(out, Round{
-			Round:     msg.Round,
-			Trigger:   msg.Trigger,
-			Outcome:   msg.Outcome,
-			Calls:     msg.Calls,
-			Plan:      msg.Plan,
-			Questions: msg.Questions,
-		})
+func agentData(msg Message, compact bool, listed []tools.Tool) prompts.TurnData {
+	item := prompts.TurnData{
+		Trigger: msg.Trigger,
+		Outcome: msg.Outcome,
 	}
 
-	return out
-}
-
-func roundData(round Round, compact bool, listed []tools.Tool) prompts.RoundData {
-	item := prompts.RoundData{
-		Round:   round.Round,
-		Trigger: round.Trigger,
-		Outcome: round.Outcome,
-	}
-
-	for _, call := range round.Calls {
+	for _, call := range msg.Calls {
 		cut := resultCut(call, compact)
 		item.Calls = append(item.Calls, prompts.CallData{
 			Server:       call.Server,
@@ -172,11 +140,11 @@ func roundData(round Round, compact bool, listed []tools.Tool) prompts.RoundData
 		})
 	}
 
-	if round.Plan != nil {
-		item.Plan = &prompts.PlanData{Summary: round.Plan.Summary, Status: round.Plan.Status}
+	if msg.Plan != nil {
+		item.Plan = &prompts.PlanData{Summary: msg.Plan.Summary, Status: msg.Plan.Status}
 	}
 
-	item.Questions = questionData(round.Questions)
+	item.Questions = questionData(msg.Questions)
 
 	return item
 }

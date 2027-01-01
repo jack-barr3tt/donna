@@ -15,7 +15,6 @@ type AgentRunRecord struct {
 	Type          string     `json:"type"`
 	ID            uuid.UUID  `json:"id"`
 	ThreadID      uuid.UUID  `json:"thread_id"`
-	Round         int        `json:"round"`
 	Trigger       string     `json:"trigger"`
 	Model         *string    `json:"model"`
 	PromptName    *string    `json:"prompt_name"`
@@ -85,7 +84,7 @@ func pullAgentRuns(ctx context.Context, st *store.Store, since int64, limit int)
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := AgentRunRecord{
-			Type: "agent_run", ID: row.ID, ThreadID: row.ThreadID, Round: row.Round, Trigger: row.Trigger,
+			Type: "agent_run", ID: row.ID, ThreadID: row.ThreadID, Trigger: row.Trigger,
 			Model: row.Model, PromptName: row.PromptName, PromptVersion: row.PromptVersion,
 			Outcome: row.Outcome, Summary: row.Summary, Tainted: row.Tainted, LatencyMS: row.LatencyMS,
 			CreatedAt: row.CreatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,

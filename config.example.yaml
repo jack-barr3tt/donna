@@ -22,7 +22,7 @@ inference:
     dimensions: 768              # stored vector size; OpenAI v3 models are asked for this many dimensions
 
 agent:
-  max_rounds: 10              # rounds before a thread pauses and asks the user to continue
+  max_rounds: 10              # agent turns before a thread pauses and asks the user to continue
   max_calls_per_plan: 10
   max_questions_per_round: 4
   tool_result_max_tokens: 2000

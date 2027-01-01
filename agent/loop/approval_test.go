@@ -126,7 +126,7 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	rounds, err := planSvc.RoundsByThread(ctx, id)
+	rounds, err := planSvc.TurnsByThread(ctx, id)
 	require.NoError(t, err)
 	require.NotEmpty(t, rounds)
 	require.NotNil(t, rounds[0].Plan)

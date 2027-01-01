@@ -108,7 +108,7 @@ func (s *Server) SetUsage(usage *store.Store) {
 	s.usage = usage
 }
 
-// SetPlans sets the store used by GET /threads/{id} to include rounds, plans and tool calls.
+// SetPlans sets the store used by GET /threads/{id} to include agent turns, plans and tool calls.
 func (s *Server) SetPlans(store *plans.Service) {
 	s.plans = store
 }

@@ -199,16 +199,16 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 		detail.Followups = followupsByParent(items)
 	}
 
-	roundsByMessage := map[uuid.UUID]plans.Round{}
+	turnsByMessage := map[uuid.UUID]plans.Turn{}
 
 	if s.plans != nil {
-		rounds, err := s.plans.RoundsByThread(ctx, cap.ID)
+		turns, err := s.plans.TurnsByThread(ctx, cap.ID)
 		if err != nil {
 			return apitypes.Thread{}, err
 		}
 
-		for _, round := range rounds {
-			roundsByMessage[round.Run.MessageID] = round
+		for _, turn := range turns {
+			turnsByMessage[turn.Run.MessageID] = turn
 		}
 
 		tainted, err := s.plans.EffectiveTaint(ctx, cap.ID)
@@ -232,23 +232,23 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 			Body:      message.Body,
 			CreatedAt: message.CreatedAt,
 		}
-		if round, ok := roundsByMessage[message.ID]; ok {
-			questions := make([]apitypes.Question, 0, len(round.Questions))
-			for _, question := range round.Questions {
+		if turn, ok := turnsByMessage[message.ID]; ok {
+			questions := make([]apitypes.Question, 0, len(turn.Questions))
+			for _, question := range turn.Questions {
 				questions = append(questions, toAPIQuestion(question))
 			}
 
 			item.Questions = &questions
 
-			calls := make([]apitypes.ToolCall, 0, len(round.Calls))
-			for _, call := range round.Calls {
+			calls := make([]apitypes.ToolCall, 0, len(turn.Calls))
+			for _, call := range turn.Calls {
 				calls = append(calls, toAPIToolCall(call))
 			}
 
 			item.Calls = &calls
 
-			if round.Plan != nil {
-				plan := toAPIRoundPlan(*round.Plan)
+			if turn.Plan != nil {
+				plan := toAPIMessagePlan(*turn.Plan)
 				item.Plan = &plan
 			}
 		}
@@ -278,8 +278,8 @@ func toAPIPlan(plan plans.Plan) apitypes.Plan {
 	}
 }
 
-func toAPIRoundPlan(plan plans.Plan) apitypes.RoundPlan {
-	return apitypes.RoundPlan{
+func toAPIMessagePlan(plan plans.Plan) apitypes.MessagePlan {
+	return apitypes.MessagePlan{
 		ThreadId:  openapi_types.UUID(plan.ThreadID),
 		CreatedAt: plan.CreatedAt,
 		Id:        openapi_types.UUID(plan.ID),

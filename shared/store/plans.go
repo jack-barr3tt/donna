@@ -11,12 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// AgentRun is one stored agent round. Internal job and thread fields stay here.
+// AgentRun is one stored agent turn. Internal job and thread fields stay here.
 type AgentRun struct {
 	ID               uuid.UUID
 	ThreadID         uuid.UUID
 	MessageID        uuid.UUID
-	Round            int
 	Trigger          string
 	Model            string
 	PromptName       string
@@ -87,13 +86,13 @@ const toolCallSelect = `
 // ListAgentRuns returns live runs for a thread, oldest first.
 func (s *Store) ListAgentRuns(ctx context.Context, threadID uuid.UUID) ([]AgentRun, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, thread_id, message_id, round, trigger, COALESCE(model, ''),
+		SELECT id, thread_id, message_id, trigger, COALESCE(model, ''),
 		       COALESCE(prompt_name, ''), COALESCE(prompt_version, ''), tainted,
 		       COALESCE(raw_output, ''), COALESCE(outcome, ''), COALESCE(summary, ''),
 		       validation_errors, COALESCE(latency_ms, 0), created_at
 		FROM agent_runs
 		WHERE thread_id = $1 AND deleted_at IS NULL
-		ORDER BY round ASC, created_at ASC
+		ORDER BY created_at ASC, id ASC
 	`, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list agent runs: %w", err)
@@ -101,23 +100,23 @@ func (s *Store) ListAgentRuns(ctx context.Context, threadID uuid.UUID) ([]AgentR
 
 	return collectScan(rows, "list agent runs", func(run *AgentRun) []any {
 		return []any{
-			&run.ID, &run.ThreadID, &run.MessageID, &run.Round, &run.Trigger, &run.Model,
+			&run.ID, &run.ThreadID, &run.MessageID, &run.Trigger, &run.Model,
 			&run.PromptName, &run.PromptVersion, &run.Tainted, &run.RawOutput,
 			&run.Outcome, &run.Summary, &run.ValidationErrors, &run.LatencyMS, &run.CreatedAt,
 		}
 	}, nil)
 }
 
-// NextAgentRound returns the next round number for a thread.
-func (s *Store) NextAgentRound(ctx context.Context, threadID uuid.UUID) (int, error) {
+// CountAgentRuns returns how many live agent turns a thread has.
+func (s *Store) CountAgentRuns(ctx context.Context, threadID uuid.UUID) (int, error) {
 	var n int
 	if err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(MAX(round), 0) FROM agent_runs WHERE thread_id = $1 AND deleted_at IS NULL
+		SELECT COUNT(*) FROM agent_runs WHERE thread_id = $1 AND deleted_at IS NULL
 	`, threadID).Scan(&n); err != nil {
-		return 0, fmt.Errorf("next agent round: %w", err)
+		return 0, fmt.Errorf("count agent runs: %w", err)
 	}
 
-	return n + 1, nil
+	return n, nil
 }
 
 // LatestAgentRunID returns the latest live run for a thread.
@@ -127,7 +126,7 @@ func (s *Store) LatestAgentRunID(ctx context.Context, threadID uuid.UUID) (*uuid
 	err := s.db.QueryRow(ctx, `
 		SELECT id FROM agent_runs
 		WHERE thread_id = $1 AND deleted_at IS NULL
-		ORDER BY round DESC, created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT 1
 	`, threadID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -153,14 +152,14 @@ func (s *Store) MarkRunTainted(ctx context.Context, runID uuid.UUID) error {
 	return nil
 }
 
-// InsertAgentRun inserts one agent round.
+// InsertAgentRun inserts one agent turn.
 func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO agent_runs (
-			id, thread_id, message_id, round, trigger, model, prompt_name, prompt_version,
+			id, thread_id, message_id, trigger, model, prompt_name, prompt_version,
 			tainted, raw_output, outcome, summary, validation_errors, latency_ms
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-	`, run.ID, run.ThreadID, run.MessageID, run.Round, run.Trigger, nullIfEmpty(run.Model),
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+	`, run.ID, run.ThreadID, run.MessageID, run.Trigger, nullIfEmpty(run.Model),
 		nullIfEmpty(run.PromptName), nullIfEmpty(run.PromptVersion), run.Tainted,
 		nullIfEmpty(run.RawOutput), nullIfEmpty(run.Outcome), nullIfEmpty(run.Summary),
 		nullableJSON(run.ValidationErrors), run.LatencyMS)
@@ -311,7 +310,7 @@ func (s *Store) ListToolCallsByPlanIDs(ctx context.Context, planIDs []uuid.UUID)
 	return collect(rows, "list tool calls", scanToolCall)
 }
 
-// ListToolCallsByThread returns live calls for a thread, in round order.
+// ListToolCallsByThread returns live calls for a thread.
 func (s *Store) ListToolCallsByThread(ctx context.Context, threadID uuid.UUID) ([]ToolCall, error) {
 	rows, err := s.db.Query(ctx, toolCallSelect+`
 		WHERE thread_id = $1 AND deleted_at IS NULL

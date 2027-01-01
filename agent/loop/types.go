@@ -48,7 +48,6 @@ type Message struct {
 	Role      string
 	Body      string
 	CreatedAt time.Time
-	Round     int
 	Trigger   string
 	Outcome   string
 	Calls     []Call
@@ -56,17 +55,7 @@ type Message struct {
 	Questions []Question
 }
 
-// Round is one earlier agent round, derived from an agent message.
-type Round struct {
-	Round     int
-	Trigger   string
-	Outcome   string
-	Calls     []Call
-	Plan      *Plan
-	Questions []Question
-}
-
-// Question is one stored question on a round or thread.
+// Question is one stored question on a message.
 type Question struct {
 	ID      uuid.UUID
 	Prompt  string
@@ -91,13 +80,13 @@ type QuestionAnswer struct {
 	Skipped   bool
 }
 
-// Plan is a stored plan on an earlier round.
+// Plan is a stored plan on an agent message.
 type Plan struct {
 	Summary string
 	Status  string
 }
 
-// Call is one tool call on an earlier round.
+// Call is one tool call on an agent message.
 type Call struct {
 	Server       string
 	Tool         string
@@ -111,8 +100,8 @@ type Call struct {
 	Pure         bool
 }
 
-// RoundOutcome is one finished round to store.
-type RoundOutcome struct {
+// TurnOutcome is one finished agent turn to store.
+type TurnOutcome struct {
 	Trigger          string
 	Model            string
 	PromptName       string
@@ -127,7 +116,7 @@ type RoundOutcome struct {
 	Questions        []ProposedQuestion
 }
 
-// ProposedQuestion is one question to store with the round.
+// ProposedQuestion is one question to store with the turn.
 type ProposedQuestion struct {
 	ID      string
 	Prompt  string
@@ -135,7 +124,7 @@ type ProposedQuestion struct {
 	Options []QuestionOption
 }
 
-// ProposedPlan is a plan to store with the round.
+// ProposedPlan is a plan to store with the turn.
 type ProposedPlan struct {
 	Summary string
 	Calls   []ProposedCall

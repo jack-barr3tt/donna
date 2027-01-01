@@ -118,7 +118,7 @@ export interface Question {
   updated_at: string;
 }
 
-export interface RoundPlan {
+export interface MessagePlan {
   id: string;
   run_id: string;
   message_id: string;
@@ -165,7 +165,7 @@ export interface Message {
   body: string;
   created_at: string;
   questions?: Question[];
-  plan?: RoundPlan;
+  plan?: MessagePlan;
   calls?: ToolCall[];
 }
 
@@ -559,7 +559,6 @@ export interface AgentRunSyncRecord {
   type: AgentRunSyncRecordType;
   id: string;
   thread_id: string;
-  round: number;
   trigger: string;
   /** @nullable */
   model?: string | null;

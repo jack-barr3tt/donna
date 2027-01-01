@@ -236,7 +236,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ToolCall"
-    RoundPlan:
+    MessagePlan:
       type: object
       required:
         - id
@@ -478,7 +478,7 @@ components:
           items:
             $ref: "#/components/schemas/Question"
         plan:
-          $ref: "#/components/schemas/RoundPlan"
+          $ref: "#/components/schemas/MessagePlan"
         calls:
           type: array
           items:
@@ -905,7 +905,6 @@ components:
         - type
         - id
         - thread_id
-        - round
         - trigger
         - tainted
         - created_at
@@ -920,8 +919,6 @@ components:
         thread_id:
           type: string
           format: uuid
-        round:
-          type: integer
         trigger:
           type: string
         model:

@@ -22,7 +22,6 @@ import { readSidebarOpen, sidebarOpenByDefault, writeSidebarOpen } from "../../l
 import { ChatMessage } from "../../components/ChatMessage";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
-import { ChatRound } from "../../components/ChatRound";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatStatus } from "./ChatStatus";
 import { SidebarToggle } from "./SidebarToggle";
@@ -54,7 +53,6 @@ export function Thread() {
   const pending = awaiting ? proposedCalls(awaiting.calls ?? []) : [];
   const sendDisabled = busy || create.isPending || Boolean(thread && threadBusy(thread.status));
   const canStop = Boolean(thread && threadCanStop(thread.status)) && !busy;
-  const sendLabel = thread?.status === "paused" ? "Continue" : "Send";
 
   const draftsForOpen: Record<string, AnswerDraft> = {};
   for (const question of open) {
@@ -137,6 +135,22 @@ export function Thread() {
     }
   }
 
+  async function onContinue() {
+    if (!threadId || thread?.status !== "paused" || busy) {
+      return;
+    }
+    try {
+      await pushOps(
+        [{ type: "thread.reply", payload: { id: threadId, note: draft.trim() } }],
+        "Could not continue the thread.",
+        rejectionMessage,
+      );
+      setDraft("");
+    } catch {
+      return;
+    }
+  }
+
   async function onStop() {
     if (!thread || !canStop || busy) {
       return;
@@ -207,9 +221,19 @@ export function Thread() {
         <div className="mx-auto min-w-0 max-w-6xl">
           <h1 className="mb-3 text-[1.6rem]">Chats</h1>
           {threadId ? <ChatStatus status={thread?.status} connected={live.connected} /> : null}
-          {thread && (thread.status === "failed" || thread.status === "paused") && thread.status_reason ? (
-            <Alert className="mb-3" color={thread.status === "failed" ? "failure" : "warning"} role="status">
+          {thread?.status === "failed" && thread.status_reason ? (
+            <Alert className="mb-3" color="failure" role="status">
               {thread.status_reason}
+            </Alert>
+          ) : null}
+          {thread?.status === "paused" ? (
+            <Alert className="mb-3" color="warning" role="status">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="m-0">The agent has been working for a while. Do you want it to keep going?</p>
+                <Button type="button" disabled={busy} onClick={() => void onContinue()}>
+                  Continue
+                </Button>
+              </div>
             </Alert>
           ) : null}
           {live.error ? (
@@ -220,34 +244,30 @@ export function Thread() {
           {threadId && !thread && !live.error ? <p>Loading…</p> : null}
           {thread ? (
             <div className="grid min-w-0 gap-4">
-              {(thread.messages ?? []).map((message) =>
-                message.role === "user" ? (
-                  <ChatMessage key={message.id} message={message} />
-                ) : (
-                  <ChatRound
-                    key={message.id}
-                    message={message}
-                    editable={thread.status === "clarifying"}
-                    drafts={draftsForOpen}
-                    onDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
-                    busy={busy}
-                    onApprove={(callId) =>
-                      void pushOps(
-                        [{ type: "call.approve", payload: { id: callId } }],
-                        "Could not save the decision.",
-                        rejectionMessage,
-                      )
-                    }
-                    onReject={(callId, reason) =>
-                      void pushOps(
-                        [{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }],
-                        "Could not save the decision.",
-                        rejectionMessage,
-                      )
-                    }
-                  />
-                ),
-              )}
+              {(thread.messages ?? []).map((message) => (
+                <ChatMessage
+                  key={message.id}
+                  message={message}
+                  editable={thread.status === "clarifying"}
+                  drafts={draftsForOpen}
+                  onDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
+                  busy={busy}
+                  onApprove={(callId) =>
+                    void pushOps(
+                      [{ type: "call.approve", payload: { id: callId } }],
+                      "Could not save the decision.",
+                      rejectionMessage,
+                    )
+                  }
+                  onReject={(callId, reason) =>
+                    void pushOps(
+                      [{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }],
+                      "Could not save the decision.",
+                      rejectionMessage,
+                    )
+                  }
+                />
+              ))}
               {pending.length > 1 ? (
                 <Button
                   type="button"
@@ -290,7 +310,6 @@ export function Thread() {
         onStop={canStop ? () => void onStop() : undefined}
         disabled={sendDisabled}
         stopDisabled={busy}
-        sendLabel={sendLabel}
       />
       </div>
     </div>

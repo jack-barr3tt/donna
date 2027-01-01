@@ -195,7 +195,7 @@ func TestPlanResolution(t *testing.T) {
 				assert.Equal(t, tc.wantCap, cap.Status)
 			}
 
-			rounds, err := env.plans.RoundsByThread(ctx, id)
+			rounds, err := env.plans.TurnsByThread(ctx, id)
 			require.NoError(t, err)
 			require.NotEmpty(t, rounds)
 			round := rounds[len(rounds)-1]
@@ -256,7 +256,7 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, awaiting)
 
-	rounds, err := env.plans.RoundsByThread(ctx, id)
+	rounds, err := env.plans.TurnsByThread(ctx, id)
 	require.NoError(t, err)
 	require.Len(t, rounds[0].Calls, 2)
 	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
@@ -305,8 +305,8 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 		`, taintMsg, id)
 		require.NoError(t, err)
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, tainted, outcome, summary)
-			VALUES ($1, $2, $3, 1, 'thread', true, 'done', 'Looked around')
+			INSERT INTO agent_runs (id, thread_id, message_id, trigger, tainted, outcome, summary)
+			VALUES ($1, $2, $3, 'thread', true, 'done', 'Looked around')
 		`, uuid.New(), id, taintMsg)
 		require.NoError(t, err)
 	}
@@ -320,8 +320,8 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 		`, prevMsg, id)
 		require.NoError(t, err)
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
-			VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Add Ada')
+			INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome, summary)
+			VALUES ($1, $2, $3, 'thread', 'plan', 'Add Ada')
 		`, prevRun, id, prevMsg)
 		require.NoError(t, err)
 
@@ -340,11 +340,6 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 
 	runID := uuid.New()
 	messageID := uuid.New()
-	round := 1
-
-	if taintRun || unknown {
-		round = 2
-	}
 
 	_, err = env.pool.Exec(ctx, `
 		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
@@ -352,9 +347,9 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	`, messageID, id)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, $4, $5, 'plan', 'Do the work')
-	`, runID, id, messageID, round, trigger)
+		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome, summary)
+		VALUES ($1, $2, $3, $4, 'plan', 'Do the work')
+	`, runID, id, messageID, trigger)
 	require.NoError(t, err)
 
 	return id, runID

@@ -256,8 +256,8 @@ func TestGetThreadRoundCalls(t *testing.T) {
 	`, messageID, id)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Checked memory.')
+		INSERT INTO agent_runs (id, thread_id, message_id, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 'thread', 'plan', 'Checked memory.')
 	`, runID, id, messageID)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `

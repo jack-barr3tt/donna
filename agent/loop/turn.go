@@ -13,26 +13,26 @@ import (
 	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
-// StoreRound writes the round and applies the thread status for its outcome.
-func (r *Runner) StoreRound(ctx context.Context, threadID uuid.UUID, out RoundOutcome) error {
+// StoreTurn writes the agent message and applies the thread status for its outcome.
+func (r *Runner) StoreTurn(ctx context.Context, threadID uuid.UUID, out TurnOutcome) error {
 	return r.db.WithTx(ctx, func(st *store.Store) error {
-		return r.storeRound(ctx, st, threadID, out)
+		return r.storeTurn(ctx, st, threadID, out)
 	})
 }
 
-func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.UUID, out RoundOutcome) error {
+func (r *Runner) storeTurn(ctx context.Context, st *store.Store, threadID uuid.UUID, out TurnOutcome) error {
 	cap, err := r.threads.Using(st).Get(ctx, threadID)
 	if err != nil {
 		return err
 	}
 
-	round, err := st.NextAgentRound(ctx, threadID)
+	prior, err := st.CountAgentRuns(ctx, threadID)
 	if err != nil {
 		return err
 	}
 
 	if out.Trigger == "" {
-		out.Trigger = triggerFor(round, cap)
+		out.Trigger = triggerFor(prior, cap)
 	}
 
 	runID := uuid.New()
@@ -59,7 +59,6 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 		ID:               runID,
 		ThreadID:         threadID,
 		MessageID:        messageID,
-		Round:            round,
 		Trigger:          out.Trigger,
 		Model:            out.Model,
 		PromptName:       out.PromptName,
@@ -135,7 +134,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 			reason = &msg
 		}
 	default:
-		return fmt.Errorf("unknown round outcome %q", out.Outcome)
+		return fmt.Errorf("unknown turn outcome %q", out.Outcome)
 	}
 
 	if next != "" {
@@ -183,16 +182,16 @@ func proposedQuestions(in []ProposedQuestion) []questions.ProposedQuestion {
 	return out
 }
 
-func triggerFor(round int, cap threads.Thread) string {
-	if cap.StatusReason != nil && round > 1 {
+func triggerFor(prior int, cap threads.Thread) string {
+	if prior == 0 {
+		return triggerThread
+	}
+
+	if cap.StatusReason != nil {
 		return triggerRetry
 	}
 
-	if round > 1 {
-		return triggerReply
-	}
-
-	return triggerThread
+	return triggerReply
 }
 
 func joinErrors(errs []string) string {

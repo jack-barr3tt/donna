@@ -10,7 +10,6 @@ import {
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { ChatMessage } from "../../components/ChatMessage";
-import { ChatRound } from "../../components/ChatRound";
 import { OpenThreadButton } from "../../components/OpenThreadButton";
 import { useAuth } from "../../components/useAuth";
 import { QuestionCard } from "../../components/QuestionCard";
@@ -141,19 +140,16 @@ export function QuestionReview({
             </div>
             {messages.length > 0 ? (
               <section className="mb-4 grid gap-3">
-                {messages.map((message) =>
-                  message.role === "user" ? (
-                    <ChatMessage key={message.id} message={message} framed={false} />
-                  ) : (
-                    <ChatRound
-                      key={message.id}
-                      message={{
-                        ...message,
-                        questions: (message.questions ?? []).filter((question) => question.status !== "open"),
-                      }}
-                    />
-                  ),
-                )}
+                {messages.map((message) => (
+                  <ChatMessage
+                    key={message.id}
+                    message={{
+                      ...message,
+                      questions: (message.questions ?? []).filter((question) => question.status !== "open"),
+                    }}
+                    framed={false}
+                  />
+                ))}
               </section>
             ) : null}
             {open.length > 0 ? (

@@ -1,7 +1,20 @@
-{{template "opening" .Opening -}}
+## Thread
+{{template "fields" . -}}
+{{if .Images -}}
+Images:
+{{range .Images -}}
+- Image {{.Index}}{{if .ID}} ({{.ID}}){{end}}{{if .TakenAt}}, taken {{.TakenAt}}{{end}}{{if .PlaceName}}, {{.PlaceName}}{{end}}{{if .Locality}}, {{.Locality}}{{end}}. {{if .Seen}}Shown below.{{else}}The image could not be seen.{{end}}
+{{end -}}
+{{end -}}
+{{if .Attachments -}}
+Attachments:
+{{range .Attachments -}}
+- {{.ID}} ({{.Kind}}, {{.ContentType}}{{if .Purged}}, purged{{end}})
+{{end -}}
+{{end -}}
 {{if .Parent}}
 ## Parent thread
-{{template "opening" .Parent -}}
+{{template "parent" .Parent -}}
 {{end -}}
 {{if .Trigger}}
 ## Trigger
@@ -13,7 +26,7 @@ The user may not open this thread. They may never see a done summary.
 
 If the note needs action, do that work. Use pure tools to look things up when needed, then plan the impure calls. Ask only when a needed fact is missing.
 
-If earlier rounds already finished the work, finish with done.
+If earlier turns already finished the work, finish with done.
 
 Only if the note needs no action, ask whether they want anything done with it, for example: Anything you want me to do here?
 {{end -}}

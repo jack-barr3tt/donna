@@ -84,7 +84,7 @@ type AnswerInput struct {
 	AnsweredAt time.Time
 }
 
-// ProposedQuestion is one question to store with a round.
+// ProposedQuestion is one question to store with a turn.
 type ProposedQuestion struct {
 	ID      string
 	Prompt  string

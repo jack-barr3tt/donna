@@ -232,7 +232,6 @@ CREATE TABLE agent_runs (
   id uuid PRIMARY KEY,
   thread_id uuid NOT NULL REFERENCES threads (id),
   message_id uuid NOT NULL UNIQUE REFERENCES messages (id),
-  round integer NOT NULL,
   trigger text NOT NULL,
   model text,
   prompt_name text,
@@ -261,7 +260,7 @@ CREATE TRIGGER agent_runs_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX agent_runs_seq_idx ON agent_runs (seq);
-CREATE INDEX agent_runs_thread_id_idx ON agent_runs (thread_id, round);
+CREATE INDEX agent_runs_thread_id_idx ON agent_runs (thread_id, created_at);
 
 CREATE TABLE plans (
   id uuid PRIMARY KEY,
