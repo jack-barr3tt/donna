@@ -24,7 +24,7 @@ export function ToolCallCard({
         {call.server}.{call.tool} · {callStatusLabel(call.status)}
         {call.decided_by === "rule" ? " · approved by rule" : ""}
       </p>
-      <pre className="mt-2 mb-0 max-w-full overflow-x-auto text-sm wrap-break-word whitespace-pre-wrap">{args}</pre>
+      <pre className="mt-2 mb-0 min-w-0 max-w-full overflow-x-auto text-sm wrap-break-word whitespace-pre-wrap">{args}</pre>
       {call.result ? <p className="mt-2 mb-0 wrap-break-word whitespace-pre-wrap">{call.result}</p> : null}
       {call.error ? <p className="mt-2 mb-0 wrap-break-word text-[#5c5348]">{call.error}</p> : null}
       {call.reject_reason ? (

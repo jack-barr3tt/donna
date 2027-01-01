@@ -29,9 +29,9 @@ export function AwaitingPlanCard({
       <div className="mb-2 min-w-0 text-[1.2rem] font-semibold">
         <ClampedMarkdown key={plan.id}>{plan.summary}</ClampedMarkdown>
       </div>
-      <ul className="m-0 grid list-none gap-3 p-0">
+      <ul className="m-0 grid min-w-0 list-none gap-3 p-0">
         {plan.calls.map((call) => (
-          <li key={call.id}>
+          <li key={call.id} className="min-w-0">
             <ToolCallCard
               call={call}
               busy={busy}
