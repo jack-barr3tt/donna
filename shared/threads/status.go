@@ -67,7 +67,7 @@ const (
 
 func legalTransition(from, to Status, kind transitionKind) bool {
 	if kind == kindSend {
-		return to == StatusQueued
+		return to == StatusQueued || to == StatusAwaitingAttachments
 	}
 
 	if kind == kindDismiss {

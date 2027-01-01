@@ -439,7 +439,7 @@ func TestPauseAtTurnLimitAndContinue(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, cap.StatusReason)
 
-	require.NoError(t, env.threads.Send(context.Background(), id, "keep going"))
+	require.NoError(t, env.threads.Send(context.Background(), id, "keep going", nil))
 	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusNoAction)
 	turns, err := env.plans.TurnsByThread(context.Background(), id)
@@ -504,7 +504,7 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	require.NoError(t, err)
 	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE thread_id = $1`, id)
 	require.NoError(t, err)
-	require.NoError(t, env.threads.Send(context.Background(), id, "try again"))
+	require.NoError(t, env.threads.Send(context.Background(), id, "try again", nil))
 
 	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
@@ -584,7 +584,7 @@ func TestReplyRunsAnotherRound(t *testing.T) {
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusNoAction)
 
-	require.NoError(t, env.threads.Send(context.Background(), id, "look again"))
+	require.NoError(t, env.threads.Send(context.Background(), id, "look again", nil))
 	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusNoAction)
 

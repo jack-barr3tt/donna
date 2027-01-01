@@ -218,6 +218,19 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 		detail.Followups = followupsByParent(items)
 	}
 
+	attsByMessage := map[uuid.UUID][]apitypes.AttachmentMeta{}
+
+	if s.attachments != nil {
+		items, err := s.attachments.ListByThreadIDs(ctx, []uuid.UUID{cap.ID})
+		if err != nil {
+			return apitypes.Thread{}, err
+		}
+
+		for _, item := range items {
+			attsByMessage[item.MessageID] = append(attsByMessage[item.MessageID], toAPIAttachment(item))
+		}
+	}
+
 	turnsByMessage := map[uuid.UUID]plans.Turn{}
 
 	if s.plans != nil {
@@ -259,6 +272,15 @@ func (s *Server) threadDetail(ctx context.Context, cap threads.Thread) (apitypes
 		if message.Outcome != "" {
 			outcome := message.Outcome
 			item.Outcome = &outcome
+		}
+
+		if message.Role == store.MessageRoleUser {
+			atts := attsByMessage[message.ID]
+			if atts == nil {
+				atts = []apitypes.AttachmentMeta{}
+			}
+
+			item.Attachments = &atts
 		}
 
 		if message.Role == store.MessageRoleAgent {
@@ -387,12 +409,7 @@ func toAPIQuestion(question questions.Question) apitypes.Question {
 }
 
 func (s *Server) threadJSON(ctx context.Context, cap threads.Thread) (apitypes.Thread, error) {
-	byThread, err := s.attachmentsByThread(ctx, []uuid.UUID{cap.ID})
-	if err != nil {
-		return apitypes.Thread{}, err
-	}
-
-	out := toAPIThread(cap, byThread[cap.ID])
+	out := toAPIThread(cap)
 	if !s.threadSummaries {
 		out.Summary = nil
 	}
@@ -400,25 +417,7 @@ func (s *Server) threadJSON(ctx context.Context, cap threads.Thread) (apitypes.T
 	return out, nil
 }
 
-func (s *Server) attachmentsByThread(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]apitypes.AttachmentMeta, error) {
-	out := make(map[uuid.UUID][]apitypes.AttachmentMeta, len(ids))
-	if s.attachments == nil || len(ids) == 0 {
-		return out, nil
-	}
-
-	items, err := s.attachments.ListByThreadIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, item := range items {
-		out[item.ThreadID] = append(out[item.ThreadID], toAPIAttachment(item))
-	}
-
-	return out, nil
-}
-
-func toAPIThread(cap threads.Thread, atts []apitypes.AttachmentMeta) apitypes.Thread {
+func toAPIThread(cap threads.Thread) apitypes.Thread {
 	out := apitypes.Thread{
 		CapturedAt:       cap.CapturedAt,
 		CapturedTz:       cap.CapturedTZ,
@@ -446,12 +445,6 @@ func toAPIThread(cap threads.Thread, atts []apitypes.AttachmentMeta) apitypes.Th
 		out.Metadata = map[string]any{}
 	}
 
-	if atts == nil {
-		atts = []apitypes.AttachmentMeta{}
-	}
-
-	out.Attachments = &atts
-
 	return out
 }
 
@@ -467,6 +460,7 @@ func toAPIAttachment(att attachments.Attachment) apitypes.AttachmentMeta {
 		Sha256:      att.SHA256,
 		UploadedAt:  att.UploadedAt,
 		Width:       att.Width,
+		MessageId:   openapi_types.UUID(att.MessageID),
 	}
 
 	return out

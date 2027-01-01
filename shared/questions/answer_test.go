@@ -103,7 +103,7 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 func TestSendIsStoredAsMessage(t *testing.T) {
 	env := startClarify(t)
 	id, asked := env.seedTurn(t, "free_text")
-	require.NoError(t, env.plans.Send(context.Background(), id, "look again"))
+	require.NoError(t, env.plans.Send(context.Background(), id, "look again", nil))
 
 	notes, err := env.svc.ByThread(context.Background(), id)
 	require.NoError(t, err)

@@ -54,7 +54,7 @@ type ThreadInsert struct {
 	Status           string
 }
 
-// AttachmentInsert is a file listed at thread creation.
+// AttachmentInsert is a file listed at thread creation or on a later user message.
 type AttachmentInsert struct {
 	ID          uuid.UUID
 	Kind        string

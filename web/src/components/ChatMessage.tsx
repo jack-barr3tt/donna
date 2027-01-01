@@ -3,6 +3,7 @@ import { MessageEvent } from "./MessageEvent";
 import { ClampedMarkdown } from "./ClampedMarkdown";
 import { QuestionCard } from "./QuestionCard";
 import { type AnswerDraft } from "../lib/questions";
+import { ThreadImages } from "./ThreadImages";
 
 export function ChatMessage({
   message,
@@ -32,6 +33,7 @@ export function ChatMessage({
         ) : (
           <p className="m-0">(no text)</p>
         )}
+        <ThreadImages attachments={message.attachments} />
       </>
     );
     if (!framed) {

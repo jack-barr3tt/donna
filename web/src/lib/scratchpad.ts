@@ -1,3 +1,5 @@
+import { revokePendingImages, type PendingImage } from "./images";
+
 export const scratchpadIdleMs = 4000;
 
 const storageKey = "donna.scratchpad";
@@ -5,11 +7,16 @@ const autoSendStorageKey = "donna.scratchpad.autoSend";
 
 export type ScratchpadSnapshot = {
   text: string;
+  images: PendingImage[];
   editedAt: number;
   error: string;
   sending: boolean;
   autoSendOnLeave: boolean;
 };
+
+export function scratchpadHasContent(snapshot: ScratchpadSnapshot): boolean {
+  return snapshot.text.trim() !== "" || snapshot.images.length > 0;
+}
 
 const listeners = new Set<() => void>();
 let editor: HTMLTextAreaElement | null = null;
@@ -43,6 +50,7 @@ function readSnapshot(): ScratchpadSnapshot {
   const stored = readStorage();
   return {
     text: stored.text,
+    images: [],
     editedAt: stored.editedAt,
     error: "",
     sending: false,
@@ -145,6 +153,27 @@ export function setScratchpadText(text: string): void {
   });
 }
 
+export function addScratchpadImages(images: PendingImage[]): void {
+  if (images.length === 0) {
+    return;
+  }
+  emit({
+    ...snapshot,
+    images: [...snapshot.images, ...images],
+    editedAt: Date.now(),
+  });
+}
+
+export function removeScratchpadImage(id: string): void {
+  const removed = snapshot.images.filter((image) => image.id === id);
+  revokePendingImages(removed);
+  emit({
+    ...snapshot,
+    images: snapshot.images.filter((image) => image.id !== id),
+    editedAt: Date.now(),
+  });
+}
+
 export function setScratchpadSending(sending: boolean): void {
   emit({ ...snapshot, sending });
 }
@@ -158,14 +187,20 @@ export function scratchpadIsOpen(): boolean {
   return Boolean(editor && !document.hidden);
 }
 
-export function markScratchpadSent(body: string): void {
-  if (snapshot.text.trim() !== body) {
+export function markScratchpadSent(body: string, imageIds: string[]): void {
+  const sameText = snapshot.text.trim() === body;
+  const sameImages =
+    snapshot.images.length === imageIds.length &&
+    snapshot.images.every((image, index) => image.id === imageIds[index]);
+  if (!sameText || !sameImages) {
     emit({ ...snapshot, error: "", sending: false });
     return;
   }
+  revokePendingImages(snapshot.images);
   emit({
     ...snapshot,
     text: "",
+    images: [],
     editedAt: Date.now(),
     error: "",
     sending: false,

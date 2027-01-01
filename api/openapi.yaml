@@ -229,7 +229,7 @@ paths:
     get:
       operationId: getThread
       summary: Get a thread
-      description: Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
+      description: Returns the thread and its ordered messages. User messages include attachments. Agent messages include questions, an optional plan, and tool calls.
       parameters:
         - $ref: "#/components/parameters/ThreadId"
       responses:

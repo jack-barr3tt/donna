@@ -275,15 +275,17 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 }
 
 // Send stores a later user message and queues the agent.
-// An empty body is allowed only while the thread is paused.
+// A body or attachments are stored as a user message. Image attachments wait
+// for upload before the agent is queued. An empty body is allowed while the
+// thread is paused, or when attachments are present.
 // Send is refused while the thread is queued, thinking or executing.
-func (s *Service) Send(ctx context.Context, id uuid.UUID, body string) error {
+func (s *Service) Send(ctx context.Context, id uuid.UUID, body string, attachments []Attachment) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.send(ctx, id, body)
+		return s.send(ctx, id, body, attachments)
 	})
 }
 
-func (s *Service) send(ctx context.Context, id uuid.UUID, body string) error {
+func (s *Service) send(ctx context.Context, id uuid.UUID, body string, attachments []Attachment) error {
 	thread, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
@@ -295,23 +297,41 @@ func (s *Service) send(ctx context.Context, id uuid.UUID, body string) error {
 	}
 
 	body = strings.TrimSpace(body)
-	if body == "" && thread.Status != StatusPaused {
+	if body == "" && thread.Status != StatusPaused && len(attachments) == 0 {
 		return fmt.Errorf("%w: body is required", ErrInvalid)
 	}
 
-	if body != "" {
+	if body != "" || len(attachments) > 0 {
+		messageID := uuid.New()
 		if err := s.store.InsertMessage(ctx, store.Message{
-			ID:       uuid.New(),
+			ID:       messageID,
 			ThreadID: thread.ID,
 			Role:     store.MessageRoleUser,
 			Body:     body,
 		}); err != nil {
 			return err
 		}
+
+		if err := s.insertAttachments(ctx, id, messageID, attachments); err != nil {
+			return err
+		}
 	}
 
-	if err := s.transition(ctx, id, StatusQueued, nil, kindSend); err != nil {
+	next := StatusQueued
+
+	for _, att := range attachments {
+		if att.Kind == "image" {
+			next = StatusAwaitingAttachments
+			break
+		}
+	}
+
+	if err := s.transition(ctx, id, next, nil, kindSend); err != nil {
 		return err
+	}
+
+	if next != StatusQueued {
+		return nil
 	}
 
 	return s.EnqueueAgent(ctx, id, "reply")

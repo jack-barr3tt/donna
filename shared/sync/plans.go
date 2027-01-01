@@ -17,8 +17,9 @@ type callPayload struct {
 }
 
 type messageCreatePayload struct {
-	ThreadID uuid.UUID `json:"thread_id"`
-	Body     string    `json:"body"`
+	ThreadID    uuid.UUID           `json:"thread_id"`
+	Body        string              `json:"body"`
+	Attachments []attachmentPayload `json:"attachments"`
 }
 
 // RegisterPlans adds approval, dismiss and message.create ops so undecided
@@ -79,7 +80,12 @@ func messageCreateHandler(svc *plans.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.Using(st).Send(ctx, p.ThreadID, p.Body); err != nil {
+		atts, err := createAttachments(p.Attachments)
+		if err != nil {
+			return Rejected(ReasonValidation), nil
+		}
+
+		if err := svc.Using(st).Send(ctx, p.ThreadID, p.Body, atts); err != nil {
 			return mapPlanErr(err)
 		}
 

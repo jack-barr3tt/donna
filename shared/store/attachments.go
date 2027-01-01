@@ -66,7 +66,7 @@ func (s *Store) ListAttachmentsByThreadIDs(ctx context.Context, ids []uuid.UUID)
 
 	return s.listAttachments(ctx, attachmentSelect+`
 		WHERE deleted_at IS NULL AND thread_id = ANY($1)
-		ORDER BY thread_id, id
+		ORDER BY thread_id, seq
 	`, ids)
 }
 

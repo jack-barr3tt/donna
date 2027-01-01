@@ -366,7 +366,7 @@ func TestSendCancelsAwaitingPlan(t *testing.T) {
 	id, callIDs := env.seedPlan(t, 2)
 	env.decide(t, callIDs[0], true, "")
 
-	require.NoError(t, env.plans.Send(context.Background(), id, "do something else"))
+	require.NoError(t, env.plans.Send(context.Background(), id, "do something else", nil))
 
 	cap, err := env.threads.Get(context.Background(), id)
 	require.NoError(t, err)
@@ -385,7 +385,7 @@ func TestSendRefusedWhileExecuting(t *testing.T) {
 	_, err := env.pool.Exec(context.Background(), `UPDATE threads SET status = 'executing' WHERE id = $1`, id)
 	require.NoError(t, err)
 
-	err = env.plans.Send(context.Background(), id, "later")
+	err = env.plans.Send(context.Background(), id, "later", nil)
 	require.ErrorIs(t, err, threads.ErrIllegalTransition)
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useGetAttachment } from "../api/generated";
 import type { AttachmentMeta } from "../api/generated";
 
@@ -15,6 +15,7 @@ export function AttachmentThumb({
   });
   const blob = query.data;
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
+  const [broken, setBroken] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -47,10 +48,10 @@ export function AttachmentThumb({
       </span>
     );
   }
-  if (query.isError || !url) {
+  if (query.isError || !url || broken) {
     return (
       <span className={`${box} inline-flex items-center justify-center border border-[#d7d0c4] text-sm text-[#5c5348]`}>
-        {query.isError ? "Missing" : "…"}
+        {query.isError || broken ? "Image" : "…"}
       </span>
     );
   }
@@ -60,6 +61,7 @@ export function AttachmentThumb({
       src={url}
       alt=""
       className={`${box} border border-[#d7d0c4] object-cover`}
+      onError={() => setBroken(true)}
     />
   );
 }
