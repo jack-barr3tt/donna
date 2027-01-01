@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"testing"
 	"time"
 
@@ -31,6 +32,66 @@ func TestAllowListOverHTTP(t *testing.T) {
 		Tools: testserver.AllowList(),
 	})
 	assertListed(t, cat, testserver.ServerName)
+}
+
+func TestListSortsServersAndTools(t *testing.T) {
+	ctx := context.Background()
+
+	alpha := testserver.New()
+	alphaHTTP := httptest.NewServer(alpha.Handler())
+	t.Cleanup(alphaHTTP.Close)
+
+	pond := testserver.New()
+	pondHTTP := httptest.NewServer(pond.Handler())
+	t.Cleanup(pondHTTP.Close)
+
+	cat, store := newStoredCatalogue(t, tools.Options{ReconnectEvery: time.Hour, ResultMaxTokens: 2000})
+	_, err := store.Create(ctx, saveExt("pond", extServer{
+		URL:   pondHTTP.URL,
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}))
+	require.NoError(t, err)
+	_, err = store.Create(ctx, saveExt("alpha", extServer{
+		URL:   alphaHTTP.URL,
+		Trust: "trusted",
+		Tools: testserver.AllowList(),
+	}))
+	require.NoError(t, err)
+	require.NoError(t, cat.Start(ctx))
+	t.Cleanup(func() { require.NoError(t, cat.Close()) })
+
+	require.True(t, serverNamed(t, cat, "alpha").Healthy, serverNamed(t, cat, "alpha").Error)
+	require.True(t, serverNamed(t, cat, "pond").Healthy, serverNamed(t, cat, "pond").Error)
+
+	first := cat.Reader().List()
+	require.NotEmpty(t, first)
+	assert.True(t, sort.SliceIsSorted(first, func(i, j int) bool {
+		if first[i].Server != first[j].Server {
+			return first[i].Server < first[j].Server
+		}
+
+		return first[i].Name < first[j].Name
+	}))
+
+	var servers []string
+
+	seen := map[string]bool{}
+
+	for _, tool := range first {
+		if seen[tool.Server] {
+			continue
+		}
+
+		seen[tool.Server] = true
+		servers = append(servers, tool.Server)
+	}
+
+	assert.Equal(t, []string{"alpha", "pond"}, servers)
+
+	for range 20 {
+		assert.Equal(t, first, cat.Reader().List())
+	}
 }
 
 func TestReaderRefusesImpureAndMissingAccess(t *testing.T) {

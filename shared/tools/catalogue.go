@@ -910,6 +910,7 @@ func (s *server) closeSession() error {
 }
 
 // List implements Reader. Tools on a down server are omitted.
+// The result is sorted by server name, then tool name, so the agent prompt prefix stays stable.
 func (c *Catalogue) List() []Tool {
 	c.syncFromStore(context.Background())
 
@@ -942,6 +943,14 @@ func (c *Catalogue) List() []Tool {
 		}
 		s.mu.Unlock()
 	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Server != out[j].Server {
+			return out[i].Server < out[j].Server
+		}
+
+		return out[i].Name < out[j].Name
+	})
 
 	return out
 }
