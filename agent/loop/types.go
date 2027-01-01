@@ -7,11 +7,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// Thread is the thread and earlier rounds assembled for this job.
+// Thread is the thread and earlier messages assembled for this job.
 type Thread struct {
 	ThreadID    uuid.UUID
 	Source      string
-	Body        string
 	CapturedAt  time.Time
 	CapturedTZ  string
 	Metadata    map[string]any
@@ -20,7 +19,6 @@ type Thread struct {
 	Status      string
 	Trigger     string
 	Parent      *Thread
-	Rounds      []Round
 	Messages    []Message
 	Images      []Image
 	Attachments []Attachment
@@ -53,27 +51,19 @@ type Message struct {
 	Round     int
 	Trigger   string
 	Outcome   string
-	Summary   string
-	Tainted   bool
 	Calls     []Call
 	Plan      *Plan
 	Questions []Question
 }
 
-// Round is one earlier agent round on the thread.
+// Round is one earlier agent round, derived from an agent message.
 type Round struct {
-	ID        uuid.UUID
-	MessageID uuid.UUID
 	Round     int
 	Trigger   string
 	Outcome   string
-	Summary   string
-	Tainted   bool
-	CreatedAt time.Time
 	Calls     []Call
 	Plan      *Plan
 	Questions []Question
-	Messages  []Message
 }
 
 // Question is one stored question on a round or thread.

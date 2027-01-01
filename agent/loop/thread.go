@@ -60,12 +60,6 @@ func threadUnattended(thread Thread) bool {
 		}
 	}
 
-	for _, round := range thread.Rounds {
-		if threadWatchedByUser(round.Trigger) || len(round.Questions) > 0 {
-			return false
-		}
-	}
-
 	return true
 }
 
@@ -108,19 +102,13 @@ func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.Openin
 }
 
 func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []prompts.MessageData {
-	rounds := roundData(thread.Rounds, compactAll, listed)
-
-	byMessage := make(map[uuid.UUID]prompts.RoundData, len(thread.Rounds))
-	for i, round := range thread.Rounds {
-		if i < len(rounds) {
-			byMessage[round.MessageID] = rounds[i]
-		}
-	}
+	rounds := messageRounds(thread.Messages)
+	roundIndex := 0
 
 	out := make([]prompts.MessageData, 0, len(thread.Messages))
 	for _, msg := range thread.Messages {
 		body := strings.TrimSpace(msg.Body)
-		if body == "" {
+		if msg.Role != "agent" && body == "" {
 			body = "(no text)"
 		}
 
@@ -129,9 +117,10 @@ func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []pro
 			Body:      body,
 			Untrusted: thread.Trust == "untrusted" && msg.Role != "agent",
 		}
-		if round, ok := byMessage[msg.ID]; ok {
-			copied := round
-			item.Round = &copied
+		if msg.Role == "agent" {
+			round := roundData(rounds[roundIndex], compactRound(rounds, roundIndex, compactAll), listed)
+			item.Round = &round
+			roundIndex++
 		}
 
 		out = append(out, item)
@@ -140,42 +129,56 @@ func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []pro
 	return out
 }
 
-func roundData(rounds []Round, compactAll bool, listed []tools.Tool) []prompts.RoundData {
-	out := make([]prompts.RoundData, 0, len(rounds))
-	for i, round := range rounds {
-		item := prompts.RoundData{
-			Round:   round.Round,
-			Trigger: round.Trigger,
-			Outcome: round.Outcome,
-			Summary: round.Summary,
+func messageRounds(messages []Message) []Round {
+	out := make([]Round, 0, len(messages))
+	for _, msg := range messages {
+		if msg.Role != "agent" {
+			continue
 		}
 
-		compact := compactRound(rounds, i, compactAll)
-		for _, call := range round.Calls {
-			cut := resultCut(call, compact)
-			item.Calls = append(item.Calls, prompts.CallData{
-				Server:       call.Server,
-				Tool:         call.Tool,
-				Status:       call.Status,
-				Summary:      call.Summary,
-				Arguments:    compactJSON(call.Arguments),
-				Result:       replayResult(call, compact),
-				Error:        call.Error,
-				RejectReason: call.RejectReason,
-				Cut:          cut,
-				Pure:         cut && toolIsPure(listed, call.Server, call.Tool),
-			})
-		}
-
-		if round.Plan != nil {
-			item.Plan = &prompts.PlanData{Summary: round.Plan.Summary, Status: round.Plan.Status}
-		}
-
-		item.Questions = questionData(round.Questions)
-		out = append(out, item)
+		out = append(out, Round{
+			Round:     msg.Round,
+			Trigger:   msg.Trigger,
+			Outcome:   msg.Outcome,
+			Calls:     msg.Calls,
+			Plan:      msg.Plan,
+			Questions: msg.Questions,
+		})
 	}
 
 	return out
+}
+
+func roundData(round Round, compact bool, listed []tools.Tool) prompts.RoundData {
+	item := prompts.RoundData{
+		Round:   round.Round,
+		Trigger: round.Trigger,
+		Outcome: round.Outcome,
+	}
+
+	for _, call := range round.Calls {
+		cut := resultCut(call, compact)
+		item.Calls = append(item.Calls, prompts.CallData{
+			Server:       call.Server,
+			Tool:         call.Tool,
+			Status:       call.Status,
+			Summary:      call.Summary,
+			Arguments:    compactJSON(call.Arguments),
+			Result:       replayResult(call, compact),
+			Error:        call.Error,
+			RejectReason: call.RejectReason,
+			Cut:          cut,
+			Pure:         cut && toolIsPure(listed, call.Server, call.Tool),
+		})
+	}
+
+	if round.Plan != nil {
+		item.Plan = &prompts.PlanData{Summary: round.Plan.Summary, Status: round.Plan.Status}
+	}
+
+	item.Questions = questionData(round.Questions)
+
+	return item
 }
 
 func questionData(questions []Question) []prompts.QuestionData {

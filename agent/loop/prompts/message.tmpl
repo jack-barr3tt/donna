@@ -1,4 +1,6 @@
 {{if eq .Role "agent" -}}
+{{if .Body}}{{.Body}}
+{{end -}}
 {{if .Round}}{{template "round" .Round}}{{end -}}
 {{else -}}
 {{if .Untrusted -}}

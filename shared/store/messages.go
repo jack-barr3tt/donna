@@ -89,25 +89,6 @@ func (s *Store) FirstUserMessageBody(ctx context.Context, threadID uuid.UUID) (s
 	return body, nil
 }
 
-// LatestUserMessageBodyBefore returns the latest user turn at or before at,
-// falling back to the opening user turn.
-func (s *Store) LatestUserMessageBodyBefore(ctx context.Context, threadID uuid.UUID, at time.Time) (string, error) {
-	var body string
-
-	err := s.db.QueryRow(ctx, `
-		SELECT body FROM messages
-		WHERE thread_id = $1 AND role = 'user' AND deleted_at IS NULL
-		  AND created_at <= $2
-		ORDER BY created_at DESC, seq DESC
-		LIMIT 1
-	`, threadID, at).Scan(&body)
-	if err == nil {
-		return body, nil
-	}
-
-	return s.FirstUserMessageBody(ctx, threadID)
-}
-
 // ListMessagesByThreadIDs returns live turns for the given threads.
 func (s *Store) ListMessagesByThreadIDs(ctx context.Context, ids []uuid.UUID) ([]Message, error) {
 	if len(ids) == 0 {
@@ -127,19 +108,6 @@ func (s *Store) ListMessagesByThreadIDs(ctx context.Context, ids []uuid.UUID) ([
 	return collectScan(rows, "list messages", func(msg *Message) []any {
 		return []any{&msg.ID, &msg.ThreadID, &msg.Role, &msg.Body, &msg.CreatedAt, &msg.Seq, &msg.DeletedAt}
 	}, nil)
-}
-
-// CountThreadMessages counts live user turns on a thread.
-func (s *Store) CountThreadMessages(ctx context.Context, threadID uuid.UUID) (int, error) {
-	var n int
-	if err := s.db.QueryRow(ctx, `
-		SELECT count(*) FROM messages
-		WHERE thread_id = $1 AND role = 'user' AND deleted_at IS NULL
-	`, threadID).Scan(&n); err != nil {
-		return 0, fmt.Errorf("count messages: %w", err)
-	}
-
-	return n, nil
 }
 
 // PullMessages returns message rows with seq > since.

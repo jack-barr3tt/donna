@@ -1,25 +1,25 @@
-import type { Message } from "../../api/generated";
-import { HistoryEvent } from "../../components/HistoryEvent";
-import { ClampedMarkdown } from "../../components/ClampedMarkdown";
-import { QuestionCard } from "../../components/QuestionCard";
-import { type AnswerDraft } from "../../lib/questions";
+import type { Message } from "../api/generated";
+import { HistoryEvent } from "./HistoryEvent";
+import { ClampedMarkdown } from "./ClampedMarkdown";
+import { QuestionCard } from "./QuestionCard";
+import { type AnswerDraft } from "../lib/questions";
 
 export function ChatRound({
   message,
-  editable,
-  drafts,
+  editable = false,
+  drafts = {},
   onDraft,
   busy,
   onApprove,
   onReject,
 }: {
   message: Message;
-  editable: boolean;
-  drafts: Record<string, AnswerDraft>;
-  onDraft: (id: string, draft: AnswerDraft) => void;
-  busy: boolean;
-  onApprove: (callId: string) => void;
-  onReject: (callId: string, reason: string) => void;
+  editable?: boolean;
+  drafts?: Record<string, AnswerDraft>;
+  onDraft?: (id: string, draft: AnswerDraft) => void;
+  busy?: boolean;
+  onApprove?: (callId: string) => void;
+  onReject?: (callId: string, reason: string) => void;
 }) {
   return (
     <section className="grid min-w-0 gap-3">
@@ -31,7 +31,7 @@ export function ChatRound({
             question={question}
             editable
             draft={drafts[question.id]}
-            onChange={(draft) => onDraft(question.id, draft)}
+            onChange={(draft) => onDraft?.(question.id, draft)}
           />
         ) : (
           <HistoryEvent
@@ -55,8 +55,8 @@ export function ChatRound({
             call,
           }}
           busy={busy}
-          onApprove={() => onApprove(call.id)}
-          onReject={(reason) => onReject(call.id, reason)}
+          onApprove={onApprove ? () => onApprove(call.id) : undefined}
+          onReject={onReject ? (reason) => onReject(call.id, reason) : undefined}
         />
       ))}
     </section>

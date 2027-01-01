@@ -184,21 +184,6 @@ func (s *Service) ByRun(ctx context.Context, runID uuid.UUID) ([]Question, error
 	return s.attachAnswers(ctx, s.db, questions)
 }
 
-// ThreadNotes returns replies that are not attached to a run.
-func (s *Service) ThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.ListThreadNotes(ctx, threadID)
-	if err != nil {
-		return nil, err
-	}
-
-	questions, err := fromStoreQuestions(rows)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.attachAnswers(ctx, s.db, questions)
-}
-
 func (s *Service) byThread(ctx context.Context, st *store.Store, threadID uuid.UUID) ([]Question, error) {
 	rows, err := st.ListQuestionsByThread(ctx, threadID)
 	if err != nil {

@@ -9,7 +9,8 @@ import {
   useSyncPush,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
-import { ClampedMarkdown } from "../../components/ClampedMarkdown";
+import { ChatMessage } from "../../components/ChatMessage";
+import { ChatRound } from "../../components/ChatRound";
 import { OpenThreadButton } from "../../components/OpenThreadButton";
 import { useAuth } from "../../components/useAuth";
 import { QuestionCard } from "../../components/QuestionCard";
@@ -23,7 +24,6 @@ import {
   skipPayload,
   type AnswerDraft,
 } from "../../lib/questions";
-import { firstUserMessage } from "../../lib/thread";
 
 export function QuestionReview({
   threadId,
@@ -50,7 +50,6 @@ export function QuestionReview({
 
   const thread = threadQuery.data;
   const messages = thread?.messages ?? [];
-  const opening = thread ? firstUserMessage(thread) : undefined;
   const openMessage = [...messages].reverse().find((message) => openQuestions(message.questions ?? []).length > 0);
   const open = openMessage ? openQuestions(openMessage.questions ?? []) : [];
 
@@ -137,41 +136,24 @@ export function QuestionReview({
       {thread ? (
         <form id={formId} onSubmit={(event) => void onSubmit(event)}>
           <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-            <div className="mb-3 flex min-w-0 items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                {opening?.body ? (
-                  <ClampedMarkdown key={opening.id}>{opening.body}</ClampedMarkdown>
-                ) : (
-                  <p className="m-0">(no text)</p>
-                )}
-              </div>
+            <div className="mb-3 flex min-w-0 items-start justify-end">
               <OpenThreadButton threadId={threadId} />
             </div>
-            {messages.filter((message) => message.id !== opening?.id).length > 0 ? (
+            {messages.length > 0 ? (
               <section className="mb-4 grid gap-3">
-                {messages
-                  .filter((message) => message.id !== opening?.id)
-                  .map((message) =>
-                    message.role === "user" ? (
-                      <article key={message.id} className="min-w-0">
-                        <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-                        {message.body ? (
-                          <ClampedMarkdown key={message.id}>{message.body}</ClampedMarkdown>
-                        ) : (
-                          <p className="m-0">(no text)</p>
-                        )}
-                      </article>
-                    ) : (
-                      <article key={message.id} className="min-w-0">
-                        {message.body ? <ClampedMarkdown key={message.id}>{message.body}</ClampedMarkdown> : null}
-                        {(message.questions ?? [])
-                          .filter((question) => question.status !== "open")
-                          .map((question) => (
-                            <QuestionCard key={question.id} question={question} />
-                          ))}
-                      </article>
-                    ),
-                  )}
+                {messages.map((message) =>
+                  message.role === "user" ? (
+                    <ChatMessage key={message.id} message={message} framed={false} />
+                  ) : (
+                    <ChatRound
+                      key={message.id}
+                      message={{
+                        ...message,
+                        questions: (message.questions ?? []).filter((question) => question.status !== "open"),
+                      }}
+                    />
+                  ),
+                )}
               </section>
             ) : null}
             {open.length > 0 ? (

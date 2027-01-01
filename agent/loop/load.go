@@ -88,12 +88,14 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 		return Thread{}, err
 	}
 
-	thread.Rounds = make([]Round, 0, len(rounds))
+	assembled := make([]assembledRound, 0, len(rounds))
 	tainted := cap.Trust == "untrusted"
 
 	for _, round := range rounds {
-		item := threadRound(round)
-		thread.Rounds = append(thread.Rounds, item)
+		assembled = append(assembled, assembledRound{
+			messageID: round.Run.MessageID,
+			round:     threadRound(round),
+		})
 
 		if round.Run.Tainted {
 			tainted = true
@@ -105,7 +107,7 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 		return Thread{}, err
 	}
 
-	thread.Messages = threadMessages(messages, thread.Rounds)
+	thread.Messages = threadMessages(messages, assembled)
 
 	images, err := r.threadImages(ctx, cap)
 	if err != nil {
@@ -265,16 +267,16 @@ func stringField(m map[string]any, key string) string {
 	return s
 }
 
+type assembledRound struct {
+	messageID uuid.UUID
+	round     Round
+}
+
 func threadRound(round plans.Round) Round {
 	item := Round{
-		ID:        round.Run.ID,
-		MessageID: round.Run.MessageID,
 		Round:     round.Run.Round,
 		Trigger:   round.Run.Trigger,
 		Outcome:   round.Run.Outcome,
-		Summary:   round.Run.Summary,
-		Tainted:   round.Run.Tainted,
-		CreatedAt: round.Run.CreatedAt,
 		Questions: threadQuestions(round.Questions),
 	}
 	for _, call := range round.Calls {
@@ -290,10 +292,10 @@ func threadRound(round plans.Round) Round {
 	return item
 }
 
-func threadMessages(rows []store.Message, rounds []Round) []Message {
+func threadMessages(rows []store.Message, rounds []assembledRound) []Message {
 	byID := make(map[uuid.UUID]Round, len(rounds))
 	for _, round := range rounds {
-		byID[round.MessageID] = round
+		byID[round.messageID] = round.round
 	}
 
 	out := make([]Message, 0, len(rows))
@@ -303,8 +305,6 @@ func threadMessages(rows []store.Message, rounds []Round) []Message {
 			item.Round = round.Round
 			item.Trigger = round.Trigger
 			item.Outcome = round.Outcome
-			item.Summary = round.Summary
-			item.Tainted = round.Tainted
 			item.Calls = round.Calls
 			item.Plan = round.Plan
 			item.Questions = round.Questions

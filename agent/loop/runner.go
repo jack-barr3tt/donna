@@ -298,7 +298,8 @@ func (r *Runner) modelName() string {
 func doneCallsFrom(thread Thread, listed []tools.Tool) []Call {
 	var out []Call
 
-	collect := func(rounds []Round, compactAll bool) {
+	collect := func(messages []Message, compactAll bool) {
+		rounds := messageRounds(messages)
 		for i, round := range rounds {
 			compact := compactRound(rounds, i, compactAll)
 			for _, call := range round.Calls {
@@ -308,10 +309,10 @@ func doneCallsFrom(thread Thread, listed []tools.Tool) []Call {
 			}
 		}
 	}
-	collect(thread.Rounds, false)
+	collect(thread.Messages, false)
 
 	if thread.Parent != nil {
-		collect(thread.Parent.Rounds, true)
+		collect(thread.Parent.Messages, true)
 	}
 
 	return out

@@ -93,7 +93,6 @@ type RoundData struct {
 	Round     int
 	Trigger   string
 	Outcome   string
-	Summary   string
 	Calls     []CallData
 	Plan      *PlanData
 	Questions []QuestionData

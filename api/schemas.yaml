@@ -197,66 +197,6 @@ components:
         id:
           type: string
           format: uuid
-    AgentRound:
-      type: object
-      required:
-        - id
-        - thread_id
-        - round
-        - trigger
-        - created_at
-        - calls
-        - tainted
-        - questions
-      properties:
-        id:
-          type: string
-          format: uuid
-        thread_id:
-          type: string
-          format: uuid
-        round:
-          type: integer
-        trigger:
-          type: string
-        model:
-          type: string
-          nullable: true
-        prompt_name:
-          type: string
-          nullable: true
-        prompt_version:
-          type: string
-          nullable: true
-        outcome:
-          type: string
-          nullable: true
-        summary:
-          type: string
-          nullable: true
-        latency_ms:
-          type: integer
-          nullable: true
-        tainted:
-          type: boolean
-        calls:
-          type: array
-          items:
-            $ref: "#/components/schemas/ToolCall"
-        plan:
-          $ref: "#/components/schemas/RoundPlan"
-        questions:
-          type: array
-          items:
-            $ref: "#/components/schemas/Question"
-        validation_errors:
-          type: array
-          items:
-            type: string
-          nullable: true
-        created_at:
-          type: string
-          format: date-time
     Plan:
       type: object
       required:

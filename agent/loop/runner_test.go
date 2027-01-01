@@ -116,10 +116,16 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	thread, err := env.runner.LoadThread(ctx, childID, "followup")
 	require.NoError(t, err)
 	require.NotNil(t, thread.Parent)
-	require.NotEmpty(t, thread.Parent.Rounds)
-	require.Len(t, thread.Parent.Rounds[0].Calls, 1)
-	assert.Equal(t, "ducks_add", thread.Parent.Rounds[0].Calls[0].Tool)
-	assert.Equal(t, "duck-ada", thread.Parent.Rounds[0].Calls[0].Result)
+	require.NotEmpty(t, thread.Parent.Messages)
+
+	var parentCalls []agent.Call
+	for _, message := range thread.Parent.Messages {
+		parentCalls = append(parentCalls, message.Calls...)
+	}
+
+	require.Len(t, parentCalls, 1)
+	assert.Equal(t, "ducks_add", parentCalls[0].Tool)
+	assert.Equal(t, "duck-ada", parentCalls[0].Result)
 }
 
 func TestVisionOffImageThreadStillHandled(t *testing.T) {

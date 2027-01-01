@@ -39,14 +39,15 @@ func TestThreadUnattended(t *testing.T) {
 		{
 			name: "earlier reply",
 			th: Thread{
-				Rounds: []Round{{Trigger: "reply"}},
+				Messages: []Message{{Role: "agent", Trigger: "reply"}},
 			},
 			want: false,
 		},
 		{
 			name: "earlier questions",
 			th: Thread{
-				Rounds: []Round{{
+				Messages: []Message{{
+					Role:      "agent",
 					Trigger:   "thread",
 					Questions: []Question{{Prompt: "When?"}},
 				}},
@@ -56,7 +57,7 @@ func TestThreadUnattended(t *testing.T) {
 		{
 			name: "plan_finished only",
 			th: Thread{
-				Rounds: []Round{{Trigger: "plan_finished"}},
+				Messages: []Message{{Role: "agent", Trigger: "plan_finished"}},
 			},
 			want: true,
 		},

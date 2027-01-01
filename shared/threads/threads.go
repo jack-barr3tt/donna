@@ -420,18 +420,7 @@ func (s *Service) releaseAttachments(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 
-	trigger := "thread"
-
-	replyImages, err := s.store.ThreadHasReplyImages(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if replyImages {
-		trigger = "reply"
-	}
-
-	return s.EnqueueAgent(ctx, id, trigger)
+	return s.EnqueueAgent(ctx, id, "thread")
 }
 
 // Retry queues a failed thread for the agent again.

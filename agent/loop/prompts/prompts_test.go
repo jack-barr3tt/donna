@@ -60,11 +60,11 @@ func TestRenderGolden(t *testing.T) {
 				Untrusted: true,
 			}, {
 				Role: "agent",
+				Body: "Looked it up.",
 				Round: &prompts.RoundData{
 					Round:   1,
 					Trigger: "thread",
 					Outcome: "done",
-					Summary: "Looked it up.",
 					Calls: []prompts.CallData{{
 						Server:    "pond",
 						Tool:      "ducks_search",

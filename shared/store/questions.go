@@ -73,19 +73,6 @@ func (s *Store) ListQuestionsByRun(ctx context.Context, runID uuid.UUID) ([]Ques
 	return collect(rows, "list run questions", scanQuestion)
 }
 
-// ListThreadNotes returns replies that are not attached to a run.
-func (s *Store) ListThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.Query(ctx, questionSelect+`
-		WHERE thread_id = $1 AND run_id IS NULL AND deleted_at IS NULL
-		ORDER BY position ASC, created_at ASC
-	`, threadID)
-	if err != nil {
-		return nil, fmt.Errorf("list thread notes: %w", err)
-	}
-
-	return collect(rows, "list thread notes", scanQuestion)
-}
-
 // GetQuestionForUpdate locks a live question.
 func (s *Store) GetQuestionForUpdate(ctx context.Context, id uuid.UUID) (Question, error) {
 	q, err := scanQuestion(s.db.QueryRow(ctx, questionSelect+`

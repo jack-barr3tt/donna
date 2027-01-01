@@ -246,16 +246,6 @@ func (s *Store) CountPendingThreadImages(ctx context.Context, threadID uuid.UUID
 	return pending, nil
 }
 
-// ThreadHasReplyImages reports whether the thread has a user turn after the opening message.
-func (s *Store) ThreadHasReplyImages(ctx context.Context, threadID uuid.UUID) (bool, error) {
-	n, err := s.CountThreadMessages(ctx, threadID)
-	if err != nil {
-		return false, err
-	}
-
-	return n > 1, nil
-}
-
 func scanThread(row rowScanner) (Thread, error) {
 	var (
 		cap  Thread

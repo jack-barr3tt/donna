@@ -279,32 +279,6 @@ export interface ThreadID {
   id: string;
 }
 
-export interface AgentRound {
-  id: string;
-  thread_id: string;
-  round: number;
-  trigger: string;
-  /** @nullable */
-  model?: string | null;
-  /** @nullable */
-  prompt_name?: string | null;
-  /** @nullable */
-  prompt_version?: string | null;
-  /** @nullable */
-  outcome?: string | null;
-  /** @nullable */
-  summary?: string | null;
-  /** @nullable */
-  latency_ms?: number | null;
-  tainted: boolean;
-  calls: ToolCall[];
-  plan?: RoundPlan;
-  questions: Question[];
-  /** @nullable */
-  validation_errors?: string[] | null;
-  created_at: string;
-}
-
 export interface Plan {
   id: string;
   run_id: string;
