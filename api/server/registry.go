@@ -149,8 +149,51 @@ func toAPIRegistryServer(in registry.Server) apitypes.RegistryServer {
 		out.Reason = &reason
 	}
 
+	if in.Local != nil {
+		local := toAPIRegistryLocal(*in.Local)
+		out.Local = &local
+	}
+
 	for _, remote := range in.Remotes {
 		out.Remotes = append(out.Remotes, toAPIRegistryRemote(remote))
+	}
+
+	return out
+}
+
+func toAPIRegistryLocal(in registry.Local) apitypes.RegistryLocal {
+	out := apitypes.RegistryLocal{
+		Command:     in.Command,
+		Args:        in.Args,
+		Installable: in.Installable,
+		Env:         make([]apitypes.RegistryLocalEnv, 0, len(in.Env)),
+	}
+	if out.Args == nil {
+		out.Args = []string{}
+	}
+
+	if in.Reason != "" {
+		reason := in.Reason
+		out.Reason = &reason
+	}
+
+	for _, item := range in.Env {
+		env := apitypes.RegistryLocalEnv{
+			Name:     item.Name,
+			Required: item.Required,
+			Secret:   item.Secret,
+		}
+		if item.Description != "" {
+			desc := item.Description
+			env.Description = &desc
+		}
+
+		if item.Placeholder != "" {
+			placeholder := item.Placeholder
+			env.Placeholder = &placeholder
+		}
+
+		out.Env = append(out.Env, env)
 	}
 
 	return out

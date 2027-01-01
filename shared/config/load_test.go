@@ -42,6 +42,8 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, "http://127.0.0.1:8093/mcp", cfg.Followups.URL)
 	assert.Equal(t, "127.0.0.1:8094", cfg.Catalogue.Listen)
 	assert.Equal(t, "http://127.0.0.1:8094/mcp", cfg.Catalogue.URL)
+	assert.Equal(t, "127.0.0.1:8095", cfg.MCPRunner.Listen)
+	assert.Equal(t, "http://127.0.0.1:8095", cfg.MCPRunner.URL)
 	assert.Equal(t, time.Second, cfg.Jobs.FetchPollInterval)
 	assert.Equal(t, 10, cfg.Agent.MaxRounds)
 	assert.Equal(t, "http://127.0.0.1:8091/mcp", cfg.JS.URL)
@@ -90,6 +92,13 @@ func TestEnvOverride(t *testing.T) {
 	cfg, err := config.Load(examplePath(t))
 	require.NoError(t, err)
 	assert.Equal(t, 7, cfg.Agent.MaxRounds)
+}
+
+func TestMCPRunnerEnvOverride(t *testing.T) {
+	t.Setenv("DONNA_MCP_RUNNER_URL", "http://127.0.0.1:18095")
+	cfg, err := config.Load(examplePath(t))
+	require.NoError(t, err)
+	assert.Equal(t, "http://127.0.0.1:18095", cfg.MCPRunner.URL)
 }
 
 func TestOutOfRangeFails(t *testing.T) {

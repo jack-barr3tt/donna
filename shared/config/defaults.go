@@ -46,6 +46,9 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault(key("catalogue", "listen"), "127.0.0.1:8094")
 	v.SetDefault(key("catalogue", "url"), "http://127.0.0.1:8094/mcp")
 
+	v.SetDefault(key("mcp-runner", "listen"), "127.0.0.1:8095")
+	v.SetDefault(key("mcp-runner", "url"), "http://127.0.0.1:8095")
+
 	v.SetDefault(key("retention", "audio_after_resolved"), 168*time.Hour)
 	v.SetDefault(key("retention", "images_after_resolved"), time.Duration(0))
 

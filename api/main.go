@@ -116,6 +116,7 @@ func run() error {
 		Files:           tools.ThreadFiles(attSvc),
 		PublicURL:       cfg.Server.PublicURL,
 		ResultMaxTokens: cfg.Agent.ToolResultMaxTokens,
+		MCPRunnerURL:    cfg.MCPRunner.URL,
 	})
 
 	memSvc := memory.New(pool, memory.Options{

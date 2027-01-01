@@ -53,6 +53,7 @@ type Options struct {
 	CallTimeout     time.Duration
 	ReconnectEvery  time.Duration
 	PingTimeout     time.Duration
+	MCPRunnerURL    string
 }
 
 // Catalogue connects to MCP servers, keeps the allow-list, and implements
@@ -81,6 +82,9 @@ type server struct {
 	url       string
 	authType  string
 	template  string
+	command   string
+	args      []string
+	env       []EnvVar
 
 	mu        sync.Mutex
 	sessionMu sync.RWMutex
@@ -176,13 +180,14 @@ func applyStoredApproval(allow map[string]classified, stored []ToolRecord) {
 func persistOwn(store *Store, own OwnHTTPServer, trust Trust) ([]ToolRecord, error) {
 	ctx := context.Background()
 	in := SaveServer{
-		Name:  own.Name,
-		URL:   own.URL,
-		Auth:  "none",
-		Trust: string(trust),
-		Note:  own.Note,
-		Own:   true,
-		Tools: ownToolRecords(own.Tools),
+		Name:      own.Name,
+		URL:       own.URL,
+		Auth:      "none",
+		Trust:     string(trust),
+		Note:      own.Note,
+		Own:       true,
+		Transport: TransportStreamableHTTP,
+		Tools:     ownToolRecords(own.Tools),
 	}
 
 	rec, exists, err := store.Get(ctx, own.Name)
@@ -275,10 +280,15 @@ func classify(access, approval string, own bool) classified {
 	return c
 }
 
-func externalFromRecord(rec ServerRecord) *server {
+func (c *Catalogue) externalFromRecord(rec ServerRecord) *server {
 	trust := TrustUntrusted
 	if rec.Trust == string(TrustTrusted) {
 		trust = TrustTrusted
+	}
+
+	transport := rec.Transport
+	if transport == "" {
+		transport = TransportStreamableHTTP
 	}
 
 	s := &server{
@@ -286,9 +296,11 @@ func externalFromRecord(rec ServerRecord) *server {
 		trust:     trust,
 		note:      rec.Note,
 		allow:     classifyStored(rec.Tools),
-		transport: "http",
+		transport: transport,
 		url:       rec.URL,
 		authType:  rec.Auth,
+		command:   rec.Command,
+		args:      rec.Args,
 		tools:     make(map[string]listedTool),
 	}
 	if rec.Template != nil {
@@ -337,7 +349,7 @@ func (c *Catalogue) RegisterHTTP(own OwnHTTPServer) error {
 		trust:     trust,
 		note:      own.Note,
 		allow:     allow,
-		transport: "http",
+		transport: TransportStreamableHTTP,
 		url:       own.URL,
 		tools:     make(map[string]listedTool),
 	}
@@ -518,7 +530,7 @@ func (c *Catalogue) loadExternalLocked(ctx context.Context) error {
 			}
 		}
 
-		c.servers[rec.Name] = externalFromRecord(rec)
+		c.servers[rec.Name] = c.externalFromRecord(rec)
 	}
 
 	for name, s := range c.servers {
@@ -712,45 +724,10 @@ func (c *Catalogue) dial(ctx context.Context, s *server) (*mcp.ClientSession, ma
 
 func (c *Catalogue) transport(ctx context.Context, s *server, tokenOverride string) (mcp.Transport, error) {
 	switch s.transport {
-	case "http":
-		httpClient := &http.Client{Timeout: c.opt.CallTimeout}
-
-		token := strings.TrimSpace(tokenOverride)
-
-		if s.authType == "oauth" {
-			if _, err := c.oauthAccessToken(ctx, s.name); err != nil {
-				return nil, err
-			}
-
-			httpClient.Transport = &oauthRoundTripper{cat: c, server: s.name, base: http.DefaultTransport}
-
-			return &mcp.StreamableClientTransport{
-				Endpoint:             s.url,
-				HTTPClient:           httpClient,
-				MaxRetries:           -1,
-				DisableStandaloneSSE: true,
-			}, nil
-		}
-
-		if s.authType == "bearer" && token == "" {
-			if c.opt.Store == nil {
-				return nil, fmt.Errorf("bearer token is not stored")
-			}
-
-			stored, ok, err := c.opt.Store.BearerToken(ctx, s.name)
-			if err != nil {
-				return nil, err
-			}
-
-			if !ok || strings.TrimSpace(stored) == "" {
-				return nil, fmt.Errorf("bearer token is not stored")
-			}
-
-			token = stored
-		}
-
-		if token != "" {
-			httpClient.Transport = bearerRoundTripper{token: token, base: http.DefaultTransport}
+	case "", "http", TransportStreamableHTTP, TransportStdio:
+		httpClient, err := c.mcpHTTPClient(ctx, s, tokenOverride)
+		if err != nil {
+			return nil, err
 		}
 
 		return &mcp.StreamableClientTransport{
@@ -759,9 +736,62 @@ func (c *Catalogue) transport(ctx context.Context, s *server, tokenOverride stri
 			MaxRetries:           -1,
 			DisableStandaloneSSE: true,
 		}, nil
+	case TransportSSE:
+		httpClient, err := c.mcpHTTPClient(ctx, s, tokenOverride)
+		if err != nil {
+			return nil, err
+		}
+
+		return &mcp.SSEClientTransport{
+			Endpoint:   s.url,
+			HTTPClient: httpClient,
+		}, nil
 	default:
 		return nil, fmt.Errorf("unknown transport %q", s.transport)
 	}
+}
+
+func (c *Catalogue) mcpHTTPClient(ctx context.Context, s *server, tokenOverride string) (*http.Client, error) {
+	httpClient := &http.Client{Timeout: c.opt.CallTimeout}
+	token := strings.TrimSpace(tokenOverride)
+
+	if s.authType == "oauth" {
+		if _, err := c.oauthAccessToken(ctx, s.name); err != nil {
+			return nil, err
+		}
+
+		httpClient.Transport = &oauthRoundTripper{cat: c, server: s.name, base: http.DefaultTransport}
+
+		return httpClient, nil
+	}
+
+	if s.authType == "bearer" && token == "" {
+		if c.opt.Store == nil {
+			return nil, fmt.Errorf("bearer token is not stored")
+		}
+
+		stored, ok, err := c.opt.Store.BearerToken(ctx, s.name)
+		if err != nil {
+			return nil, err
+		}
+
+		if !ok || strings.TrimSpace(stored) == "" {
+			return nil, fmt.Errorf("bearer token is not stored")
+		}
+
+		token = stored
+	}
+
+	if token != "" {
+		httpClient.Transport = bearerRoundTripper{token: token, base: http.DefaultTransport}
+	}
+
+	return httpClient, nil
+}
+
+// MCPRunnerMCPURL is the streamable HTTP endpoint mcp-runner serves for a stdio server.
+func MCPRunnerMCPURL(base, name string) string {
+	return strings.TrimRight(strings.TrimSpace(base), "/") + "/servers/" + name + "/mcp"
 }
 
 func (c *Catalogue) loadTools(ctx context.Context, s *server, session *mcp.ClientSession) (map[string]listedTool, error) {
@@ -985,15 +1015,19 @@ func (c *Catalogue) Status() []ServerStatus {
 		s.mu.Lock()
 
 		st := ServerStatus{
-			Name:     s.name,
-			Healthy:  s.healthy,
-			Error:    s.err,
-			Trust:    s.trust,
-			Note:     s.note,
-			Own:      s.own,
-			URL:      s.url,
-			Auth:     s.authType,
-			Template: s.template,
+			Name:      s.name,
+			Healthy:   s.healthy,
+			Error:     s.err,
+			Trust:     s.trust,
+			Note:      s.note,
+			Own:       s.own,
+			URL:       s.url,
+			Auth:      s.authType,
+			Template:  s.template,
+			Transport: s.transport,
+			Command:   s.command,
+			Args:      s.args,
+			Env:       s.env,
 		}
 		for name, class := range s.allow {
 			item := ToolStatus{
@@ -1011,6 +1045,20 @@ func (c *Catalogue) Status() []ServerStatus {
 			st.Tools = append(st.Tools, item)
 		}
 		s.mu.Unlock()
+
+		if !s.own && c.opt.Store != nil && st.Transport == TransportStdio {
+			rec, ok, err := c.opt.Store.Get(context.Background(), s.name)
+			if err != nil {
+				slog.Warn("load tool server env", "server", s.name, "err", err)
+			} else if ok {
+				env, err := c.opt.Store.EnvVars(context.Background(), rec)
+				if err != nil {
+					slog.Warn("load tool server env", "server", s.name, "err", err)
+				} else {
+					st.Env = env
+				}
+			}
+		}
 
 		if !s.own && c.opt.Store != nil {
 			switch s.authType {

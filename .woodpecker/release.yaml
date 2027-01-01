@@ -68,6 +68,15 @@ steps:
           .
         docker push "$REGISTRY/donna-js-mcp:$VERSION"
         docker push "$REGISTRY/donna-js-mcp:latest"
+        docker build \
+          --provenance=false \
+          --sbom=false \
+          -f deploy/Dockerfile.mcp-runner \
+          -t "$REGISTRY/donna-mcp-runner:$VERSION" \
+          -t "$REGISTRY/donna-mcp-runner:latest" \
+          .
+        docker push "$REGISTRY/donna-mcp-runner:$VERSION"
+        docker push "$REGISTRY/donna-mcp-runner:latest"
 
   - name: github-release
     image: node:22-alpine

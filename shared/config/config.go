@@ -15,6 +15,7 @@ type Config struct {
 	JS        JS        `mapstructure:"js"`
 	Followups Followups `mapstructure:"followups"`
 	Catalogue Catalogue `mapstructure:"catalogue"`
+	MCPRunner MCPRunner `mapstructure:"mcp-runner"`
 	Retention Retention `mapstructure:"retention"`
 	Registry  Registry  `mapstructure:"registry"`
 	Threads   Threads   `mapstructure:"threads"`
@@ -97,6 +98,12 @@ type Followups struct {
 
 // Catalogue holds the tool-lookup MCP listen address and URL.
 type Catalogue struct {
+	Listen string `mapstructure:"listen"`
+	URL    string `mapstructure:"url"`
+}
+
+// MCPRunner holds the mcp-runner listen address and URL.
+type MCPRunner struct {
 	Listen string `mapstructure:"listen"`
 	URL    string `mapstructure:"url"`
 }

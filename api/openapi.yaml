@@ -621,7 +621,7 @@ paths:
     get:
       operationId: getRegistryHome
       summary: Browse mcp.tc categories
-      description: Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+      description: Returns each mcp.tc category with its six most popular servers Donna can add.
       responses:
         "200":
           description: Registry categories
@@ -641,7 +641,7 @@ paths:
     get:
       operationId: searchRegistryServers
       summary: Search mcp.tc
-      description: Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+      description: Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
       parameters:
         - name: q
           in: query
@@ -675,7 +675,7 @@ paths:
     get:
       operationId: getRegistryCategory
       summary: List one mcp.tc category
-      description: Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+      description: Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
       parameters:
         - name: slug
           in: path
@@ -711,7 +711,7 @@ paths:
     get:
       operationId: getRegistryServer
       summary: Get one mcp.tc listing
-      description: Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+      description: Returns one mcp.tc listing, including the vendor endpoint or local command used when adding the server.
       parameters:
         - name: slug
           in: path
@@ -745,7 +745,7 @@ paths:
     post:
       operationId: probeToolServer
       summary: Probe a candidate MCP server
-      description: Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
+      description: Connects to a candidate MCP server, detects whether it needs auth, and lists its tools. Does not save the server. A remote URL is tried as streamable HTTP, then SSE, unless transport is set. A stdio server is started by mcp-runner and probed as streamable HTTP. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
       requestBody:
         required: true
         content:

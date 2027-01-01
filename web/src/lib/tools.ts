@@ -158,6 +158,10 @@ export function updateFromServer(
 ): UpdateToolServerRequest {
   return {
     url: patch.url ?? server.url ?? "",
+    transport: server.transport,
+    command: server.command,
+    args: server.args,
+    env: server.env,
     auth: patch.auth ?? server.auth,
     trust: patch.trust ?? server.trust,
     note: server.note ?? "",

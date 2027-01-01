@@ -269,6 +269,27 @@ func (e PlanSyncRecordType) Valid() bool {
 	}
 }
 
+// Defines values for ProbeToolServerRequestTransport.
+const (
+	ProbeToolServerRequestTransportSse            ProbeToolServerRequestTransport = "sse"
+	ProbeToolServerRequestTransportStdio          ProbeToolServerRequestTransport = "stdio"
+	ProbeToolServerRequestTransportStreamableHttp ProbeToolServerRequestTransport = "streamable-http"
+)
+
+// Valid indicates whether the value is a known member of the ProbeToolServerRequestTransport enum.
+func (e ProbeToolServerRequestTransport) Valid() bool {
+	switch e {
+	case ProbeToolServerRequestTransportSse:
+		return true
+	case ProbeToolServerRequestTransportStdio:
+		return true
+	case ProbeToolServerRequestTransportStreamableHttp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProbeToolServerResponseAuth.
 const (
 	ProbeToolServerResponseAuthBearer ProbeToolServerResponseAuth = "bearer"
@@ -284,6 +305,27 @@ func (e ProbeToolServerResponseAuth) Valid() bool {
 	case ProbeToolServerResponseAuthNone:
 		return true
 	case ProbeToolServerResponseAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProbeToolServerResponseTransport.
+const (
+	ProbeToolServerResponseTransportSse            ProbeToolServerResponseTransport = "sse"
+	ProbeToolServerResponseTransportStdio          ProbeToolServerResponseTransport = "stdio"
+	ProbeToolServerResponseTransportStreamableHttp ProbeToolServerResponseTransport = "streamable-http"
+)
+
+// Valid indicates whether the value is a known member of the ProbeToolServerResponseTransport enum.
+func (e ProbeToolServerResponseTransport) Valid() bool {
+	switch e {
+	case ProbeToolServerResponseTransportSse:
+		return true
+	case ProbeToolServerResponseTransportStdio:
+		return true
+	case ProbeToolServerResponseTransportStreamableHttp:
 		return true
 	default:
 		return false
@@ -377,6 +419,27 @@ func (e SaveToolServerRequestAuth) Valid() bool {
 	}
 }
 
+// Defines values for SaveToolServerRequestTransport.
+const (
+	SaveToolServerRequestTransportSse            SaveToolServerRequestTransport = "sse"
+	SaveToolServerRequestTransportStdio          SaveToolServerRequestTransport = "stdio"
+	SaveToolServerRequestTransportStreamableHttp SaveToolServerRequestTransport = "streamable-http"
+)
+
+// Valid indicates whether the value is a known member of the SaveToolServerRequestTransport enum.
+func (e SaveToolServerRequestTransport) Valid() bool {
+	switch e {
+	case SaveToolServerRequestTransportSse:
+		return true
+	case SaveToolServerRequestTransportStdio:
+		return true
+	case SaveToolServerRequestTransportStreamableHttp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SaveToolServerRequestTrust.
 const (
 	SaveToolServerRequestTrustTrusted   SaveToolServerRequestTrust = "trusted"
@@ -410,6 +473,27 @@ func (e SavedToolServerAuth) Valid() bool {
 	case SavedToolServerAuthNone:
 		return true
 	case SavedToolServerAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedToolServerTransport.
+const (
+	SavedToolServerTransportSse            SavedToolServerTransport = "sse"
+	SavedToolServerTransportStdio          SavedToolServerTransport = "stdio"
+	SavedToolServerTransportStreamableHttp SavedToolServerTransport = "streamable-http"
+)
+
+// Valid indicates whether the value is a known member of the SavedToolServerTransport enum.
+func (e SavedToolServerTransport) Valid() bool {
+	switch e {
+	case SavedToolServerTransportSse:
+		return true
+	case SavedToolServerTransportStdio:
+		return true
+	case SavedToolServerTransportStreamableHttp:
 		return true
 	default:
 		return false
@@ -674,6 +758,27 @@ func (e ToolServerAuth) Valid() bool {
 	}
 }
 
+// Defines values for ToolServerTransport.
+const (
+	ToolServerTransportSse            ToolServerTransport = "sse"
+	ToolServerTransportStdio          ToolServerTransport = "stdio"
+	ToolServerTransportStreamableHttp ToolServerTransport = "streamable-http"
+)
+
+// Valid indicates whether the value is a known member of the ToolServerTransport enum.
+func (e ToolServerTransport) Valid() bool {
+	switch e {
+	case ToolServerTransportSse:
+		return true
+	case ToolServerTransportStdio:
+		return true
+	case ToolServerTransportStreamableHttp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ToolServerTrust.
 const (
 	ToolServerTrustTrusted   ToolServerTrust = "trusted"
@@ -707,6 +812,27 @@ func (e UpdateToolServerRequestAuth) Valid() bool {
 	case UpdateToolServerRequestAuthNone:
 		return true
 	case UpdateToolServerRequestAuthOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateToolServerRequestTransport.
+const (
+	UpdateToolServerRequestTransportSse            UpdateToolServerRequestTransport = "sse"
+	UpdateToolServerRequestTransportStdio          UpdateToolServerRequestTransport = "stdio"
+	UpdateToolServerRequestTransportStreamableHttp UpdateToolServerRequestTransport = "streamable-http"
+)
+
+// Valid indicates whether the value is a known member of the UpdateToolServerRequestTransport enum.
+func (e UpdateToolServerRequestTransport) Valid() bool {
+	switch e {
+	case UpdateToolServerRequestTransportSse:
+		return true
+	case UpdateToolServerRequestTransportStdio:
+		return true
+	case UpdateToolServerRequestTransportStreamableHttp:
 		return true
 	default:
 		return false
@@ -1227,19 +1353,31 @@ type ProbeTool struct {
 
 // ProbeToolServerRequest defines model for ProbeToolServerRequest.
 type ProbeToolServerRequest struct {
+	Args    *[]string     `json:"args,omitempty"`
+	Command *string       `json:"command,omitempty"`
+	Env     *[]ToolEnvVar `json:"env,omitempty"`
+
 	// Token Optional bearer token used only for this probe. Never stored.
-	Token *string `json:"token,omitempty"`
-	Url   string  `json:"url"`
+	Token     *string                          `json:"token,omitempty"`
+	Transport *ProbeToolServerRequestTransport `json:"transport,omitempty"`
+	Url       *string                          `json:"url,omitempty"`
 }
+
+// ProbeToolServerRequestTransport defines model for ProbeToolServerRequest.Transport.
+type ProbeToolServerRequestTransport string
 
 // ProbeToolServerResponse defines model for ProbeToolServerResponse.
 type ProbeToolServerResponse struct {
-	Auth  ProbeToolServerResponseAuth `json:"auth"`
-	Tools []ProbeTool                 `json:"tools"`
+	Auth      ProbeToolServerResponseAuth      `json:"auth"`
+	Tools     []ProbeTool                      `json:"tools"`
+	Transport ProbeToolServerResponseTransport `json:"transport"`
 }
 
 // ProbeToolServerResponseAuth defines model for ProbeToolServerResponse.Auth.
 type ProbeToolServerResponseAuth string
+
+// ProbeToolServerResponseTransport defines model for ProbeToolServerResponse.Transport.
+type ProbeToolServerResponseTransport string
 
 // Question defines model for Question.
 type Question struct {
@@ -1362,6 +1500,24 @@ type RegistryHome struct {
 	Categories []RegistryCategory `json:"categories"`
 }
 
+// RegistryLocal defines model for RegistryLocal.
+type RegistryLocal struct {
+	Args        []string           `json:"args"`
+	Command     string             `json:"command"`
+	Env         []RegistryLocalEnv `json:"env"`
+	Installable bool               `json:"installable"`
+	Reason      *string            `json:"reason,omitempty"`
+}
+
+// RegistryLocalEnv defines model for RegistryLocalEnv.
+type RegistryLocalEnv struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	Placeholder *string `json:"placeholder,omitempty"`
+	Required    bool    `json:"required"`
+	Secret      bool    `json:"secret"`
+}
+
 // RegistryRemote defines model for RegistryRemote.
 type RegistryRemote struct {
 	// Bearer True when the remote wants an Authorization Bearer token that Donna can store as bearer auth.
@@ -1377,11 +1533,12 @@ type RegistryRemote struct {
 
 // RegistryServer defines model for RegistryServer.
 type RegistryServer struct {
-	Category    *string `json:"category,omitempty"`
-	Description *string `json:"description,omitempty"`
-	IconUrl     *string `json:"icon_url,omitempty"`
-	Installable bool    `json:"installable"`
-	ListingUrl  *string `json:"listing_url,omitempty"`
+	Category    *string        `json:"category,omitempty"`
+	Description *string        `json:"description,omitempty"`
+	IconUrl     *string        `json:"icon_url,omitempty"`
+	Installable bool           `json:"installable"`
+	ListingUrl  *string        `json:"listing_url,omitempty"`
+	Local       *RegistryLocal `json:"local,omitempty"`
 
 	// Name mcp.tc listing slug.
 	Name    string           `json:"name"`
@@ -1460,46 +1617,60 @@ type SaveToolClassificationApproval string
 
 // SaveToolServerRequest defines model for SaveToolServerRequest.
 type SaveToolServerRequest struct {
+	Args *[]string                  `json:"args,omitempty"`
 	Auth *SaveToolServerRequestAuth `json:"auth,omitempty"`
 
 	// ClientId Pre-registered OAuth client ID. Used when the authorization server supports neither a Client ID Metadata Document nor dynamic registration.
 	ClientId *string `json:"client_id,omitempty"`
 
 	// ClientSecret Pre-registered OAuth client secret. Never returned.
-	ClientSecret *string `json:"client_secret,omitempty"`
-	Name         string  `json:"name"`
-	Note         *string `json:"note,omitempty"`
+	ClientSecret *string       `json:"client_secret,omitempty"`
+	Command      *string       `json:"command,omitempty"`
+	Env          *[]ToolEnvVar `json:"env,omitempty"`
+	Name         string        `json:"name"`
+	Note         *string       `json:"note,omitempty"`
 
 	// Template mcp.tc listing slug when this server was added from the registry.
 	Template *string `json:"template"`
 
 	// Token Bearer token. Required when auth is bearer. Never returned.
-	Token *string                     `json:"token,omitempty"`
-	Tools *[]SaveToolClassification   `json:"tools,omitempty"`
-	Trust *SaveToolServerRequestTrust `json:"trust,omitempty"`
-	Url   string                      `json:"url"`
+	Token     *string                         `json:"token,omitempty"`
+	Tools     *[]SaveToolClassification       `json:"tools,omitempty"`
+	Transport *SaveToolServerRequestTransport `json:"transport,omitempty"`
+	Trust     *SaveToolServerRequestTrust     `json:"trust,omitempty"`
+	Url       *string                         `json:"url,omitempty"`
 }
 
 // SaveToolServerRequestAuth defines model for SaveToolServerRequest.Auth.
 type SaveToolServerRequestAuth string
+
+// SaveToolServerRequestTransport defines model for SaveToolServerRequest.Transport.
+type SaveToolServerRequestTransport string
 
 // SaveToolServerRequestTrust defines model for SaveToolServerRequest.Trust.
 type SaveToolServerRequestTrust string
 
 // SavedToolServer defines model for SavedToolServer.
 type SavedToolServer struct {
-	Auth     SavedToolServerAuth      `json:"auth"`
-	Name     string                   `json:"name"`
-	Note     *string                  `json:"note,omitempty"`
-	Template *string                  `json:"template"`
-	TokenSet bool                     `json:"token_set"`
-	Tools    []SaveToolClassification `json:"tools"`
-	Trust    SavedToolServerTrust     `json:"trust"`
-	Url      string                   `json:"url"`
+	Args      *[]string                `json:"args,omitempty"`
+	Auth      SavedToolServerAuth      `json:"auth"`
+	Command   *string                  `json:"command,omitempty"`
+	Env       *[]ToolEnvVar            `json:"env,omitempty"`
+	Name      string                   `json:"name"`
+	Note      *string                  `json:"note,omitempty"`
+	Template  *string                  `json:"template"`
+	TokenSet  bool                     `json:"token_set"`
+	Tools     []SaveToolClassification `json:"tools"`
+	Transport SavedToolServerTransport `json:"transport"`
+	Trust     SavedToolServerTrust     `json:"trust"`
+	Url       string                   `json:"url"`
 }
 
 // SavedToolServerAuth defines model for SavedToolServer.Auth.
 type SavedToolServerAuth string
+
+// SavedToolServerTransport defines model for SavedToolServer.Transport.
+type SavedToolServerTransport string
 
 // SavedToolServerTrust defines model for SavedToolServer.Trust.
 type SavedToolServerTrust string
@@ -1736,6 +1907,18 @@ type ToolCallSyncRecord struct {
 // ToolCallSyncRecordType defines model for ToolCallSyncRecord.Type.
 type ToolCallSyncRecordType string
 
+// ToolEnvVar defines model for ToolEnvVar.
+type ToolEnvVar struct {
+	Name   string `json:"name"`
+	Secret *bool  `json:"secret,omitempty"`
+
+	// SecretSet True when a secret value is stored for this name.
+	SecretSet *bool `json:"secret_set,omitempty"`
+
+	// Value Non-secret value. Secret values are never returned.
+	Value *string `json:"value,omitempty"`
+}
+
 // ToolInfo defines model for ToolInfo.
 type ToolInfo struct {
 	Access         ToolInfoAccess          `json:"access"`
@@ -1764,7 +1947,10 @@ type ToolOAuthStartResponse struct {
 
 // ToolServer defines model for ToolServer.
 type ToolServer struct {
+	Args    *[]string       `json:"args,omitempty"`
 	Auth    *ToolServerAuth `json:"auth,omitempty"`
+	Command *string         `json:"command,omitempty"`
+	Env     *[]ToolEnvVar   `json:"env,omitempty"`
 	Error   *string         `json:"error"`
 	Healthy bool            `json:"healthy"`
 	Name    string          `json:"name"`
@@ -1774,15 +1960,19 @@ type ToolServer struct {
 	Own bool `json:"own"`
 
 	// Template mcp.tc listing slug when this server was added from the registry.
-	Template *string         `json:"template"`
-	TokenSet *bool           `json:"token_set,omitempty"`
-	Tools    []ToolInfo      `json:"tools"`
-	Trust    ToolServerTrust `json:"trust"`
-	Url      *string         `json:"url,omitempty"`
+	Template  *string              `json:"template"`
+	TokenSet  *bool                `json:"token_set,omitempty"`
+	Tools     []ToolInfo           `json:"tools"`
+	Transport *ToolServerTransport `json:"transport,omitempty"`
+	Trust     ToolServerTrust      `json:"trust"`
+	Url       *string              `json:"url,omitempty"`
 }
 
 // ToolServerAuth defines model for ToolServer.Auth.
 type ToolServerAuth string
+
+// ToolServerTransport defines model for ToolServer.Transport.
+type ToolServerTransport string
 
 // ToolServerTrust defines model for ToolServer.Trust.
 type ToolServerTrust string
@@ -1808,25 +1998,32 @@ type UpdateInferenceRequest struct {
 
 // UpdateToolServerRequest defines model for UpdateToolServerRequest.
 type UpdateToolServerRequest struct {
+	Args *[]string                    `json:"args,omitempty"`
 	Auth *UpdateToolServerRequestAuth `json:"auth,omitempty"`
 
 	// ClientId When non-empty, replaces the stored OAuth client ID.
 	ClientId *string `json:"client_id,omitempty"`
 
 	// ClientSecret When non-empty, replaces the stored OAuth client secret. Omit or leave empty to keep the current secret.
-	ClientSecret *string `json:"client_secret,omitempty"`
-	Note         *string `json:"note,omitempty"`
-	Template     *string `json:"template"`
+	ClientSecret *string       `json:"client_secret,omitempty"`
+	Command      *string       `json:"command,omitempty"`
+	Env          *[]ToolEnvVar `json:"env,omitempty"`
+	Note         *string       `json:"note,omitempty"`
+	Template     *string       `json:"template"`
 
 	// Token When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token.
-	Token *string                       `json:"token,omitempty"`
-	Tools *[]SaveToolClassification     `json:"tools,omitempty"`
-	Trust *UpdateToolServerRequestTrust `json:"trust,omitempty"`
-	Url   string                        `json:"url"`
+	Token     *string                           `json:"token,omitempty"`
+	Tools     *[]SaveToolClassification         `json:"tools,omitempty"`
+	Transport *UpdateToolServerRequestTransport `json:"transport,omitempty"`
+	Trust     *UpdateToolServerRequestTrust     `json:"trust,omitempty"`
+	Url       *string                           `json:"url,omitempty"`
 }
 
 // UpdateToolServerRequestAuth defines model for UpdateToolServerRequest.Auth.
 type UpdateToolServerRequestAuth string
+
+// UpdateToolServerRequestTransport defines model for UpdateToolServerRequest.Transport.
+type UpdateToolServerRequestTransport string
 
 // UpdateToolServerRequestTrust defines model for UpdateToolServerRequest.Trust.
 type UpdateToolServerRequestTrust string
@@ -2495,89 +2692,92 @@ func (t *SyncRecord) UnmarshalJSON(b []byte) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"5FXy/ebl5nt78FDR48uX/x8A",
+	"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",
+	"X778cwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -39,3 +39,9 @@ docker build \
 	-f deploy/Dockerfile.js-mcp \
 	-t donna-js-mcp:ci \
 	.
+docker build \
+	--provenance=false \
+	--sbom=false \
+	-f deploy/Dockerfile.mcp-runner \
+	-t donna-mcp-runner:ci \
+	.

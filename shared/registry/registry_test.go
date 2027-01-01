@@ -64,7 +64,10 @@ func TestHomeCategorySearchAndListing(t *testing.T) {
 			_, _ = w.Write([]byte(`{"slug":"pond","name":"Pond","tagline":"A duck pond.","category":"productivity","kind":"remote","transport":"streamable-http","auth":"none","endpoint":"https://pond.example/mcp","icon":"https://pond.example/icon.png","link":"https://mcp.tc/i/pond"}`))
 		case "/i/excel.json":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"slug":"excel","name":"Excel","tagline":"Workbooks.","category":"productivity","kind":"local","transport":"stdio","auth":"none"}`))
+			_, _ = w.Write([]byte(`{"slug":"excel","name":"Excel","tagline":"Workbooks.","category":"productivity","kind":"local","transport":"stdio","auth":"none","install_command":"uvx excel-mcp-server stdio"}`))
+		case "/i/memory.json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"slug":"memory","name":"Memory","tagline":"A local graph.","category":"utilities","kind":"local","transport":"stdio","auth":"none","install_command":"npx -y @modelcontextprotocol/server-memory"}`))
 		case "/i/missing.json":
 			http.NotFound(w, r)
 		default:
@@ -77,7 +80,7 @@ func TestHomeCategorySearchAndListing(t *testing.T) {
 
 	home, err := client.Home(t.Context())
 	require.NoError(t, err)
-	require.Len(t, home.Categories, 1)
+	require.Len(t, home.Categories, 2)
 	assert.Equal(t, "productivity", home.Categories[0].Slug)
 	assert.Equal(t, "Productivity", home.Categories[0].Name)
 	require.Len(t, home.Categories[0].Servers, 6)
@@ -85,7 +88,10 @@ func TestHomeCategorySearchAndListing(t *testing.T) {
 	assert.Equal(t, srv.URL+"/i/notion", home.Categories[0].Servers[0].ListingURL)
 	assert.Equal(t, srv.URL+"/media/icons/notion.webp", home.Categories[0].Servers[0].IconURL)
 	assert.True(t, home.Categories[0].Servers[0].Installable)
-	assert.Equal(t, "pond", home.Categories[0].Servers[5].Name)
+	assert.Equal(t, "asana", home.Categories[0].Servers[5].Name)
+	assert.Equal(t, "utilities", home.Categories[1].Slug)
+	require.Len(t, home.Categories[1].Servers, 1)
+	assert.Equal(t, "memory", home.Categories[1].Servers[0].Name)
 
 	for _, server := range home.Categories[0].Servers {
 		assert.True(t, server.Installable)
@@ -93,8 +99,8 @@ func TestHomeCategorySearchAndListing(t *testing.T) {
 
 	category, err := client.Category(t.Context(), "productivity")
 	require.NoError(t, err)
-	require.Len(t, category.Servers, 6)
-	assert.Equal(t, "pond", category.Servers[5].Name)
+	require.Len(t, category.Servers, 7)
+	assert.Equal(t, "pond", category.Servers[6].Name)
 
 	for _, server := range category.Servers {
 		assert.True(t, server.Installable)
@@ -115,8 +121,10 @@ func TestHomeCategorySearchAndListing(t *testing.T) {
 
 	local, err := client.Listing(t.Context(), "excel")
 	require.NoError(t, err)
-	assert.False(t, local.Installable)
-	assert.Contains(t, local.Reason, "local package")
+	assert.True(t, local.Installable)
+	require.NotNil(t, local.Local)
+	assert.Equal(t, "uvx", local.Local.Command)
+	assert.Equal(t, []string{"excel-mcp-server", "stdio"}, local.Local.Args)
 
 	before := hits.Load()
 	_, err = client.Home(t.Context())
@@ -171,8 +179,8 @@ func TestCacheRevalidatesWithETag(t *testing.T) {
 	assert.Equal(t, int32(2), hits.Load())
 }
 
-func TestClassifyUnsupportedRemote(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func TestClassifySSERemote(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"slug":"sse","name":"SSE","kind":"remote","transport":"sse","endpoint":"https://sse.example/sse"}`))
 	}))
@@ -180,6 +188,20 @@ func TestClassifyUnsupportedRemote(t *testing.T) {
 
 	got, err := registry.New(srv.URL).Listing(t.Context(), "sse")
 	require.NoError(t, err)
+	assert.True(t, got.Installable)
+	require.Len(t, got.Remotes, 1)
+	assert.Equal(t, "sse", got.Remotes[0].Type)
+}
+
+func TestClassifyUnsupportedLocal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"slug":"docker","name":"Docker","kind":"local","transport":"stdio","install_command":"docker mcp gateway run"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	got, err := registry.New(srv.URL).Listing(t.Context(), "docker")
+	require.NoError(t, err)
 	assert.False(t, got.Installable)
-	assert.Contains(t, got.Reason, "streamable HTTP")
+	assert.Contains(t, got.Reason, "npx or uvx")
 }

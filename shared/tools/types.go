@@ -43,17 +43,21 @@ type Result struct {
 
 // ServerStatus is one server as GET /tools reports it.
 type ServerStatus struct {
-	Name     string
-	Healthy  bool
-	Error    string
-	Trust    Trust
-	Note     string
-	Own      bool
-	URL      string
-	Auth     string
-	TokenSet bool
-	Template string
-	Tools    []ToolStatus
+	Name      string
+	Healthy   bool
+	Error     string
+	Trust     Trust
+	Note      string
+	Own       bool
+	URL       string
+	Auth      string
+	TokenSet  bool
+	Template  string
+	Transport string
+	Command   string
+	Args      []string
+	Env       []EnvVar
+	Tools     []ToolStatus
 }
 
 // ToolStatus is one stored tool on a server, including when the server is down.

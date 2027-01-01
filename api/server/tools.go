@@ -84,19 +84,35 @@ func (s *Server) ProbeToolServer(c fiber.Ctx) error {
 		return fiber.NewError(http.StatusBadRequest, "invalid JSON body")
 	}
 
-	token := ""
-	if req.Token != nil {
-		token = *req.Token
+	in := tools.ProbeInput{
+		URL:   deref(req.Url),
+		Token: deref(req.Token),
+	}
+	if req.Transport != nil {
+		in.Transport = string(*req.Transport)
 	}
 
-	got, err := s.tools.Probe(c.Context(), req.Url, token)
+	if req.Command != nil {
+		in.Command = *req.Command
+	}
+
+	if req.Args != nil {
+		in.Args = *req.Args
+	}
+
+	if req.Env != nil {
+		in.Env = envFromAPI(*req.Env)
+	}
+
+	got, err := s.tools.Probe(c.Context(), in)
 	if err != nil {
 		return toolServerError(err)
 	}
 
 	out := apitypes.ProbeToolServerResponse{
-		Auth:  apitypes.ProbeToolServerResponseAuth(got.Auth),
-		Tools: make([]apitypes.ProbeTool, 0, len(got.Tools)),
+		Auth:      apitypes.ProbeToolServerResponseAuth(got.Auth),
+		Transport: apitypes.ProbeToolServerResponseTransport(got.Transport),
+		Tools:     make([]apitypes.ProbeTool, 0, len(got.Tools)),
 	}
 	for _, tool := range got.Tools {
 		item := apitypes.ProbeTool{Name: tool.Name}
@@ -186,9 +202,25 @@ func (s *Server) DeleteToolServer(c fiber.Ctx, name string) error {
 func saveFromCreate(req apitypes.SaveToolServerRequest) tools.SaveServer {
 	in := tools.SaveServer{
 		Name: req.Name,
-		URL:  req.Url,
+		URL:  deref(req.Url),
 		Note: deref(req.Note),
 	}
+	if req.Transport != nil {
+		in.Transport = string(*req.Transport)
+	}
+
+	if req.Command != nil {
+		in.Command = *req.Command
+	}
+
+	if req.Args != nil {
+		in.Args = *req.Args
+	}
+
+	if req.Env != nil {
+		in.Env = envFromAPI(*req.Env)
+	}
+
 	if req.Auth != nil {
 		in.Auth = string(*req.Auth)
 	}
@@ -222,9 +254,25 @@ func saveFromCreate(req apitypes.SaveToolServerRequest) tools.SaveServer {
 
 func saveFromUpdate(req apitypes.UpdateToolServerRequest) tools.SaveServer {
 	in := tools.SaveServer{
-		URL:  req.Url,
+		URL:  deref(req.Url),
 		Note: deref(req.Note),
 	}
+	if req.Transport != nil {
+		in.Transport = string(*req.Transport)
+	}
+
+	if req.Command != nil {
+		in.Command = *req.Command
+	}
+
+	if req.Args != nil {
+		in.Args = *req.Args
+	}
+
+	if req.Env != nil {
+		in.Env = envFromAPI(*req.Env)
+	}
+
 	if req.Auth != nil {
 		in.Auth = string(*req.Auth)
 	}
@@ -280,13 +328,29 @@ func classificationsFromAPI(in []apitypes.SaveToolClassification) []tools.ToolRe
 
 func toAPISavedToolServer(srv tools.SavedServer) apitypes.SavedToolServer {
 	item := apitypes.SavedToolServer{
-		Name:     srv.Name,
-		Url:      srv.URL,
-		Auth:     apitypes.SavedToolServerAuth(srv.Auth),
-		Trust:    apitypes.SavedToolServerTrust(srv.Trust),
-		TokenSet: srv.TokenSet,
-		Tools:    make([]apitypes.SaveToolClassification, 0, len(srv.Tools)),
+		Name:      srv.Name,
+		Url:       srv.URL,
+		Auth:      apitypes.SavedToolServerAuth(srv.Auth),
+		Trust:     apitypes.SavedToolServerTrust(srv.Trust),
+		TokenSet:  srv.TokenSet,
+		Transport: apitypes.SavedToolServerTransport(srv.Transport),
+		Tools:     make([]apitypes.SaveToolClassification, 0, len(srv.Tools)),
 	}
+	if srv.Command != "" {
+		command := srv.Command
+		item.Command = &command
+	}
+
+	if len(srv.Args) > 0 {
+		args := srv.Args
+		item.Args = &args
+	}
+
+	if len(srv.Env) > 0 {
+		env := envToAPI(srv.Env)
+		item.Env = &env
+	}
+
 	if srv.Note != "" {
 		note := srv.Note
 		item.Note = &note
@@ -344,6 +408,26 @@ func toAPIToolServer(srv tools.ServerStatus) apitypes.ToolServer {
 		item.Auth = &auth
 	}
 
+	if srv.Transport != "" {
+		transport := apitypes.ToolServerTransport(srv.Transport)
+		item.Transport = &transport
+	}
+
+	if srv.Command != "" {
+		command := srv.Command
+		item.Command = &command
+	}
+
+	if len(srv.Args) > 0 {
+		args := srv.Args
+		item.Args = &args
+	}
+
+	if len(srv.Env) > 0 {
+		env := envToAPI(srv.Env)
+		item.Env = &env
+	}
+
 	if !srv.Own {
 		tokenSet := srv.TokenSet
 		item.TokenSet = &tokenSet
@@ -399,4 +483,43 @@ func deref(v *string) string {
 	}
 
 	return *v
+}
+
+func envFromAPI(in []apitypes.ToolEnvVar) []tools.EnvVar {
+	out := make([]tools.EnvVar, 0, len(in))
+	for _, item := range in {
+		env := tools.EnvVar{Name: item.Name, Value: deref(item.Value)}
+		if item.Secret != nil {
+			env.Secret = *item.Secret
+		}
+
+		out = append(out, env)
+	}
+
+	return out
+}
+
+func envToAPI(in []tools.EnvVar) []apitypes.ToolEnvVar {
+	out := make([]apitypes.ToolEnvVar, 0, len(in))
+	for _, item := range in {
+		env := apitypes.ToolEnvVar{Name: item.Name}
+		if item.Value != "" {
+			value := item.Value
+			env.Value = &value
+		}
+
+		if item.Secret {
+			secret := true
+			env.Secret = &secret
+		}
+
+		if item.SecretSet {
+			set := true
+			env.SecretSet = &set
+		}
+
+		out = append(out, env)
+	}
+
+	return out
 }

@@ -877,6 +877,24 @@ export const ToolServerAuth = {
   oauth: 'oauth',
 } as const;
 
+export type ToolServerTransport = typeof ToolServerTransport[keyof typeof ToolServerTransport];
+
+
+export const ToolServerTransport = {
+  'streamable-http': 'streamable-http',
+  sse: 'sse',
+  stdio: 'stdio',
+} as const;
+
+export interface ToolEnvVar {
+  name: string;
+  /** Non-secret value. Secret values are never returned. */
+  value?: string;
+  secret?: boolean;
+  /** True when a secret value is stored for this name. */
+  secret_set?: boolean;
+}
+
 export type ToolInfoAccess = typeof ToolInfoAccess[keyof typeof ToolInfoAccess];
 
 
@@ -939,13 +957,30 @@ export interface ToolServer {
      * @nullable
      */
   template?: string | null;
+  transport?: ToolServerTransport;
+  command?: string;
+  args?: string[];
+  env?: ToolEnvVar[];
   tools: ToolInfo[];
 }
 
+export type ProbeToolServerRequestTransport = typeof ProbeToolServerRequestTransport[keyof typeof ProbeToolServerRequestTransport];
+
+
+export const ProbeToolServerRequestTransport = {
+  'streamable-http': 'streamable-http',
+  sse: 'sse',
+  stdio: 'stdio',
+} as const;
+
 export interface ProbeToolServerRequest {
-  url: string;
+  url?: string;
   /** Optional bearer token used only for this probe. Never stored. */
   token?: string;
+  transport?: ProbeToolServerRequestTransport;
+  command?: string;
+  args?: string[];
+  env?: ToolEnvVar[];
 }
 
 export type ProbeToolServerResponseAuth = typeof ProbeToolServerResponseAuth[keyof typeof ProbeToolServerResponseAuth];
@@ -955,6 +990,15 @@ export const ProbeToolServerResponseAuth = {
   none: 'none',
   bearer: 'bearer',
   oauth: 'oauth',
+} as const;
+
+export type ProbeToolServerResponseTransport = typeof ProbeToolServerResponseTransport[keyof typeof ProbeToolServerResponseTransport];
+
+
+export const ProbeToolServerResponseTransport = {
+  'streamable-http': 'streamable-http',
+  sse: 'sse',
+  stdio: 'stdio',
 } as const;
 
 export type ProbeToolInputSchema = { [key: string]: unknown };
@@ -967,8 +1011,18 @@ export interface ProbeTool {
 
 export interface ProbeToolServerResponse {
   auth: ProbeToolServerResponseAuth;
+  transport: ProbeToolServerResponseTransport;
   tools: ProbeTool[];
 }
+
+export type SaveToolServerRequestTransport = typeof SaveToolServerRequestTransport[keyof typeof SaveToolServerRequestTransport];
+
+
+export const SaveToolServerRequestTransport = {
+  'streamable-http': 'streamable-http',
+  sse: 'sse',
+  stdio: 'stdio',
+} as const;
 
 export type SaveToolServerRequestAuth = typeof SaveToolServerRequestAuth[keyof typeof SaveToolServerRequestAuth];
 
@@ -1012,7 +1066,11 @@ export interface SaveToolClassification {
 
 export interface SaveToolServerRequest {
   name: string;
-  url: string;
+  url?: string;
+  transport?: SaveToolServerRequestTransport;
+  command?: string;
+  args?: string[];
+  env?: ToolEnvVar[];
   auth?: SaveToolServerRequestAuth;
   /** Bearer token. Required when auth is bearer. Never returned. */
   token?: string;
@@ -1029,6 +1087,15 @@ export interface SaveToolServerRequest {
   template?: string | null;
   tools?: SaveToolClassification[];
 }
+
+export type UpdateToolServerRequestTransport = typeof UpdateToolServerRequestTransport[keyof typeof UpdateToolServerRequestTransport];
+
+
+export const UpdateToolServerRequestTransport = {
+  'streamable-http': 'streamable-http',
+  sse: 'sse',
+  stdio: 'stdio',
+} as const;
 
 export type UpdateToolServerRequestAuth = typeof UpdateToolServerRequestAuth[keyof typeof UpdateToolServerRequestAuth];
 
@@ -1048,7 +1115,11 @@ export const UpdateToolServerRequestTrust = {
 } as const;
 
 export interface UpdateToolServerRequest {
-  url: string;
+  url?: string;
+  transport?: UpdateToolServerRequestTransport;
+  command?: string;
+  args?: string[];
+  env?: ToolEnvVar[];
   auth?: UpdateToolServerRequestAuth;
   /** When non-empty, replaces the stored bearer token. Omit or leave empty to keep the current token. */
   token?: string;
@@ -1080,6 +1151,15 @@ export const SavedToolServerTrust = {
   untrusted: 'untrusted',
 } as const;
 
+export type SavedToolServerTransport = typeof SavedToolServerTransport[keyof typeof SavedToolServerTransport];
+
+
+export const SavedToolServerTransport = {
+  'streamable-http': 'streamable-http',
+  sse: 'sse',
+  stdio: 'stdio',
+} as const;
+
 export interface SavedToolServer {
   name: string;
   url: string;
@@ -1089,6 +1169,10 @@ export interface SavedToolServer {
   /** @nullable */
   template?: string | null;
   token_set: boolean;
+  transport: SavedToolServerTransport;
+  command?: string;
+  args?: string[];
+  env?: ToolEnvVar[];
   tools: SaveToolClassification[];
 }
 
@@ -1262,6 +1346,22 @@ export interface RegistryRemote {
   bearer_hint?: string;
 }
 
+export interface RegistryLocalEnv {
+  name: string;
+  description?: string;
+  required: boolean;
+  secret: boolean;
+  placeholder?: string;
+}
+
+export interface RegistryLocal {
+  command: string;
+  args: string[];
+  env: RegistryLocalEnv[];
+  installable: boolean;
+  reason?: string;
+}
+
 export interface RegistryServer {
   /** mcp.tc listing slug. */
   name: string;
@@ -1271,6 +1371,7 @@ export interface RegistryServer {
   listing_url?: string;
   icon_url?: string;
   remotes: RegistryRemote[];
+  local?: RegistryLocal;
   installable: boolean;
   reason?: string;
 }
@@ -3918,7 +4019,7 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
 
 
 /**
- * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * Returns each mcp.tc category with its six most popular servers Donna can add.
  * @summary Browse mcp.tc categories
  */
 export const getRegistryHome = (
@@ -3967,7 +4068,7 @@ export type GetRegistryHomeQueryError = ErrorType<UnauthorizedResponse | Error>
 
 
 /**
- * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * Returns each mcp.tc category with its six most popular servers Donna can add.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -3981,7 +4082,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
 /**
- * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * Returns each mcp.tc category with its six most popular servers Donna can add.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -3995,7 +4096,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
 /**
- * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * Returns each mcp.tc category with its six most popular servers Donna can add.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -4003,7 +4104,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryHome>>, TError> }
 /**
- * Returns each mcp.tc category with its six most popular remote streamable HTTP servers.
+ * Returns each mcp.tc category with its six most popular servers Donna can add.
  * @summary Browse mcp.tc categories
  */
 export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistryHome>>, TError = ErrorType<UnauthorizedResponse | Error>>(
@@ -4025,7 +4126,7 @@ export function useGetRegistryHome<TData = Awaited<ReturnType<typeof getRegistry
 
 
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export const searchRegistryServers = (
@@ -4082,7 +4183,7 @@ export type SearchRegistryServersInfiniteQueryError = ErrorType<Error | Unauthor
 
 
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4096,7 +4197,7 @@ export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<Re
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4110,7 +4211,7 @@ export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<Re
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4118,7 +4219,7 @@ export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<Re
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServersInfinite<TData = InfiniteData<Awaited<ReturnType<typeof searchRegistryServers>>, SearchRegistryServersParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4161,7 +4262,7 @@ export type SearchRegistryServersQueryError = ErrorType<Error | UnauthorizedResp
 
 
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4175,7 +4276,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4189,7 +4290,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4197,7 +4298,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchRegistryServers>>, TError> }
 /**
- * Returns matching mcp.tc servers in popularity order, including local listings Donna cannot add. Pages with limit and offset.
+ * Returns matching mcp.tc servers in popularity order, including listings Donna cannot add. Pages with limit and offset.
  * @summary Search mcp.tc
  */
 export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searchRegistryServers>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -4219,7 +4320,7 @@ export function useSearchRegistryServers<TData = Awaited<ReturnType<typeof searc
 
 
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export const getRegistryCategory = (
@@ -4280,7 +4381,7 @@ export type GetRegistryCategoryInfiniteQueryError = ErrorType<Error | Unauthoriz
 
 
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4295,7 +4396,7 @@ export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4310,7 +4411,7 @@ export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4319,7 +4420,7 @@ export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError> }
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategoryInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRegistryCategory>>, GetRegistryCategoryParams['offset']>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4364,7 +4465,7 @@ export type GetRegistryCategoryQueryError = ErrorType<Error | UnauthorizedRespon
 
 
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4379,7 +4480,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4394,7 +4495,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4403,7 +4504,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryCategory>>, TError> }
 /**
- * Returns remote streamable HTTP servers in one mcp.tc category, popularity order. Pages servers with limit and offset.
+ * Returns servers Donna can add in one mcp.tc category, popularity order. Pages servers with limit and offset.
  * @summary List one mcp.tc category
  */
 export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegistryCategory>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4426,7 +4527,7 @@ export function useGetRegistryCategory<TData = Awaited<ReturnType<typeof getRegi
 
 
 /**
- * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * Returns one mcp.tc listing, including the vendor endpoint or local command used when adding the server.
  * @summary Get one mcp.tc listing
  */
 export const getRegistryServer = (
@@ -4475,7 +4576,7 @@ export type GetRegistryServerQueryError = ErrorType<Error | UnauthorizedResponse
 
 
 /**
- * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * Returns one mcp.tc listing, including the vendor endpoint or local command used when adding the server.
  * @summary Get one mcp.tc listing
  */
 export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4489,7 +4590,7 @@ export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegist
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
 /**
- * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * Returns one mcp.tc listing, including the vendor endpoint or local command used when adding the server.
  * @summary Get one mcp.tc listing
  */
 export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4503,7 +4604,7 @@ export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegist
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
 /**
- * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * Returns one mcp.tc listing, including the vendor endpoint or local command used when adding the server.
  * @summary Get one mcp.tc listing
  */
 export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4511,7 +4612,7 @@ export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegist
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegistryServer>>, TError> }
 /**
- * Returns one mcp.tc listing, including the vendor endpoint used when adding the server.
+ * Returns one mcp.tc listing, including the vendor endpoint or local command used when adding the server.
  * @summary Get one mcp.tc listing
  */
 export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegistryServer>>, TError = ErrorType<Error | UnauthorizedResponse | NotFoundResponse>>(
@@ -4533,7 +4634,7 @@ export function useGetRegistryServer<TData = Awaited<ReturnType<typeof getRegist
 
 
 /**
- * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
+ * Connects to a candidate MCP server, detects whether it needs auth, and lists its tools. Does not save the server. A remote URL is tried as streamable HTTP, then SSE, unless transport is set. A stdio server is started by mcp-runner and probed as streamable HTTP. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
  * @summary Probe a candidate MCP server
  */
 export const probeToolServer = (
@@ -4588,7 +4689,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ProbeToolServerMutationVariables = {data: BodyType<ProbeToolServerRequest>}
 
     /**
- * Connects to a candidate HTTP MCP URL, detects whether it needs auth, and lists its tools. Does not save the server. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
+ * Connects to a candidate MCP server, detects whether it needs auth, and lists its tools. Does not save the server. A remote URL is tried as streamable HTTP, then SSE, unless transport is set. A stdio server is started by mcp-runner and probed as streamable HTTP. A server whose protected-resource metadata names an authorization server is reported as oauth, including when initialize succeeds without credentials. A bearer token in the request is used only for this probe.
  * @summary Probe a candidate MCP server
  */
 export const useProbeToolServer = <TError = ErrorType<Error | UnauthorizedResponse>,

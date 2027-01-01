@@ -14,6 +14,7 @@ const watches = {
     path.startsWith("deploy/") ||
     path.startsWith("web/") ||
     path.startsWith("js-mcp/") ||
+    path.startsWith("mcp-runner/") ||
     path === "config.example.yaml" ||
     path === "go.mod" ||
     path === "go.sum" ||

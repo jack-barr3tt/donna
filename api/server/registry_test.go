@@ -31,8 +31,9 @@ func TestGetRegistryHome(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &home))
 	require.Len(t, home.Categories, 1)
 	assert.Equal(t, "productivity", home.Categories[0].Slug)
-	require.Len(t, home.Categories[0].Servers, 1)
+	require.Len(t, home.Categories[0].Servers, 2)
 	assert.Equal(t, "pond", home.Categories[0].Servers[0].Name)
+	assert.Equal(t, "excel", home.Categories[0].Servers[1].Name)
 	require.NotNil(t, home.Categories[0].Servers[0].IconUrl)
 	assert.Equal(t, upstream.URL+"/media/icons/pond.webp", *home.Categories[0].Servers[0].IconUrl)
 	assert.True(t, home.Categories[0].Servers[0].Installable)
@@ -69,8 +70,8 @@ func TestGetRegistryCategory(t *testing.T) {
 	var category apitypes.RegistryCategory
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &category))
 	assert.Equal(t, "Productivity", category.Name)
-	require.Len(t, category.Servers, 1)
-	assert.Equal(t, 1, category.Total)
+	require.Len(t, category.Servers, 2)
+	assert.Equal(t, 2, category.Total)
 	assert.True(t, category.Servers[0].Installable)
 }
 
@@ -83,9 +84,9 @@ func TestGetRegistryServer(t *testing.T) {
 
 	var server apitypes.RegistryServer
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &server))
-	assert.False(t, server.Installable)
-	require.NotNil(t, server.Reason)
-	assert.Contains(t, *server.Reason, "local package")
+	assert.True(t, server.Installable)
+	require.NotNil(t, server.Local)
+	assert.Equal(t, "uvx", server.Local.Command)
 }
 
 func fakeMCPTC(t *testing.T) *httptest.Server {
@@ -113,7 +114,7 @@ func fakeMCPTC(t *testing.T) *httptest.Server {
 			_, _ = w.Write([]byte("## Results\n\n- [Pond](http://example/i/pond) · A duck pond. · No sign-in\n- [Excel](http://example/i/excel) · Workbooks. · Local\n"))
 		case "/i/excel.json":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"slug":"excel","name":"Excel","kind":"local","transport":"stdio"}`))
+			_, _ = w.Write([]byte(`{"slug":"excel","name":"Excel","kind":"local","transport":"stdio","install_command":"uvx excel-mcp-server"}`))
 		default:
 			http.NotFound(w, r)
 		}

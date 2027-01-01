@@ -34,6 +34,46 @@ func TestAllowListOverHTTP(t *testing.T) {
 	assertListed(t, cat, testserver.ServerName)
 }
 
+func TestAllowListOverSSE(t *testing.T) {
+	ctx := context.Background()
+	srv := testserver.New()
+	httpSrv := httptest.NewServer(srv.SSEHandler())
+	t.Cleanup(httpSrv.Close)
+	cat := startExternal(t, ctx, extServer{
+		URL:       httpSrv.URL,
+		Transport: tools.TransportSSE,
+		Trust:     "trusted",
+		Note:      testserver.ServerNote,
+		Tools:     testserver.AllowList(),
+	})
+	assertListed(t, cat, testserver.ServerName)
+}
+
+func TestProbeSSE(t *testing.T) {
+	srv := testserver.New()
+	httpSrv := httptest.NewServer(srv.SSEHandler())
+	t.Cleanup(httpSrv.Close)
+
+	cat := tools.New(tools.Options{CallTimeout: 5 * time.Second})
+	got, err := cat.Probe(t.Context(), tools.ProbeInput{URL: httpSrv.URL, Transport: tools.TransportSSE})
+	require.NoError(t, err)
+	assert.Equal(t, tools.TransportSSE, got.Transport)
+	assert.Equal(t, "none", got.Auth)
+	require.NotEmpty(t, got.Tools)
+}
+
+func TestProbeFallsBackToSSE(t *testing.T) {
+	srv := testserver.New()
+	httpSrv := httptest.NewServer(srv.SSEHandler())
+	t.Cleanup(httpSrv.Close)
+
+	cat := tools.New(tools.Options{CallTimeout: 5 * time.Second})
+	got, err := cat.Probe(t.Context(), tools.ProbeInput{URL: httpSrv.URL})
+	require.NoError(t, err)
+	assert.Equal(t, tools.TransportSSE, got.Transport)
+	require.NotEmpty(t, got.Tools)
+}
+
 func TestListSortsServersAndTools(t *testing.T) {
 	ctx := context.Background()
 
@@ -665,12 +705,13 @@ func TestExecutorToolError(t *testing.T) {
 }
 
 type extServer struct {
-	URL   string
-	Auth  string
-	Token string
-	Trust string
-	Note  string
-	Tools map[string]testserver.Allow
+	URL       string
+	Auth      string
+	Token     string
+	Trust     string
+	Note      string
+	Transport string
+	Tools     map[string]testserver.Allow
 }
 
 func startExternal(t *testing.T, ctx context.Context, server extServer) *tools.Catalogue {
@@ -725,13 +766,14 @@ func saveExt(name string, server extServer) tools.SaveServer {
 	}
 
 	return tools.SaveServer{
-		Name:  name,
-		URL:   server.URL,
-		Auth:  auth,
-		Token: server.Token,
-		Trust: server.Trust,
-		Note:  server.Note,
-		Tools: toolsList,
+		Name:      name,
+		URL:       server.URL,
+		Auth:      auth,
+		Token:     server.Token,
+		Trust:     server.Trust,
+		Note:      server.Note,
+		Transport: server.Transport,
+		Tools:     toolsList,
 	}
 }
 

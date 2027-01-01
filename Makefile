@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help deps postgres rustfs js-mcp migrate api agent memory server web generate dev stop-tmux down stop
+.PHONY: help deps postgres rustfs js-mcp mcp-runner migrate api agent memory server web generate dev stop-tmux down stop
 
 ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 COMPOSE ?= docker compose
@@ -9,12 +9,13 @@ AIR_VERSION ?= v1.68.0
 
 help:
 	@printf '%s\n' \
-		'dev          Start Postgres, RustFS and the JavaScript MCP server, apply migrations, and open a tmux session for api, agent, memory and the web app' \
+		'dev          Start Postgres, RustFS, the JavaScript MCP server and mcp-runner, apply migrations, and open a tmux session for api, agent, memory and the web app' \
 		'stop         Stop that tmux session and Compose' \
-		'deps         Start Postgres, RustFS and the JavaScript MCP server' \
+		'deps         Start Postgres, RustFS, the JavaScript MCP server and mcp-runner' \
 		'postgres     Start Postgres on port 5433' \
 		'rustfs       Start RustFS on port 9000' \
 		'js-mcp       Start the JavaScript MCP server on port 8091' \
+		'mcp-runner   Start mcp-runner on port 8095' \
 		'migrate      Apply migrations using .env' \
 		'api          Run the api process with Air' \
 		'agent        Run the agent process with Air' \
@@ -26,7 +27,7 @@ help:
 		'down         Stop the Compose services'
 
 deps:
-	cd $(ROOT) && DONNA_JS_CONFIG="$$($(ROOT)/scripts/local-config.sh)" $(COMPOSE) up -d --wait --build postgres rustfs js-mcp
+	cd $(ROOT) && DONNA_JS_CONFIG="$$($(ROOT)/scripts/local-config.sh)" $(COMPOSE) up -d --wait --build postgres rustfs js-mcp mcp-runner
 
 postgres:
 	cd $(ROOT) && $(COMPOSE) up -d --wait postgres
@@ -36,6 +37,9 @@ rustfs:
 
 js-mcp:
 	cd $(ROOT) && DONNA_JS_CONFIG="$$($(ROOT)/scripts/local-config.sh)" $(COMPOSE) up -d --wait --build js-mcp
+
+mcp-runner:
+	cd $(ROOT) && DONNA_JS_CONFIG="$$($(ROOT)/scripts/local-config.sh)" $(COMPOSE) up -d --wait --build mcp-runner
 
 migrate:
 	cd $(ROOT) && ./migrate-local up
