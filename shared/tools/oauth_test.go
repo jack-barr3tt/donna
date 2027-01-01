@@ -33,7 +33,7 @@ func TestOAuthProbeAuthorizeAndList(t *testing.T) {
 		ReconnectEvery: time.Hour,
 	})
 
-	probe, err := cat.Probe(ctx, httpSrv.URL, "")
+	probe, err := cat.Probe(ctx, tools.ProbeInput{URL: httpSrv.URL})
 	require.NoError(t, err)
 	assert.Equal(t, "oauth", probe.Auth)
 	assert.Empty(t, probe.Tools)
@@ -70,7 +70,7 @@ func TestOAuthProbeWhenInitializeSucceeds(t *testing.T) {
 	t.Cleanup(httpSrv.Close)
 
 	cat := tools.New(tools.Options{CallTimeout: 5 * time.Second})
-	probe, err := cat.Probe(ctx, httpSrv.URL, "")
+	probe, err := cat.Probe(ctx, tools.ProbeInput{URL: httpSrv.URL})
 	require.NoError(t, err)
 	assert.Equal(t, "oauth", probe.Auth)
 	assert.Empty(t, probe.Tools)

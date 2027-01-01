@@ -1,6 +1,6 @@
 // Package testserver is a toy MCP server that pretends to manage a pond of
 // rubber ducks. It is concrete enough to picture and is not a real Donna
-// integration. Later tests reuse it over streamable HTTP.
+// integration. Later tests reuse it over streamable HTTP and SSE.
 package testserver
 
 import (
@@ -164,6 +164,13 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/", mcpHandler)
 
 	return mux
+}
+
+// SSEHandler serves the server over the legacy SSE transport.
+func (s *Server) SSEHandler() http.Handler {
+	return mcp.NewSSEHandler(func(*http.Request) *mcp.Server {
+		return s.mcp
+	}, nil)
 }
 
 // LastMeta returns the _meta from the most recent tool call.

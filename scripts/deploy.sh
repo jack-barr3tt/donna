@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run on the host from the deploy directory (the directory that holds
-# docker-compose.yml). Pulls the donna and js-mcp images, applies migrations
+# docker-compose.yml). Pulls the donna, js-mcp and mcp-runner images, applies migrations
 # with the new donna image while the old containers keep running, then
 # recreates the stack.
 set -eu
@@ -60,7 +60,7 @@ compose() {
 	docker compose -f docker-compose.yml "$@"
 }
 
-compose pull donna-web donna-api donna-agent donna-memory js-mcp rustfs postgres
+compose pull donna-web donna-api donna-agent donna-memory donna-mcp-runner js-mcp rustfs postgres
 
 # Postgres and RustFS must be up before migrations. The previous containers
 # stay up until migrations succeed.

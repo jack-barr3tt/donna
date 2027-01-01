@@ -8,21 +8,30 @@ import {
   useSearchRegistryServersInfinite,
   type RegistryRemote,
   type RegistryServer,
+  type ToolEnvVar,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { LoadMore } from "../../components/LoadMore";
+import { RegistryLocalForm } from "./RegistryLocalForm";
 import { RegistryRemoteForm } from "./RegistryRemoteForm";
 import { RegistryResult } from "./RegistryResult";
 
 const cardGrid = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3";
 
 export function RegistryBrowse({
-  onAdd,
+  onAddRemote,
+  onAddLocal,
 }: {
-  onAdd: (input: {
+  onAddRemote: (input: {
     server: RegistryServer;
     remote: RegistryRemote;
     url: string;
+  }) => void;
+  onAddLocal: (input: {
+    server: RegistryServer;
+    command: string;
+    args: string[];
+    env: ToolEnvVar[];
   }) => void;
 }) {
   const navigate = useNavigate();
@@ -35,6 +44,7 @@ export function RegistryBrowse({
   const [pending, setPending] = useState<{ server: RegistryServer; remote: RegistryRemote } | null>(
     null,
   );
+  const [pendingLocal, setPendingLocal] = useState<RegistryServer | null>(null);
   const home = useGetRegistryHome({ query: { enabled: search === "" && category === "" } });
   const listed = useGetRegistryCategoryInfinite(category, undefined, {
     query: {
@@ -74,13 +84,21 @@ export function RegistryBrowse({
     setAdding(server.name);
     try {
       const listing = await getRegistryServer(server.name);
+      if (listing.local) {
+        if (!listing.installable || !listing.local.installable) {
+          setError(listing.reason ?? listing.local.reason ?? "Donna cannot add this server.");
+          return;
+        }
+        setPendingLocal(listing);
+        return;
+      }
       const remote = listing.remotes.find((item) => item.installable);
       if (!listing.installable || !remote) {
         setError(listing.reason ?? "Donna cannot add this server.");
         return;
       }
       if (remote.variables.length === 0) {
-        onAdd({ server: listing, remote, url: remote.url });
+        onAddRemote({ server: listing, remote, url: remote.url });
         return;
       }
       setPending({ server: listing, remote });
@@ -91,13 +109,24 @@ export function RegistryBrowse({
     }
   }
 
+  if (pendingLocal?.local) {
+    return (
+      <RegistryLocalForm
+        server={pendingLocal}
+        local={pendingLocal.local}
+        onCancel={() => setPendingLocal(null)}
+        onReady={(input) => onAddLocal({ server: pendingLocal, ...input })}
+      />
+    );
+  }
+
   if (pending) {
     return (
       <RegistryRemoteForm
         server={pending.server}
         remote={pending.remote}
         onCancel={() => setPending(null)}
-        onReady={(url) => onAdd({ server: pending.server, remote: pending.remote, url })}
+        onReady={(url) => onAddRemote({ server: pending.server, remote: pending.remote, url })}
       />
     );
   }
@@ -110,9 +139,8 @@ export function RegistryBrowse({
   return (
     <section>
       <p className="mb-4">
-        Browse mcp.tc by category, or search. Each category shows its six most popular remote HTTP
-        servers. Donna can add a remote streamable HTTP server. Search also lists local servers so
-        you can see why they cannot be added. Catalogue from{" "}
+        Browse mcp.tc by category, or search. Each category shows its six most popular servers Donna
+        can add, including remote HTTP and SSE servers and local npx or uvx servers. Catalogue from{" "}
         <a href="https://mcp.tc" target="_blank" rel="noreferrer" className="underline">
           mcp.tc
         </a>

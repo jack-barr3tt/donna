@@ -52,6 +52,30 @@ services:
       timeout: 5s
       retries: 30
 
+  mcp-runner:
+    image: donna-mcp-runner
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.mcp-runner
+    ports:
+      - "8095:8095"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://donna:donna@postgres:5432/donna?sslmode=disable
+      DONNA_CONFIG: /config/config.yaml
+      DONNA_MCP_RUNNER_LISTEN: 0.0.0.0:8095
+    volumes:
+      - ${DONNA_JS_CONFIG:-./config.example.yaml}:/config/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8095/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   donna-db:
   donna-rustfs:

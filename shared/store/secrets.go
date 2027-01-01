@@ -55,6 +55,27 @@ func (s *Store) PutSecretCiphertext(ctx context.Context, name string, ciphertext
 	return nil
 }
 
+// ListToolCredentialNames returns credential names stored for server.
+func (s *Store) ListToolCredentialNames(ctx context.Context, server string) ([]string, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT name FROM tool_credentials
+		WHERE server = $1
+		ORDER BY name
+	`, server)
+	if err != nil {
+		return nil, fmt.Errorf("list credentials for %s: %w", server, err)
+	}
+
+	return collect(rows, "list credentials for "+server, func(row rowScanner) (string, error) {
+		var name string
+		if err := row.Scan(&name); err != nil {
+			return "", err
+		}
+
+		return name, nil
+	})
+}
+
 // GetToolCredentialCiphertext returns a stored tool credential. ok is false when missing.
 func (s *Store) GetToolCredentialCiphertext(ctx context.Context, server, name string) ([]byte, bool, error) {
 	var ciphertext []byte

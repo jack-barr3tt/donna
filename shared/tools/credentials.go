@@ -64,6 +64,11 @@ func (c *Credentials) Put(ctx context.Context, server, name string, plaintext []
 	return c.db.PutToolCredentialCiphertext(ctx, server, name, ciphertext)
 }
 
+// ListNames returns credential names stored for server.
+func (c *Credentials) ListNames(ctx context.Context, server string) ([]string, error) {
+	return c.db.ListToolCredentialNames(ctx, server)
+}
+
 // Delete removes the named credential. Missing rows are not an error.
 func (c *Credentials) Delete(ctx context.Context, server, name string) error {
 	return c.db.DeleteToolCredential(ctx, server, name)

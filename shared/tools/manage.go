@@ -3,18 +3,23 @@ package tools
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 // SavedServer is one stored external server as the API returns it. The bearer token is never included.
 type SavedServer struct {
-	Name     string
-	URL      string
-	Auth     string
-	Trust    Trust
-	Note     string
-	Template *string
-	TokenSet bool
-	Tools    []ToolRecord
+	Name      string
+	URL       string
+	Auth      string
+	Trust     Trust
+	Note      string
+	Template  *string
+	TokenSet  bool
+	Transport string
+	Command   string
+	Args      []string
+	Env       []EnvVar
+	Tools     []ToolRecord
 }
 
 // Create stores an external server and reloads the catalogue.
@@ -33,6 +38,11 @@ func (c *Catalogue) Create(ctx context.Context, in SaveServer) (SavedServer, err
 		return SavedServer{}, fmt.Errorf("%w: %s is reserved", ErrInvalid, in.Name)
 	}
 	c.mu.Unlock()
+
+	in, err := c.prepareSave(in)
+	if err != nil {
+		return SavedServer{}, err
+	}
 
 	rec, err := c.opt.Store.Create(ctx, in)
 	if err != nil {
@@ -63,6 +73,39 @@ func (c *Catalogue) Update(ctx context.Context, name string, in SaveServer) (Sav
 
 	if got.Own {
 		return SavedServer{}, fmt.Errorf("%w: %s is reserved", ErrInvalid, name)
+	}
+
+	in.Name = name
+	if in.Transport == "" {
+		in.Transport = got.Transport
+	}
+
+	if in.Transport == TransportStdio {
+		if in.Command == "" {
+			in.Command = got.Command
+		}
+
+		if in.Args == nil {
+			in.Args = got.Args
+		}
+
+		if in.Env == nil {
+			env, envErr := c.opt.Store.EnvVars(ctx, got)
+			if envErr != nil {
+				return SavedServer{}, envErr
+			}
+
+			in.Env = env
+		}
+
+		if in.URL == "" {
+			in.URL = got.URL
+		}
+	}
+
+	in, err = c.prepareSave(in)
+	if err != nil {
+		return SavedServer{}, err
 	}
 
 	rec, err := c.opt.Store.Update(ctx, name, in)
@@ -144,14 +187,66 @@ func (c *Catalogue) savedFromRecord(ctx context.Context, rec ServerRecord) (Save
 		tools = []ToolRecord{}
 	}
 
+	env := []EnvVar{}
+
+	if rec.Transport == TransportStdio && c.opt.Store != nil {
+		listed, err := c.opt.Store.EnvVars(ctx, rec)
+		if err != nil {
+			return SavedServer{}, err
+		}
+
+		env = listed
+	}
+
+	args := rec.Args
+	if args == nil {
+		args = []string{}
+	}
+
+	transport := rec.Transport
+	if transport == "" {
+		transport = TransportStreamableHTTP
+	}
+
 	return SavedServer{
-		Name:     rec.Name,
-		URL:      rec.URL,
-		Auth:     rec.Auth,
-		Trust:    trust,
-		Note:     rec.Note,
-		Template: rec.Template,
-		TokenSet: tokenSet,
-		Tools:    tools,
+		Name:      rec.Name,
+		URL:       rec.URL,
+		Auth:      rec.Auth,
+		Trust:     trust,
+		Note:      rec.Note,
+		Template:  rec.Template,
+		TokenSet:  tokenSet,
+		Transport: transport,
+		Command:   rec.Command,
+		Args:      args,
+		Env:       env,
+		Tools:     tools,
 	}, nil
+}
+
+func (c *Catalogue) prepareSave(in SaveServer) (SaveServer, error) {
+	transport := in.Transport
+	if transport == "" {
+		transport = TransportStreamableHTTP
+	}
+
+	if transport != TransportStdio {
+		return in, nil
+	}
+
+	if strings.TrimSpace(c.opt.MCPRunnerURL) == "" {
+		return SaveServer{}, fmt.Errorf("%w: mcp-runner URL is not configured", ErrInvalid)
+	}
+
+	command := strings.TrimSpace(in.Command)
+	if command != "npx" && command != "uvx" {
+		return SaveServer{}, fmt.Errorf("%w: command must be npx or uvx", ErrInvalid)
+	}
+
+	in.Transport = TransportStdio
+	in.Command = command
+	in.URL = MCPRunnerMCPURL(c.opt.MCPRunnerURL, in.Name)
+	in.Auth = "none"
+
+	return in, nil
 }

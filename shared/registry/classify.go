@@ -19,7 +19,7 @@ func classifyIndex(baseURL string, row indexRow) Server {
 	}
 
 	if strings.EqualFold(row.Kind, "local") {
-		out.Reason = "This server is a local package. Donna adds remote HTTP servers."
+		out.Installable = true
 		return out
 	}
 
@@ -47,8 +47,12 @@ func classifyListing(baseURL string, raw listingJSON) Server {
 		out.ListingURL = raw.Link
 	}
 
-	if strings.EqualFold(raw.Kind, "local") {
-		out.Reason = "This server is a local package. Donna adds remote HTTP servers."
+	if strings.EqualFold(raw.Kind, "local") || strings.EqualFold(raw.Transport, "stdio") {
+		local := classifyLocal(raw)
+		out.Local = &local
+		out.Installable = local.Installable
+		out.Reason = local.Reason
+
 		return out
 	}
 
@@ -69,17 +73,12 @@ func classifyRemote(raw listingJSON) Remote {
 	}
 
 	if strings.EqualFold(raw.Kind, "local") {
-		out.Reason = "This server is a local package. Donna adds remote HTTP servers."
+		out.Reason = "This listing is a local server."
 		return out
 	}
 
-	if raw.Transport == "sse" {
-		out.Reason = "Donna connects with streamable HTTP."
-		return out
-	}
-
-	if raw.Transport != streamableHTTP {
-		out.Reason = "This remote does not use streamable HTTP."
+	if raw.Transport != streamableHTTP && raw.Transport != "sse" {
+		out.Reason = "This remote does not use streamable HTTP or SSE."
 		return out
 	}
 

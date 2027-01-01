@@ -84,12 +84,17 @@ export function ToolServerCard({
               />
             </div>
           ) : null}
-          {external && server.url && onUrl ? (
+          {external && server.transport === "stdio" ? (
+            <p className="mb-2">
+              {server.command}
+              {server.args && server.args.length > 0 ? ` ${server.args.join(" ")}` : ""}
+            </p>
+          ) : external && server.url && onUrl ? (
             <ToolServerUrl url={server.url} busy={Boolean(busy)} onSave={onUrl} />
           ) : external && server.url ? (
             <p className="mb-2">{server.url}</p>
           ) : null}
-          {external && onAuth ? (
+          {external && server.transport !== "stdio" && onAuth ? (
             <ToolServerAuth
               key={`${server.name}:${server.auth ?? "none"}:${server.token_set ? "1" : "0"}`}
               server={server}

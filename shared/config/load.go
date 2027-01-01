@@ -40,7 +40,7 @@ func Load(path string) (*Config, error) {
 	setDefaults(v)
 	v.SetConfigFile(path)
 	v.SetEnvPrefix("DONNA")
-	v.SetEnvKeyReplacer(strings.NewReplacer(keyDelimiter, "_", ".", "_"))
+	v.SetEnvKeyReplacer(strings.NewReplacer(keyDelimiter, "_", ".", "_", "-", "_"))
 	v.AutomaticEnv()
 
 	if err := v.ReadInConfig(); err != nil {

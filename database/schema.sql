@@ -188,10 +188,15 @@ CREATE TABLE tool_servers (
   note text NOT NULL DEFAULT '',
   own boolean NOT NULL DEFAULT false,
   template text,
+  transport text NOT NULL DEFAULT 'streamable-http',
+  command text NOT NULL DEFAULT '',
+  args jsonb NOT NULL DEFAULT '[]'::jsonb,
+  env jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT tool_servers_auth_check CHECK (auth IN ('none', 'bearer', 'oauth')),
-  CONSTRAINT tool_servers_trust_check CHECK (trust IN ('trusted', 'untrusted'))
+  CONSTRAINT tool_servers_trust_check CHECK (trust IN ('trusted', 'untrusted')),
+  CONSTRAINT tool_servers_transport_check CHECK (transport IN ('streamable-http', 'sse', 'stdio'))
 );
 
 CREATE TABLE tool_server_tools (

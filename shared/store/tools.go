@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -10,13 +11,17 @@ import (
 
 // ToolServer is one stored MCP server.
 type ToolServer struct {
-	Name     string
-	URL      string
-	Auth     string
-	Trust    string
-	Note     string
-	Own      bool
-	Template *string
+	Name      string
+	URL       string
+	Auth      string
+	Trust     string
+	Note      string
+	Own       bool
+	Template  *string
+	Transport string
+	Command   string
+	Args      []string
+	Env       map[string]string
 }
 
 // ToolServerTool is the stored classification of one tool.
@@ -27,10 +32,12 @@ type ToolServerTool struct {
 	Enabled  bool
 }
 
+const toolServerColumns = `name, url, auth, trust, note, own, template, transport, command, args, env`
+
 // ListToolServers returns every stored server, ordered by name.
 func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT name, url, auth, trust, note, own, template
+		SELECT `+toolServerColumns+`
 		FROM tool_servers
 		ORDER BY name
 	`)
@@ -44,7 +51,7 @@ func (s *Store) ListToolServers(ctx context.Context) ([]ToolServer, error) {
 // GetToolServer returns one stored server. ok is false when no row exists.
 func (s *Store) GetToolServer(ctx context.Context, name string) (ToolServer, bool, error) {
 	rec, err := scanToolServer(s.db.QueryRow(ctx, `
-		SELECT name, url, auth, trust, note, own, template
+		SELECT `+toolServerColumns+`
 		FROM tool_servers
 		WHERE name = $1
 	`, name))
@@ -61,10 +68,19 @@ func (s *Store) GetToolServer(ctx context.Context, name string) (ToolServer, boo
 
 // InsertToolServer inserts a new server.
 func (s *Store) InsertToolServer(ctx context.Context, rec ToolServer) error {
-	_, err := s.db.Exec(ctx, `
-		INSERT INTO tool_servers (name, url, auth, trust, note, own, template, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now())
-	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Own, rec.Template)
+	if rec.Transport == "" {
+		rec.Transport = "streamable-http"
+	}
+
+	args, env, err := encodeToolServerJSON(rec)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.db.Exec(ctx, `
+		INSERT INTO tool_servers (name, url, auth, trust, note, own, template, transport, command, args, env, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), now())
+	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Own, rec.Template, rec.Transport, rec.Command, args, env)
 	if err != nil {
 		return fmt.Errorf("store tool server %s: %w", rec.Name, err)
 	}
@@ -74,11 +90,21 @@ func (s *Store) InsertToolServer(ctx context.Context, rec ToolServer) error {
 
 // UpdateToolServer replaces a stored server.
 func (s *Store) UpdateToolServer(ctx context.Context, rec ToolServer) error {
-	_, err := s.db.Exec(ctx, `
+	if rec.Transport == "" {
+		rec.Transport = "streamable-http"
+	}
+
+	args, env, err := encodeToolServerJSON(rec)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.db.Exec(ctx, `
 		UPDATE tool_servers
-		SET url = $2, auth = $3, trust = $4, note = $5, own = $6, template = $7, updated_at = now()
+		SET url = $2, auth = $3, trust = $4, note = $5, own = $6, template = $7,
+		    transport = $8, command = $9, args = $10, env = $11, updated_at = now()
 		WHERE name = $1
-	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Own, rec.Template)
+	`, rec.Name, rec.URL, rec.Auth, rec.Trust, rec.Note, rec.Own, rec.Template, rec.Transport, rec.Command, args, env)
 	if err != nil {
 		return fmt.Errorf("store tool server %s: %w", rec.Name, err)
 	}
@@ -162,11 +188,53 @@ func (s *Store) DiscoverToolServerTool(ctx context.Context, server, tool string)
 
 func scanToolServer(row rowScanner) (ToolServer, error) {
 	var rec ToolServer
-	if err := row.Scan(&rec.Name, &rec.URL, &rec.Auth, &rec.Trust, &rec.Note, &rec.Own, &rec.Template); err != nil {
+
+	var args, env []byte
+	if err := row.Scan(&rec.Name, &rec.URL, &rec.Auth, &rec.Trust, &rec.Note, &rec.Own, &rec.Template, &rec.Transport, &rec.Command, &args, &env); err != nil {
 		return ToolServer{}, err
 	}
 
+	if err := json.Unmarshal(args, &rec.Args); err != nil {
+		return ToolServer{}, fmt.Errorf("decode tool server args: %w", err)
+	}
+
+	if rec.Args == nil {
+		rec.Args = []string{}
+	}
+
+	if err := json.Unmarshal(env, &rec.Env); err != nil {
+		return ToolServer{}, fmt.Errorf("decode tool server env: %w", err)
+	}
+
+	if rec.Env == nil {
+		rec.Env = map[string]string{}
+	}
+
 	return rec, nil
+}
+
+func encodeToolServerJSON(rec ToolServer) ([]byte, []byte, error) {
+	args := rec.Args
+	if args == nil {
+		args = []string{}
+	}
+
+	env := rec.Env
+	if env == nil {
+		env = map[string]string{}
+	}
+
+	argsJSON, err := json.Marshal(args)
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode tool server args: %w", err)
+	}
+
+	envJSON, err := json.Marshal(env)
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode tool server env: %w", err)
+	}
+
+	return argsJSON, envJSON, nil
 }
 
 // SetToolServerToolApproval stores the approval mode for one tool.

@@ -74,8 +74,27 @@ type Server struct {
 	ListingURL  string
 	IconURL     string
 	Remotes     []Remote
+	Local       *Local
 	Installable bool
 	Reason      string
+}
+
+// Local is the command used to start a local MCP server.
+type Local struct {
+	Command     string
+	Args        []string
+	Env         []LocalEnv
+	Installable bool
+	Reason      string
+}
+
+// LocalEnv is one environment variable declared for a local server.
+type LocalEnv struct {
+	Name        string
+	Description string
+	Required    bool
+	Secret      bool
+	Placeholder string
 }
 
 // Remote is one published remote endpoint.
@@ -121,17 +140,20 @@ type indexRow struct {
 }
 
 type listingJSON struct {
-	Slug      string `json:"slug"`
-	Name      string `json:"name"`
-	Tagline   string `json:"tagline"`
-	Homepage  string `json:"homepage"`
-	Category  string `json:"category"`
-	Kind      string `json:"kind"`
-	Transport string `json:"transport"`
-	Auth      string `json:"auth"`
-	Endpoint  string `json:"endpoint"`
-	Icon      string `json:"icon"`
-	Link      string `json:"link"`
+	Slug           string       `json:"slug"`
+	Name           string       `json:"name"`
+	Tagline        string       `json:"tagline"`
+	Homepage       string       `json:"homepage"`
+	Category       string       `json:"category"`
+	Kind           string       `json:"kind"`
+	Transport      string       `json:"transport"`
+	Auth           string       `json:"auth"`
+	Endpoint       string       `json:"endpoint"`
+	Icon           string       `json:"icon"`
+	Link           string       `json:"link"`
+	InstallCommand string       `json:"install_command"`
+	Package        *packageJSON `json:"package"`
+	Add            []addJSON    `json:"add"`
 }
 
 // New returns a client for baseURL. An empty baseURL uses DefaultURL.
@@ -300,7 +322,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]Server, error) {
 		path = next
 	}
 
-	return c.serversFromSlugs(slugs, index), nil
+	return c.serversFromSlugs(ctx, slugs, index), nil
 }
 
 // Listing returns one catalogue listing, including the vendor endpoint.
@@ -333,7 +355,7 @@ func (c *Client) categoryServers(ctx context.Context, slug string, index map[str
 		return nil, err
 	}
 
-	return c.serversFromSlugs(parseListingSlugs(body), index), nil
+	return c.serversFromSlugs(ctx, parseListingSlugs(body), index), nil
 }
 
 func installableServers(servers []Server) []Server {
@@ -347,18 +369,52 @@ func installableServers(servers []Server) []Server {
 	return out
 }
 
-func (c *Client) serversFromSlugs(slugs []string, index map[string]indexRow) []Server {
-	out := make([]Server, 0, len(slugs))
-	for _, slug := range slugs {
-		row, ok := index[slug]
-		if !ok {
-			row = indexRow{Slug: slug, Name: slug}
-		}
+func (c *Client) serversFromSlugs(ctx context.Context, slugs []string, index map[string]indexRow) []Server {
+	out := make([]Server, len(slugs))
 
-		out = append(out, classifyIndex(c.baseURL, row))
+	var wg sync.WaitGroup
+	for i, slug := range slugs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+
+			row, ok := index[slug]
+			if !ok {
+				row = indexRow{Slug: slug, Name: slug}
+			}
+
+			if strings.EqualFold(row.Kind, "local") {
+				listing, err := c.Listing(ctx, slug)
+				if err != nil {
+					server := classifyIndex(c.baseURL, row)
+					server.Installable = false
+					server.Reason = "This listing has no local command Donna can run."
+					out[i] = server
+
+					return
+				}
+
+				out[i] = listing
+
+				return
+			}
+
+			out[i] = classifyIndex(c.baseURL, row)
+		}()
 	}
 
-	return out
+	wg.Wait()
+
+	kept := make([]Server, 0, len(out))
+	for _, server := range out {
+		if server.Name == "" {
+			continue
+		}
+
+		kept = append(kept, server)
+	}
+
+	return kept
 }
 
 func (c *Client) index(ctx context.Context) (map[string]indexRow, error) {

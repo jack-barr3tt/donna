@@ -9,6 +9,7 @@ deploy/donna.env
 api/tmp/
 agent/tmp/
 memory/tmp/
+mcp-runner/tmp/
 
 # Go
 bin/

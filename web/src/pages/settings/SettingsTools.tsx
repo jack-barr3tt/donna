@@ -126,9 +126,13 @@ export function SettingsTools() {
         removing={removing === server.name}
         onRemove={() => setPendingRemove(server.name)}
         onConnect={external ? () => void onConnect(server.name) : undefined}
-        onUrl={external ? (url) => void onUpdate(server, { url }, "Could not save the MCP URL.") : undefined}
+        onUrl={
+          external && server.transport !== "stdio"
+            ? (url) => void onUpdate(server, { url }, "Could not save the MCP URL.")
+            : undefined
+        }
         onAuth={
-          external
+          external && server.transport !== "stdio"
             ? (patch) => void onUpdate(server, patch, "Could not save the auth method.")
             : undefined
         }

@@ -13,3 +13,7 @@ test("docs-only changes skip the image", () => {
 test("js-mcp server changes publish the image", () => {
   assert.deepEqual(artifactsForDiff(["js-mcp/src/server.ts"]), ["image"]);
 });
+
+test("mcp-runner changes publish the image", () => {
+  assert.deepEqual(artifactsForDiff(["mcp-runner/main.go"]), ["image"]);
+});
