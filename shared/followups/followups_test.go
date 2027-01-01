@@ -47,7 +47,10 @@ func TestScheduleFireOnceCancelAndLimits(t *testing.T) {
 	cap, err := env.threads.Get(ctx, *fired.ThreadID)
 	require.NoError(t, err)
 	assert.Equal(t, "followup", cap.Source)
-	assert.Equal(t, "Check whether the boiler task is done.", cap.Body)
+	messages, err := env.threads.ListMessages(ctx, cap.ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, messages)
+	assert.Equal(t, "Check whether the boiler task is done.", messages[0].Body)
 	require.NotNil(t, cap.ParentThreadID)
 	assert.Equal(t, parent.ID, *cap.ParentThreadID)
 	assert.Equal(t, "trusted", cap.Trust)
@@ -197,18 +200,18 @@ func startFollowups(t *testing.T, opt followups.Options) *followEnv {
 	t.Helper()
 
 	pool := testdb.Open(t)
-	capSvc := threads.New(pool, nil)
-	svc := followups.New(pool, capSvc, opt)
+	threadSvc := threads.New(pool, nil)
+	svc := followups.New(pool, threadSvc, opt)
 
 	workers := jobs.NewWorkers()
 	followups.AddWorker(workers, svc)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
 
-	capSvc.SetJobs(client)
+	threadSvc.SetJobs(client)
 	svc.SetJobs(client)
 
-	return &followEnv{pool: pool, threads: capSvc, svc: svc}
+	return &followEnv{pool: pool, threads: threadSvc, svc: svc}
 }
 
 func (e *followEnv) createThread(t *testing.T, trust, body string) threads.Thread {

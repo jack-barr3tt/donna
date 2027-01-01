@@ -4,11 +4,13 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/jack-barr3tt/donna/agent/loop/prompts"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/media"
@@ -24,13 +26,18 @@ const (
 	outcomePlan      = "plan"
 	outcomeQuestions = "questions"
 	outcomeInvalid   = "invalid"
+
+	contextLimitReason = "This thread is too long to continue. The prompt is over the context token limit."
 )
+
+// ErrContextLimit is returned when the rendered thread prompt is over the token budget.
+var ErrContextLimit = errors.New("thread exceeds the context token limit")
 
 // Limits are the agent.* caps the loop enforces.
 type Limits struct {
-	MaxCallsPerPlan      int
-	MaxQuestionsPerRound int
-	ContextMaxTokens     int
+	MaxCallsPerPlan     int
+	MaxQuestionsPerTurn int
+	ContextMaxTokens    int
 }
 
 // Runner works through one thread in turns.
@@ -46,7 +53,7 @@ type Runner struct {
 	chat        ChatFunc
 	model       func() string
 	limits      Limits
-	maxRounds   int
+	maxTurns    int
 }
 
 // Options configures a Runner.
@@ -62,7 +69,7 @@ type Options struct {
 	Chat        ChatFunc
 	Model       func() string
 	Limits      Limits
-	MaxRounds   int
+	MaxTurns    int
 }
 
 // New returns a runner.
@@ -72,17 +79,17 @@ func New(opt Options) *Runner {
 		limits.MaxCallsPerPlan = 10
 	}
 
-	if limits.MaxQuestionsPerRound <= 0 {
-		limits.MaxQuestionsPerRound = 4
+	if limits.MaxQuestionsPerTurn <= 0 {
+		limits.MaxQuestionsPerTurn = 4
 	}
 
 	if limits.ContextMaxTokens <= 0 {
 		limits.ContextMaxTokens = 24000
 	}
 
-	maxRounds := opt.MaxRounds
-	if maxRounds <= 0 {
-		maxRounds = 10
+	maxTurns := opt.MaxTurns
+	if maxTurns <= 0 {
+		maxTurns = 10
 	}
 
 	return &Runner{
@@ -97,11 +104,11 @@ func New(opt Options) *Runner {
 		chat:        opt.Chat,
 		model:       opt.Model,
 		limits:      limits,
-		maxRounds:   maxRounds,
+		maxTurns:    maxTurns,
 	}
 }
 
-// Run loads the thread and works through turns until the round ends.
+// Run loads the thread and works through turns until the turn ends.
 func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) error {
 	thread, err := r.LoadThread(ctx, threadID, trigger)
 	if err != nil {
@@ -129,7 +136,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	for {
 		schema := turnSchema(schemaOpts{
 			maxPlanCalls: r.limits.MaxCallsPerPlan,
-			maxQuestions: r.limits.MaxQuestionsPerRound,
+			maxQuestions: r.limits.MaxQuestionsPerTurn,
 			tools:        listed,
 		})
 
@@ -143,6 +150,15 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 
 		fitted, err := fitThread(thread, listed, system, r.limits.ContextMaxTokens)
 		if err != nil {
+			if errors.Is(err, ErrContextLimit) {
+				reason := contextLimitReason
+				if transErr := r.threads.Transition(ctx, threadID, threads.StatusFailed, &reason); transErr != nil {
+					return transErr
+				}
+
+				return nil
+			}
+
 			return err
 		}
 
@@ -160,7 +176,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 		if len(valErrs) == 0 {
 			valErrs = validateTurn(parsed, validateOpts{
 				maxPlanCalls: r.limits.MaxCallsPerPlan,
-				maxQuestions: r.limits.MaxQuestionsPerRound,
+				maxQuestions: r.limits.MaxQuestionsPerTurn,
 				tools:        listed,
 				doneCalls:    doneCalls,
 			})
@@ -179,14 +195,14 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 			if len(valErrs) == 0 {
 				valErrs = validateTurn(parsed, validateOpts{
 					maxPlanCalls: r.limits.MaxCallsPerPlan,
-					maxQuestions: r.limits.MaxQuestionsPerRound,
+					maxQuestions: r.limits.MaxQuestionsPerTurn,
 					tools:        listed,
 					doneCalls:    doneCalls,
 				})
 			}
 
 			if len(valErrs) > 0 {
-				return r.store(ctx, threadID, thread, RoundOutcome{
+				return r.store(ctx, threadID, thread, TurnOutcome{
 					Trigger:          triggerOr(thread, trigger),
 					Model:            r.modelName(),
 					PromptName:       promptName,
@@ -207,7 +223,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				plan.Calls = append(plan.Calls, ProposedCall(call))
 			}
 
-			return r.store(ctx, threadID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, TurnOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -234,7 +250,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				proposed = append(proposed, item)
 			}
 
-			return r.store(ctx, threadID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, TurnOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -246,7 +262,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 				Questions:     proposed,
 			})
 		case kindDone:
-			return r.store(ctx, threadID, thread, RoundOutcome{
+			return r.store(ctx, threadID, thread, TurnOutcome{
 				Trigger:       triggerOr(thread, trigger),
 				Model:         r.modelName(),
 				PromptName:    promptName,
@@ -263,12 +279,12 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	}
 }
 
-func (r *Runner) store(ctx context.Context, threadID uuid.UUID, thread Thread, out RoundOutcome) error {
+func (r *Runner) store(ctx context.Context, threadID uuid.UUID, thread Thread, out TurnOutcome) error {
 	if out.Trigger == "" {
 		out.Trigger = thread.Trigger
 	}
 
-	return r.StoreRound(ctx, threadID, out)
+	return r.StoreTurn(ctx, threadID, out)
 }
 
 func (r *Runner) listTools() []tools.Tool {
@@ -298,20 +314,28 @@ func (r *Runner) modelName() string {
 func doneCallsFrom(thread Thread, listed []tools.Tool) []Call {
 	var out []Call
 
-	collect := func(rounds []Round, compactAll bool) {
-		for i, round := range rounds {
-			compact := compactRound(rounds, i, compactAll)
-			for _, call := range round.Calls {
+	collect := func(messages []Message, compactAll bool) {
+		agentIndex := 0
+
+		for _, msg := range messages {
+			if msg.Role != "agent" {
+				continue
+			}
+
+			compact := compactAgent(messages, agentIndex, compactAll)
+			for _, call := range msg.Calls {
 				call.ReplayCut = resultCut(call, compact)
 				call.Pure = toolIsPure(listed, call.Server, call.Tool)
 				out = append(out, call)
 			}
+
+			agentIndex++
 		}
 	}
-	collect(thread.Rounds, false)
+	collect(thread.Messages, false)
 
 	if thread.Parent != nil {
-		collect(thread.Parent.Rounds, true)
+		collect(thread.Parent.Messages, true)
 	}
 
 	return out
@@ -356,4 +380,22 @@ func triggerOr(thread Thread, trigger string) string {
 	}
 
 	return thread.Trigger
+}
+
+func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int) (string, error) {
+	text, _, err := prompts.Render("thread", threadData(thread, listed))
+	if err != nil {
+		return "", err
+	}
+
+	budget := maxTokens - inference.TokenCount(system)
+	if budget < 1 {
+		budget = 1
+	}
+
+	if inference.TokenCount(text) <= budget {
+		return text, nil
+	}
+
+	return "", fmt.Errorf("%w: %d tokens, limit %d", ErrContextLimit, inference.TokenCount(system)+inference.TokenCount(text), maxTokens)
 }

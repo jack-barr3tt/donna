@@ -90,7 +90,7 @@ type Options struct {
 }
 
 // New returns an attachments service.
-func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) (*Service, error) {
+func New(pool *pgxpool.Pool, threadSvc *threads.Service, opt Options) (*Service, error) {
 	if opt.Store == nil {
 		return nil, fmt.Errorf("blob store is required")
 	}
@@ -111,7 +111,7 @@ func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) (*Service, er
 
 	return &Service{
 		db:          store.New(pool),
-		threads:     capSvc,
+		threads:     threadSvc,
 		store:       opt.Store,
 		maxBytes:    opt.MaxBytes,
 		copyBuffer:  buf,

@@ -23,21 +23,21 @@ func TestSyncAPIPushAndPull(t *testing.T) {
 	pool := testdb.Open(t)
 	store, key := testAccount(t, pool)
 
-	capSvc := threads.New(pool, nil)
+	threadSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
 	threads.AddWorker(workers)
 	client, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
-	capSvc.SetJobs(client)
+	threadSvc.SetJobs(client)
 
 	reg := syncsvc.NewRegistry()
-	syncsvc.RegisterThreads(reg, capSvc)
+	syncsvc.RegisterThreads(reg, threadSvc)
 	syncsvc.RegisterAttachments(reg)
 	syncService := syncsvc.New(pool, reg, 2, 500)
 
 	app := api.NewApp()
 	app.Use(auth.Middleware(store, api.RequiresAuth, api.OperationID))
-	api.RegisterHandlers(app, api.NewServer(capSvc, store, syncService, nil))
+	api.RegisterHandlers(app, api.NewServer(threadSvc, store, syncService, nil))
 
 	unauth := request(t, app, http.MethodPost, "/api/sync/push", "", map[string]any{"ops": []any{}})
 	assert.Equal(t, http.StatusUnauthorized, unauth.StatusCode)

@@ -18,7 +18,6 @@ $$;
 CREATE TABLE threads (
   id uuid PRIMARY KEY,
   source text NOT NULL,
-  body text NOT NULL DEFAULT '',
   transcript_source text,
   captured_at timestamptz NOT NULL,
   captured_tz text NOT NULL,
@@ -66,9 +65,50 @@ CREATE TRIGGER threads_set_sync_seq
 
 CREATE INDEX threads_seq_idx ON threads (seq);
 
+CREATE TABLE messages (
+  id uuid PRIMARY KEY,
+  thread_id uuid NOT NULL REFERENCES threads (id),
+  role text NOT NULL DEFAULT 'user',
+  body text NOT NULL DEFAULT '',
+  trigger text,
+  model text,
+  prompt_name text,
+  prompt_version text,
+  tainted boolean NOT NULL DEFAULT false,
+  raw_output text,
+  outcome text,
+  validation_errors jsonb,
+  latency_ms integer,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
+  CONSTRAINT messages_role_check CHECK (role IN ('user', 'agent')),
+  CONSTRAINT messages_trigger_check CHECK (
+    trigger IS NULL OR trigger IN ('thread', 'answer', 'plan_finished', 'reply', 'retry', 'followup')
+  ),
+  CONSTRAINT messages_outcome_check CHECK (
+    outcome IS NULL OR outcome IN ('plan', 'questions', 'done', 'invalid')
+  ),
+  CONSTRAINT messages_agent_trigger_check CHECK (
+    (role = 'user' AND trigger IS NULL AND outcome IS NULL)
+    OR (role = 'agent' AND trigger IS NOT NULL)
+  )
+);
+
+CREATE TRIGGER messages_set_sync_seq
+  BEFORE INSERT OR UPDATE ON messages
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE INDEX messages_seq_idx ON messages (seq);
+CREATE INDEX messages_thread_id_idx ON messages (thread_id);
+CREATE INDEX messages_thread_agent_idx ON messages (thread_id, created_at)
+  WHERE role = 'agent' AND deleted_at IS NULL;
+
 CREATE TABLE attachments (
   id uuid PRIMARY KEY,
   thread_id uuid NOT NULL REFERENCES threads (id),
+  message_id uuid NOT NULL REFERENCES messages (id),
   kind text NOT NULL,
   content_type text NOT NULL,
   bytes bigint,
@@ -89,6 +129,7 @@ CREATE TRIGGER attachments_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX attachments_seq_idx ON attachments (seq);
+CREATE INDEX attachments_message_id_idx ON attachments (message_id);
 
 CREATE TABLE applied_ops (
   op_id uuid PRIMARY KEY,
@@ -210,43 +251,9 @@ CREATE TABLE tool_server_tools (
   CONSTRAINT tool_server_tools_approval_check CHECK (approval IN ('auto', 'manual'))
 );
 
-CREATE TABLE agent_runs (
-  id uuid PRIMARY KEY,
-  thread_id uuid NOT NULL REFERENCES threads (id),
-  round integer NOT NULL,
-  trigger text NOT NULL,
-  model text,
-  prompt_name text,
-  prompt_version text,
-  tainted boolean NOT NULL DEFAULT false,
-  raw_output text,
-  outcome text,
-  summary text,
-  validation_errors jsonb,
-  latency_ms integer,
-  trace_id text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  seq bigint NOT NULL,
-  deleted_at timestamptz,
-  CONSTRAINT agent_runs_trigger_check CHECK (
-    trigger IN ('thread', 'answer', 'plan_finished', 'reply', 'undo', 'retry', 'followup')
-  ),
-  CONSTRAINT agent_runs_outcome_check CHECK (
-    outcome IS NULL OR outcome IN ('plan', 'questions', 'done', 'invalid')
-  )
-);
-
-CREATE TRIGGER agent_runs_set_sync_seq
-  BEFORE INSERT OR UPDATE ON agent_runs
-  FOR EACH ROW
-  EXECUTE FUNCTION set_sync_seq();
-
-CREATE INDEX agent_runs_seq_idx ON agent_runs (seq);
-CREATE INDEX agent_runs_thread_id_idx ON agent_runs (thread_id, round);
-
 CREATE TABLE plans (
   id uuid PRIMARY KEY,
-  run_id uuid NOT NULL UNIQUE REFERENCES agent_runs (id),
+  message_id uuid NOT NULL UNIQUE REFERENCES messages (id),
   thread_id uuid NOT NULL REFERENCES threads (id),
   summary text NOT NULL,
   status text NOT NULL,
@@ -269,7 +276,6 @@ CREATE INDEX plans_thread_id_idx ON plans (thread_id);
 
 CREATE TABLE tool_calls (
   id uuid PRIMARY KEY,
-  run_id uuid NOT NULL REFERENCES agent_runs (id),
   plan_id uuid NOT NULL REFERENCES plans (id),
   thread_id uuid NOT NULL REFERENCES threads (id),
   position integer NOT NULL,
@@ -312,12 +318,11 @@ CREATE TRIGGER tool_calls_set_sync_seq
 
 CREATE INDEX tool_calls_seq_idx ON tool_calls (seq);
 CREATE INDEX tool_calls_thread_id_idx ON tool_calls (thread_id);
-CREATE INDEX tool_calls_run_id_idx ON tool_calls (run_id);
 CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
 
 CREATE TABLE questions (
   id uuid PRIMARY KEY,
-  run_id uuid REFERENCES agent_runs (id),
+  message_id uuid NOT NULL REFERENCES messages (id),
   thread_id uuid NOT NULL REFERENCES threads (id),
   position integer NOT NULL,
   prompt text NOT NULL,
@@ -343,7 +348,7 @@ CREATE TRIGGER questions_set_sync_seq
 
 CREATE INDEX questions_seq_idx ON questions (seq);
 CREATE INDEX questions_thread_id_idx ON questions (thread_id);
-CREATE INDEX questions_run_id_idx ON questions (run_id);
+CREATE INDEX questions_message_id_idx ON questions (message_id);
 
 CREATE TABLE question_answers (
   id uuid PRIMARY KEY,
@@ -501,8 +506,8 @@ CREATE TRIGGER threads_notify_change
   FOR EACH ROW
   EXECUTE FUNCTION notify_thread_change();
 
-CREATE TRIGGER agent_runs_notify_change
-  AFTER INSERT OR UPDATE OR DELETE ON agent_runs
+CREATE TRIGGER messages_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON messages
   FOR EACH ROW
   EXECUTE FUNCTION notify_thread_change();
 

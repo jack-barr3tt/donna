@@ -89,9 +89,14 @@ func TestExistingThreadWithoutSummaryIsLeftAlone(t *testing.T) {
 	env := startSummaries(t)
 	id := uuid.New()
 	_, err := env.pool.Exec(context.Background(), `
-		INSERT INTO threads (id, source, body, captured_at, captured_tz, trust, status)
-		VALUES ($1, 'text', 'buy oat milk', now(), 'Europe/London', 'untrusted', 'no_action')
+		INSERT INTO threads (id, source, captured_at, captured_tz, trust, status)
+		VALUES ($1, 'text', now(), 'Europe/London', 'untrusted', 'no_action')
 	`, id)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(context.Background(), `
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'user', 'buy oat milk', now(), nextval('sync_seq'))
+	`, uuid.New(), id)
 	require.NoError(t, err)
 
 	var n int

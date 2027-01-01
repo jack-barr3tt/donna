@@ -40,28 +40,30 @@ type RepairData struct {
 
 // ThreadData is the typed input for thread.tmpl.
 type ThreadData struct {
-	Opening    OpeningData
-	Parent     *OpeningData
+	ThreadView
+	Parent     *ThreadView
 	Trigger    string
 	Tainted    bool
 	Unattended bool
-	Rounds     []RoundData
 }
 
-// OpeningData is one thread as opening.tmpl writes it.
-type OpeningData struct {
-	Parent      bool
+// ThreadView is one thread's metadata and messages.
+type ThreadView struct {
 	Clock       string
 	Source      string
 	Trust       string
-	Body        string
-	Untrusted   bool
-	Notes       []string
-	Questions   []QuestionData
 	Metadata    string
 	Images      []ImageData
 	Attachments []AttachmentData
-	Rounds      []RoundData
+	Messages    []MessageData
+}
+
+// MessageData is one user or agent turn.
+type MessageData struct {
+	Role      string
+	Body      string
+	Untrusted bool
+	Turn      *TurnData
 }
 
 // AttachmentData is one thread attachment ID the agent can pass to a file argument.
@@ -72,7 +74,7 @@ type AttachmentData struct {
 	Purged      bool
 }
 
-// ImageData is one thread image as opening.tmpl writes it.
+// ImageData is one thread image as the thread prompt writes it.
 type ImageData struct {
 	Index     int
 	ID        string
@@ -82,18 +84,16 @@ type ImageData struct {
 	Seen      bool
 }
 
-// RoundData is one earlier round as round.tmpl writes it.
-type RoundData struct {
-	Round     int
+// TurnData is one earlier agent turn as turn.tmpl writes it.
+type TurnData struct {
 	Trigger   string
 	Outcome   string
-	Summary   string
 	Calls     []CallData
 	Plan      *PlanData
 	Questions []QuestionData
 }
 
-// QuestionData is one question as round.tmpl writes it.
+// QuestionData is one question as turn.tmpl writes it.
 type QuestionData struct {
 	Prompt string
 	Kind   string
@@ -101,13 +101,13 @@ type QuestionData struct {
 	Answer string
 }
 
-// PlanData is a stored plan on an earlier round.
+// PlanData is a stored plan on an earlier turn.
 type PlanData struct {
 	Summary string
 	Status  string
 }
 
-// CallData is one tool call on an earlier round.
+// CallData is one tool call on an earlier turn.
 type CallData struct {
 	Server       string
 	Tool         string

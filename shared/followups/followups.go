@@ -66,7 +66,7 @@ type Service struct {
 }
 
 // New returns a follow-up service. jobsClient may be set later with SetJobs.
-func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) *Service {
+func New(pool *pgxpool.Pool, threadSvc *threads.Service, opt Options) *Service {
 	now := opt.Now
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
@@ -74,7 +74,7 @@ func New(pool *pgxpool.Pool, capSvc *threads.Service, opt Options) *Service {
 
 	return &Service{
 		store:   store.New(pool),
-		threads: capSvc,
+		threads: threadSvc,
 		depth:   opt.MaxChainDepth,
 		delay:   opt.MaxDelay,
 		now:     now,
@@ -373,13 +373,13 @@ func (s *Service) threadTainted(ctx context.Context, cap threads.Thread) (bool, 
 		return true, nil
 	}
 
-	runs, err := s.store.ListAgentRuns(ctx, cap.ID)
+	messages, err := s.store.ListAgentMessages(ctx, cap.ID)
 	if err != nil {
 		return false, err
 	}
 
-	for _, run := range runs {
-		if run.Tainted {
+	for _, message := range messages {
+		if message.Tainted {
 			return true, nil
 		}
 	}

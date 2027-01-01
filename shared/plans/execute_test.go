@@ -70,18 +70,18 @@ func TestPlanWaitsUntilAllDecidedThenRunsApprovedConcurrently(t *testing.T) {
 	close(release)
 	env.waitPlan(t, id, "finished")
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	require.NotNil(t, rounds[0].Plan)
-	assert.Equal(t, "done", rounds[0].Calls[0].Status)
-	assert.Equal(t, "done", rounds[0].Calls[1].Status)
-	assert.Equal(t, "rejected", rounds[0].Calls[2].Status)
-	require.NotNil(t, rounds[0].Calls[2].RejectReason)
-	assert.Equal(t, "leave this one", *rounds[0].Calls[2].RejectReason)
+	require.Len(t, turns, 1)
+	require.NotNil(t, turns[0].Plan)
+	assert.Equal(t, "done", turns[0].Calls[0].Status)
+	assert.Equal(t, "done", turns[0].Calls[1].Status)
+	assert.Equal(t, "rejected", turns[0].Calls[2].Status)
+	require.NotNil(t, turns[0].Calls[2].RejectReason)
+	assert.Equal(t, "leave this one", *turns[0].Calls[2].RejectReason)
 }
 
-func TestAllRejectedStartsExactlyOneRound(t *testing.T) {
+func TestAllRejectedStartsExactlyOneTurn(t *testing.T) {
 	env := startPlans(t, nil)
 	id, callIDs := env.seedPlan(t, 3)
 
@@ -92,13 +92,13 @@ func TestAllRejectedStartsExactlyOneRound(t *testing.T) {
 	env.waitStatus(t, id, threads.StatusQueued)
 	env.waitAgentJobs(t, id, 1)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	assert.Equal(t, "finished", rounds[0].Plan.Status)
+	require.Len(t, turns, 1)
+	assert.Equal(t, "finished", turns[0].Plan.Status)
 }
 
-func TestSimultaneousSettlesStartOneRound(t *testing.T) {
+func TestSimultaneousSettlesStartOneTurn(t *testing.T) {
 	env := startPlans(t, testserver.New())
 	id, callIDs := env.seedPlan(t, 3)
 
@@ -142,10 +142,10 @@ func TestFailedCallStillFinishesPlan(t *testing.T) {
 	env.waitPlan(t, id, "finished")
 	env.waitAgentJobs(t, id, 1)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 
-	statuses := []string{rounds[0].Calls[0].Status, rounds[0].Calls[1].Status}
+	statuses := []string{turns[0].Calls[0].Status, turns[0].Calls[1].Status}
 	assert.Contains(t, statuses, "failed")
 	assert.Contains(t, statuses, "done")
 }
@@ -170,11 +170,11 @@ func TestCrashLeavesCallUnknownAndDoesNotRerun(t *testing.T) {
 	env.waitPlan(t, id, "finished")
 	env.waitAgentJobs(t, id, 1)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	assert.Equal(t, "unknown", rounds[0].Calls[0].Status)
-	require.NotNil(t, rounds[0].Calls[0].Error)
-	assert.Contains(t, *rounds[0].Calls[0].Error, "crash")
+	assert.Equal(t, "unknown", turns[0].Calls[0].Status)
+	require.NotNil(t, turns[0].Calls[0].Error)
+	assert.Contains(t, *turns[0].Calls[0].Error, "crash")
 	env.executor.AssertNotCalled(t, "Call", mock.Anything, mock.Anything)
 }
 
@@ -213,10 +213,10 @@ func TestExecuteWaitsWhenMCPUnavailable(t *testing.T) {
 
 	time.Sleep(300 * time.Millisecond)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	assert.Equal(t, "approved", rounds[0].Calls[0].Status)
+	require.Len(t, turns, 1)
+	assert.Equal(t, "approved", turns[0].Calls[0].Status)
 
 	var state string
 
@@ -279,29 +279,29 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	_, err = env.pool.Exec(context.Background(), `UPDATE threads SET status = 'awaiting_approval' WHERE id = $1`, threadID)
 	require.NoError(t, err)
 
-	runID := uuid.New()
+	messageID := uuid.New()
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Attach photo')
-	`, runID, threadID)
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Attach photo', 'thread', 'plan', now(), nextval('sync_seq'))
+	`, messageID, threadID)
 	require.NoError(t, err)
 
 	planID := uuid.New()
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
+		INSERT INTO plans (id, message_id, thread_id, summary, status)
 		VALUES ($1, $2, $3, 'Attach photo', 'awaiting_approval')
-	`, planID, runID, threadID)
+	`, planID, messageID, threadID)
 	require.NoError(t, err)
 
 	callID := uuid.New()
 	args := `{"name":"Ada","file":"` + attID.String() + `"}`
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO tool_calls (id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status)
-		VALUES ($1, $2, $3, $4, 0, 'pond', 'duck_photo', $5, 'Attach the photo', 'proposed')
-	`, callID, runID, planID, threadID, args)
+		INSERT INTO tool_calls (id, plan_id, thread_id, position, server, tool, arguments, summary, status)
+		VALUES ($1, $2, $3, 0, 'pond', 'duck_photo', $4, 'Attach the photo', 'proposed')
+	`, callID, planID, threadID, args)
 	require.NoError(t, err)
 
-	listed, err := env.plans.ListAwaiting(context.Background())
+	listed, err := env.plans.TurnsByThread(context.Background(), threadID)
 	require.NoError(t, err)
 	require.NotEmpty(t, listed)
 	require.NotEmpty(t, listed[0].Calls)
@@ -311,15 +311,15 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	env.decide(t, callID, true, "")
 	env.waitPlan(t, threadID, "finished")
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), threadID)
+	turns, err := env.plans.TurnsByThread(context.Background(), threadID)
 	require.NoError(t, err)
-	require.NotNil(t, rounds[0].Plan)
-	assert.Equal(t, "done", rounds[0].Calls[0].Status)
-	require.NotNil(t, rounds[0].Calls[0].Result)
-	assert.Contains(t, *rounds[0].Calls[0].Result, "22 byte photo")
-	assert.NotContains(t, *rounds[0].Calls[0].Result, "/uploads/")
-	assert.NotContains(t, *rounds[0].Calls[0].Result, "a longer photo payload")
-	assert.JSONEq(t, args, string(rounds[0].Calls[0].Arguments))
+	require.NotNil(t, turns[0].Plan)
+	assert.Equal(t, "done", turns[0].Calls[0].Status)
+	require.NotNil(t, turns[0].Calls[0].Result)
+	assert.Contains(t, *turns[0].Calls[0].Result, "22 byte photo")
+	assert.NotContains(t, *turns[0].Calls[0].Result, "/uploads/")
+	assert.NotContains(t, *turns[0].Calls[0].Result, "a longer photo payload")
+	assert.JSONEq(t, args, string(turns[0].Calls[0].Arguments))
 	require.Len(t, pond.Photos(), 1)
 	assert.Equal(t, payload, pond.Photos()[0])
 }
@@ -344,11 +344,11 @@ func TestDismissCancelsUndecidedCalls(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusDismissed, cap.Status)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
-	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
-	assert.Equal(t, "cancelled", rounds[0].Calls[1].Status)
+	assert.Equal(t, "cancelled", turns[0].Plan.Status)
+	assert.Equal(t, "cancelled", turns[0].Calls[0].Status)
+	assert.Equal(t, "cancelled", turns[0].Calls[1].Status)
 }
 
 func TestDismissRefusedWhileExecuting(t *testing.T) {
@@ -361,31 +361,31 @@ func TestDismissRefusedWhileExecuting(t *testing.T) {
 	require.ErrorIs(t, err, threads.ErrIllegalTransition)
 }
 
-func TestReplyCancelsAwaitingPlan(t *testing.T) {
+func TestSendCancelsAwaitingPlan(t *testing.T) {
 	env := startPlans(t, testserver.New())
 	id, callIDs := env.seedPlan(t, 2)
 	env.decide(t, callIDs[0], true, "")
 
-	require.NoError(t, env.plans.Reply(context.Background(), id, "do something else"))
+	require.NoError(t, env.plans.Send(context.Background(), id, "do something else"))
 
 	cap, err := env.threads.Get(context.Background(), id)
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusQueued, cap.Status)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	assert.Equal(t, "cancelled", rounds[0].Plan.Status)
-	assert.Equal(t, "cancelled", rounds[0].Calls[0].Status)
-	assert.Equal(t, "cancelled", rounds[0].Calls[1].Status)
+	assert.Equal(t, "cancelled", turns[0].Plan.Status)
+	assert.Equal(t, "cancelled", turns[0].Calls[0].Status)
+	assert.Equal(t, "cancelled", turns[0].Calls[1].Status)
 }
 
-func TestReplyRefusedWhileExecuting(t *testing.T) {
+func TestSendRefusedWhileExecuting(t *testing.T) {
 	env := startPlans(t, nil)
 	id, _ := env.seedPlan(t, 1)
 	_, err := env.pool.Exec(context.Background(), `UPDATE threads SET status = 'executing' WHERE id = $1`, id)
 	require.NoError(t, err)
 
-	err = env.plans.Reply(context.Background(), id, "later")
+	err = env.plans.Send(context.Background(), id, "later")
 	require.ErrorIs(t, err, threads.ErrIllegalTransition)
 }
 
@@ -483,27 +483,27 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 	_, err = e.pool.Exec(ctx, `UPDATE threads SET status = 'awaiting_approval' WHERE id = $1`, threadID)
 	require.NoError(t, err)
 
-	runID := uuid.New()
+	messageID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Add ducks')
-	`, runID, threadID)
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Add ducks', 'thread', 'plan', now(), nextval('sync_seq'))
+	`, messageID, threadID)
 	require.NoError(t, err)
 
 	planID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
+		INSERT INTO plans (id, message_id, thread_id, summary, status)
 		VALUES ($1, $2, $3, 'Add ducks', 'awaiting_approval')
-	`, planID, runID, threadID)
+	`, planID, messageID, threadID)
 	require.NoError(t, err)
 
 	ids := make([]uuid.UUID, n)
 	for i := 0; i < n; i++ {
 		ids[i] = uuid.New()
 		_, err = e.pool.Exec(ctx, `
-			INSERT INTO tool_calls (id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status)
-			VALUES ($1, $2, $3, $4, $5, 'pond', 'duck_add', $6, $7, 'proposed')
-		`, ids[i], runID, planID, threadID, i, `{"name":"Duck"}`, "Add a duck")
+			INSERT INTO tool_calls (id, plan_id, thread_id, position, server, tool, arguments, summary, status)
+			VALUES ($1, $2, $3, $4, 'pond', 'duck_add', $5, $6, 'proposed')
+		`, ids[i], planID, threadID, i, `{"name":"Duck"}`, "Add a duck")
 		require.NoError(t, err)
 	}
 
@@ -551,17 +551,17 @@ func (e *planEnv) waitPlan(t *testing.T, threadID uuid.UUID, want string) {
 	deadline := time.Now().Add(10 * time.Second)
 
 	for {
-		rounds, err := e.plans.RoundsByThread(context.Background(), threadID)
+		turns, err := e.plans.TurnsByThread(context.Background(), threadID)
 		require.NoError(t, err)
 
-		if len(rounds) == 1 && rounds[0].Plan != nil && rounds[0].Plan.Status == want {
+		if len(turns) == 1 && turns[0].Plan != nil && turns[0].Plan.Status == want {
 			return
 		}
 
 		if time.Now().After(deadline) {
 			status := ""
-			if len(rounds) == 1 && rounds[0].Plan != nil {
-				status = rounds[0].Plan.Status
+			if len(turns) == 1 && turns[0].Plan != nil {
+				status = turns[0].Plan.Status
 			}
 
 			t.Fatalf("plan status = %s, want %s", status, want)

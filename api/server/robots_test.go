@@ -63,7 +63,6 @@ func TestRobotAPI(t *testing.T) {
 	require.NotNil(t, robots[0].ExpiresAt)
 	assert.NotContains(t, listed.Body, robot.Token)
 
-	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/plans", "Bearer "+robot.Token, nil).StatusCode)
 	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/inference", "Bearer "+robot.Token, nil).StatusCode)
 	assert.Equal(t, http.StatusForbidden, request(t, app, http.MethodGet, "/api/robots", "Bearer "+robot.Token, nil).StatusCode)
 
@@ -86,7 +85,8 @@ func TestRobotAPI(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(status.Body), &robotDetail))
 	assert.Equal(t, "api", robotDetail.Source)
 	assert.Equal(t, "untrusted", robotDetail.Trust)
-	assert.Equal(t, "pick up oat milk", robotDetail.Body)
+	require.NotEmpty(t, robotDetail.Messages)
+	assert.Equal(t, "pick up oat milk", robotDetail.Messages[0].Body)
 	assert.Equal(t, "queued", robotDetail.Status)
 
 	trusted := request(t, app, http.MethodPost, "/api/threads", "Bearer "+robot.Token, map[string]any{

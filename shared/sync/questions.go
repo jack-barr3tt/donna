@@ -17,7 +17,7 @@ import (
 type QuestionRecord struct {
 	Type      string             `json:"type"`
 	ID        uuid.UUID          `json:"id"`
-	RunID     *uuid.UUID         `json:"run_id"`
+	MessageID uuid.UUID          `json:"message_id"`
 	ThreadID  uuid.UUID          `json:"thread_id"`
 	Position  int                `json:"position"`
 	Prompt    string             `json:"prompt"`
@@ -55,10 +55,9 @@ type answerPayload struct {
 	AnsweredAt time.Time `json:"answered_at"`
 }
 
-// RegisterQuestions adds answer and reply ops and pull sources.
+// RegisterQuestions adds the answer op and pull sources.
 func RegisterQuestions(r *Registry, svc *questions.Service) {
 	r.RegisterOp("question.answer", answerHandler(svc))
-	r.RegisterOp("thread.reply", replyNoteHandler(svc))
 	r.RegisterPull(pullQuestions)
 	r.RegisterPull(pullQuestionAnswers)
 }
@@ -90,25 +89,6 @@ func answerHandler(svc *questions.Service) Handler {
 	}
 }
 
-func replyNoteHandler(svc *questions.Service) Handler {
-	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
-		var p replyPayload
-		if err := decodePayload(op, &p); err != nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if p.ID == uuid.Nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if err := svc.Using(st).Reply(ctx, p.ID, p.Note); err != nil {
-			return mapThreadErr(err)
-		}
-
-		return Applied(), nil
-	}
-}
-
 func mapQuestionErr(err error) (Result, error) {
 	switch {
 	case errors.Is(err, questions.ErrNotFound), errors.Is(err, threads.ErrNotFound):
@@ -131,7 +111,7 @@ func pullQuestions(ctx context.Context, st *store.Store, since int64, limit int)
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := QuestionRecord{
-			Type: "question", ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID,
+			Type: "question", ID: row.ID, MessageID: row.MessageID, ThreadID: row.ThreadID,
 			Position: row.Position, Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

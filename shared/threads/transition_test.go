@@ -65,7 +65,7 @@ func TestTransitions(t *testing.T) {
 	}
 }
 
-func TestDismissAndReply(t *testing.T) {
+func TestDismissAndSend(t *testing.T) {
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc, _ := startService(t, pool)
@@ -88,14 +88,14 @@ func TestDismissAndReply(t *testing.T) {
 			assert.NotNil(t, got.ResolvedAt)
 		})
 
-		t.Run("reply_"+string(from), func(t *testing.T) {
+		t.Run("send_"+string(from), func(t *testing.T) {
 			id := insertThread(t, pool, from)
 			if from.Final() {
 				_, err := pool.Exec(ctx, `UPDATE threads SET resolved_at = now() WHERE id = $1`, id)
 				require.NoError(t, err)
 			}
 
-			err := svc.Reply(ctx, id, "try again")
+			err := svc.Send(ctx, id, "try again")
 			if from == threads.StatusQueued || from == threads.StatusThinking || from == threads.StatusExecuting {
 				require.ErrorIs(t, err, threads.ErrIllegalTransition)
 
@@ -119,11 +119,18 @@ func insertThread(t *testing.T, pool *pgxpool.Pool, status threads.Status) uuid.
 	t.Helper()
 
 	id := uuid.New()
+	now := time.Now()
 	_, err := pool.Exec(context.Background(), `
 		INSERT INTO threads (
-			id, source, body, captured_at, captured_tz, trust, status
-		) VALUES ($1, 'text', 'note', $2, 'Europe/London', 'trusted', $3)
-	`, id, time.Now(), status)
+			id, source, captured_at, captured_tz, trust, status
+		) VALUES ($1, 'text', $2, 'Europe/London', 'trusted', $3)
+	`, id, now, status)
+	require.NoError(t, err)
+
+	_, err = pool.Exec(context.Background(), `
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'user', 'note', $3, nextval('sync_seq'))
+	`, uuid.New(), id, now)
 	require.NoError(t, err)
 
 	return id

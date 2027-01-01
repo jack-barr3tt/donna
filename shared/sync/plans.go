@@ -16,13 +16,18 @@ type callPayload struct {
 	Reason string    `json:"reason"`
 }
 
-// RegisterPlans adds approval ops and replaces dismiss and reply so undecided
+type messageCreatePayload struct {
+	ThreadID uuid.UUID `json:"thread_id"`
+	Body     string    `json:"body"`
+}
+
+// RegisterPlans adds approval, dismiss and message.create ops so undecided
 // calls and awaiting plans are cancelled.
 func RegisterPlans(r *Registry, svc *plans.Service) {
 	r.RegisterOp("call.approve", approveHandler(svc))
 	r.RegisterOp("call.reject", rejectHandler(svc))
 	r.RegisterOp("thread.dismiss", dismissPlanHandler(svc))
-	r.RegisterOp("thread.reply", replyPlanHandler(svc))
+	r.RegisterOp("message.create", messageCreateHandler(svc))
 }
 
 func approveHandler(svc *plans.Service) Handler {
@@ -63,18 +68,18 @@ func rejectHandler(svc *plans.Service) Handler {
 	}
 }
 
-func replyPlanHandler(svc *plans.Service) Handler {
+func messageCreateHandler(svc *plans.Service) Handler {
 	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
-		var p replyPayload
+		var p messageCreatePayload
 		if err := decodePayload(op, &p); err != nil {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if p.ID == uuid.Nil {
+		if p.ThreadID == uuid.Nil {
 			return Rejected(ReasonValidation), nil
 		}
 
-		if err := svc.Using(st).Reply(ctx, p.ID, p.Note); err != nil {
+		if err := svc.Using(st).Send(ctx, p.ThreadID, p.Body); err != nil {
 			return mapPlanErr(err)
 		}
 

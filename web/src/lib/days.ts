@@ -1,32 +1,3 @@
-import type { Thread, Question, ToolCall } from "../api/generated";
-
-export type HistoryEvent =
-  | { kind: "question"; id: string; title: string; question: Question }
-  | { kind: "call"; id: string; title: string; call: ToolCall };
-
-export function historyEvents(thread: Thread): HistoryEvent[] {
-  const events: HistoryEvent[] = [];
-  for (const round of thread.rounds) {
-    for (const question of round.questions) {
-      events.push({
-        kind: "question",
-        id: question.id,
-        title: question.prompt,
-        question,
-      });
-    }
-    for (const call of round.calls ?? []) {
-      events.push({
-        kind: "call",
-        id: call.id,
-        title: call.summary || `${call.server}.${call.tool}`,
-        call,
-      });
-    }
-  }
-  return events;
-}
-
 export function captureDayKey(capturedAt: string, timeZone: string): string {
   const date = new Date(capturedAt);
   if (Number.isNaN(date.getTime())) {
@@ -80,4 +51,3 @@ export function formatCaptureDay(capturedAt: string, timeZone: string, now = new
   const [year, month, day] = key.split("-");
   return `${day}/${month}/${year}`;
 }
-

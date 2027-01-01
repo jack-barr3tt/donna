@@ -1,14 +1,14 @@
-import type { Thread } from "../api/generated";
+import type { ThreadListItem } from "../api/generated";
 
 const fallbackChars = 80;
 
-export function threadListLabel(thread: Thread): string {
+export function threadListLabel(thread: ThreadListItem): string {
   const summary = thread.summary?.trim();
   if (summary) {
     return summary;
   }
 
-  const body = thread.body.trim();
+  const body = thread.opening.trim();
   if (!body) {
     return "(no text)";
   }

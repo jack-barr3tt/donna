@@ -24,7 +24,7 @@ var (
 )
 
 // Approve marks a proposed call approved. The last decision starts execution
-// or, if every call was rejected, the next round.
+// or, if every call was rejected, the next turn.
 func (s *Service) Approve(ctx context.Context, callID uuid.UUID) error {
 	return s.inTx(ctx, func(s *Service) error {
 		return s.decide(ctx, callID, true, "")
@@ -38,24 +38,24 @@ func (s *Service) Reject(ctx context.Context, callID uuid.UUID, reason string) e
 	})
 }
 
-// Reply cancels undecided calls and awaiting plans, supersedes open questions,
-// stores an optional reply, and queues the thread for another agent round.
+// Send cancels undecided calls and awaiting plans, supersedes open questions,
+// stores a later user message, and queues the thread for another agent turn.
 // Execution in progress is refused.
-func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
+func (s *Service) Send(ctx context.Context, threadID uuid.UUID, body string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.reply(ctx, threadID, note)
+		return s.send(ctx, threadID, body)
 	})
 }
 
-func (s *Service) reply(ctx context.Context, threadID uuid.UUID, note string) error {
-	cap, err := lockThread(ctx, s.db, threadID)
+func (s *Service) send(ctx context.Context, threadID uuid.UUID, body string) error {
+	thread, err := lockThread(ctx, s.db, threadID)
 	if err != nil {
 		return err
 	}
 
-	switch cap.Status {
+	switch thread.Status {
 	case threads.StatusQueued, threads.StatusThinking, threads.StatusExecuting:
-		return fmt.Errorf("%w: reply refused while %s", threads.ErrIllegalTransition, cap.Status)
+		return fmt.Errorf("%w: send refused while %s", threads.ErrIllegalTransition, thread.Status)
 	}
 
 	if err := s.db.CancelOpenToolCalls(ctx, threadID); err != nil {
@@ -67,10 +67,12 @@ func (s *Service) reply(ctx context.Context, threadID uuid.UUID, note string) er
 	}
 
 	if s.questions != nil {
-		return s.questions.Reply(ctx, threadID, note)
+		if err := s.questions.SupersedeOpen(ctx, threadID); err != nil {
+			return err
+		}
 	}
 
-	return s.threads.Reply(ctx, threadID, note)
+	return s.threads.Send(ctx, threadID, body)
 }
 
 // Dismiss cancels undecided calls and dismisses the thread. Execution in
@@ -250,7 +252,6 @@ type lockedThread struct {
 	ID     uuid.UUID
 	Status threads.Status
 	Trust  string
-	Body   string
 }
 
 func lockThread(ctx context.Context, st *store.Store, id uuid.UUID) (lockedThread, error) {
@@ -267,6 +268,5 @@ func lockThread(ctx context.Context, st *store.Store, id uuid.UUID) (lockedThrea
 		ID:     row.ID,
 		Status: threads.Status(row.Status),
 		Trust:  row.Trust,
-		Body:   row.Body,
 	}, nil
 }

@@ -35,7 +35,6 @@ type Attachment struct {
 type Thread struct {
 	ID               uuid.UUID
 	Source           string
-	Body             string
 	TranscriptSource *string
 	CapturedAt       time.Time
 	CapturedTZ       string
@@ -165,7 +164,6 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Thread, bool, err
 	if err := s.store.InsertThread(ctx, store.ThreadInsert{
 		ID:               in.ID,
 		Source:           in.Source,
-		Body:             in.Body,
 		TranscriptSource: in.TranscriptSource,
 		CapturedAt:       in.CapturedAt,
 		CapturedTZ:       in.CapturedTZ,
@@ -177,26 +175,19 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Thread, bool, err
 		return Thread{}, false, err
 	}
 
-	for _, att := range in.Attachments {
-		if att.ID == uuid.Nil {
-			att.ID = uuid.New()
-		}
+	messageID := uuid.New()
+	if err := s.store.InsertMessage(ctx, store.Message{
+		ID:        messageID,
+		ThreadID:  in.ID,
+		Role:      store.MessageRoleUser,
+		Body:      in.Body,
+		CreatedAt: in.CapturedAt,
+	}); err != nil {
+		return Thread{}, false, err
+	}
 
-		if att.Kind != "audio" && att.Kind != "image" && att.Kind != "file" {
-			return Thread{}, false, fmt.Errorf("%w: attachment kind", ErrInvalid)
-		}
-
-		if strings.TrimSpace(att.ContentType) == "" {
-			return Thread{}, false, fmt.Errorf("%w: attachment content_type", ErrInvalid)
-		}
-
-		if err := s.store.InsertThreadAttachment(ctx, in.ID, store.AttachmentInsert{
-			ID:          att.ID,
-			Kind:        att.Kind,
-			ContentType: att.ContentType,
-		}); err != nil {
-			return Thread{}, false, err
-		}
+	if err := s.insertAttachments(ctx, in.ID, messageID, in.Attachments); err != nil {
+		return Thread{}, false, err
 	}
 
 	next := nextAfterCreate(in)
@@ -283,31 +274,83 @@ func (s *Service) Dismiss(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-// Reply sends a thread back to queued so the agent can continue the thread.
-// The reply text is stored by questions. Reply is refused while the
-// thread is queued, thinking or executing.
-func (s *Service) Reply(ctx context.Context, id uuid.UUID, note string) error {
+// Send stores a later user message and queues the agent.
+// An empty body is allowed only while the thread is paused.
+// Send is refused while the thread is queued, thinking or executing.
+func (s *Service) Send(ctx context.Context, id uuid.UUID, body string) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.reply(ctx, id, note)
+		return s.send(ctx, id, body)
 	})
 }
 
-func (s *Service) reply(ctx context.Context, id uuid.UUID, note string) error {
-	cap, err := getForUpdate(ctx, s.store, id)
+func (s *Service) send(ctx context.Context, id uuid.UUID, body string) error {
+	thread, err := getForUpdate(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
 
-	switch cap.Status {
+	switch thread.Status {
 	case StatusQueued, StatusThinking, StatusExecuting:
-		return fmt.Errorf("%w: reply refused while %s", ErrIllegalTransition, cap.Status)
+		return fmt.Errorf("%w: send refused while %s", ErrIllegalTransition, thread.Status)
 	}
 
-	if err := s.transition(ctx, id, StatusQueued, nil, kindReply); err != nil {
+	body = strings.TrimSpace(body)
+	if body == "" && thread.Status != StatusPaused {
+		return fmt.Errorf("%w: body is required", ErrInvalid)
+	}
+
+	if body != "" {
+		if err := s.store.InsertMessage(ctx, store.Message{
+			ID:       uuid.New(),
+			ThreadID: thread.ID,
+			Role:     store.MessageRoleUser,
+			Body:     body,
+		}); err != nil {
+			return err
+		}
+	}
+
+	if err := s.transition(ctx, id, StatusQueued, nil, kindSend); err != nil {
 		return err
 	}
 
 	return s.EnqueueAgent(ctx, id, "reply")
+}
+
+func (s *Service) insertAttachments(ctx context.Context, threadID, messageID uuid.UUID, attachments []Attachment) error {
+	for _, att := range attachments {
+		if att.ID == uuid.Nil {
+			att.ID = uuid.New()
+		}
+
+		if att.Kind != "audio" && att.Kind != "image" && att.Kind != "file" {
+			return fmt.Errorf("%w: attachment kind", ErrInvalid)
+		}
+
+		if strings.TrimSpace(att.ContentType) == "" {
+			return fmt.Errorf("%w: attachment content_type", ErrInvalid)
+		}
+
+		if err := s.store.InsertThreadAttachment(ctx, threadID, messageID, store.AttachmentInsert{
+			ID:          att.ID,
+			Kind:        att.Kind,
+			ContentType: att.ContentType,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ListOpeningBodies returns the opening user turn for each thread.
+func (s *Service) ListOpeningBodies(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return s.store.ListOpeningBodies(ctx, ids)
+}
+
+// ListMessages returns live turns on a thread, oldest first.
+func (s *Service) ListMessages(ctx context.Context, threadID uuid.UUID) ([]store.Message, error) {
+	return s.store.ListMessagesByThreadIDs(ctx, []uuid.UUID{threadID})
 }
 
 // SetTranscript stores a device transcript and queues the thread for the agent.
@@ -340,7 +383,11 @@ func (s *Service) setTranscript(ctx context.Context, id uuid.UUID, body, transcr
 		return fmt.Errorf("%w: transcript requires awaiting_transcript, got %s", ErrIllegalTransition, cap.Status)
 	}
 
-	if err := s.store.UpdateThreadTranscript(ctx, id, body, transcriptSource); err != nil {
+	if err := s.store.UpdateThreadTranscript(ctx, id, transcriptSource); err != nil {
+		return err
+	}
+
+	if err := s.store.UpdateFirstMessageBody(ctx, id, body); err != nil {
 		return err
 	}
 
@@ -435,13 +482,20 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, to Status, reaso
 	return s.noteSummary(ctx, id)
 }
 
-func firstMessageReady(cap Thread) bool {
+func (s *Service) firstMessageReady(ctx context.Context, cap Thread) bool {
 	if cap.Status == StatusAwaitingTranscript {
 		return false
 	}
 
-	if cap.Status == StatusAwaitingAttachments && strings.TrimSpace(cap.Body) == "" {
-		return false
+	if cap.Status == StatusAwaitingAttachments {
+		body, err := s.store.FirstUserMessageBody(ctx, cap.ID)
+		if err != nil {
+			return false
+		}
+
+		if strings.TrimSpace(body) == "" {
+			return false
+		}
 	}
 
 	return true
@@ -457,7 +511,7 @@ func (s *Service) noteSummary(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 
-	if firstMessageReady(cap) && cap.SummaryStage == nil {
+	if s.firstMessageReady(ctx, cap) && cap.SummaryStage == nil {
 		if err := s.jobs.Insert(ctx, s.store, jobs.SummarizeThreadArgs{
 			ThreadID: id,
 			Stage:    "initial",
@@ -564,7 +618,6 @@ func fromStore(cap store.Thread) Thread {
 	return Thread{
 		ID:               cap.ID,
 		Source:           cap.Source,
-		Body:             cap.Body,
 		TranscriptSource: cap.TranscriptSource,
 		CapturedAt:       cap.CapturedAt,
 		CapturedTZ:       cap.CapturedTZ,

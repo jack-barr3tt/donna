@@ -2,12 +2,12 @@ package agent
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
@@ -18,7 +18,7 @@ const (
 )
 
 // LoadThread marks a queued thread as thinking and returns its thread.
-// When the round limit is already reached, it pauses the thread instead.
+// When the turn limit is already reached, it pauses the thread instead.
 func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger string) (Thread, error) {
 	cap, err := r.threads.Get(ctx, threadID)
 	if err != nil {
@@ -30,14 +30,13 @@ func (r *Runner) LoadThread(ctx context.Context, threadID uuid.UUID, trigger str
 	}
 
 	if cap.Status == threads.StatusQueued {
-		rounds, err := r.plans.RoundsByThread(ctx, threadID)
+		turns, err := r.plans.TurnsByThread(ctx, threadID)
 		if err != nil {
 			return Thread{}, err
 		}
 
-		if r.maxRounds > 0 && !resetsRoundCount(trigger) && roundsSinceReset(rounds) >= r.maxRounds {
-			reason := fmt.Sprintf("Paused after %d rounds. Continue to keep going.", r.maxRounds)
-			if err := r.threads.Transition(ctx, threadID, threads.StatusPaused, &reason); err != nil {
+		if r.maxTurns > 0 && !resetsTurnCount(trigger) && turnsSinceReset(turns) >= r.maxTurns {
+			if err := r.threads.Transition(ctx, threadID, threads.StatusPaused, nil); err != nil {
 				return Thread{}, err
 			}
 
@@ -70,7 +69,6 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 	thread := Thread{
 		ThreadID:   cap.ID,
 		Source:     cap.Source,
-		Body:       cap.Body,
 		CapturedAt: cap.CapturedAt,
 		CapturedTZ: cap.CapturedTZ,
 		Metadata:   cap.Metadata,
@@ -83,31 +81,31 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 		return thread, nil
 	}
 
-	rounds, err := r.plans.RoundsByThread(ctx, cap.ID)
+	turns, err := r.plans.TurnsByThread(ctx, cap.ID)
 	if err != nil {
 		return Thread{}, err
 	}
 
-	thread.Rounds = make([]Round, 0, len(rounds))
+	assembled := make([]assembledAgent, 0, len(turns))
 	tainted := cap.Trust == "untrusted"
 
-	for _, round := range rounds {
-		item := threadRound(round)
-		thread.Rounds = append(thread.Rounds, item)
+	for _, turn := range turns {
+		assembled = append(assembled, assembledAgent{
+			messageID: turn.Message.ID,
+			agent:     threadAgent(turn),
+		})
 
-		if round.Run.Tainted {
+		if turn.Message.Tainted {
 			tainted = true
 		}
 	}
 
-	if r.questions != nil {
-		notes, err := r.questions.ThreadNotes(ctx, cap.ID)
-		if err != nil {
-			return Thread{}, err
-		}
-
-		thread.Notes = threadQuestions(notes)
+	messages, err := r.threads.ListMessages(ctx, cap.ID)
+	if err != nil {
+		return Thread{}, err
 	}
+
+	thread.Messages = threadMessages(messages, assembled)
 
 	images, err := r.threadImages(ctx, cap)
 	if err != nil {
@@ -267,27 +265,51 @@ func stringField(m map[string]any, key string) string {
 	return s
 }
 
-func threadRound(round plans.Round) Round {
-	item := Round{
-		ID:        round.Run.ID,
-		Round:     round.Run.Round,
-		Trigger:   round.Run.Trigger,
-		Outcome:   round.Run.Outcome,
-		Summary:   round.Run.Summary,
-		Tainted:   round.Run.Tainted,
-		Questions: threadQuestions(round.Questions),
+type assembledAgent struct {
+	messageID uuid.UUID
+	agent     Message
+}
+
+func threadAgent(turn plans.Turn) Message {
+	item := Message{
+		Trigger:   turn.Message.Trigger,
+		Outcome:   turn.Message.Outcome,
+		Questions: threadQuestions(turn.Questions),
 	}
-	for _, call := range round.Calls {
+	for _, call := range turn.Calls {
 		item.Calls = append(item.Calls, threadCall(call))
 	}
 
-	if round.Plan == nil {
+	if turn.Plan == nil {
 		return item
 	}
 
-	item.Plan = &Plan{Summary: round.Plan.Summary, Status: round.Plan.Status}
+	item.Plan = &Plan{Summary: turn.Plan.Summary, Status: turn.Plan.Status}
 
 	return item
+}
+
+func threadMessages(rows []store.Message, agents []assembledAgent) []Message {
+	byID := make(map[uuid.UUID]Message, len(agents))
+	for _, agent := range agents {
+		byID[agent.messageID] = agent.agent
+	}
+
+	out := make([]Message, 0, len(rows))
+	for _, row := range rows {
+		item := Message{ID: row.ID, Role: row.Role, Body: row.Body, CreatedAt: row.CreatedAt}
+		if agent, ok := byID[row.ID]; ok {
+			item.Trigger = agent.Trigger
+			item.Outcome = agent.Outcome
+			item.Calls = agent.Calls
+			item.Plan = agent.Plan
+			item.Questions = agent.Questions
+		}
+
+		out = append(out, item)
+	}
+
+	return out
 }
 
 func threadQuestions(questions []questions.Question) []Question {
@@ -352,28 +374,28 @@ func threadCall(call plans.Call) Call {
 	return item
 }
 
-func resetsRoundCount(trigger string) bool {
+func resetsTurnCount(trigger string) bool {
 	switch trigger {
-	case triggerThread, triggerReply, "undo", "followup":
+	case triggerThread, triggerReply, "followup":
 		return true
 	default:
 		return false
 	}
 }
 
-func roundsSinceReset(rounds []plans.Round) int {
+func turnsSinceReset(turns []plans.Turn) int {
 	start := 0
 
-	for i, round := range rounds {
-		switch round.Run.Trigger {
-		case triggerThread, triggerReply, "undo", "followup":
+	for i, turn := range turns {
+		switch turn.Message.Trigger {
+		case triggerThread, triggerReply, "followup":
 			start = i
 		}
 	}
 
-	if len(rounds) == 0 {
+	if len(turns) == 0 {
 		return 0
 	}
 
-	return len(rounds) - start
+	return len(turns) - start
 }

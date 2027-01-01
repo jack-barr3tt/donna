@@ -30,8 +30,8 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	ctx := context.Background()
 	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
-	clarifySvc := questions.New(pool, svc)
-	planSvc.SetQuestions(clarifySvc)
+	questionsSvc := questions.New(pool, svc)
+	planSvc.SetQuestions(questionsSvc)
 
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
 		Store:    attachments.NewTestStore(t),
@@ -69,14 +69,14 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 	runner := agent.New(agent.Options{
 		Threads:     svc,
 		Plans:       planSvc,
-		Questions:   clarifySvc,
+		Questions:   questionsSvc,
 		Attachments: attSvc,
 		Images:      media.NewCache(1024),
 		Store:       store.New(pool),
 		Reader:      cat.Reader(),
 		Chat:        func() inference.Chat { return chat },
 		Model:       func() string { return "fake-model" },
-		MaxRounds:   10,
+		MaxTurns:    10,
 	})
 	workers := jobs.NewWorkers()
 	agent.AddWorker(workers, runner, func() inference.Chat { return chat }, func() string { return "fake-model" })
@@ -126,14 +126,14 @@ func TestMemoryCreateRunsUnprompted(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	rounds, err := planSvc.RoundsByThread(ctx, id)
+	turns, err := planSvc.TurnsByThread(ctx, id)
 	require.NoError(t, err)
-	require.NotEmpty(t, rounds)
-	require.NotNil(t, rounds[0].Plan)
-	require.Len(t, rounds[0].Calls, 1)
-	assert.Equal(t, "done", rounds[0].Calls[0].Status)
-	require.NotNil(t, rounds[0].Calls[0].DecidedBy)
-	assert.Equal(t, "rule", *rounds[0].Calls[0].DecidedBy)
+	require.NotEmpty(t, turns)
+	require.NotNil(t, turns[0].Plan)
+	require.Len(t, turns[0].Calls, 1)
+	assert.Equal(t, "done", turns[0].Calls[0].Status)
+	require.NotNil(t, turns[0].Calls[0].DecidedBy)
+	assert.Equal(t, "rule", *turns[0].Calls[0].DecidedBy)
 
 	listed, err := mem.List(ctx, memory.Query{})
 	require.NoError(t, err)

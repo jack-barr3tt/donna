@@ -12,22 +12,16 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-func renderThread(thread Thread, listed []tools.Tool) (string, error) {
-	text, _, err := prompts.Render("thread", threadData(thread, listed))
-	return text, err
-}
-
 func threadData(thread Thread, listed []tools.Tool) prompts.ThreadData {
 	data := prompts.ThreadData{
-		Opening:    openingData(thread, false, listed),
+		ThreadView: threadView(thread, false, listed),
 		Trigger:    thread.Trigger,
 		Tainted:    thread.Tainted,
 		Unattended: threadUnattended(thread),
-		Rounds:     roundData(thread.Rounds, false, listed),
 	}
 
 	if thread.Parent != nil {
-		parent := openingData(*thread.Parent, true, listed)
+		parent := threadView(*thread.Parent, true, listed)
 		data.Parent = &parent
 	}
 
@@ -45,8 +39,17 @@ func threadUnattended(thread Thread) bool {
 		return false
 	}
 
-	for _, round := range thread.Rounds {
-		if threadWatchedByUser(round.Trigger) || len(round.Questions) > 0 {
+	userTurns := 0
+
+	for _, message := range thread.Messages {
+		if message.Role == "user" {
+			userTurns++
+			if userTurns > 1 {
+				return false
+			}
+		}
+
+		if threadWatchedByUser(message.Trigger) || len(message.Questions) > 0 {
 			return false
 		}
 	}
@@ -68,26 +71,17 @@ func threadWatchedInChat(meta map[string]any) bool {
 	return ok && ui == "chat"
 }
 
-func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.OpeningData {
-	body := thread.Body
-	if body == "" {
-		body = "(no text)"
-	}
-
-	data := prompts.OpeningData{
-		Parent:      parent,
+func threadView(thread Thread, compactAll bool, listed []tools.Tool) prompts.ThreadView {
+	data := prompts.ThreadView{
 		Clock:       formatClock(thread.CapturedAt, thread.CapturedTZ),
 		Source:      thread.Source,
 		Trust:       thread.Trust,
-		Body:        body,
-		Untrusted:   thread.Trust == "untrusted",
-		Notes:       metadataNotes(thread.Metadata),
-		Questions:   questionData(thread.Notes),
 		Images:      imageData(thread.Images),
 		Attachments: attachmentData(thread.Attachments),
-		Rounds:      roundData(thread.Rounds, parent, listed),
+		Messages:    conversationData(thread, compactAll, listed),
 	}
-	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
+
+	if meta := metadataWithoutImages(thread.Metadata); len(meta) > 0 {
 		if encoded, err := json.Marshal(meta); err == nil {
 			data.Metadata = string(encoded)
 		}
@@ -96,42 +90,62 @@ func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.Openin
 	return data
 }
 
-func roundData(rounds []Round, compactAll bool, listed []tools.Tool) []prompts.RoundData {
-	out := make([]prompts.RoundData, 0, len(rounds))
-	for i, round := range rounds {
-		item := prompts.RoundData{
-			Round:   round.Round,
-			Trigger: round.Trigger,
-			Outcome: round.Outcome,
-			Summary: round.Summary,
+func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []prompts.MessageData {
+	agentIndex := 0
+
+	out := make([]prompts.MessageData, 0, len(thread.Messages))
+	for _, msg := range thread.Messages {
+		body := strings.TrimSpace(msg.Body)
+		if msg.Role != "agent" && body == "" {
+			body = "(no text)"
 		}
 
-		compact := compactRound(rounds, i, compactAll)
-		for _, call := range round.Calls {
-			cut := resultCut(call, compact)
-			item.Calls = append(item.Calls, prompts.CallData{
-				Server:       call.Server,
-				Tool:         call.Tool,
-				Status:       call.Status,
-				Summary:      call.Summary,
-				Arguments:    compactJSON(call.Arguments),
-				Result:       replayResult(call, compact),
-				Error:        call.Error,
-				RejectReason: call.RejectReason,
-				Cut:          cut,
-				Pure:         cut && toolIsPure(listed, call.Server, call.Tool),
-			})
+		item := prompts.MessageData{
+			Role:      msg.Role,
+			Body:      body,
+			Untrusted: thread.Trust == "untrusted" && msg.Role != "agent",
+		}
+		if msg.Role == "agent" {
+			turn := agentData(msg, compactAgent(thread.Messages, agentIndex, compactAll), listed)
+			item.Turn = &turn
+			agentIndex++
 		}
 
-		if round.Plan != nil {
-			item.Plan = &prompts.PlanData{Summary: round.Plan.Summary, Status: round.Plan.Status}
-		}
-
-		item.Questions = questionData(round.Questions)
 		out = append(out, item)
 	}
 
 	return out
+}
+
+func agentData(msg Message, compact bool, listed []tools.Tool) prompts.TurnData {
+	item := prompts.TurnData{
+		Trigger: msg.Trigger,
+		Outcome: msg.Outcome,
+	}
+
+	for _, call := range msg.Calls {
+		cut := resultCut(call, compact)
+		item.Calls = append(item.Calls, prompts.CallData{
+			Server:       call.Server,
+			Tool:         call.Tool,
+			Status:       call.Status,
+			Summary:      call.Summary,
+			Arguments:    compactJSON(call.Arguments),
+			Result:       replayResult(call, compact),
+			Error:        call.Error,
+			RejectReason: call.RejectReason,
+			Cut:          cut,
+			Pure:         cut && toolIsPure(listed, call.Server, call.Tool),
+		})
+	}
+
+	if msg.Plan != nil {
+		item.Plan = &prompts.PlanData{Summary: msg.Plan.Summary, Status: msg.Plan.Status}
+	}
+
+	item.Questions = questionData(msg.Questions)
+
+	return item
 }
 
 func questionData(questions []Question) []prompts.QuestionData {
@@ -201,40 +215,14 @@ func formatClock(at time.Time, zone string) string {
 	return fmt.Sprintf("%s (%s)", local.Format("Monday 2006-01-02 15:04"), zone)
 }
 
-func metadataNotes(meta map[string]any) []string {
-	if meta == nil {
-		return nil
-	}
-
-	raw, ok := meta["notes"]
-	if !ok {
-		return nil
-	}
-
-	items, ok := raw.([]any)
-	if !ok {
-		return nil
-	}
-
-	var notes []string
-
-	for _, item := range items {
-		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-			notes = append(notes, s)
-		}
-	}
-
-	return notes
-}
-
-func metadataWithoutNotes(meta map[string]any) map[string]any {
+func metadataWithoutImages(meta map[string]any) map[string]any {
 	if len(meta) == 0 {
 		return nil
 	}
 
 	out := make(map[string]any, len(meta))
 	for k, v := range meta {
-		if k == "notes" || k == "images" {
+		if k == "images" {
 			continue
 		}
 

@@ -52,7 +52,7 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("jobs.fetch_poll_interval must be greater than 0")
 	}
 
-	if err := requirePositive("agent.max_rounds", c.Agent.MaxRounds); err != nil {
+	if err := requirePositive("agent.max_turns", c.Agent.MaxTurns); err != nil {
 		return err
 	}
 
@@ -60,7 +60,7 @@ func (c *Config) Validate() error {
 		return err
 	}
 
-	if err := requirePositive("agent.max_questions_per_round", c.Agent.MaxQuestionsPerRound); err != nil {
+	if err := requirePositive("agent.max_questions_per_turn", c.Agent.MaxQuestionsPerTurn); err != nil {
 		return err
 	}
 

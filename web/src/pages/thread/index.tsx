@@ -19,10 +19,9 @@ import { chatThreadMetadata } from "../../lib/chatThread";
 import { capturedTimeZone } from "../../lib/inbox";
 import { latestAwaitingPlan, latestOpenQuestions, threadBusy, threadCanStop } from "../../lib/thread";
 import { readSidebarOpen, sidebarOpenByDefault, writeSidebarOpen } from "../../lib/threadList";
-import { ClampedMarkdown } from "../../components/ClampedMarkdown";
+import { ChatMessage } from "../../components/ChatMessage";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
-import { ChatRound } from "./ChatRound";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatStatus } from "./ChatStatus";
 import { SidebarToggle } from "./SidebarToggle";
@@ -53,8 +52,7 @@ export function Thread() {
   const awaiting = thread ? latestAwaitingPlan(thread) : undefined;
   const pending = awaiting ? proposedCalls(awaiting.calls ?? []) : [];
   const sendDisabled = busy || create.isPending || Boolean(thread && threadBusy(thread.status));
-  const canStop = Boolean(thread && threadCanStop(thread.status));
-  const sendLabel = thread?.status === "paused" ? "Continue" : "Send";
+  const canStop = Boolean(thread && threadCanStop(thread.status)) && !busy;
 
   const draftsForOpen: Record<string, AnswerDraft> = {};
   for (const question of open) {
@@ -63,7 +61,7 @@ export function Thread() {
 
   async function pushOps(
     ops: {
-      type: "thread.reply" | "thread.dismiss" | "question.answer" | "call.approve" | "call.reject";
+      type: "message.create" | "thread.dismiss" | "question.answer" | "call.approve" | "call.reject";
       payload: SyncOp["payload"];
     }[],
     fallback: string,
@@ -104,9 +102,10 @@ export function Thread() {
     if (!threadId) {
       setBusy(true);
       try {
-        const created = await create.mutateAsync({
+        const createdId = crypto.randomUUID();
+        await create.mutateAsync({
           data: {
-            id: crypto.randomUUID(),
+            id: createdId,
             source: "text",
             body,
             captured_at: new Date().toISOString(),
@@ -116,7 +115,7 @@ export function Thread() {
           },
         });
         setDraft("");
-        await navigate({ to: "/chats/$threadId", params: { threadId: created.id } });
+        await navigate({ to: "/chats/$threadId", params: { threadId: createdId } });
       } catch (err) {
         setError(requestError(err, "Could not start the thread."));
       } finally {
@@ -126,12 +125,27 @@ export function Thread() {
     }
     try {
       await pushOps(
-        [{ type: "thread.reply", payload: { id: threadId, note: body } }],
-        "Could not send the reply.",
+        [{ type: "message.create", payload: { thread_id: threadId, body } }],
+        "Could not send the message.",
         rejectionMessage,
       );
       setDraft("");
-      setAnswers({});
+    } catch {
+      return;
+    }
+  }
+
+  async function onContinue() {
+    if (!threadId || thread?.status !== "paused" || busy) {
+      return;
+    }
+    try {
+      await pushOps(
+        [{ type: "message.create", payload: { thread_id: threadId, body: draft.trim() } }],
+        "Could not continue the thread.",
+        rejectionMessage,
+      );
+      setDraft("");
     } catch {
       return;
     }
@@ -207,6 +221,21 @@ export function Thread() {
         <div className="mx-auto min-w-0 max-w-6xl">
           <h1 className="mb-3 text-[1.6rem]">Chats</h1>
           {threadId ? <ChatStatus status={thread?.status} connected={live.connected} /> : null}
+          {thread?.status === "failed" && thread.status_reason ? (
+            <Alert className="mb-3" color="failure" role="status">
+              {thread.status_reason}
+            </Alert>
+          ) : null}
+          {thread?.status === "paused" ? (
+            <Alert className="mb-3" color="warning" role="status">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="m-0">The agent has been working for a while. Do you want it to keep going?</p>
+                <Button type="button" disabled={busy} onClick={() => void onContinue()}>
+                  Continue
+                </Button>
+              </div>
+            </Alert>
+          ) : null}
           {live.error ? (
             <Alert className="mb-3" color="failure" role="status">
               {live.error}
@@ -215,18 +244,10 @@ export function Thread() {
           {threadId && !thread && !live.error ? <p>Loading…</p> : null}
           {thread ? (
             <div className="grid min-w-0 gap-4">
-              <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-                <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-                {thread.body ? (
-                  <ClampedMarkdown key={thread.id}>{thread.body}</ClampedMarkdown>
-                ) : (
-                  <p className="m-0">(no text)</p>
-                )}
-              </article>
-              {(thread.rounds ?? []).map((round) => (
-                <ChatRound
-                  key={round.id}
-                  round={round}
+              {(thread.messages ?? []).map((message) => (
+                <ChatMessage
+                  key={message.id}
+                  message={message}
                   editable={thread.status === "clarifying"}
                   drafts={draftsForOpen}
                   onDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
@@ -289,7 +310,6 @@ export function Thread() {
         onStop={canStop ? () => void onStop() : undefined}
         disabled={sendDisabled}
         stopDisabled={busy}
-        sendLabel={sendLabel}
       />
       </div>
     </div>

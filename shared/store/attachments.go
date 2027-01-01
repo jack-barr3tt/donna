@@ -14,6 +14,7 @@ import (
 type Attachment struct {
 	ID          uuid.UUID
 	ThreadID    uuid.UUID
+	MessageID   uuid.UUID
 	Kind        string
 	ContentType string
 	Bytes       *int64
@@ -34,7 +35,7 @@ type ExpiredAttachment struct {
 }
 
 const attachmentSelect = `
-	SELECT id, thread_id, kind, content_type, bytes, sha256, width, height,
+	SELECT id, thread_id, message_id, kind, content_type, bytes, sha256, width, height,
 	       storage_path, uploaded_at, purged_at
 	FROM attachments
 `
@@ -131,7 +132,7 @@ func scanAttachment(row rowScanner) (Attachment, error) {
 	var att Attachment
 
 	err := row.Scan(
-		&att.ID, &att.ThreadID, &att.Kind, &att.ContentType, &att.Bytes, &att.SHA256,
+		&att.ID, &att.ThreadID, &att.MessageID, &att.Kind, &att.ContentType, &att.Bytes, &att.SHA256,
 		&att.Width, &att.Height, &att.StoragePath, &att.UploadedAt, &att.PurgedAt,
 	)
 	if err != nil {

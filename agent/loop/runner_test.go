@@ -75,24 +75,24 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	ctx := context.Background()
 
 	parentID := env.createThread(t, "add a duck named Ada")
-	runID := uuid.New()
+	messageID := uuid.New()
 	planID := uuid.New()
 	callID := uuid.New()
 	_, err := env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Add Ada')
-	`, runID, parentID)
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Add Ada', 'thread', 'plan', now(), nextval('sync_seq'))
+	`, messageID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
+		INSERT INTO plans (id, message_id, thread_id, summary, status)
 		VALUES ($1, $2, $3, 'Add Ada', 'finished')
-	`, planID, runID, parentID)
+	`, planID, messageID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
-		) VALUES ($1, $2, $3, $4, 0, 'pond', 'ducks_add', '{"name":"Ada"}', 'Add Ada', 'done', 'duck-ada')
-	`, callID, runID, planID, parentID)
+			id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
+		) VALUES ($1, $2, $3, 0, 'pond', 'ducks_add', '{"name":"Ada"}', 'Add Ada', 'done', 'duck-ada')
+	`, callID, planID, parentID)
 	require.NoError(t, err)
 
 	childID := uuid.New()
@@ -110,10 +110,16 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	thread, err := env.runner.LoadThread(ctx, childID, "followup")
 	require.NoError(t, err)
 	require.NotNil(t, thread.Parent)
-	require.NotEmpty(t, thread.Parent.Rounds)
-	require.Len(t, thread.Parent.Rounds[0].Calls, 1)
-	assert.Equal(t, "ducks_add", thread.Parent.Rounds[0].Calls[0].Tool)
-	assert.Equal(t, "duck-ada", thread.Parent.Rounds[0].Calls[0].Result)
+	require.NotEmpty(t, thread.Parent.Messages)
+
+	var parentCalls []agent.Call
+	for _, message := range thread.Parent.Messages {
+		parentCalls = append(parentCalls, message.Calls...)
+	}
+
+	require.Len(t, parentCalls, 1)
+	assert.Equal(t, "ducks_add", parentCalls[0].Tool)
+	assert.Equal(t, "duck-ada", parentCalls[0].Result)
 }
 
 func TestVisionOffImageThreadStillHandled(t *testing.T) {
@@ -174,30 +180,30 @@ func TestPurePlanThenImpurePlan(t *testing.T) {
 	env.run(t, id, "plan_finished")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 2)
-	assert.Equal(t, "plan", rounds[0].Run.Outcome)
-	require.NotNil(t, rounds[0].Plan)
-	require.Len(t, rounds[0].Calls, 1)
-	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
-	assert.Equal(t, "done", rounds[0].Calls[0].Status)
-	require.NotNil(t, rounds[0].Calls[0].Result)
-	assert.Contains(t, *rounds[0].Calls[0].Result, "found Ada")
-	require.NotNil(t, rounds[1].Plan)
-	require.Len(t, rounds[1].Calls, 1)
-	assert.Equal(t, testserver.ToolAdd, rounds[1].Calls[0].Tool)
-	assert.Equal(t, "proposed", rounds[1].Calls[0].Status)
+	require.Len(t, turns, 2)
+	assert.Equal(t, "plan", turns[0].Message.Outcome)
+	require.NotNil(t, turns[0].Plan)
+	require.Len(t, turns[0].Calls, 1)
+	assert.Equal(t, testserver.ToolSearch, turns[0].Calls[0].Tool)
+	assert.Equal(t, "done", turns[0].Calls[0].Status)
+	require.NotNil(t, turns[0].Calls[0].Result)
+	assert.Contains(t, *turns[0].Calls[0].Result, "found Ada")
+	require.NotNil(t, turns[1].Plan)
+	require.Len(t, turns[1].Calls, 1)
+	assert.Equal(t, testserver.ToolAdd, turns[1].Calls[0].Tool)
+	assert.Equal(t, "proposed", turns[1].Calls[0].Status)
 	assert.Empty(t, env.pond.Ducks())
 }
 
-func TestLaterRoundCutsEarlierLongResult(t *testing.T) {
+func TestLaterTurnCutsEarlierLongResult(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	id := env.createThread(t, "read the notes")
 	tail := "TAIL_SHOULD_NOT_REPLAY"
 	long := `{"sha":"abc123","content":"` + strings.Repeat("n", 2000) + tail + `"}`
-	env.insertDoneCall(t, id, 1, testserver.ToolSearch, `{"name":"Ada"}`, long)
-	env.insertDoneCall(t, id, 2, testserver.ToolCount, `{}`, "3 ducks")
+	env.insertDoneCall(t, id, testserver.ToolSearch, `{"name":"Ada"}`, long)
+	env.insertDoneCall(t, id, testserver.ToolCount, `{}`, "3 ducks")
 
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: doneTurn("Used the earlier lookup.")},
@@ -218,7 +224,7 @@ func TestLatestCallRoundKeepsFullResult(t *testing.T) {
 	id := env.createThread(t, "read the notes")
 	tail := "TAIL_STILL_NEEDED"
 	long := `{"sha":"abc123","content":"` + strings.Repeat("n", 2000) + tail + `"}`
-	env.insertDoneCall(t, id, 1, testserver.ToolSearch, `{"name":"Ada"}`, long)
+	env.insertDoneCall(t, id, testserver.ToolSearch, `{"name":"Ada"}`, long)
 
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: doneTurn("Read the notes.")},
@@ -236,8 +242,8 @@ func TestQuestionsKeepLatestCallResult(t *testing.T) {
 	id := env.createThread(t, "read the notes")
 	tail := "TAIL_AFTER_QUESTION"
 	long := `{"sha":"abc123","content":"` + strings.Repeat("n", 2000) + tail + `"}`
-	env.insertDoneCall(t, id, 1, testserver.ToolSearch, `{"name":"Ada"}`, long)
-	env.insertQuestionsRound(t, id, 2, "Which note?")
+	env.insertDoneCall(t, id, testserver.ToolSearch, `{"name":"Ada"}`, long)
+	env.insertQuestionsTurn(t, id, "Which note?")
 
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: doneTurn("Used the lookup after the answer.")},
@@ -250,33 +256,29 @@ func TestQuestionsKeepLatestCallResult(t *testing.T) {
 	assert.NotContains(t, prompt, "[earlier result cut]")
 }
 
-func TestContextLimitCutsThreadBody(t *testing.T) {
+func TestContextLimitStopsThread(t *testing.T) {
 	env := startAgent(t, agent.Limits{ContextMaxTokens: 4000}, 10)
-	tail := "BODY_TAIL_SHOULD_DROP"
-	id := env.createThread(t, strings.Repeat("mail ", 8000)+tail)
-	env.insertDoneCall(t, id, 1, testserver.ToolCount, `{}`, "3 ducks")
-
+	id := env.createThread(t, strings.Repeat("mail ", 8000))
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: doneTurn("Read the shortened mail.")},
+		{Raw: doneTurn("Should not run.")},
 	}
-	env.run(t, id, "plan_finished")
+	env.run(t, id, "thread")
 
-	require.NotEmpty(t, env.chat.Requests)
-	system := env.chat.Requests[0].Messages[0].Text
-	prompt := env.chat.Requests[0].Messages[1].Text
-	assert.LessOrEqual(t, inference.TokenCount(system)+inference.TokenCount(prompt), 4000)
-	assert.Contains(t, prompt, "[cut to the context token limit]")
-	assert.Contains(t, prompt, "3 ducks")
-	assert.NotContains(t, prompt, tail)
+	env.assertStatus(t, id, threads.StatusFailed)
+	cap, err := env.threads.Get(context.Background(), id)
+	require.NoError(t, err)
+	require.NotNil(t, cap.StatusReason)
+	assert.Equal(t, "This thread is too long to continue. The prompt is over the context token limit.", *cap.StatusReason)
+	assert.Empty(t, env.chat.Requests)
 }
 
-func TestDescribeResultStaysOnLaterRounds(t *testing.T) {
+func TestDescribeResultStaysOnLaterTurns(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	id := env.createThread(t, "look up a duck")
 	tail := "DESCRIBE_SCHEMA_TAIL"
 	long := `{"tools":[{"server":"pond","tool":"ducks_search","schema":{"description":"` + strings.Repeat("s", 2000) + tail + `"}}]}`
-	env.insertDoneCallOn(t, id, 1, "catalogue", "describe", `{"tools":[{"server":"pond","tool":"ducks_search"}]}`, long)
-	env.insertDoneCall(t, id, 2, testserver.ToolCount, `{}`, "3 ducks")
+	env.insertDoneCallOn(t, id, "catalogue", "describe", `{"tools":[{"server":"pond","tool":"ducks_search"}]}`, long)
+	env.insertDoneCall(t, id, testserver.ToolCount, `{}`, "3 ducks")
 
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: doneTurn("Already had the schema.")},
@@ -293,8 +295,8 @@ func TestCutPureCallMayBeRepeated(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	id := env.createThread(t, "read the notes again")
 	long := `{"sha":"abc123","content":"` + strings.Repeat("n", 2000) + `"}`
-	env.insertDoneCall(t, id, 1, testserver.ToolSearch, `{"name":"Ada"}`, long)
-	env.insertDoneCall(t, id, 2, testserver.ToolCount, `{}`, "3 ducks")
+	env.insertDoneCall(t, id, testserver.ToolSearch, `{"name":"Ada"}`, long)
+	env.insertDoneCall(t, id, testserver.ToolCount, `{}`, "3 ducks")
 
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: planTurn("Look up Ada again", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
@@ -302,19 +304,19 @@ func TestCutPureCallMayBeRepeated(t *testing.T) {
 	env.run(t, id, "plan_finished")
 
 	require.Len(t, env.chat.Requests, 1)
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 3)
-	assert.Equal(t, "plan", rounds[2].Run.Outcome)
-	require.Len(t, rounds[2].Calls, 1)
-	assert.Equal(t, testserver.ToolSearch, rounds[2].Calls[0].Tool)
+	require.Len(t, turns, 3)
+	assert.Equal(t, "plan", turns[2].Message.Outcome)
+	require.Len(t, turns[2].Calls, 1)
+	assert.Equal(t, testserver.ToolSearch, turns[2].Calls[0].Tool)
 }
 
 func TestShortPureCallMayNotBeRepeated(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	id := env.createThread(t, "find Ada")
-	env.insertDoneCall(t, id, 1, testserver.ToolSearch, `{"name":"Ada"}`, "found Ada")
-	env.insertDoneCall(t, id, 2, testserver.ToolCount, `{}`, "3 ducks")
+	env.insertDoneCall(t, id, testserver.ToolSearch, `{"name":"Ada"}`, "found Ada")
+	env.insertDoneCall(t, id, testserver.ToolCount, `{}`, "3 ducks")
 
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: planTurn("Look up Ada again", testserver.ToolSearch, `{"name":"Ada"}`, "Look up Ada")},
@@ -335,15 +337,15 @@ func TestPurePlanThenDone(t *testing.T) {
 	id := env.createThread(t, "find Ada")
 	env.waitStatus(t, id, threads.StatusNoAction)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 2)
-	assert.Equal(t, "done", rounds[1].Run.Outcome)
-	assert.Equal(t, "Looked up Ada.", rounds[1].Run.Summary)
-	require.Len(t, rounds[0].Calls, 1)
-	assert.Equal(t, testserver.ToolSearch, rounds[0].Calls[0].Tool)
-	assert.Equal(t, rounds[0].Plan.ID, rounds[0].Calls[0].PlanID)
-	assert.Equal(t, "done", rounds[0].Calls[0].Status)
+	require.Len(t, turns, 2)
+	assert.Equal(t, "done", turns[1].Message.Outcome)
+	assert.Equal(t, "Looked up Ada.", turns[1].Message.Body)
+	require.Len(t, turns[0].Calls, 1)
+	assert.Equal(t, testserver.ToolSearch, turns[0].Calls[0].Tool)
+	assert.Equal(t, turns[0].Plan.ID, turns[0].Calls[0].PlanID)
+	assert.Equal(t, "done", turns[0].Calls[0].Status)
 }
 
 func TestInvalidTurnsAreRepairedOnce(t *testing.T) {
@@ -394,10 +396,10 @@ func TestSecondInvalidTurnFailsThread(t *testing.T) {
 	id := env.createThread(t, "bad output")
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusFailed)
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	assert.Equal(t, "invalid", rounds[0].Run.Outcome)
+	require.Len(t, turns, 1)
+	assert.Equal(t, "invalid", turns[0].Message.Outcome)
 }
 
 func TestFailingPureCallContinues(t *testing.T) {
@@ -411,15 +413,15 @@ func TestFailingPureCallContinues(t *testing.T) {
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
 	env.assertStatus(t, id, threads.StatusNoAction)
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(rounds), 1)
-	require.Len(t, rounds[0].Calls, 1)
-	require.NotNil(t, rounds[0].Calls[0].Error)
-	assert.Contains(t, *rounds[0].Calls[0].Error, "the pond has no ducks")
+	require.GreaterOrEqual(t, len(turns), 1)
+	require.Len(t, turns[0].Calls, 1)
+	require.NotNil(t, turns[0].Calls[0].Error)
+	assert.Contains(t, *turns[0].Calls[0].Error, "the pond has no ducks")
 }
 
-func TestPauseAtRoundLimitAndContinue(t *testing.T) {
+func TestPauseAtTurnLimitAndContinue(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 1)
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: `not json`},
@@ -433,14 +435,17 @@ func TestPauseAtRoundLimitAndContinue(t *testing.T) {
 	require.NoError(t, err)
 	env.run(t, id, "retry")
 	env.assertStatus(t, id, threads.StatusPaused)
+	cap, err := env.threads.Get(context.Background(), id)
+	require.NoError(t, err)
+	assert.Nil(t, cap.StatusReason)
 
-	require.NoError(t, env.threads.Reply(context.Background(), id, "keep going"))
+	require.NoError(t, env.threads.Send(context.Background(), id, "keep going"))
 	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusNoAction)
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 2)
-	assert.Equal(t, "reply", rounds[1].Run.Trigger)
+	require.Len(t, turns, 2)
+	assert.Equal(t, "reply", turns[1].Message.Trigger)
 }
 
 func TestTwoStepPlanUsesReturnedID(t *testing.T) {
@@ -454,24 +459,24 @@ func TestTwoStepPlanUsesReturnedID(t *testing.T) {
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	env.approveAll(t, rounds[0].Calls)
+	require.Len(t, turns, 1)
+	env.approveAll(t, turns[0].Calls)
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
-	rounds, err = env.plans.RoundsByThread(context.Background(), id)
+	turns, err = env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 2)
-	assert.Equal(t, "plan_finished", rounds[1].Run.Trigger)
-	require.NotNil(t, rounds[0].Calls[0].Result)
-	assert.Contains(t, *rounds[0].Calls[0].Result, "duck-1")
+	require.Len(t, turns, 2)
+	assert.Equal(t, "plan_finished", turns[1].Message.Trigger)
+	require.NotNil(t, turns[0].Calls[0].Result)
+	assert.Contains(t, *turns[0].Calls[0].Result, "duck-1")
 	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
 	assert.Contains(t, env.chat.Requests[1].Messages[1].Text, "duck-1")
-	assert.Contains(t, string(rounds[1].Calls[0].Arguments), "duck-1")
+	assert.Contains(t, string(turns[1].Calls[0].Arguments), "duck-1")
 
-	env.approveAll(t, rounds[1].Calls)
+	env.approveAll(t, turns[1].Calls)
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
 	env.assertStatus(t, id, threads.StatusActioned)
@@ -489,28 +494,28 @@ func TestUnknownCallIsRenderedAndMayBeRepeated(t *testing.T) {
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
 
-	callID := rounds[0].Calls[0].ID
+	callID := turns[0].Calls[0].ID
 	_, err = env.pool.Exec(context.Background(), `
 		UPDATE tool_calls SET status = 'unknown', error = 'outcome unknown after a crash' WHERE id = $1
 	`, callID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(context.Background(), `UPDATE plans SET status = 'finished' WHERE thread_id = $1`, id)
 	require.NoError(t, err)
-	require.NoError(t, env.threads.Reply(context.Background(), id, ""))
+	require.NoError(t, env.threads.Send(context.Background(), id, "try again"))
 
 	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
-	rounds, err = env.plans.RoundsByThread(context.Background(), id)
+	turns, err = env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(rounds), 2)
+	require.GreaterOrEqual(t, len(turns), 2)
 	assert.Contains(t, env.chat.Requests[len(env.chat.Requests)-1].Messages[1].Text, "outcome unknown")
-	assert.Equal(t, "proposed", rounds[len(rounds)-1].Calls[0].Status)
+	assert.Equal(t, "proposed", turns[len(turns)-1].Calls[0].Status)
 }
 
-func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
+func TestTwoTurnQuestionsCarryIntoPrompt(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	env.chat.Responses = []inference.ChatResponse{
 		{Raw: questionsTurn("Which weekend?", "single_choice")},
@@ -520,13 +525,13 @@ func TestTwoRoundQuestionsCarryIntoPrompt(t *testing.T) {
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusClarifying)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 1)
-	require.NotEmpty(t, rounds[0].Questions)
-	assert.Equal(t, "Which weekend?", rounds[0].Questions[0].Prompt)
+	require.Len(t, turns, 1)
+	require.NotEmpty(t, turns[0].Questions)
+	assert.Equal(t, "Which weekend?", turns[0].Questions[0].Prompt)
 
-	env.answerAll(t, rounds[0].Questions, "the later one")
+	env.answerAll(t, turns[0].Questions, "the later one")
 	env.run(t, id, "answer")
 	env.assertStatus(t, id, threads.StatusAwaitingApproval)
 	require.GreaterOrEqual(t, len(env.chat.Requests), 2)
@@ -559,10 +564,10 @@ func TestUntrustedResultTaintsThread(t *testing.T) {
 	env.executeApproved(t, id)
 	env.run(t, id, "plan_finished")
 	env.assertStatus(t, id, threads.StatusNoAction)
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(rounds), 1)
-	assert.True(t, rounds[0].Run.Tainted)
+	require.GreaterOrEqual(t, len(turns), 1)
+	assert.True(t, turns[0].Message.Tainted)
 
 	tainted, err := env.plans.EffectiveTaint(context.Background(), id)
 	require.NoError(t, err)
@@ -579,14 +584,14 @@ func TestReplyRunsAnotherRound(t *testing.T) {
 	env.run(t, id, "thread")
 	env.assertStatus(t, id, threads.StatusNoAction)
 
-	require.NoError(t, env.threads.Reply(context.Background(), id, "look again"))
+	require.NoError(t, env.threads.Send(context.Background(), id, "look again"))
 	env.run(t, id, "reply")
 	env.assertStatus(t, id, threads.StatusNoAction)
 
-	rounds, err := env.plans.RoundsByThread(context.Background(), id)
+	turns, err := env.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.Len(t, rounds, 2)
-	assert.Equal(t, "reply", rounds[1].Run.Trigger)
+	require.Len(t, turns, 2)
+	assert.Equal(t, "reply", turns[1].Message.Trigger)
 }
 
 func TestAgentSnoozesOnRateLimit(t *testing.T) {
@@ -744,24 +749,24 @@ func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
 	}
 }
 
-func startAgent(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
+func startAgent(t *testing.T, limits agent.Limits, maxTurns int) *agentEnv {
 	t.Helper()
-	return startAgentEnv(t, limits, maxRounds, false)
+	return startAgentEnv(t, limits, maxTurns, false)
 }
 
-func startAgentJobs(t *testing.T, limits agent.Limits, maxRounds int) *agentEnv {
+func startAgentJobs(t *testing.T, limits agent.Limits, maxTurns int) *agentEnv {
 	t.Helper()
-	return startAgentEnv(t, limits, maxRounds, true)
+	return startAgentEnv(t, limits, maxTurns, true)
 }
 
-func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs bool) *agentEnv {
+func startAgentEnv(t *testing.T, limits agent.Limits, maxTurns int, startJobs bool) *agentEnv {
 	t.Helper()
 	pool := testdb.Open(t)
 	ctx := context.Background()
 	svc := threads.New(pool, nil)
 	planSvc := plans.New(pool, svc)
-	clarifySvc := questions.New(pool, svc)
-	planSvc.SetQuestions(clarifySvc)
+	questionsSvc := questions.New(pool, svc)
+	planSvc.SetQuestions(questionsSvc)
 
 	attSvc, err := attachments.New(pool, svc, attachments.Options{
 		Store:    attachments.NewTestStore(t),
@@ -789,13 +794,13 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 	planSvc.SetCatalogue(cat)
 
 	env := &agentEnv{
-		pool: pool, threads: svc, plans: planSvc, questions: clarifySvc,
+		pool: pool, threads: svc, plans: planSvc, questions: questionsSvc,
 		attachments: attSvc, chat: chat, pond: pond, cat: cat, httpSrv: httpSrv,
 	}
 	runner := agent.New(agent.Options{
 		Threads:     svc,
 		Plans:       planSvc,
-		Questions:   clarifySvc,
+		Questions:   questionsSvc,
 		Attachments: attSvc,
 		Images:      media.NewCache(1024),
 		Vision:      func() bool { return env.vision },
@@ -804,7 +809,7 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 		Chat:        func() inference.Chat { return chat },
 		Model:       func() string { return "fake-model" },
 		Limits:      limits,
-		MaxRounds:   maxRounds,
+		MaxTurns:    maxTurns,
 	})
 	workers := jobs.NewWorkers()
 	opt := jobs.Options{}
@@ -849,11 +854,11 @@ func (e *agentEnv) run(t *testing.T, id uuid.UUID, trigger string) {
 func (e *agentEnv) executeApproved(t *testing.T, id uuid.UUID) {
 	t.Helper()
 
-	rounds, err := e.plans.RoundsByThread(context.Background(), id)
+	turns, err := e.plans.TurnsByThread(context.Background(), id)
 	require.NoError(t, err)
-	require.NotEmpty(t, rounds)
+	require.NotEmpty(t, turns)
 
-	for _, call := range rounds[len(rounds)-1].Calls {
+	for _, call := range turns[len(turns)-1].Calls {
 		if call.Status != "approved" {
 			continue
 		}
@@ -907,50 +912,50 @@ func questionsTurn(prompt, kind string) string {
 	return fmt.Sprintf(`{"kind":"questions","calls":null,"summary":null,"questions":[{"id":"q1","prompt":%q,"kind":%q,"options":%s}]}`, prompt, kind, options)
 }
 
-func (e *agentEnv) insertDoneCall(t *testing.T, threadID uuid.UUID, round int, tool, args, result string) {
+func (e *agentEnv) insertDoneCall(t *testing.T, threadID uuid.UUID, tool, args, result string) {
 	t.Helper()
-	e.insertDoneCallOn(t, threadID, round, testserver.ServerName, tool, args, result)
+	e.insertDoneCallOn(t, threadID, testserver.ServerName, tool, args, result)
 }
 
-func (e *agentEnv) insertDoneCallOn(t *testing.T, threadID uuid.UUID, round int, server, tool, args, result string) {
+func (e *agentEnv) insertDoneCallOn(t *testing.T, threadID uuid.UUID, server, tool, args, result string) {
 	t.Helper()
 
 	ctx := context.Background()
-	runID := uuid.New()
+	messageID := uuid.New()
 	planID := uuid.New()
 	callID := uuid.New()
 	_, err := e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 'thread', 'plan', 'Looked it up')
-	`, runID, threadID, round)
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Looked it up', 'thread', 'plan', now(), nextval('sync_seq'))
+	`, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
+		INSERT INTO plans (id, message_id, thread_id, summary, status)
 		VALUES ($1, $2, $3, 'Looked it up', 'finished')
-	`, planID, runID, threadID)
+	`, planID, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
 		INSERT INTO tool_calls (
-			id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
-		) VALUES ($1, $2, $3, $4, 0, $5, $6, $7, $8, 'done', $9)
-	`, callID, runID, planID, threadID, server, tool, args, tool, result)
+			id, plan_id, thread_id, position, server, tool, arguments, summary, status, result
+		) VALUES ($1, $2, $3, 0, $4, $5, $6, $7, 'done', $8)
+	`, callID, planID, threadID, server, tool, args, tool, result)
 	require.NoError(t, err)
 }
 
-func (e *agentEnv) insertQuestionsRound(t *testing.T, threadID uuid.UUID, round int, prompt string) {
+func (e *agentEnv) insertQuestionsTurn(t *testing.T, threadID uuid.UUID, prompt string) {
 	t.Helper()
 
 	ctx := context.Background()
-	runID := uuid.New()
+	messageID := uuid.New()
 	_, err := e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 'thread', 'questions', '')
-	`, runID, threadID, round)
+		INSERT INTO messages (id, thread_id, role, body, trigger, outcome, created_at, seq)
+		VALUES ($1, $2, 'agent', '', 'thread', 'questions', now(), nextval('sync_seq'))
+	`, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO questions (id, run_id, thread_id, position, prompt, kind, status)
+		INSERT INTO questions (id, message_id, thread_id, position, prompt, kind, status)
 		VALUES ($1, $2, $3, 0, $4, 'free_text', 'answered')
-	`, uuid.New(), runID, threadID, prompt)
+	`, uuid.New(), messageID, threadID, prompt)
 	require.NoError(t, err)
 }
 

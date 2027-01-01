@@ -62,22 +62,31 @@ func keepFullReplay(call Call) bool {
 	return call.Server == catalogueServer && call.Tool == catalogueDescribe
 }
 
-func lastRoundWithCalls(rounds []Round) int {
-	for i := len(rounds) - 1; i >= 0; i-- {
-		if len(rounds[i].Calls) > 0 {
-			return i
+func lastAgentWithCalls(messages []Message) int {
+	last := -1
+	index := 0
+
+	for _, msg := range messages {
+		if msg.Role != "agent" {
+			continue
 		}
+
+		if len(msg.Calls) > 0 {
+			last = index
+		}
+
+		index++
 	}
 
-	return -1
+	return last
 }
 
-func compactRound(rounds []Round, index int, compactAll bool) bool {
+func compactAgent(messages []Message, index int, compactAll bool) bool {
 	if compactAll {
 		return true
 	}
 
-	return index != lastRoundWithCalls(rounds)
+	return index != lastAgentWithCalls(messages)
 }
 
 func toolIsPure(listed []tools.Tool, server, name string) bool {

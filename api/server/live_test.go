@@ -27,9 +27,14 @@ func TestThreadLiveSnapshots(t *testing.T) {
 
 	id := uuid.New()
 	_, err := pool.Exec(ctx, `
-		INSERT INTO threads (id, source, body, captured_at, captured_tz, trust, status)
-		VALUES ($1, 'text', 'book the dentist', now(), 'Europe/London', 'trusted', 'queued')
+		INSERT INTO threads (id, source, captured_at, captured_tz, trust, status)
+		VALUES ($1, 'text', now(), 'Europe/London', 'trusted', 'queued')
 	`, id)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'user', 'book the dentist', now(), nextval('sync_seq'))
+	`, uuid.New(), id)
 	require.NoError(t, err)
 
 	svc := threads.New(pool, nil)
@@ -65,7 +70,8 @@ func TestThreadLiveSnapshots(t *testing.T) {
 	require.NoError(t, conn.WriteJSON(map[string]string{"access_token": key}))
 	first := readThread(t, conn)
 	assert.Equal(t, id.String(), first.Id.String())
-	assert.Equal(t, "book the dentist", first.Body)
+	require.NotEmpty(t, first.Messages)
+	assert.Equal(t, "book the dentist", first.Messages[0].Body)
 	assert.Equal(t, "queued", first.Status)
 
 	_, err = pool.Exec(ctx, `UPDATE threads SET status = 'thinking', updated_at = now() WHERE id = $1`, id)
@@ -82,9 +88,14 @@ func TestThreadLiveRejectsBadAuth(t *testing.T) {
 
 	id := uuid.New()
 	_, err := pool.Exec(ctx, `
-		INSERT INTO threads (id, source, body, captured_at, captured_tz, trust, status)
-		VALUES ($1, 'text', 'book the dentist', now(), 'Europe/London', 'trusted', 'queued')
+		INSERT INTO threads (id, source, captured_at, captured_tz, trust, status)
+		VALUES ($1, 'text', now(), 'Europe/London', 'trusted', 'queued')
 	`, id)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'user', 'book the dentist', now(), nextval('sync_seq'))
+	`, uuid.New(), id)
 	require.NoError(t, err)
 
 	svc := threads.New(pool, nil)

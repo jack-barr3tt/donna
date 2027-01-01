@@ -269,7 +269,7 @@ func validateTurn(parsed turn, opt validateOpts) []string {
 		}
 
 		if opt.maxQuestions > 0 && len(parsed.Questions) > opt.maxQuestions {
-			errs = append(errs, fmt.Sprintf("questions exceeds max_questions_per_round (%d)", opt.maxQuestions))
+			errs = append(errs, fmt.Sprintf("questions exceeds max_questions_per_turn (%d)", opt.maxQuestions))
 		}
 
 		errs = append(errs, validateQuestions(parsed.Questions)...)

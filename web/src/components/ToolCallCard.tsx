@@ -1,5 +1,5 @@
 import type { ToolCall } from "../api/generated";
-import { callStatusLabel } from "../lib/round";
+import { callStatusLabel } from "../lib/callStatus";
 import { CallDecision } from "./CallDecision";
 
 export function ToolCallCard({

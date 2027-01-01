@@ -1,11 +1,11 @@
 import { Badge } from "flowbite-react";
-import { useListPlans, useListThreads, useListTools } from "../../api/generated";
+import { useListThreads, useListTools } from "../../api/generated";
 import { unavailableServers } from "../../lib/review";
 import { useAuth } from "../useAuth";
 
 export function ReviewNavLabel() {
   const { loggedIn } = useAuth();
-  const threads = useListThreads(
+  const clarifying = useListThreads(
     { status: "clarifying", limit: 1 },
     {
       query: {
@@ -15,13 +15,16 @@ export function ReviewNavLabel() {
       },
     },
   );
-  const plans = useListPlans({
-    query: {
-      enabled: loggedIn,
-      refetchInterval: 5000,
-      refetchOnWindowFocus: true,
+  const awaiting = useListThreads(
+    { status: "awaiting_approval", limit: 1 },
+    {
+      query: {
+        enabled: loggedIn,
+        refetchInterval: 5000,
+        refetchOnWindowFocus: true,
+      },
     },
-  });
+  );
   const tools = useListTools({
     query: {
       enabled: loggedIn,
@@ -30,8 +33,8 @@ export function ReviewNavLabel() {
     },
   });
   const count =
-    (threads.data?.total ?? 0) +
-    (plans.data?.length ?? 0) +
+    (clarifying.data?.total ?? 0) +
+    (awaiting.data?.total ?? 0) +
     (unavailableServers(tools.data ?? []).length > 0 ? 1 : 0);
 
   return (

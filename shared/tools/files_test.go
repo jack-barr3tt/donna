@@ -125,14 +125,14 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 	t.Helper()
 
 	pool := testdb.Open(t)
-	capSvc := threads.New(pool, nil)
+	threadSvc := threads.New(pool, nil)
 	workers := jobs.NewWorkers()
 	threads.AddWorker(workers)
 	jobClient, err := jobs.New(pool, workers, jobs.Options{})
 	require.NoError(t, err)
-	capSvc.SetJobs(jobClient)
+	threadSvc.SetJobs(jobClient)
 
-	attSvc, err := attachments.New(pool, capSvc, attachments.Options{
+	attSvc, err := attachments.New(pool, threadSvc, attachments.Options{
 		Store:    attachments.NewTestStore(t),
 		MaxBytes: 1 << 20,
 	})
@@ -162,7 +162,7 @@ func startFileCatalogue(t *testing.T, ctx context.Context) *fileEnv {
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })
 	require.NotEmpty(t, cat.Reader().List())
 
-	return &fileEnv{pool: pool, cat: cat, attSvc: attSvc, caps: capSvc, pond: pond}
+	return &fileEnv{pool: pool, cat: cat, attSvc: attSvc, caps: threadSvc, pond: pond}
 }
 
 func (e *fileEnv) seedAttachment(t *testing.T, body []byte, contentType string) (uuid.UUID, uuid.UUID) {

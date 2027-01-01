@@ -28,12 +28,12 @@ func TestComponentBoundariesMigrationEmpty(t *testing.T) {
 	require.NoError(t, db.Apply(ctx, url, dir))
 	require.NoError(t, db.CheckCurrent(ctx, url, dir))
 
-	assertTables(t, pool, []string{"agent_runs", "plans", "tool_calls", "tool_credentials"}, true)
-	assertTables(t, pool, []string{"triage_runs", "actions", "integration_credentials"}, false)
+	assertTables(t, pool, []string{"messages", "plans", "tool_calls", "tool_credentials"}, true)
+	assertTables(t, pool, []string{"agent_runs", "triage_runs", "actions", "integration_credentials"}, false)
 
 	require.NoError(t, gooseTo(t, url, dir, 7, false))
 	assertTables(t, pool, []string{"triage_runs", "actions", "integration_credentials"}, true)
-	assertTables(t, pool, []string{"agent_runs", "plans", "tool_calls", "tool_credentials"}, false)
+	assertTables(t, pool, []string{"messages", "plans", "tool_calls", "tool_credentials"}, false)
 }
 
 func TestComponentBoundariesMigrationFromTriageData(t *testing.T) {

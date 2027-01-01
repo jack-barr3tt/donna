@@ -1,4 +1,4 @@
-Round {{.Round}} ({{.Trigger}}, {{.Outcome}})
+Turn ({{.Trigger}}, {{.Outcome}})
 {{range .Calls -}}
 - {{.Server}}.{{.Tool}} [{{.Status}}] {{.Summary}}
   arguments: {{.Arguments}}
@@ -29,7 +29,4 @@ Questions:
 {{- if .Answer}}
   answer: {{.Answer}}{{end}}
 {{end -}}
-{{end -}}
-{{if .Summary -}}
-Summary: {{.Summary}}
 {{end -}}

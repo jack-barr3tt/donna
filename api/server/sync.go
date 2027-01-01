@@ -83,12 +83,12 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 			if err := item.FromThreadSyncRecord(syncRec); err != nil {
 				return err
 			}
-		case syncsvc.AttachmentRecord:
-			if err := item.FromAttachmentSyncRecord(toAPIAttachmentSync(rec)); err != nil {
+		case syncsvc.MessageRecord:
+			if err := item.FromMessageSyncRecord(toAPIMessageSync(rec)); err != nil {
 				return err
 			}
-		case syncsvc.AgentRunRecord:
-			if err := item.FromAgentRunSyncRecord(toAPIAgentRunSync(rec)); err != nil {
+		case syncsvc.AttachmentRecord:
+			if err := item.FromAttachmentSyncRecord(toAPIAttachmentSync(rec)); err != nil {
 				return err
 			}
 		case syncsvc.PlanRecord:
@@ -158,7 +158,6 @@ func toAPIOpResult(res syncsvc.OpResult) apitypes.SyncOpResult {
 
 func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
 	out := apitypes.ThreadSyncRecord{
-		Body:             rec.Body,
 		CapturedAt:       rec.CapturedAt,
 		CapturedTz:       rec.CapturedTZ,
 		CreatedAt:        rec.CreatedAt,
@@ -188,14 +187,34 @@ func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
 	return out
 }
 
+func toAPIMessageSync(rec syncsvc.MessageRecord) apitypes.MessageSyncRecord {
+	out := apitypes.MessageSyncRecord{
+		Body:      rec.Body,
+		CreatedAt: rec.CreatedAt,
+		DeletedAt: rec.DeletedAt,
+		Id:        openapi_types.UUID(rec.ID),
+		Outcome:   rec.Outcome,
+		Role:      apitypes.MessageSyncRecordRole(rec.Role),
+		Seq:       rec.Seq,
+		ThreadId:  openapi_types.UUID(rec.ThreadID),
+		Trigger:   rec.Trigger,
+		Type:      apitypes.MessageSyncRecordTypeMessage,
+	}
+	tainted := rec.Tainted
+	out.Tainted = &tainted
+
+	return out
+}
+
 func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRecord {
-	return apitypes.AttachmentSyncRecord{
+	out := apitypes.AttachmentSyncRecord{
 		Bytes:       rec.Bytes,
 		ThreadId:    openapi_types.UUID(rec.ThreadID),
 		ContentType: rec.ContentType,
 		DeletedAt:   rec.DeletedAt,
 		Height:      rec.Height,
 		Id:          openapi_types.UUID(rec.ID),
+		MessageId:   openapi_types.UUID(rec.MessageID),
 		Kind:        apitypes.AttachmentSyncRecordKind(rec.Kind),
 		PurgedAt:    rec.PurgedAt,
 		Seq:         rec.Seq,
@@ -203,26 +222,6 @@ func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRe
 		Type:        apitypes.Attachment,
 		UploadedAt:  rec.UploadedAt,
 		Width:       rec.Width,
-	}
-}
-
-func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
-	out := apitypes.AgentRunSyncRecord{
-		ThreadId:      openapi_types.UUID(rec.ThreadID),
-		CreatedAt:     rec.CreatedAt,
-		DeletedAt:     rec.DeletedAt,
-		Id:            openapi_types.UUID(rec.ID),
-		LatencyMs:     rec.LatencyMS,
-		Model:         rec.Model,
-		Outcome:       rec.Outcome,
-		PromptName:    rec.PromptName,
-		PromptVersion: rec.PromptVersion,
-		Round:         rec.Round,
-		Seq:           rec.Seq,
-		Summary:       rec.Summary,
-		Tainted:       rec.Tainted,
-		Trigger:       rec.Trigger,
-		Type:          apitypes.AgentRun,
 	}
 
 	return out
@@ -234,7 +233,7 @@ func toAPIPlanSync(rec syncsvc.PlanRecord) apitypes.PlanSyncRecord {
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
-		RunId:     openapi_types.UUID(rec.RunID),
+		MessageId: openapi_types.UUID(rec.MessageID),
 		Seq:       rec.Seq,
 		Status:    rec.Status,
 		Summary:   rec.Summary,
@@ -261,7 +260,6 @@ func toAPIToolCallSync(rec syncsvc.ToolCallRecord) apitypes.ToolCallSyncRecord {
 		Id:           openapi_types.UUID(rec.ID),
 		PlanId:       openapi_types.UUID(rec.PlanID),
 		Position:     rec.Position,
-		RunId:        openapi_types.UUID(rec.RunID),
 		RejectReason: rec.RejectReason,
 		Result:       rec.Result,
 		Seq:          rec.Seq,
@@ -281,16 +279,13 @@ func toAPIQuestionSync(rec syncsvc.QuestionRecord) apitypes.QuestionSyncRecord {
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
 		Kind:      rec.Kind,
+		MessageId: openapi_types.UUID(rec.MessageID),
 		Position:  rec.Position,
 		Prompt:    rec.Prompt,
 		Seq:       rec.Seq,
 		Status:    rec.Status,
 		Type:      apitypes.QuestionSyncRecordTypeQuestion,
 		UpdatedAt: rec.UpdatedAt,
-	}
-	if rec.RunID != nil {
-		id := openapi_types.UUID(*rec.RunID)
-		out.RunId = &id
 	}
 
 	if len(rec.Options) > 0 {

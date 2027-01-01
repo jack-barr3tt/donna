@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,9 +27,6 @@ const (
 	statusAnswered   = "answered"
 	statusSkipped    = "skipped"
 	statusSuperseded = "superseded"
-
-	// PromptReply is the synthetic question prompt for a user reply on a thread.
-	PromptReply = "Reply"
 )
 
 var (
@@ -52,7 +48,7 @@ type Option struct {
 // Question is one stored question.
 type Question struct {
 	ID        uuid.UUID
-	RunID     *uuid.UUID
+	MessageID uuid.UUID
 	ThreadID  uuid.UUID
 	Position  int
 	Prompt    string
@@ -87,7 +83,7 @@ type AnswerInput struct {
 	AnsweredAt time.Time
 }
 
-// ProposedQuestion is one question to store with a round.
+// ProposedQuestion is one question to store with a turn.
 type ProposedQuestion struct {
 	ID      string
 	Prompt  string
@@ -126,87 +122,24 @@ func (s *Service) inTx(ctx context.Context, fn func(*Service) error) error {
 }
 
 // StoreQuestions inserts the agent's questions.
-func (s *Service) StoreQuestions(ctx context.Context, runID, threadID uuid.UUID, questions []ProposedQuestion) error {
+func (s *Service) StoreQuestions(ctx context.Context, messageID, threadID uuid.UUID, questions []ProposedQuestion) error {
 	return s.inTx(ctx, func(s *Service) error {
 		for i, question := range questions {
 			if err := insertQuestion(ctx, s.db, Question{
-				ID:       uuid.New(),
-				RunID:    &runID,
-				ThreadID: threadID,
-				Position: i,
-				Prompt:   question.Prompt,
-				Kind:     question.Kind,
-				Options:  question.Options,
-				Status:   statusOpen,
+				ID:        uuid.New(),
+				MessageID: messageID,
+				ThreadID:  threadID,
+				Position:  i,
+				Prompt:    question.Prompt,
+				Kind:      question.Kind,
+				Options:   question.Options,
+				Status:    statusOpen,
 			}); err != nil {
 				return err
 			}
 		}
 
 		return nil
-	})
-}
-
-// StoreReply stores note as an answered synthetic free-text question.
-func (s *Service) StoreReply(ctx context.Context, threadID uuid.UUID, note string) error {
-	return s.inTx(ctx, func(s *Service) error {
-		return s.storeReply(ctx, threadID, note)
-	})
-}
-
-func (s *Service) storeReply(ctx context.Context, threadID uuid.UUID, note string) error {
-	note = strings.TrimSpace(note)
-	if note == "" {
-		return nil
-	}
-
-	runID, err := s.db.LatestAgentRunID(ctx, threadID)
-	if err != nil {
-		return err
-	}
-
-	position, err := s.db.NextQuestionPosition(ctx, threadID, runID)
-	if err != nil {
-		return err
-	}
-
-	questionID := uuid.New()
-	if err := insertQuestion(ctx, s.db, Question{
-		ID:       questionID,
-		RunID:    runID,
-		ThreadID: threadID,
-		Position: position,
-		Prompt:   PromptReply,
-		Kind:     kindFreeText,
-		Status:   statusAnswered,
-	}); err != nil {
-		return err
-	}
-
-	now := time.Now().UTC()
-
-	return insertAnswer(ctx, s.db, Answer{
-		ID:         uuid.New(),
-		QuestionID: questionID,
-		Text:       &note,
-		AnsweredAt: now,
-		ReceivedAt: now,
-	})
-}
-
-// Reply continues a thread, supersedes open questions, and stores an optional
-// reply as a synthetic answer.
-func (s *Service) Reply(ctx context.Context, threadID uuid.UUID, note string) error {
-	return s.inTx(ctx, func(s *Service) error {
-		if err := s.db.SupersedeOpenQuestions(ctx, threadID); err != nil {
-			return err
-		}
-
-		if err := s.threads.Reply(ctx, threadID, note); err != nil {
-			return err
-		}
-
-		return s.storeReply(ctx, threadID, note)
 	})
 }
 
@@ -222,24 +155,9 @@ func (s *Service) ByThread(ctx context.Context, threadID uuid.UUID) ([]Question,
 	return s.byThread(ctx, s.db, threadID)
 }
 
-// ByRun returns questions stored on one run.
-func (s *Service) ByRun(ctx context.Context, runID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.ListQuestionsByRun(ctx, runID)
-	if err != nil {
-		return nil, err
-	}
-
-	questions, err := fromStoreQuestions(rows)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.attachAnswers(ctx, s.db, questions)
-}
-
-// ThreadNotes returns replies that are not attached to a run.
-func (s *Service) ThreadNotes(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
-	rows, err := s.db.ListThreadNotes(ctx, threadID)
+// ByMessage returns questions stored on one message.
+func (s *Service) ByMessage(ctx context.Context, messageID uuid.UUID) ([]Question, error) {
+	rows, err := s.db.ListQuestionsByMessage(ctx, messageID)
 	if err != nil {
 		return nil, err
 	}
@@ -286,7 +204,7 @@ func fromStoreQuestions(rows []store.Question) ([]Question, error) {
 
 func fromStoreQuestion(row store.Question) (Question, error) {
 	question := Question{
-		ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID, Position: row.Position,
+		ID: row.ID, MessageID: row.MessageID, ThreadID: row.ThreadID, Position: row.Position,
 		Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
@@ -346,7 +264,7 @@ func insertQuestion(ctx context.Context, st *store.Store, question Question) err
 	}
 
 	return st.InsertQuestion(ctx, store.Question{
-		ID: question.ID, RunID: question.RunID, ThreadID: question.ThreadID,
+		ID: question.ID, MessageID: question.MessageID, ThreadID: question.ThreadID,
 		Position: question.Position, Prompt: question.Prompt, Kind: question.Kind,
 		Options: options, Status: question.Status,
 	})

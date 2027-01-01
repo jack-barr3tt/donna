@@ -17,7 +17,6 @@ type ThreadRecord struct {
 	Type             string         `json:"type"`
 	ID               uuid.UUID      `json:"id"`
 	Source           string         `json:"source"`
-	Body             string         `json:"body"`
 	TranscriptSource *string        `json:"transcript_source"`
 	CapturedAt       time.Time      `json:"captured_at"`
 	CapturedTZ       string         `json:"captured_tz"`
@@ -44,7 +43,6 @@ type createPayload struct {
 	Metadata         map[string]any      `json:"metadata"`
 	Trust            string              `json:"trust"`
 	Attachments      []attachmentPayload `json:"attachments"`
-	AttachmentIDs    []attachmentPayload `json:"attachment_ids"`
 }
 
 type attachmentPayload struct {
@@ -87,17 +85,10 @@ type idPayload struct {
 	ID uuid.UUID `json:"id"`
 }
 
-type replyPayload struct {
-	ID   uuid.UUID `json:"id"`
-	Note string    `json:"note"`
-}
-
 // RegisterThreads adds thread ops and the threads pull source.
 func RegisterThreads(r *Registry, svc *threads.Service) {
 	r.RegisterOp("thread.create", createHandler(svc))
 	r.RegisterOp("thread.transcript", transcriptHandler(svc))
-	r.RegisterOp("thread.dismiss", dismissHandler(svc))
-	r.RegisterOp("thread.reply", replyHandler(svc))
 	r.RegisterPull(pullThreads)
 }
 
@@ -112,11 +103,6 @@ func createHandler(svc *threads.Service) Handler {
 			return Rejected(ReasonValidation), nil
 		}
 
-		atts := p.Attachments
-		if len(atts) == 0 {
-			atts = p.AttachmentIDs
-		}
-
 		in := threads.CreateInput{
 			ID:               p.ID,
 			Source:           p.Source,
@@ -128,7 +114,7 @@ func createHandler(svc *threads.Service) Handler {
 			Trust:            p.Trust,
 		}
 
-		for _, att := range atts {
+		for _, att := range p.Attachments {
 			if att.Kind == "" || att.ContentType == "" {
 				return Rejected(ReasonValidation), nil
 			}
@@ -167,44 +153,6 @@ func transcriptHandler(svc *threads.Service) Handler {
 	}
 }
 
-func dismissHandler(svc *threads.Service) Handler {
-	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
-		var p idPayload
-		if err := decodePayload(op, &p); err != nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if p.ID == uuid.Nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if err := svc.Using(st).Dismiss(ctx, p.ID); err != nil {
-			return mapThreadErr(err)
-		}
-
-		return Applied(), nil
-	}
-}
-
-func replyHandler(svc *threads.Service) Handler {
-	return func(ctx context.Context, st *store.Store, op Op) (Result, error) {
-		var p replyPayload
-		if err := decodePayload(op, &p); err != nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if p.ID == uuid.Nil {
-			return Rejected(ReasonValidation), nil
-		}
-
-		if err := svc.Using(st).Reply(ctx, p.ID, p.Note); err != nil {
-			return mapThreadErr(err)
-		}
-
-		return Applied(), nil
-	}
-}
-
 func mapThreadErr(err error) (Result, error) {
 	switch {
 	case errors.Is(err, threads.ErrNotFound):
@@ -227,7 +175,7 @@ func pullThreads(ctx context.Context, st *store.Store, since int64, limit int) (
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := ThreadRecord{
-			Type: "thread", ID: row.ID, Source: row.Source, Body: row.Body,
+			Type: "thread", ID: row.ID, Source: row.Source,
 			TranscriptSource: row.TranscriptSource, CapturedAt: row.CapturedAt, CapturedTZ: row.CapturedTZ,
 			Metadata: row.Metadata, Trust: row.Trust, ParentThreadID: row.ParentThreadID,
 			Status: row.Status, StatusReason: row.StatusReason, Summary: row.Summary, ResolvedAt: row.ResolvedAt,
