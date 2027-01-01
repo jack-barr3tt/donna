@@ -114,17 +114,12 @@ func createHandler(svc *threads.Service) Handler {
 			Trust:            p.Trust,
 		}
 
-		for _, att := range p.Attachments {
-			if att.Kind == "" || att.ContentType == "" {
-				return Rejected(ReasonValidation), nil
-			}
-
-			in.Attachments = append(in.Attachments, threads.Attachment{
-				ID:          att.ID,
-				Kind:        att.Kind,
-				ContentType: att.ContentType,
-			})
+		atts, err := createAttachments(p.Attachments)
+		if err != nil {
+			return Rejected(ReasonValidation), nil
 		}
+
+		in.Attachments = atts
 
 		if _, _, err := svc.Using(st).Create(ctx, in); err != nil {
 			return mapThreadErr(err)
@@ -151,6 +146,23 @@ func transcriptHandler(svc *threads.Service) Handler {
 
 		return Applied(), nil
 	}
+}
+
+func createAttachments(atts []attachmentPayload) ([]threads.Attachment, error) {
+	out := make([]threads.Attachment, 0, len(atts))
+	for _, att := range atts {
+		if att.Kind == "" || att.ContentType == "" {
+			return nil, threads.ErrInvalid
+		}
+
+		out = append(out, threads.Attachment{
+			ID:          att.ID,
+			Kind:        att.Kind,
+			ContentType: att.ContentType,
+		})
+	}
+
+	return out, nil
 }
 
 func mapThreadErr(err error) (Result, error) {

@@ -209,7 +209,7 @@ func TestRetentionFakeClock(t *testing.T) {
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `UPDATE threads SET status = 'no_action', resolved_at = $2 WHERE id = $1`, repliedID, resolved)
 	require.NoError(t, err)
-	require.NoError(t, threadSvc.Send(ctx, repliedID, "retry"))
+	require.NoError(t, threadSvc.Send(ctx, repliedID, "retry", nil))
 
 	clock = resolved.Add(7 * 24 * time.Hour)
 

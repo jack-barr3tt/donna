@@ -41,13 +41,13 @@ func (s *Service) Reject(ctx context.Context, callID uuid.UUID, reason string) e
 // Send cancels undecided calls and awaiting plans, supersedes open questions,
 // stores a later user message, and queues the thread for another agent turn.
 // Execution in progress is refused.
-func (s *Service) Send(ctx context.Context, threadID uuid.UUID, body string) error {
+func (s *Service) Send(ctx context.Context, threadID uuid.UUID, body string, attachments []threads.Attachment) error {
 	return s.inTx(ctx, func(s *Service) error {
-		return s.send(ctx, threadID, body)
+		return s.send(ctx, threadID, body, attachments)
 	})
 }
 
-func (s *Service) send(ctx context.Context, threadID uuid.UUID, body string) error {
+func (s *Service) send(ctx context.Context, threadID uuid.UUID, body string, attachments []threads.Attachment) error {
 	thread, err := lockThread(ctx, s.db, threadID)
 	if err != nil {
 		return err
@@ -72,7 +72,7 @@ func (s *Service) send(ctx context.Context, threadID uuid.UUID, body string) err
 		}
 	}
 
-	return s.threads.Send(ctx, threadID, body)
+	return s.threads.Send(ctx, threadID, body, attachments)
 }
 
 // Dismiss cancels undecided calls and dismisses the thread. Execution in

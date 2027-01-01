@@ -95,7 +95,7 @@ func TestDismissAndSend(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			err := svc.Send(ctx, id, "try again")
+			err := svc.Send(ctx, id, "try again", nil)
 			if from == threads.StatusQueued || from == threads.StatusThinking || from == threads.StatusExecuting {
 				require.ErrorIs(t, err, threads.ErrIllegalTransition)
 
@@ -113,6 +113,31 @@ func TestDismissAndSend(t *testing.T) {
 			assert.Nil(t, got.ResolvedAt)
 		})
 	}
+}
+
+func TestSendWithImageWaitsForUpload(t *testing.T) {
+	pool := testdb.Open(t)
+	ctx := context.Background()
+	svc, _ := startService(t, pool)
+
+	id := insertThread(t, pool, threads.StatusClarifying)
+	attID := uuid.New()
+	err := svc.Send(ctx, id, "see this", []threads.Attachment{{
+		ID:          attID,
+		Kind:        "image",
+		ContentType: "image/jpeg",
+	}})
+	require.NoError(t, err)
+
+	got, err := svc.Get(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, threads.StatusAwaitingAttachments, got.Status)
+
+	var messageID uuid.UUID
+	require.NoError(t, pool.QueryRow(ctx, `
+		SELECT message_id FROM attachments WHERE id = $1 AND thread_id = $2
+	`, attID, id).Scan(&messageID))
+	assert.NotEqual(t, uuid.Nil, messageID)
 }
 
 func insertThread(t *testing.T, pool *pgxpool.Pool, status threads.Status) uuid.UUID {

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useCreateThread } from "../api/generated";
 import {
   getScratchpadSnapshot,
+  scratchpadHasContent,
   scratchpadIdleMs,
   scratchpadIsOpen,
 } from "../lib/scratchpad";
@@ -34,7 +35,7 @@ export function ScratchpadFlush() {
         awaySince = 0;
         return;
       }
-      if (!snapshot.text.trim()) {
+      if (!scratchpadHasContent(snapshot)) {
         awaySince = 0;
         return;
       }
@@ -49,7 +50,7 @@ export function ScratchpadFlush() {
         return;
       }
       void sendScratchpad().then(() => {
-        if (getScratchpadSnapshot().text.trim() && !scratchpadIsOpen()) {
+        if (scratchpadHasContent(getScratchpadSnapshot()) && !scratchpadIsOpen()) {
           awaySince = Date.now();
         }
       });

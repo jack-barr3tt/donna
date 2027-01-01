@@ -140,6 +140,14 @@ export interface CreateThreadRequest {
 
 export type ThreadMetadata = { [key: string]: unknown };
 
+export type MessageRole = typeof MessageRole[keyof typeof MessageRole];
+
+
+export const MessageRole = {
+  user: 'user',
+  agent: 'agent',
+} as const;
+
 export type AttachmentMetaKind = typeof AttachmentMetaKind[keyof typeof AttachmentMetaKind];
 
 
@@ -152,6 +160,7 @@ export const AttachmentMetaKind = {
 export interface AttachmentMeta {
   id: string;
   thread_id: string;
+  message_id: string;
   kind: AttachmentMetaKind;
   content_type: string;
   /** @nullable */
@@ -167,14 +176,6 @@ export interface AttachmentMeta {
   /** @nullable */
   purged_at?: string | null;
 }
-
-export type MessageRole = typeof MessageRole[keyof typeof MessageRole];
-
-
-export const MessageRole = {
-  user: 'user',
-  agent: 'agent',
-} as const;
 
 export interface QuestionOption {
   id: string;
@@ -254,6 +255,7 @@ export interface Message {
   role: MessageRole;
   body: string;
   created_at: string;
+  attachments?: AttachmentMeta[];
   /** @nullable */
   trigger?: string | null;
   /** @nullable */
@@ -284,7 +286,6 @@ export interface Thread {
   resolved_at?: string | null;
   created_at: string;
   updated_at: string;
-  attachments?: AttachmentMeta[];
   tainted: boolean;
   messages: Message[];
   followups: Followup[];
@@ -357,6 +358,7 @@ export interface ThreadDismissPayload {
 export interface MessageCreatePayload {
   thread_id: string;
   body?: string;
+  attachments?: CreateAttachment[];
 }
 
 export interface CallApprovePayload {
@@ -2318,7 +2320,7 @@ export const useCreateThread = <TError = ErrorType<Error | UnauthorizedResponse>
     }
 
 /**
- * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
+ * Returns the thread and its ordered messages. User messages include attachments. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export const getThread = (
@@ -2367,7 +2369,7 @@ export type GetThreadQueryError = ErrorType<UnauthorizedResponse | NotFoundRespo
 
 
 /**
- * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
+ * Returns the thread and its ordered messages. User messages include attachments. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2381,7 +2383,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
+ * Returns the thread and its ordered messages. User messages include attachments. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2395,7 +2397,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
+ * Returns the thread and its ordered messages. User messages include attachments. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2403,7 +2405,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
+ * Returns the thread and its ordered messages. User messages include attachments. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(

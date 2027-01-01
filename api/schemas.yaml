@@ -175,10 +175,6 @@ components:
         updated_at:
           type: string
           format: date-time
-        attachments:
-          type: array
-          items:
-            $ref: "#/components/schemas/AttachmentMeta"
         tainted:
           type: boolean
         messages:
@@ -481,6 +477,10 @@ components:
         created_at:
           type: string
           format: date-time
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentMeta"
         trigger:
           type: string
           nullable: true
@@ -504,6 +504,7 @@ components:
       required:
         - id
         - thread_id
+        - message_id
         - kind
         - content_type
       properties:
@@ -511,6 +512,9 @@ components:
           type: string
           format: uuid
         thread_id:
+          type: string
+          format: uuid
+        message_id:
           type: string
           format: uuid
         kind:
@@ -640,6 +644,10 @@ components:
           format: uuid
         body:
           type: string
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateAttachment"
     CallApprovePayload:
       type: object
       required:

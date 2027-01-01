@@ -1,11 +1,17 @@
 import { Textarea } from "flowbite-react";
-import { useEffect, useRef, type KeyboardEvent, type SubmitEvent } from "react";
+import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent, type SubmitEvent } from "react";
+import { AttachImagesButton } from "../../components/AttachImagesButton";
+import { PendingImages } from "../../components/PendingImages";
 import { SendButton } from "../../components/SendButton";
+import { clipboardImageFiles, type PendingImage } from "../../lib/images";
 import { StopButton } from "./StopButton";
 
 export function ChatComposer({
   value,
+  images,
   onChange,
+  onPickImages,
+  onRemoveImage,
   onSend,
   onStop,
   disabled,
@@ -13,7 +19,10 @@ export function ChatComposer({
   focusKey,
 }: {
   value: string;
+  images: PendingImage[];
   onChange: (value: string) => void;
+  onPickImages: (files: File[]) => void;
+  onRemoveImage: (id: string) => void;
   onSend: (event: SubmitEvent) => void;
   onStop?: () => void;
   disabled: boolean;
@@ -21,6 +30,7 @@ export function ChatComposer({
   focusKey: string;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const canSend = !disabled && (value.trim() !== "" || images.length > 0);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -31,10 +41,22 @@ export function ChatComposer({
       return;
     }
     event.preventDefault();
-    if (disabled || onStop || value.trim() === "") {
+    if (!canSend || onStop) {
       return;
     }
     event.currentTarget.form?.requestSubmit();
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    if (disabled || onStop) {
+      return;
+    }
+    const files = clipboardImageFiles(event.clipboardData);
+    if (files.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    onPickImages(files);
   }
 
   return (
@@ -49,6 +71,7 @@ export function ChatComposer({
       }}
     >
       <div className="mx-auto max-w-6xl">
+        <PendingImages images={images} disabled={disabled} onRemove={onRemoveImage} />
         <div className="relative w-full">
           <Textarea
             ref={inputRef}
@@ -58,15 +81,19 @@ export function ChatComposer({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={onPaste}
             placeholder="What's on your mind?"
             disabled={disabled}
             className="resize-none pr-12 pb-11"
           />
+          <div className="absolute bottom-2 left-2">
+            {onStop ? null : <AttachImagesButton disabled={disabled} onPick={onPickImages} />}
+          </div>
           <div className="absolute right-2 bottom-2">
             {onStop ? (
               <StopButton disabled={stopDisabled} onClick={onStop} />
             ) : (
-              <SendButton iconOnly disabled={disabled || value.trim() === ""} />
+              <SendButton iconOnly disabled={!canSend} />
             )}
           </div>
         </div>

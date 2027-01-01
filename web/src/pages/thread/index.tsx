@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Alert, Button } from "flowbite-react";
-import { useState, type SubmitEvent } from "react";
+import { useRef, useState, type DragEvent, type SubmitEvent } from "react";
 import { useCreateThread, useSyncPush, type SyncOp } from "../../api/generated";
 import { requestError } from "../../api/errors";
 import { useAuth } from "../../components/useAuth";
@@ -20,6 +20,13 @@ import { capturedTimeZone } from "../../lib/inbox";
 import { latestAwaitingPlan, latestOpenQuestions, threadBusy, threadCanStop } from "../../lib/thread";
 import { readSidebarOpen, sidebarOpenByDefault, writeSidebarOpen } from "../../lib/threadList";
 import { ChatMessage } from "../../components/ChatMessage";
+import {
+  createAttachments,
+  pendingImagesFromFiles,
+  revokePendingImages,
+  uploadThreadImages,
+  type PendingImage,
+} from "../../lib/images";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
 import { ChatSidebar } from "./ChatSidebar";
@@ -38,10 +45,14 @@ export function Thread() {
   const live = useThreadLive(loggedIn ? threadId : undefined);
   const thread = live.thread;
   const [draft, setDraft] = useState("");
+  const [images, setImages] = useState<PendingImage[]>([]);
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
+  const pendingCreate = useRef<{ threadId: string; images: PendingImage[] } | null>(null);
+  const pendingSend = useRef<{ threadId: string; images: PendingImage[] } | null>(null);
+  const [retryingUpload, setRetryingUpload] = useState(false);
 
   function setSidebar(open: boolean) {
     setSidebarOpen(open);
@@ -51,8 +62,9 @@ export function Thread() {
   const open = thread ? latestOpenQuestions(thread) : [];
   const awaiting = thread ? latestAwaitingPlan(thread) : undefined;
   const pending = awaiting ? proposedCalls(awaiting.calls ?? []) : [];
-  const sendDisabled = busy || create.isPending || Boolean(thread && threadBusy(thread.status));
-  const canStop = Boolean(thread && threadCanStop(thread.status)) && !busy;
+  const sendDisabled =
+    busy || create.isPending || (Boolean(thread && threadBusy(thread.status)) && !retryingUpload);
+  const canStop = Boolean(thread && threadCanStop(thread.status)) && !busy && !retryingUpload;
 
   const draftsForOpen: Record<string, AnswerDraft> = {};
   for (const question of open) {
@@ -92,46 +104,108 @@ export function Thread() {
     }
   }
 
+  function addImages(files: File[]) {
+    setImages((current) => [...current, ...pendingImagesFromFiles(files)]);
+  }
+
+  function removeImage(id: string) {
+    setImages((current) => {
+      const removed = current.filter((image) => image.id === id);
+      revokePendingImages(removed);
+      return current.filter((image) => image.id !== id);
+    });
+  }
+
+  function clearComposer(nextImages: PendingImage[]) {
+    revokePendingImages(nextImages);
+    setDraft("");
+    setImages([]);
+    setAnswers({});
+  }
+
+  function onDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    if (sendDisabled) {
+      return;
+    }
+    addImages([...event.dataTransfer.files]);
+  }
+
   async function onSend(event: SubmitEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || sendDisabled) {
+    if ((!body && images.length === 0 && !pendingCreate.current && !pendingSend.current) || sendDisabled) {
       return;
     }
     setError("");
     if (!threadId) {
       setBusy(true);
       try {
-        const createdId = crypto.randomUUID();
-        await create.mutateAsync({
-          data: {
-            id: createdId,
-            source: "text",
-            body,
-            captured_at: new Date().toISOString(),
-            captured_tz: capturedTimeZone(),
-            metadata: { ...chatThreadMetadata },
-            trust: "trusted",
-          },
-        });
-        setDraft("");
+        const sending = pendingCreate.current?.images ?? images;
+        let createdId = pendingCreate.current?.threadId;
+        if (!createdId) {
+          createdId = crypto.randomUUID();
+          await create.mutateAsync({
+            data: {
+              id: createdId,
+              source: sending.length > 0 && !body ? "photo" : "text",
+              body,
+              captured_at: new Date().toISOString(),
+              captured_tz: capturedTimeZone(),
+              metadata: { ...chatThreadMetadata },
+              trust: "trusted",
+              attachments: sending.length > 0 ? createAttachments(sending) : undefined,
+            },
+          });
+          pendingCreate.current = { threadId: createdId, images: sending };
+        }
+        if (sending.length > 0) {
+          await uploadThreadImages(createdId, sending);
+        }
+        pendingCreate.current = null;
+        setRetryingUpload(false);
+        clearComposer(sending);
         await navigate({ to: "/chats/$threadId", params: { threadId: createdId } });
       } catch (err) {
+        setRetryingUpload(Boolean(pendingCreate.current));
         setError(requestError(err, "Could not start the thread."));
       } finally {
         setBusy(false);
       }
       return;
     }
+    setBusy(true);
     try {
-      await pushOps(
-        [{ type: "message.create", payload: { thread_id: threadId, body } }],
-        "Could not send the message.",
-        rejectionMessage,
-      );
-      setDraft("");
-    } catch {
-      return;
+      const sending = pendingSend.current?.threadId === threadId ? pendingSend.current.images : images;
+      if (!pendingSend.current || pendingSend.current.threadId !== threadId) {
+        await pushOps(
+          [
+            {
+              type: "message.create",
+              payload: {
+                thread_id: threadId,
+                body,
+                attachments: sending.length > 0 ? createAttachments(sending) : undefined,
+              },
+            },
+          ],
+          "Could not send the message.",
+          rejectionMessage,
+        );
+        pendingSend.current = { threadId, images: sending };
+      }
+      setBusy(true);
+      if (sending.length > 0) {
+        await uploadThreadImages(threadId, sending);
+      }
+      pendingSend.current = null;
+      setRetryingUpload(false);
+      clearComposer(sending);
+    } catch (err) {
+      setRetryingUpload(Boolean(pendingSend.current));
+      setError(requestError(err, "Could not send the message."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -214,6 +288,8 @@ export function Thread() {
       <SidebarToggle open={sidebarOpen} onToggle={() => setSidebar(!sidebarOpen)} />
       <div
         className={`flex min-h-0 min-w-0 flex-1 flex-col ${sidebarOpen ? "md:pl-72" : ""}`}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={onDrop}
       >
       <div
         className={`min-h-0 flex-1 overflow-y-auto overscroll-y-contain pt-6 pb-4 ${sidebarOpen ? "px-5" : "pl-10 pr-5"}`}
@@ -305,7 +381,10 @@ export function Thread() {
       <ChatComposer
         focusKey={threadId ?? "new"}
         value={draft}
+        images={images}
         onChange={setDraft}
+        onPickImages={addImages}
+        onRemoveImage={removeImage}
         onSend={(event) => void onSend(event)}
         onStop={canStop ? () => void onStop() : undefined}
         disabled={sendDisabled}
