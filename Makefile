@@ -64,7 +64,7 @@ web:
 	cd $(ROOT)/web && npm run dev
 
 generate:
-	cd $(ROOT) && go generate ./...
+	cd $(ROOT) && go generate . ./api/... ./agent/... ./memory/... ./mcp-runner/... ./shared/...
 	@command -v npm >/dev/null 2>&1 || { echo "npm is required. Install Node.js."; exit 1; }
 	@test -d $(ROOT)/web/node_modules || npm ci --prefix $(ROOT)/web
 	cd $(ROOT)/web && npm run generate
