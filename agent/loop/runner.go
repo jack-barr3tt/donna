@@ -120,7 +120,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	started := time.Now()
 	listed := r.listTools()
 
-	threadText, err := renderThread(thread)
+	threadText, err := renderThread(thread, listed)
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 
 	var lastRaw, lastReasoning, promptName, promptVersion string
 
-	doneCalls := doneCallsFrom(thread)
+	doneCalls := doneCallsFrom(thread, listed)
 
 	for {
 		schema := turnSchema(schemaOpts{
@@ -296,18 +296,23 @@ func (r *Runner) modelName() string {
 	return r.model()
 }
 
-func doneCallsFrom(thread Thread) []Call {
+func doneCallsFrom(thread Thread, listed []tools.Tool) []Call {
 	var out []Call
 
-	collect := func(rounds []Round) {
-		for _, round := range rounds {
-			out = append(out, round.Calls...)
+	collect := func(rounds []Round, compactAll bool) {
+		for i, round := range rounds {
+			compact := compactRound(rounds, i, compactAll)
+			for _, call := range round.Calls {
+				call.ReplayCut = resultCut(call, compact)
+				call.Pure = toolIsPure(listed, call.Server, call.Tool)
+				out = append(out, call)
+			}
 		}
 	}
-	collect(thread.Rounds)
+	collect(thread.Rounds, false)
 
 	if thread.Parent != nil {
-		collect(thread.Parent.Rounds)
+		collect(thread.Parent.Rounds, true)
 	}
 
 	return out

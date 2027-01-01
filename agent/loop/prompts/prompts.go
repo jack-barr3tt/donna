@@ -116,6 +116,8 @@ type CallData struct {
 	Result       string
 	Error        string
 	RejectReason string
+	Cut          bool
+	Pure         bool
 }
 
 var (

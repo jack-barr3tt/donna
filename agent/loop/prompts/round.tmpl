@@ -15,7 +15,9 @@ Round {{.Round}} ({{.Trigger}}, {{.Outcome}})
 {{- if eq .Status "rejected"}}
   the user rejected this call. Do not re-propose it unchanged.{{end}}
 {{- if eq .Status "done"}}
-  this call succeeded. Do not repeat the same tool and arguments.{{end}}
+{{- if and .Cut .Pure}}
+  this call succeeded. The result above is cut. You may call this tool again if you need the full payload.{{else}}
+  this call succeeded. Do not repeat the same tool and arguments.{{end}}{{end}}
 {{end -}}
 {{if .Plan -}}
 Plan: {{.Plan.Summary}} ({{.Plan.Status}})

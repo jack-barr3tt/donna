@@ -9,24 +9,25 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jack-barr3tt/donna/agent/loop/prompts"
+	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-func renderThread(thread Thread) (string, error) {
-	text, _, err := prompts.Render("thread", threadData(thread))
+func renderThread(thread Thread, listed []tools.Tool) (string, error) {
+	text, _, err := prompts.Render("thread", threadData(thread, listed))
 	return text, err
 }
 
-func threadData(thread Thread) prompts.ThreadData {
+func threadData(thread Thread, listed []tools.Tool) prompts.ThreadData {
 	data := prompts.ThreadData{
-		Opening:    openingData(thread, false),
+		Opening:    openingData(thread, false, listed),
 		Trigger:    thread.Trigger,
 		Tainted:    thread.Tainted,
 		Unattended: threadUnattended(thread),
-		Rounds:     roundData(thread.Rounds),
+		Rounds:     roundData(thread.Rounds, false, listed),
 	}
 
 	if thread.Parent != nil {
-		parent := openingData(*thread.Parent, true)
+		parent := openingData(*thread.Parent, true, listed)
 		data.Parent = &parent
 	}
 
@@ -67,7 +68,7 @@ func threadWatchedInChat(meta map[string]any) bool {
 	return ok && ui == "chat"
 }
 
-func openingData(thread Thread, parent bool) prompts.OpeningData {
+func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.OpeningData {
 	body := thread.Body
 	if body == "" {
 		body = "(no text)"
@@ -84,7 +85,7 @@ func openingData(thread Thread, parent bool) prompts.OpeningData {
 		Questions:   questionData(thread.Notes),
 		Images:      imageData(thread.Images),
 		Attachments: attachmentData(thread.Attachments),
-		Rounds:      roundData(thread.Rounds),
+		Rounds:      roundData(thread.Rounds, parent, listed),
 	}
 	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
 		if encoded, err := json.Marshal(meta); err == nil {
@@ -95,25 +96,30 @@ func openingData(thread Thread, parent bool) prompts.OpeningData {
 	return data
 }
 
-func roundData(rounds []Round) []prompts.RoundData {
+func roundData(rounds []Round, compactAll bool, listed []tools.Tool) []prompts.RoundData {
 	out := make([]prompts.RoundData, 0, len(rounds))
-	for _, round := range rounds {
+	for i, round := range rounds {
 		item := prompts.RoundData{
 			Round:   round.Round,
 			Trigger: round.Trigger,
 			Outcome: round.Outcome,
 			Summary: round.Summary,
 		}
+
+		compact := compactRound(rounds, i, compactAll)
 		for _, call := range round.Calls {
+			cut := resultCut(call, compact)
 			item.Calls = append(item.Calls, prompts.CallData{
 				Server:       call.Server,
 				Tool:         call.Tool,
 				Status:       call.Status,
 				Summary:      call.Summary,
 				Arguments:    compactJSON(call.Arguments),
-				Result:       call.Result,
+				Result:       replayResult(call, compact),
 				Error:        call.Error,
 				RejectReason: call.RejectReason,
+				Cut:          cut,
+				Pure:         cut && toolIsPure(listed, call.Server, call.Tool),
 			})
 		}
 

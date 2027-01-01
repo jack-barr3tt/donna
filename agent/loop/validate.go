@@ -366,7 +366,7 @@ func validateRepeats(calls []turnCall, previous []Call) []string {
 				continue
 			}
 
-			if prev.Status == "done" {
+			if prev.Status == "done" && (!prev.ReplayCut || !prev.Pure) {
 				errs = append(errs, fmt.Sprintf("calls[%d]: repeats a done call with the same tool and arguments", i))
 			}
 		}

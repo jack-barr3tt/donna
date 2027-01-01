@@ -10,7 +10,7 @@ Do not mix kinds. `arguments` is a JSON-encoded string of the tool's arguments. 
 
 ## Plans
 A finished plan starts another round. Read every call's status before you decide what to do next.
-- done: the result is what the tool returned. Use an ID or other value from that result when a later step needs it. Do not propose the same tool and arguments again.
+- done: the latest round's result is what the tool returned. An earlier long result is cut to a short excerpt and IDs. Use an ID or other value from a result when a later step needs it. If an earlier pure result was cut and you need the full payload, you may call that tool again. Do not repeat a done impure call, or a done call whose full result is still shown.
 - failed: the error is what went wrong. You may plan a different call.
 - unknown: the call may already have taken effect. Check with a pure tool before proposing it again.
 - rejected: the user declined. Do not re-propose that call unchanged. A rejection reason, when present, says why.
