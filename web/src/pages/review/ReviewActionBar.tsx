@@ -7,6 +7,9 @@ export function ReviewActionBar({
   showSubmit,
   submitDisabled,
   formId,
+  showApproveAll,
+  approveAllDisabled,
+  onApproveAll,
 }: {
   leftLabel: string;
   onLeft: () => void;
@@ -14,6 +17,9 @@ export function ReviewActionBar({
   showSubmit: boolean;
   submitDisabled?: boolean;
   formId: string;
+  showApproveAll: boolean;
+  approveAllDisabled?: boolean;
+  onApproveAll: () => void;
 }) {
   return (
     <div className="border-t border-[#d7d0c4] bg-[#efeae1] px-5 py-4">
@@ -24,6 +30,10 @@ export function ReviewActionBar({
         {showSubmit ? (
           <Button type="submit" form={formId} disabled={submitDisabled}>
             Submit answers
+          </Button>
+        ) : showApproveAll ? (
+          <Button type="button" disabled={approveAllDisabled} onClick={onApproveAll}>
+            Approve all
           </Button>
         ) : (
           <span />

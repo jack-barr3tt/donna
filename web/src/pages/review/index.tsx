@@ -123,12 +123,13 @@ export function Review() {
   }
 
   const showBar = Boolean(loggedIn && listsReady && (current || (atEnd && items.length > 0)));
+  const pendingApprovals = current?.kind === "approval" ? proposedCalls(current.plan.calls) : [];
   const loading = threadsQuery.isPending || plansQuery.isPending || toolsQuery.isPending;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Page>
-        <main>
+        <main className="min-w-0">
           <h1 className="mb-2 text-[1.6rem]">Review</h1>
           {loading ? <p>Loading…</p> : null}
           {threadsQuery.isError ? (
@@ -172,19 +173,12 @@ export function Review() {
                 />
               ) : (
                 <AwaitingPlanCard
+                  key={current.plan.id}
                   plan={current.plan}
                   busy={busy}
                   onApprove={(callId) => void pushOps([{ type: "call.approve", payload: { id: callId } }])}
                   onReject={(callId, reason) =>
                     void pushOps([{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }])
-                  }
-                  onApproveAll={() =>
-                    void pushOps(
-                      proposedCalls(current.plan.calls).map((call) => ({
-                        type: "call.approve" as const,
-                        payload: { id: call.id },
-                      })),
-                    )
                   }
                 />
               )}
@@ -205,6 +199,16 @@ export function Review() {
           showSubmit={current?.kind === "question"}
           submitDisabled={!canSubmit || answerBusy}
           formId={questionFormId}
+          showApproveAll={pendingApprovals.length > 0}
+          approveAllDisabled={busy}
+          onApproveAll={() =>
+            void pushOps(
+              pendingApprovals.map((call) => ({
+                type: "call.approve" as const,
+                payload: { id: call.id },
+              })),
+            )
+          }
         />
       ) : null}
     </div>
