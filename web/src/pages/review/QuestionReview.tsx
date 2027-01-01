@@ -8,6 +8,7 @@ import {
   useSyncPush,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { ClampedMarkdown } from "../../components/ClampedMarkdown";
 import { OpenThreadButton } from "../../components/OpenThreadButton";
 import { useAuth } from "../../components/useAuth";
 import { QuestionCard } from "../../components/QuestionCard";
@@ -131,9 +132,15 @@ export function QuestionReview({
       ) : null}
       {thread ? (
         <form id={formId} onSubmit={(event) => void onSubmit(event)}>
-          <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <p className="m-0 whitespace-pre-wrap">{thread.body || "(no text)"}</p>
+          <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+            <div className="mb-3 flex min-w-0 items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {thread.body ? (
+                  <ClampedMarkdown key={thread.id}>{thread.body}</ClampedMarkdown>
+                ) : (
+                  <p className="m-0">(no text)</p>
+                )}
+              </div>
               <OpenThreadButton threadId={threadId} />
             </div>
             {(thread.notes ?? []).length > 0 ? (

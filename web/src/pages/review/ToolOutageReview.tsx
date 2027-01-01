@@ -21,7 +21,7 @@ export function ToolOutageReview({ servers }: { servers: ToolServer[] }) {
   }
 
   return (
-    <article className="border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
+    <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
       <h2 className="mt-0 mb-2 text-[1.2rem]">Tool servers unavailable</h2>
       <p className="mt-0 mb-3">
         Donna has paused processing until every MCP server is available. Restore the servers below,
