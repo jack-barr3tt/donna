@@ -1,5 +1,5 @@
 import { Button, Textarea } from "flowbite-react";
-import type { KeyboardEvent, SubmitEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type SubmitEvent } from "react";
 import { SendButton } from "../../components/SendButton";
 import { StopButton } from "./StopButton";
 
@@ -11,6 +11,7 @@ export function ChatComposer({
   disabled,
   stopDisabled,
   sendLabel,
+  focusKey,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -19,7 +20,14 @@ export function ChatComposer({
   disabled: boolean;
   stopDisabled?: boolean;
   sendLabel: string;
+  focusKey: string;
 }) {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [focusKey]);
+
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
       return;
@@ -45,8 +53,10 @@ export function ChatComposer({
       <div className="mx-auto max-w-6xl">
         <div className="relative w-full">
           <Textarea
+            ref={inputRef}
             id="chatComposer"
             rows={3}
+            autoFocus
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={onKeyDown}

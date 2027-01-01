@@ -282,6 +282,7 @@ export function Thread() {
         />
       ) : null}
       <ChatComposer
+        focusKey={threadId ?? "new"}
         value={draft}
         onChange={setDraft}
         onSend={(event) => void onSend(event)}
