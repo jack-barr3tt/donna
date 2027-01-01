@@ -2,7 +2,6 @@ package agent
 
 import (
 	"encoding/json"
-	"sort"
 
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
@@ -92,48 +91,12 @@ func questionItemSchema() map[string]any {
 	}
 }
 
-func callItemSchema(listed []tools.Tool) map[string]any {
-	tools := append([]tools.Tool(nil), listed...)
-	sort.Slice(tools, func(i, j int) bool {
-		if tools[i].Server == tools[j].Server {
-			return tools[i].Name < tools[j].Name
-		}
-
-		return tools[i].Server < tools[j].Server
-	})
-
-	var variants []any
-	for _, tool := range tools {
-		variants = append(variants, toolCallSchema(tool))
-	}
-
-	if len(variants) == 0 {
-		return map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"server":    map[string]any{"type": "string"},
-				"tool":      map[string]any{"type": "string"},
-				"arguments": map[string]any{"type": "string"},
-				"summary":   map[string]any{"type": "string"},
-			},
-			"required":             []any{"server", "tool", "arguments", "summary"},
-			"additionalProperties": false,
-		}
-	}
-
-	if len(variants) == 1 {
-		return variants[0].(map[string]any)
-	}
-
-	return map[string]any{"anyOf": variants}
-}
-
-func toolCallSchema(tool tools.Tool) map[string]any {
+func callItemSchema([]tools.Tool) map[string]any {
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"server":    map[string]any{"type": "string", "enum": []any{tool.Server}},
-			"tool":      map[string]any{"type": "string", "enum": []any{tool.Name}},
+			"server":    map[string]any{"type": "string"},
+			"tool":      map[string]any{"type": "string"},
 			"arguments": map[string]any{"type": "string"},
 			"summary":   map[string]any{"type": "string"},
 		},

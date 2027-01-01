@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/jack-barr3tt/donna/shared/inference"
+	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
 func TestRepairOnceAsksAgainWithErrors(t *testing.T) {
@@ -27,10 +29,18 @@ func TestRepairOnceAsksAgainWithErrors(t *testing.T) {
 }
 
 func TestTurnSchemaIsStrictObject(t *testing.T) {
-	schema := turnSchema(schemaOpts{maxPlanCalls: 10})
+	schema := turnSchema(schemaOpts{
+		maxPlanCalls: 10,
+		tools:        []tools.Tool{{Server: "pond", Name: "ducks_search"}},
+	})
 	assert.Equal(t, "object", schema["type"])
 	assert.Equal(t, false, schema["additionalProperties"])
-	assert.Contains(t, schemaKinds(schema), "done")
+	assert.Contains(t, schemaKinds(schema), "plan")
+
+	encoded, err := json.Marshal(schema)
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), "anyOf")
+	assert.NotContains(t, string(encoded), "ducks_search")
 }
 
 func TestCallModelRecordsLatency(t *testing.T) {

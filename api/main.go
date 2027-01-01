@@ -21,6 +21,7 @@ import (
 	api "github.com/jack-barr3tt/donna/api/server"
 	"github.com/jack-barr3tt/donna/shared/attachments"
 	"github.com/jack-barr3tt/donna/shared/auth"
+	catmcp "github.com/jack-barr3tt/donna/shared/catalogue"
 	"github.com/jack-barr3tt/donna/shared/config"
 	"github.com/jack-barr3tt/donna/shared/db"
 	"github.com/jack-barr3tt/donna/shared/followups"
@@ -182,6 +183,12 @@ func run() error {
 	}
 	defer mcpStop()
 
+	catalogueStop, err := startCatalogueMCP(cfg.Catalogue.Listen, catalogue.Reader())
+	if err != nil {
+		return err
+	}
+	defer catalogueStop()
+
 	if err := catalogue.Start(ctx); err != nil {
 		return err
 	}
@@ -298,6 +305,40 @@ func startFollowupMCP(listen string, svc *followups.Service) (func(), error) {
 	}()
 
 	slog.Info("followups mcp listening", "addr", listen)
+
+	return func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		_ = server.Shutdown(shutdownCtx)
+	}, nil
+}
+
+func startCatalogueMCP(listen string, reader tools.Reader) (func(), error) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+
+	handler := catmcp.Handler(reader)
+	mux.Handle("/mcp", handler)
+	mux.Handle("/mcp/", handler)
+
+	ln, err := net.Listen("tcp", listen)
+	if err != nil {
+		return nil, fmt.Errorf("listen catalogue: %w", err)
+	}
+
+	server := &http.Server{Handler: mux}
+
+	go func() {
+		if err := server.Serve(ln); err != nil && err != http.ErrServerClosed {
+			slog.Error("catalogue mcp", "err", err)
+		}
+	}()
+
+	slog.Info("catalogue mcp listening", "addr", listen)
 
 	return func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

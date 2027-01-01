@@ -33,6 +33,23 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
 
+func TestAgentPromptListsToolNamesOnly(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Nothing to do.")},
+	}
+
+	id := env.createThread(t, "hello")
+	env.run(t, id, "thread")
+
+	require.NotEmpty(t, env.chat.Requests)
+	system := env.chat.Requests[0].Messages[0].Text
+	assert.Contains(t, system, "- pond.ducks_search (pure, trusted)")
+	assert.Contains(t, system, "catalogue.describe")
+	assert.NotContains(t, system, "Look up a rubber duck by name.")
+	assert.NotContains(t, system, "Toy MCP server for a pond of rubber ducks.")
+}
+
 func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	ctx := context.Background()

@@ -40,6 +40,8 @@ func TestLoadExample(t *testing.T) {
 	assert.Equal(t, 2160*time.Hour, cfg.Followups.MaxDelay)
 	assert.Equal(t, "127.0.0.1:8093", cfg.Followups.Listen)
 	assert.Equal(t, "http://127.0.0.1:8093/mcp", cfg.Followups.URL)
+	assert.Equal(t, "127.0.0.1:8094", cfg.Catalogue.Listen)
+	assert.Equal(t, "http://127.0.0.1:8094/mcp", cfg.Catalogue.URL)
 	assert.Equal(t, time.Second, cfg.Jobs.FetchPollInterval)
 	assert.Equal(t, 10, cfg.Agent.MaxRounds)
 	assert.Equal(t, "http://127.0.0.1:8091/mcp", cfg.JS.URL)

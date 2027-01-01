@@ -41,13 +41,10 @@ func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, versio
 	toolsData := make([]prompts.Tool, 0, len(listed))
 	for _, tool := range listed {
 		toolsData = append(toolsData, prompts.Tool{
-			Server:      tool.Server,
-			Name:        tool.Name,
-			Access:      string(tool.Access),
-			Trust:       string(tool.Trust),
-			Description: tool.Description,
-			Note:        tool.Note,
-			Schema:      string(tool.InputSchema),
+			Server: tool.Server,
+			Name:   tool.Name,
+			Access: string(tool.Access),
+			Trust:  string(tool.Trust),
 		})
 	}
 

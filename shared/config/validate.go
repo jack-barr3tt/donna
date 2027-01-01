@@ -126,6 +126,14 @@ func (c *Config) Validate() error {
 		return err
 	}
 
+	if strings.TrimSpace(c.Catalogue.Listen) == "" {
+		return fmt.Errorf("catalogue.listen is required")
+	}
+
+	if err := RequireHTTPURL("catalogue.url", c.Catalogue.URL); err != nil {
+		return err
+	}
+
 	if c.Retention.AudioAfterResolved < 0 {
 		return fmt.Errorf("retention.audio_after_resolved must be 0 or greater")
 	}

@@ -35,6 +35,7 @@ var reservedServerNames = map[string]struct{}{
 	"js":        {},
 	"memory":    {},
 	"followups": {},
+	"catalogue": {},
 }
 
 // Store persists MCP servers and their tool classification.

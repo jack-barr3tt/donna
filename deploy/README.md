@@ -73,6 +73,8 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `memory.listen`: Compose sets `DONNA_MEMORY_LISTEN=:8092`
 - `followups.url`: Compose sets `DONNA_FOLLOWUPS_URL=http://donna-api:8093/mcp`
 - `followups.listen`: Compose sets `DONNA_FOLLOWUPS_LISTEN=:8093`
+- `catalogue.url`: Compose sets `DONNA_CATALOGUE_URL=http://donna-api:8094/mcp`
+- `catalogue.listen`: Compose sets `DONNA_CATALOGUE_LISTEN=:8094`
 - `storage.bucket`: `donna`
 - Chat and embedding URLs, keys, models and vision are set on the web Manage screen. Until Manage is saved, inference is unconfigured. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
 - External MCP servers are added from Manage after login. A service published on this host is `host.docker.internal`, not `127.0.0.1`.
