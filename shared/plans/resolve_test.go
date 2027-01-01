@@ -167,8 +167,11 @@ func TestPlanResolution(t *testing.T) {
 
 			id, runID := seedTriaging(t, env, tc.trust, tc.trigger, tc.taintRun, tc.parentTaint, tc.unknown)
 
+			var messageID uuid.UUID
+			require.NoError(t, env.pool.QueryRow(ctx, `SELECT message_id FROM agent_runs WHERE id = $1`, runID).Scan(&messageID))
+
 			err := st.WithTx(ctx, func(st *store.Store) error {
-				awaiting, err := env.plans.Using(st).StorePlan(ctx, runID, id, "Do the work", tc.calls)
+				awaiting, err := env.plans.Using(st).StorePlan(ctx, runID, messageID, id, "Do the work", tc.calls)
 				if err != nil {
 					return err
 				}
@@ -228,12 +231,15 @@ func TestMixedPlanWaitsAndAutoCallCanBeRejected(t *testing.T) {
 
 	id, runID := seedTriaging(t, env, "trusted", "thread", false, false, false)
 
+	var messageID uuid.UUID
+	require.NoError(t, env.pool.QueryRow(ctx, `SELECT message_id FROM agent_runs WHERE id = $1`, runID).Scan(&messageID))
+
 	var awaiting bool
 
 	err := store.New(env.pool).WithTx(ctx, func(st *store.Store) error {
 		var err error
 
-		awaiting, err = env.plans.Using(st).StorePlan(ctx, runID, id, "Add and remove", []plans.ProposedCall{
+		awaiting, err = env.plans.Using(st).StorePlan(ctx, runID, messageID, id, "Add and remove", []plans.ProposedCall{
 			{Server: testserver.ServerName, Tool: testserver.ToolAdd, Arguments: json.RawMessage(`{"name":"Ada"}`), Summary: "Add Ada"},
 			{Server: testserver.ServerName, Tool: testserver.ToolRemove, Arguments: json.RawMessage(`{"name":"Bea"}`), Summary: "Remove Bea"},
 		})
@@ -292,26 +298,38 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	require.NoError(t, err)
 
 	if taintRun {
+		taintMsg := uuid.New()
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, thread_id, round, trigger, tainted, outcome, summary)
-			VALUES ($1, $2, 1, 'thread', true, 'done', 'Looked around')
-		`, uuid.New(), id)
+			INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+			VALUES ($1, $2, 'agent', 'Looked around', now(), nextval('sync_seq'))
+		`, taintMsg, id)
+		require.NoError(t, err)
+		_, err = env.pool.Exec(ctx, `
+			INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, tainted, outcome, summary)
+			VALUES ($1, $2, $3, 1, 'thread', true, 'done', 'Looked around')
+		`, uuid.New(), id, taintMsg)
 		require.NoError(t, err)
 	}
 
 	if unknown {
 		prevRun := uuid.New()
+		prevMsg := uuid.New()
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-			VALUES ($1, $2, 1, 'thread', 'plan', 'Add Ada')
-		`, prevRun, id)
+			INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+			VALUES ($1, $2, 'agent', 'Add Ada', now(), nextval('sync_seq'))
+		`, prevMsg, id)
+		require.NoError(t, err)
+		_, err = env.pool.Exec(ctx, `
+			INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+			VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Add Ada')
+		`, prevRun, id, prevMsg)
 		require.NoError(t, err)
 
 		planID := uuid.New()
 		_, err = env.pool.Exec(ctx, `
-			INSERT INTO plans (id, run_id, thread_id, summary, status)
-			VALUES ($1, $2, $3, 'Add Ada', 'finished')
-		`, planID, prevRun, id)
+			INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+			VALUES ($1, $2, $3, $4, 'Add Ada', 'finished')
+		`, planID, prevRun, prevMsg, id)
 		require.NoError(t, err)
 		_, err = env.pool.Exec(ctx, `
 			INSERT INTO tool_calls (id, run_id, plan_id, thread_id, position, server, tool, arguments, summary, status)
@@ -321,6 +339,7 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	}
 
 	runID := uuid.New()
+	messageID := uuid.New()
 	round := 1
 
 	if taintRun || unknown {
@@ -328,9 +347,14 @@ func seedTriaging(t *testing.T, env *planEnv, trust, trigger string, taintRun, p
 	}
 
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, $4, 'plan', 'Do the work')
-	`, runID, id, round, trigger)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Do the work', now(), nextval('sync_seq'))
+	`, messageID, id)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(ctx, `
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, $4, $5, 'plan', 'Do the work')
+	`, runID, id, messageID, round, trigger)
 	require.NoError(t, err)
 
 	return id, runID

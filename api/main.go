@@ -234,6 +234,7 @@ func run() error {
 
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterThreads(reg, svc)
+	syncsvc.RegisterMessages(reg)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)

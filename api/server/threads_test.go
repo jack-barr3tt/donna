@@ -161,7 +161,7 @@ func TestListThreadsDateFilter(t *testing.T) {
 	assert.Equal(t, 1, got.Total)
 	assert.Nil(t, got.Cursor)
 	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
-	assert.Empty(t, got.Threads[0].Rounds)
+	assert.NotEmpty(t, got.Threads[0].Messages)
 
 	all := request(t, app, http.MethodGet, "/api/threads", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, all.StatusCode, all.Body)
@@ -171,7 +171,7 @@ func TestListThreadsDateFilter(t *testing.T) {
 	assert.Nil(t, got.Cursor)
 	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
 	assert.Equal(t, oldID, uuid.UUID(got.Threads[1].Id))
-	assert.Empty(t, got.Threads[0].Rounds)
+	assert.NotEmpty(t, got.Threads[0].Messages)
 
 	paged := request(t, app, http.MethodGet, "/api/threads?limit=1", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, paged.StatusCode, paged.Body)
@@ -248,16 +248,22 @@ func TestGetThreadRoundCalls(t *testing.T) {
 	require.Equal(t, http.StatusCreated, created.StatusCode, created.Body)
 
 	runID := uuid.New()
+	messageID := uuid.New()
 	planID := uuid.New()
 	_, err = pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Checked memory.')
-	`, runID, id)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Checked memory.', now(), nextval('sync_seq'))
+	`, messageID, id)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, 'Checked memory.', 'finished')
-	`, planID, runID, id)
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Checked memory.')
+	`, runID, id, messageID)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `
+		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, $4, 'Checked memory.', 'finished')
+	`, planID, runID, messageID, id)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
 		INSERT INTO tool_calls (
@@ -271,14 +277,25 @@ func TestGetThreadRoundCalls(t *testing.T) {
 
 	var thread apitypes.Thread
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &thread))
-	require.Len(t, thread.Rounds, 1)
-	require.Len(t, thread.Rounds[0].Calls, 1)
-	assert.Equal(t, "memory", thread.Rounds[0].Calls[0].Server)
-	assert.Equal(t, "memory_search", thread.Rounds[0].Calls[0].Tool)
-	assert.Equal(t, planID, uuid.UUID(thread.Rounds[0].Calls[0].PlanId))
-	assert.Equal(t, "done", thread.Rounds[0].Calls[0].Status)
-	require.NotNil(t, thread.Rounds[0].Calls[0].Result)
-	assert.Equal(t, "No memories found.", *thread.Rounds[0].Calls[0].Result)
+
+	var agent *apitypes.Message
+
+	for i := range thread.Messages {
+		if thread.Messages[i].Role == apitypes.MessageRoleAgent {
+			agent = &thread.Messages[i]
+			break
+		}
+	}
+
+	require.NotNil(t, agent)
+	require.NotNil(t, agent.Calls)
+	require.Len(t, *agent.Calls, 1)
+	assert.Equal(t, "memory", (*agent.Calls)[0].Server)
+	assert.Equal(t, "memory_search", (*agent.Calls)[0].Tool)
+	assert.Equal(t, planID, uuid.UUID((*agent.Calls)[0].PlanId))
+	assert.Equal(t, "done", (*agent.Calls)[0].Status)
+	require.NotNil(t, (*agent.Calls)[0].Result)
+	assert.Equal(t, "No memories found.", *(*agent.Calls)[0].Result)
 }
 
 func TestThreadSummaryHiddenWhenDisabled(t *testing.T) {
@@ -326,7 +343,8 @@ func TestThreadSummaryHiddenWhenDisabled(t *testing.T) {
 	var withoutSummary apitypes.Thread
 	require.NoError(t, json.Unmarshal([]byte(hidden.Body), &withoutSummary))
 	assert.Nil(t, withoutSummary.Summary)
-	assert.Equal(t, "buy oat milk", withoutSummary.Body)
+	require.NotEmpty(t, withoutSummary.Messages)
+	assert.Equal(t, "buy oat milk", withoutSummary.Messages[0].Body)
 }
 
 type result struct {

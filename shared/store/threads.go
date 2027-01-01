@@ -15,7 +15,7 @@ import (
 var ErrNotFound = errors.New("not found")
 
 const threadSelect = `
-	SELECT id, source, body, transcript_source, captured_at, captured_tz, metadata,
+	SELECT id, source, transcript_source, captured_at, captured_tz, metadata,
 	       trust, parent_thread_id, status, status_reason, summary, summary_stage, summary_job_id,
 	       resolved_at, created_at, updated_at
 	FROM threads
@@ -25,7 +25,6 @@ const threadSelect = `
 type Thread struct {
 	ID               uuid.UUID
 	Source           string
-	Body             string
 	TranscriptSource *string
 	CapturedAt       time.Time
 	CapturedTZ       string
@@ -46,7 +45,6 @@ type Thread struct {
 type ThreadInsert struct {
 	ID               uuid.UUID
 	Source           string
-	Body             string
 	TranscriptSource *string
 	CapturedAt       time.Time
 	CapturedTZ       string
@@ -145,10 +143,10 @@ func (s *Store) InsertThread(ctx context.Context, in ThreadInsert) error {
 
 	_, err = s.db.Exec(ctx, `
 		INSERT INTO threads (
-			id, source, body, transcript_source, captured_at, captured_tz,
+			id, source, transcript_source, captured_at, captured_tz,
 			metadata, trust, parent_thread_id, status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-	`, in.ID, in.Source, in.Body, in.TranscriptSource, in.CapturedAt, in.CapturedTZ, meta, in.Trust, in.ParentThreadID, in.Status)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`, in.ID, in.Source, in.TranscriptSource, in.CapturedAt, in.CapturedTZ, meta, in.Trust, in.ParentThreadID, in.Status)
 	if err != nil {
 		return fmt.Errorf("insert thread: %w", err)
 	}
@@ -221,13 +219,13 @@ func (s *Store) SetThreadSummaryJobID(ctx context.Context, id uuid.UUID, jobID *
 	return nil
 }
 
-// UpdateThreadTranscript stores a transcript body.
-func (s *Store) UpdateThreadTranscript(ctx context.Context, id uuid.UUID, body, transcriptSource string) error {
+// UpdateThreadTranscript stores the transcript source.
+func (s *Store) UpdateThreadTranscript(ctx context.Context, id uuid.UUID, transcriptSource string) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE threads
-		SET body = $2, transcript_source = $3, updated_at = now()
+		SET transcript_source = $2, updated_at = now()
 		WHERE id = $1
-	`, id, body, transcriptSource)
+	`, id, transcriptSource)
 	if err != nil {
 		return fmt.Errorf("store transcript: %w", err)
 	}
@@ -248,6 +246,16 @@ func (s *Store) CountPendingThreadImages(ctx context.Context, threadID uuid.UUID
 	return pending, nil
 }
 
+// ThreadHasReplyImages reports whether the thread has a user turn after the opening message.
+func (s *Store) ThreadHasReplyImages(ctx context.Context, threadID uuid.UUID) (bool, error) {
+	n, err := s.CountThreadMessages(ctx, threadID)
+	if err != nil {
+		return false, err
+	}
+
+	return n > 1, nil
+}
+
 func scanThread(row rowScanner) (Thread, error) {
 	var (
 		cap  Thread
@@ -255,7 +263,7 @@ func scanThread(row rowScanner) (Thread, error) {
 	)
 
 	err := row.Scan(
-		&cap.ID, &cap.Source, &cap.Body, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTZ, &meta,
+		&cap.ID, &cap.Source, &cap.TranscriptSource, &cap.CapturedAt, &cap.CapturedTZ, &meta,
 		&cap.Trust, &cap.ParentThreadID, &cap.Status, &cap.StatusReason, &cap.Summary, &cap.SummaryStage, &cap.SummaryJobID,
 		&cap.ResolvedAt, &cap.CreatedAt, &cap.UpdatedAt,
 	)

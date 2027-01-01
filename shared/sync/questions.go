@@ -18,6 +18,7 @@ type QuestionRecord struct {
 	Type      string             `json:"type"`
 	ID        uuid.UUID          `json:"id"`
 	RunID     *uuid.UUID         `json:"run_id"`
+	MessageID uuid.UUID          `json:"message_id"`
 	ThreadID  uuid.UUID          `json:"thread_id"`
 	Position  int                `json:"position"`
 	Prompt    string             `json:"prompt"`
@@ -131,7 +132,7 @@ func pullQuestions(ctx context.Context, st *store.Store, since int64, limit int)
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := QuestionRecord{
-			Type: "question", ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID,
+			Type: "question", ID: row.ID, RunID: row.RunID, MessageID: row.MessageID, ThreadID: row.ThreadID,
 			Position: row.Position, Prompt: row.Prompt, Kind: row.Kind, Status: row.Status,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

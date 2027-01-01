@@ -23,6 +23,7 @@ import {
   skipPayload,
   type AnswerDraft,
 } from "../../lib/questions";
+import { firstUserMessage } from "../../lib/thread";
 
 export function QuestionReview({
   threadId,
@@ -48,9 +49,10 @@ export function QuestionReview({
   const [busy, setBusy] = useState(false);
 
   const thread = threadQuery.data;
-  const rounds = thread?.rounds ?? [];
-  const openRound = [...rounds].reverse().find((round) => openQuestions(round.questions).length > 0);
-  const open = openRound ? openQuestions(openRound.questions) : [];
+  const messages = thread?.messages ?? [];
+  const opening = thread ? firstUserMessage(thread) : undefined;
+  const openMessage = [...messages].reverse().find((message) => openQuestions(message.questions ?? []).length > 0);
+  const open = openMessage ? openQuestions(openMessage.questions ?? []) : [];
 
   const draftsForOpen: Record<string, AnswerDraft> = {};
   for (const question of open) {
@@ -137,24 +139,39 @@ export function QuestionReview({
           <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
             <div className="mb-3 flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                {thread.body ? (
-                  <ClampedMarkdown key={thread.id}>{thread.body}</ClampedMarkdown>
+                {opening?.body ? (
+                  <ClampedMarkdown key={opening.id}>{opening.body}</ClampedMarkdown>
                 ) : (
                   <p className="m-0">(no text)</p>
                 )}
               </div>
               <OpenThreadButton threadId={threadId} />
             </div>
-            {(thread.notes ?? []).length > 0 ? (
-              <section className="mb-4">
-                <h2 className="mb-2 text-[1.2rem]">Notes</h2>
-                <ul className="m-0 grid list-none gap-3 p-0">
-                  {thread.notes.map((question) => (
-                    <li key={question.id}>
-                      <QuestionCard question={question} />
-                    </li>
-                  ))}
-                </ul>
+            {messages.filter((message) => message.id !== opening?.id).length > 0 ? (
+              <section className="mb-4 grid gap-3">
+                {messages
+                  .filter((message) => message.id !== opening?.id)
+                  .map((message) =>
+                    message.role === "user" ? (
+                      <article key={message.id} className="min-w-0">
+                        <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
+                        {message.body ? (
+                          <ClampedMarkdown key={message.id}>{message.body}</ClampedMarkdown>
+                        ) : (
+                          <p className="m-0">(no text)</p>
+                        )}
+                      </article>
+                    ) : (
+                      <article key={message.id} className="min-w-0">
+                        {message.body ? <ClampedMarkdown key={message.id}>{message.body}</ClampedMarkdown> : null}
+                        {(message.questions ?? [])
+                          .filter((question) => question.status !== "open")
+                          .map((question) => (
+                            <QuestionCard key={question.id} question={question} />
+                          ))}
+                      </article>
+                    ),
+                  )}
               </section>
             ) : null}
             {open.length > 0 ? (

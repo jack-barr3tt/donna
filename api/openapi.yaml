@@ -147,7 +147,7 @@ paths:
     get:
       operationId: listThreads
       summary: List threads
-      description: Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+      description: Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
       parameters:
         - name: since
           in: query
@@ -229,7 +229,7 @@ paths:
     get:
       operationId: getThread
       summary: Get a thread
-      description: Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+      description: Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
       parameters:
         - $ref: "#/components/parameters/ThreadId"
       responses:
@@ -589,7 +589,7 @@ paths:
     get:
       operationId: listPlans
       summary: List plans awaiting a decision
-      description: Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
+      description: Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
       responses:
         "200":
           description: Plans awaiting a decision

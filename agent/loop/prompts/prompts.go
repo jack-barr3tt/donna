@@ -45,7 +45,7 @@ type ThreadData struct {
 	Trigger    string
 	Tainted    bool
 	Unattended bool
-	Rounds     []RoundData
+	Messages   []MessageData
 }
 
 // OpeningData is one thread as opening.tmpl writes it.
@@ -54,14 +54,20 @@ type OpeningData struct {
 	Clock       string
 	Source      string
 	Trust       string
-	Body        string
 	Untrusted   bool
 	Notes       []string
-	Questions   []QuestionData
 	Metadata    string
 	Images      []ImageData
 	Attachments []AttachmentData
-	Rounds      []RoundData
+	Messages    []MessageData
+}
+
+// MessageData is one user or agent turn.
+type MessageData struct {
+	Role      string
+	Body      string
+	Untrusted bool
+	Round     *RoundData
 }
 
 // AttachmentData is one thread attachment ID the agent can pass to a file argument.

@@ -34,6 +34,7 @@ type PlanRecord struct {
 	Type      string     `json:"type"`
 	ID        uuid.UUID  `json:"id"`
 	RunID     uuid.UUID  `json:"run_id"`
+	MessageID uuid.UUID  `json:"message_id"`
 	ThreadID  uuid.UUID  `json:"thread_id"`
 	Summary   string     `json:"summary"`
 	Status    string     `json:"status"`
@@ -104,7 +105,7 @@ func pullPlans(ctx context.Context, st *store.Store, since int64, limit int) ([]
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := PlanRecord{
-			Type: "plan", ID: row.ID, RunID: row.RunID, ThreadID: row.ThreadID,
+			Type: "plan", ID: row.ID, RunID: row.RunID, MessageID: row.MessageID, ThreadID: row.ThreadID,
 			Summary: row.Summary, Status: row.Status, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 			Seq: row.Seq, DeletedAt: row.DeletedAt,
 		}

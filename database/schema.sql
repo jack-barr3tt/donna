@@ -18,7 +18,6 @@ $$;
 CREATE TABLE threads (
   id uuid PRIMARY KEY,
   source text NOT NULL,
-  body text NOT NULL DEFAULT '',
   transcript_source text,
   captured_at timestamptz NOT NULL,
   captured_tz text NOT NULL,
@@ -65,6 +64,25 @@ CREATE TRIGGER threads_set_sync_seq
   EXECUTE FUNCTION set_sync_seq();
 
 CREATE INDEX threads_seq_idx ON threads (seq);
+
+CREATE TABLE messages (
+  id uuid PRIMARY KEY,
+  thread_id uuid NOT NULL REFERENCES threads (id),
+  role text NOT NULL DEFAULT 'user',
+  body text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  seq bigint NOT NULL,
+  deleted_at timestamptz,
+  CONSTRAINT messages_role_check CHECK (role IN ('user', 'agent'))
+);
+
+CREATE TRIGGER messages_set_sync_seq
+  BEFORE INSERT OR UPDATE ON messages
+  FOR EACH ROW
+  EXECUTE FUNCTION set_sync_seq();
+
+CREATE INDEX messages_seq_idx ON messages (seq);
+CREATE INDEX messages_thread_id_idx ON messages (thread_id);
 
 CREATE TABLE attachments (
   id uuid PRIMARY KEY,
@@ -213,6 +231,7 @@ CREATE TABLE tool_server_tools (
 CREATE TABLE agent_runs (
   id uuid PRIMARY KEY,
   thread_id uuid NOT NULL REFERENCES threads (id),
+  message_id uuid NOT NULL UNIQUE REFERENCES messages (id),
   round integer NOT NULL,
   trigger text NOT NULL,
   model text,
@@ -247,6 +266,7 @@ CREATE INDEX agent_runs_thread_id_idx ON agent_runs (thread_id, round);
 CREATE TABLE plans (
   id uuid PRIMARY KEY,
   run_id uuid NOT NULL UNIQUE REFERENCES agent_runs (id),
+  message_id uuid NOT NULL UNIQUE REFERENCES messages (id),
   thread_id uuid NOT NULL REFERENCES threads (id),
   summary text NOT NULL,
   status text NOT NULL,
@@ -318,6 +338,7 @@ CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
 CREATE TABLE questions (
   id uuid PRIMARY KEY,
   run_id uuid REFERENCES agent_runs (id),
+  message_id uuid NOT NULL REFERENCES messages (id),
   thread_id uuid NOT NULL REFERENCES threads (id),
   position integer NOT NULL,
   prompt text NOT NULL,
@@ -344,6 +365,7 @@ CREATE TRIGGER questions_set_sync_seq
 CREATE INDEX questions_seq_idx ON questions (seq);
 CREATE INDEX questions_thread_id_idx ON questions (thread_id);
 CREATE INDEX questions_run_id_idx ON questions (run_id);
+CREATE INDEX questions_message_id_idx ON questions (message_id);
 
 CREATE TABLE question_answers (
   id uuid PRIMARY KEY,
@@ -498,6 +520,11 @@ $$;
 
 CREATE TRIGGER threads_notify_change
   AFTER INSERT OR UPDATE OR DELETE ON threads
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_thread_change();
+
+CREATE TRIGGER messages_notify_change
+  AFTER INSERT OR UPDATE OR DELETE ON messages
   FOR EACH ROW
   EXECUTE FUNCTION notify_thread_change();
 

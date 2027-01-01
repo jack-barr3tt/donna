@@ -83,6 +83,10 @@ func (s *Server) SyncPull(c fiber.Ctx, params SyncPullParams) error {
 			if err := item.FromThreadSyncRecord(syncRec); err != nil {
 				return err
 			}
+		case syncsvc.MessageRecord:
+			if err := item.FromMessageSyncRecord(toAPIMessageSync(rec)); err != nil {
+				return err
+			}
 		case syncsvc.AttachmentRecord:
 			if err := item.FromAttachmentSyncRecord(toAPIAttachmentSync(rec)); err != nil {
 				return err
@@ -158,7 +162,6 @@ func toAPIOpResult(res syncsvc.OpResult) apitypes.SyncOpResult {
 
 func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
 	out := apitypes.ThreadSyncRecord{
-		Body:             rec.Body,
 		CapturedAt:       rec.CapturedAt,
 		CapturedTz:       rec.CapturedTZ,
 		CreatedAt:        rec.CreatedAt,
@@ -188,8 +191,21 @@ func toAPIThreadSync(rec syncsvc.ThreadRecord) apitypes.ThreadSyncRecord {
 	return out
 }
 
+func toAPIMessageSync(rec syncsvc.MessageRecord) apitypes.MessageSyncRecord {
+	return apitypes.MessageSyncRecord{
+		Body:      rec.Body,
+		CreatedAt: rec.CreatedAt,
+		DeletedAt: rec.DeletedAt,
+		Id:        openapi_types.UUID(rec.ID),
+		Role:      apitypes.MessageSyncRecordRole(rec.Role),
+		Seq:       rec.Seq,
+		ThreadId:  openapi_types.UUID(rec.ThreadID),
+		Type:      apitypes.MessageSyncRecordTypeMessage,
+	}
+}
+
 func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRecord {
-	return apitypes.AttachmentSyncRecord{
+	out := apitypes.AttachmentSyncRecord{
 		Bytes:       rec.Bytes,
 		ThreadId:    openapi_types.UUID(rec.ThreadID),
 		ContentType: rec.ContentType,
@@ -204,6 +220,8 @@ func toAPIAttachmentSync(rec syncsvc.AttachmentRecord) apitypes.AttachmentSyncRe
 		UploadedAt:  rec.UploadedAt,
 		Width:       rec.Width,
 	}
+
+	return out
 }
 
 func toAPIAgentRunSync(rec syncsvc.AgentRunRecord) apitypes.AgentRunSyncRecord {
@@ -234,6 +252,7 @@ func toAPIPlanSync(rec syncsvc.PlanRecord) apitypes.PlanSyncRecord {
 		CreatedAt: rec.CreatedAt,
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
+		MessageId: openapi_types.UUID(rec.MessageID),
 		RunId:     openapi_types.UUID(rec.RunID),
 		Seq:       rec.Seq,
 		Status:    rec.Status,
@@ -281,6 +300,7 @@ func toAPIQuestionSync(rec syncsvc.QuestionRecord) apitypes.QuestionSyncRecord {
 		DeletedAt: rec.DeletedAt,
 		Id:        openapi_types.UUID(rec.ID),
 		Kind:      rec.Kind,
+		MessageId: openapi_types.UUID(rec.MessageID),
 		Position:  rec.Position,
 		Prompt:    rec.Prompt,
 		Seq:       rec.Seq,

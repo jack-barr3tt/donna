@@ -15,6 +15,7 @@ import (
 type AgentRun struct {
 	ID               uuid.UUID
 	ThreadID         uuid.UUID
+	MessageID        uuid.UUID
 	Round            int
 	Trigger          string
 	Model            string
@@ -35,6 +36,7 @@ type AgentRun struct {
 type Plan struct {
 	ID        uuid.UUID
 	RunID     uuid.UUID
+	MessageID uuid.UUID
 	ThreadID  uuid.UUID
 	Summary   string
 	Status    string
@@ -85,7 +87,7 @@ const toolCallSelect = `
 // ListAgentRuns returns live runs for a thread, oldest first.
 func (s *Store) ListAgentRuns(ctx context.Context, threadID uuid.UUID) ([]AgentRun, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, thread_id, round, trigger, COALESCE(model, ''),
+		SELECT id, thread_id, message_id, round, trigger, COALESCE(model, ''),
 		       COALESCE(prompt_name, ''), COALESCE(prompt_version, ''), tainted,
 		       COALESCE(raw_output, ''), COALESCE(outcome, ''), COALESCE(summary, ''),
 		       validation_errors, COALESCE(latency_ms, 0), created_at
@@ -99,7 +101,7 @@ func (s *Store) ListAgentRuns(ctx context.Context, threadID uuid.UUID) ([]AgentR
 
 	return collectScan(rows, "list agent runs", func(run *AgentRun) []any {
 		return []any{
-			&run.ID, &run.ThreadID, &run.Round, &run.Trigger, &run.Model,
+			&run.ID, &run.ThreadID, &run.MessageID, &run.Round, &run.Trigger, &run.Model,
 			&run.PromptName, &run.PromptVersion, &run.Tainted, &run.RawOutput,
 			&run.Outcome, &run.Summary, &run.ValidationErrors, &run.LatencyMS, &run.CreatedAt,
 		}
@@ -155,10 +157,10 @@ func (s *Store) MarkRunTainted(ctx context.Context, runID uuid.UUID) error {
 func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO agent_runs (
-			id, thread_id, round, trigger, model, prompt_name, prompt_version,
+			id, thread_id, message_id, round, trigger, model, prompt_name, prompt_version,
 			tainted, raw_output, outcome, summary, validation_errors, latency_ms
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-	`, run.ID, run.ThreadID, run.Round, run.Trigger, nullIfEmpty(run.Model),
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+	`, run.ID, run.ThreadID, run.MessageID, run.Round, run.Trigger, nullIfEmpty(run.Model),
 		nullIfEmpty(run.PromptName), nullIfEmpty(run.PromptVersion), run.Tainted,
 		nullIfEmpty(run.RawOutput), nullIfEmpty(run.Outcome), nullIfEmpty(run.Summary),
 		nullableJSON(run.ValidationErrors), run.LatencyMS)
@@ -172,7 +174,7 @@ func (s *Store) InsertAgentRun(ctx context.Context, run AgentRun) error {
 // ListPlansByThread returns live plans for a thread.
 func (s *Store) ListPlansByThread(ctx context.Context, threadID uuid.UUID) ([]Plan, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, run_id, thread_id, summary, status, created_at, updated_at
+		SELECT id, run_id, message_id, thread_id, summary, status, created_at, updated_at
 		FROM plans
 		WHERE thread_id = $1 AND deleted_at IS NULL
 	`, threadID)
@@ -181,15 +183,27 @@ func (s *Store) ListPlansByThread(ctx context.Context, threadID uuid.UUID) ([]Pl
 	}
 
 	return collectScan(rows, "list plans", func(plan *Plan) []any {
-		return []any{&plan.ID, &plan.RunID, &plan.ThreadID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt}
+		return []any{&plan.ID, &plan.RunID, &plan.MessageID, &plan.ThreadID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt}
 	}, nil)
 }
 
 // ListAwaitingPlans returns plans that still need a decision, oldest first.
 func (s *Store) ListAwaitingPlans(ctx context.Context, status string) ([]AwaitingPlan, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT p.id, p.run_id, p.thread_id, p.summary, p.status, p.created_at, p.updated_at,
-		       c.body, c.status, c.created_at
+		SELECT p.id, p.run_id, p.message_id, p.thread_id, p.summary, p.status, p.created_at, p.updated_at,
+		       COALESCE((
+		         SELECT m.body FROM messages m
+		         WHERE m.thread_id = p.thread_id AND m.role = 'user' AND m.deleted_at IS NULL
+		           AND m.created_at <= p.created_at
+		         ORDER BY m.created_at DESC, m.seq DESC
+		         LIMIT 1
+		       ), (
+		         SELECT m.body FROM messages m
+		         WHERE m.thread_id = p.thread_id AND m.role = 'user' AND m.deleted_at IS NULL
+		         ORDER BY m.created_at ASC, m.seq ASC
+		         LIMIT 1
+		       ), ''),
+		       c.status, c.created_at
 		FROM plans p
 		JOIN threads c ON c.id = p.thread_id
 		WHERE p.status = $1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
@@ -201,18 +215,18 @@ func (s *Store) ListAwaitingPlans(ctx context.Context, status string) ([]Awaitin
 
 	return collectScan(rows, "list awaiting plans", func(item *AwaitingPlan) []any {
 		return []any{
-			&item.ID, &item.RunID, &item.ThreadID, &item.Summary, &item.Status, &item.CreatedAt, &item.UpdatedAt,
+			&item.ID, &item.RunID, &item.MessageID, &item.ThreadID, &item.Summary, &item.Status, &item.CreatedAt, &item.UpdatedAt,
 			&item.ThreadBody, &item.ThreadStatus, &item.ThreadCreatedAt,
 		}
 	}, nil)
 }
 
 // InsertPlan inserts a plan awaiting approval.
-func (s *Store) InsertPlan(ctx context.Context, id, runID, threadID uuid.UUID, summary string) error {
+func (s *Store) InsertPlan(ctx context.Context, id, runID, messageID, threadID uuid.UUID, summary string) error {
 	_, err := s.db.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, $4, 'awaiting_approval')
-	`, id, runID, threadID, summary)
+		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, $4, $5, 'awaiting_approval')
+	`, id, runID, messageID, threadID, summary)
 	if err != nil {
 		return fmt.Errorf("insert plan: %w", err)
 	}
@@ -225,11 +239,11 @@ func (s *Store) GetPlanForUpdate(ctx context.Context, id uuid.UUID) (Plan, error
 	var plan Plan
 
 	err := s.db.QueryRow(ctx, `
-		SELECT id, run_id, thread_id, summary, status, created_at, updated_at
+		SELECT id, run_id, message_id, thread_id, summary, status, created_at, updated_at
 		FROM plans
 		WHERE id = $1 AND deleted_at IS NULL
 		FOR UPDATE
-	`, id).Scan(&plan.ID, &plan.RunID, &plan.ThreadID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt)
+	`, id).Scan(&plan.ID, &plan.RunID, &plan.MessageID, &plan.ThreadID, &plan.Summary, &plan.Status, &plan.CreatedAt, &plan.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Plan{}, ErrNotFound
 	}

@@ -124,7 +124,6 @@ components:
       required:
         - id
         - source
-        - body
         - captured_at
         - captured_tz
         - metadata
@@ -132,17 +131,14 @@ components:
         - status
         - created_at
         - updated_at
-        - rounds
         - tainted
-        - notes
+        - messages
         - followups
       properties:
         id:
           type: string
           format: uuid
         source:
-          type: string
-        body:
           type: string
         transcript_source:
           type: string
@@ -185,14 +181,10 @@ components:
             $ref: "#/components/schemas/AttachmentMeta"
         tainted:
           type: boolean
-        rounds:
+        messages:
           type: array
           items:
-            $ref: "#/components/schemas/AgentRound"
-        notes:
-          type: array
-          items:
-            $ref: "#/components/schemas/Question"
+            $ref: "#/components/schemas/Message"
         followups:
           type: array
           items:
@@ -270,6 +262,7 @@ components:
       required:
         - id
         - run_id
+        - message_id
         - thread_id
         - summary
         - status
@@ -281,6 +274,9 @@ components:
           type: string
           format: uuid
         run_id:
+          type: string
+          format: uuid
+        message_id:
           type: string
           format: uuid
         thread_id:
@@ -305,6 +301,7 @@ components:
       required:
         - id
         - run_id
+        - message_id
         - thread_id
         - summary
         - status
@@ -315,6 +312,9 @@ components:
           type: string
           format: uuid
         run_id:
+          type: string
+          format: uuid
+        message_id:
           type: string
           format: uuid
         thread_id:
@@ -468,6 +468,7 @@ components:
       type: object
       required:
         - id
+        - message_id
         - thread_id
         - position
         - prompt
@@ -483,6 +484,9 @@ components:
           type: string
           format: uuid
           nullable: true
+        message_id:
+          type: string
+          format: uuid
         thread_id:
           type: string
           format: uuid
@@ -506,6 +510,39 @@ components:
         updated_at:
           type: string
           format: date-time
+    Message:
+      type: object
+      required:
+        - id
+        - thread_id
+        - role
+        - body
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [user, agent]
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+        plan:
+          $ref: "#/components/schemas/RoundPlan"
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolCall"
     AttachmentMeta:
       type: object
       required:
@@ -746,6 +783,7 @@ components:
     SyncRecord:
       oneOf:
         - $ref: "#/components/schemas/ThreadSyncRecord"
+        - $ref: "#/components/schemas/MessageSyncRecord"
         - $ref: "#/components/schemas/AttachmentSyncRecord"
         - $ref: "#/components/schemas/AgentRunSyncRecord"
         - $ref: "#/components/schemas/PlanSyncRecord"
@@ -759,6 +797,7 @@ components:
         propertyName: type
         mapping:
           thread: "#/components/schemas/ThreadSyncRecord"
+          message: "#/components/schemas/MessageSyncRecord"
           attachment: "#/components/schemas/AttachmentSyncRecord"
           agent_run: "#/components/schemas/AgentRunSyncRecord"
           plan: "#/components/schemas/PlanSyncRecord"
@@ -774,7 +813,6 @@ components:
         - type
         - id
         - source
-        - body
         - captured_at
         - captured_tz
         - metadata
@@ -791,8 +829,6 @@ components:
           type: string
           format: uuid
         source:
-          type: string
-        body:
           type: string
         transcript_source:
           type: string
@@ -827,6 +863,41 @@ components:
           type: string
           format: date-time
         updated_at:
+          type: string
+          format: date-time
+        seq:
+          type: integer
+          format: int64
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    MessageSyncRecord:
+      type: object
+      required:
+        - type
+        - id
+        - thread_id
+        - role
+        - body
+        - created_at
+        - seq
+      properties:
+        type:
+          type: string
+          enum: [message]
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [user, agent]
+        body:
+          type: string
+        created_at:
           type: string
           format: date-time
         seq:
@@ -949,6 +1020,7 @@ components:
         - type
         - id
         - run_id
+        - message_id
         - thread_id
         - summary
         - status
@@ -963,6 +1035,9 @@ components:
           type: string
           format: uuid
         run_id:
+          type: string
+          format: uuid
+        message_id:
           type: string
           format: uuid
         thread_id:
@@ -1069,6 +1144,7 @@ components:
       required:
         - type
         - id
+        - message_id
         - thread_id
         - position
         - prompt
@@ -1088,6 +1164,9 @@ components:
           type: string
           format: uuid
           nullable: true
+        message_id:
+          type: string
+          format: uuid
         thread_id:
           type: string
           format: uuid

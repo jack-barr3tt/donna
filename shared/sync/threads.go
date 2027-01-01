@@ -17,7 +17,6 @@ type ThreadRecord struct {
 	Type             string         `json:"type"`
 	ID               uuid.UUID      `json:"id"`
 	Source           string         `json:"source"`
-	Body             string         `json:"body"`
 	TranscriptSource *string        `json:"transcript_source"`
 	CapturedAt       time.Time      `json:"captured_at"`
 	CapturedTZ       string         `json:"captured_tz"`
@@ -227,7 +226,7 @@ func pullThreads(ctx context.Context, st *store.Store, since int64, limit int) (
 	out := make([]Record, 0, len(rows))
 	for _, row := range rows {
 		rec := ThreadRecord{
-			Type: "thread", ID: row.ID, Source: row.Source, Body: row.Body,
+			Type: "thread", ID: row.ID, Source: row.Source,
 			TranscriptSource: row.TranscriptSource, CapturedAt: row.CapturedAt, CapturedTZ: row.CapturedTZ,
 			Metadata: row.Metadata, Trust: row.Trust, ParentThreadID: row.ParentThreadID,
 			Status: row.Status, StatusReason: row.StatusReason, Summary: row.Summary, ResolvedAt: row.ResolvedAt,

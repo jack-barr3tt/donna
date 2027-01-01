@@ -74,6 +74,61 @@ export interface AttachmentMeta {
   purged_at?: string | null;
 }
 
+export type MessageRole = typeof MessageRole[keyof typeof MessageRole];
+
+
+export const MessageRole = {
+  user: 'user',
+  agent: 'agent',
+} as const;
+
+export interface QuestionOption {
+  id: string;
+  label: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface QuestionAnswer {
+  id: string;
+  question_id: string;
+  option_ids: string[];
+  /** @nullable */
+  value?: string | null;
+  /** @nullable */
+  text?: string | null;
+  skipped: boolean;
+  answered_at: string;
+  received_at: string;
+}
+
+export interface Question {
+  id: string;
+  /** @nullable */
+  run_id?: string | null;
+  message_id: string;
+  thread_id: string;
+  position: number;
+  prompt: string;
+  kind: string;
+  options?: QuestionOption[];
+  status: string;
+  answer?: QuestionAnswer;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoundPlan {
+  id: string;
+  run_id: string;
+  message_id: string;
+  thread_id: string;
+  summary: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export type ToolCallArguments = { [key: string]: unknown };
 
 export interface ToolCall {
@@ -103,75 +158,15 @@ export interface ToolCall {
   updated_at: string;
 }
 
-export interface RoundPlan {
+export interface Message {
   id: string;
-  run_id: string;
   thread_id: string;
-  summary: string;
-  status: string;
+  role: MessageRole;
+  body: string;
   created_at: string;
-  updated_at: string;
-}
-
-export interface QuestionOption {
-  id: string;
-  label: string;
-  /** @nullable */
-  url?: string | null;
-}
-
-export interface QuestionAnswer {
-  id: string;
-  question_id: string;
-  option_ids: string[];
-  /** @nullable */
-  value?: string | null;
-  /** @nullable */
-  text?: string | null;
-  skipped: boolean;
-  answered_at: string;
-  received_at: string;
-}
-
-export interface Question {
-  id: string;
-  /** @nullable */
-  run_id?: string | null;
-  thread_id: string;
-  position: number;
-  prompt: string;
-  kind: string;
-  options?: QuestionOption[];
-  status: string;
-  answer?: QuestionAnswer;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface AgentRound {
-  id: string;
-  thread_id: string;
-  round: number;
-  trigger: string;
-  /** @nullable */
-  model?: string | null;
-  /** @nullable */
-  prompt_name?: string | null;
-  /** @nullable */
-  prompt_version?: string | null;
-  /** @nullable */
-  outcome?: string | null;
-  /** @nullable */
-  summary?: string | null;
-  /** @nullable */
-  latency_ms?: number | null;
-  tainted: boolean;
-  calls: ToolCall[];
+  questions?: Question[];
   plan?: RoundPlan;
-  questions: Question[];
-  /** @nullable */
-  validation_errors?: string[] | null;
-  created_at: string;
+  calls?: ToolCall[];
 }
 
 export interface Followup {
@@ -193,7 +188,6 @@ export type ThreadMetadata = { [key: string]: unknown };
 export interface Thread {
   id: string;
   source: string;
-  body: string;
   /** @nullable */
   transcript_source?: string | null;
   captured_at: string;
@@ -213,8 +207,7 @@ export interface Thread {
   updated_at: string;
   attachments?: AttachmentMeta[];
   tainted: boolean;
-  rounds: AgentRound[];
-  notes: Question[];
+  messages: Message[];
   followups: Followup[];
 }
 
@@ -286,9 +279,36 @@ export interface ThreadID {
   id: string;
 }
 
+export interface AgentRound {
+  id: string;
+  thread_id: string;
+  round: number;
+  trigger: string;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  prompt_name?: string | null;
+  /** @nullable */
+  prompt_version?: string | null;
+  /** @nullable */
+  outcome?: string | null;
+  /** @nullable */
+  summary?: string | null;
+  /** @nullable */
+  latency_ms?: number | null;
+  tainted: boolean;
+  calls: ToolCall[];
+  plan?: RoundPlan;
+  questions: Question[];
+  /** @nullable */
+  validation_errors?: string[] | null;
+  created_at: string;
+}
+
 export interface Plan {
   id: string;
   run_id: string;
+  message_id: string;
   thread_id: string;
   summary: string;
   status: string;
@@ -466,7 +486,6 @@ export interface ThreadSyncRecord {
   type: ThreadSyncRecordType;
   id: string;
   source: string;
-  body: string;
   /** @nullable */
   transcript_source?: string | null;
   captured_at: string;
@@ -484,6 +503,33 @@ export interface ThreadSyncRecord {
   resolved_at?: string | null;
   created_at: string;
   updated_at: string;
+  seq: number;
+  /** @nullable */
+  deleted_at?: string | null;
+}
+
+export type MessageSyncRecordType = typeof MessageSyncRecordType[keyof typeof MessageSyncRecordType];
+
+
+export const MessageSyncRecordType = {
+  message: 'message',
+} as const;
+
+export type MessageSyncRecordRole = typeof MessageSyncRecordRole[keyof typeof MessageSyncRecordRole];
+
+
+export const MessageSyncRecordRole = {
+  user: 'user',
+  agent: 'agent',
+} as const;
+
+export interface MessageSyncRecord {
+  type: MessageSyncRecordType;
+  id: string;
+  thread_id: string;
+  role: MessageSyncRecordRole;
+  body: string;
+  created_at: string;
   seq: number;
   /** @nullable */
   deleted_at?: string | null;
@@ -571,6 +617,7 @@ export interface PlanSyncRecord {
   type: PlanSyncRecordType;
   id: string;
   run_id: string;
+  message_id: string;
   thread_id: string;
   summary: string;
   status: string;
@@ -633,6 +680,7 @@ export interface QuestionSyncRecord {
   id: string;
   /** @nullable */
   run_id?: string | null;
+  message_id: string;
   thread_id: string;
   position: number;
   prompt: string;
@@ -740,7 +788,7 @@ export interface FollowupSyncRecord {
   deleted_at?: string | null;
 }
 
-export type SyncRecord = ThreadSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | QuestionSyncRecord | QuestionAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
+export type SyncRecord = ThreadSyncRecord | MessageSyncRecord | AttachmentSyncRecord | AgentRunSyncRecord | PlanSyncRecord | ToolCallSyncRecord | QuestionSyncRecord | QuestionAnswerSyncRecord | MemorySyncRecord | MemoryLinkSyncRecord | FollowupSyncRecord;
 
 export interface SyncPullResponse {
   records: SyncRecord[];
@@ -2053,7 +2101,7 @@ export const useLogout = <TError = ErrorType<Error | UnauthorizedResponse>,
     }
 
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export const listThreads = (
@@ -2110,7 +2158,7 @@ export type ListThreadsInfiniteQueryError = ErrorType<Error | UnauthorizedRespon
 
 
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2124,7 +2172,7 @@ export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<t
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2138,7 +2186,7 @@ export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<t
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2146,7 +2194,7 @@ export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<t
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreadsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listThreads>>, ListThreadsParams['cursor']>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2189,7 +2237,7 @@ export type ListThreadsQueryError = ErrorType<Error | UnauthorizedResponse>
 
 
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2203,7 +2251,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2217,7 +2265,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2225,7 +2273,7 @@ export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listThreads>>, TError> }
 /**
- * Returns threads whose captured_at is in [since, until), newest first, with attachment metadata and rounds, including each round's tool calls, questions and answers. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
+ * Returns threads whose captured_at is in [since, until), newest first, with ordered messages and attachment metadata. Agent messages include questions, an optional plan, and tool calls. Omit a bound to leave that side open. Pass status to keep only threads in that state. Pages with limit and cursor. Each page includes total, the number of matching threads.
  * @summary List threads
  */
 export function useListThreads<TData = Awaited<ReturnType<typeof listThreads>>, TError = ErrorType<Error | UnauthorizedResponse>>(
@@ -2317,7 +2365,7 @@ export const useCreateThread = <TError = ErrorType<Error | UnauthorizedResponse>
     }
 
 /**
- * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export const getThread = (
@@ -2366,7 +2414,7 @@ export type GetThreadQueryError = ErrorType<UnauthorizedResponse | NotFoundRespo
 
 
 /**
- * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2380,7 +2428,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2394,7 +2442,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -2402,7 +2450,7 @@ export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getThread>>, TError> }
 /**
- * Returns the thread, its attachment metadata and its rounds, including each round's tool calls, questions and answers.
+ * Returns the thread, its ordered messages and its attachment metadata. Agent messages include questions, an optional plan, and tool calls.
  * @summary Get a thread
  */
 export function useGetThread<TData = Awaited<ReturnType<typeof getThread>>, TError = ErrorType<UnauthorizedResponse | NotFoundResponse>>(
@@ -3805,7 +3853,7 @@ export function useGetMemory<TData = Awaited<ReturnType<typeof getMemory>>, TErr
 
 
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
  * @summary List plans awaiting a decision
  */
 export const listPlans = (
@@ -3854,7 +3902,7 @@ export type ListPlansQueryError = ErrorType<UnauthorizedResponse>
 
 
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3868,7 +3916,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3882,7 +3930,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(
@@ -3890,7 +3938,7 @@ export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> }
 /**
- * Returns plans whose status is awaiting_approval, oldest first, with each call and the thread body.
+ * Returns plans whose status is awaiting_approval, oldest first, with each call and the latest user message before that plan.
  * @summary List plans awaiting a decision
  */
 export function useListPlans<TData = Awaited<ReturnType<typeof listPlans>>, TError = ErrorType<UnauthorizedResponse>>(

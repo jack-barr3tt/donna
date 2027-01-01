@@ -76,17 +76,23 @@ func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 
 	parentID := env.createThread(t, "add a duck named Ada")
 	runID := uuid.New()
+	messageID := uuid.New()
 	planID := uuid.New()
 	callID := uuid.New()
 	_, err := env.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Add Ada')
-	`, runID, parentID)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Add Ada', now(), nextval('sync_seq'))
+	`, messageID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, 'Add Ada', 'finished')
-	`, planID, runID, parentID)
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Add Ada')
+	`, runID, parentID, messageID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(ctx, `
+		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, $4, 'Add Ada', 'finished')
+	`, planID, runID, messageID, parentID)
 	require.NoError(t, err)
 	_, err = env.pool.Exec(ctx, `
 		INSERT INTO tool_calls (
@@ -917,17 +923,23 @@ func (e *agentEnv) insertDoneCallOn(t *testing.T, threadID uuid.UUID, round int,
 
 	ctx := context.Background()
 	runID := uuid.New()
+	messageID := uuid.New()
 	planID := uuid.New()
 	callID := uuid.New()
 	_, err := e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 'thread', 'plan', 'Looked it up')
-	`, runID, threadID, round)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Looked it up', now(), nextval('sync_seq'))
+	`, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, 'Looked it up', 'finished')
-	`, planID, runID, threadID)
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, $4, 'thread', 'plan', 'Looked it up')
+	`, runID, threadID, messageID, round)
+	require.NoError(t, err)
+	_, err = e.pool.Exec(ctx, `
+		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, $4, 'Looked it up', 'finished')
+	`, planID, runID, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
 		INSERT INTO tool_calls (
@@ -942,15 +954,21 @@ func (e *agentEnv) insertQuestionsRound(t *testing.T, threadID uuid.UUID, round 
 
 	ctx := context.Background()
 	runID := uuid.New()
+	messageID := uuid.New()
 	_, err := e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, $3, 'thread', 'questions', '')
-	`, runID, threadID, round)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', '', now(), nextval('sync_seq'))
+	`, messageID, threadID)
 	require.NoError(t, err)
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO questions (id, run_id, thread_id, position, prompt, kind, status)
-		VALUES ($1, $2, $3, 0, $4, 'free_text', 'answered')
-	`, uuid.New(), runID, threadID, prompt)
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, $4, 'thread', 'questions', '')
+	`, runID, threadID, messageID, round)
+	require.NoError(t, err)
+	_, err = e.pool.Exec(ctx, `
+		INSERT INTO questions (id, run_id, message_id, thread_id, position, prompt, kind, status)
+		VALUES ($1, $2, $3, $4, 0, $5, 'free_text', 'answered')
+	`, uuid.New(), runID, messageID, threadID, prompt)
 	require.NoError(t, err)
 }
 

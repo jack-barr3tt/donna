@@ -25,8 +25,8 @@ func TestThreadSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 
 		err := pool.QueryRow(ctx, `
 			INSERT INTO threads (
-				id, source, body, captured_at, captured_tz, trust, status
-			) VALUES ($1, 'text', 'buy oat milk', $2, 'Europe/London', 'trusted', 'received')
+				id, source, captured_at, captured_tz, trust, status
+			) VALUES ($1, 'text', $2, 'Europe/London', 'trusted', 'received')
 			RETURNING seq
 		`, id, time.Now()).Scan(&seq)
 		require.NoError(t, err)
@@ -40,7 +40,7 @@ func TestThreadSeqIncreasesOnInsertAndUpdate(t *testing.T) {
 
 	var seq3 int64
 	require.NoError(t, pool.QueryRow(ctx, `
-		UPDATE threads SET body = 'buy oat milk and bread', updated_at = now()
+		UPDATE threads SET status = 'queued', updated_at = now()
 		WHERE id = $1
 		RETURNING seq
 	`, id1).Scan(&seq3))

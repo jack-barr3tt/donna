@@ -21,7 +21,7 @@ type Thread struct {
 	Trigger     string
 	Parent      *Thread
 	Rounds      []Round
-	Notes       []Question
+	Messages    []Message
 	Images      []Image
 	Attachments []Attachment
 	Skip        bool
@@ -44,9 +44,12 @@ type Image struct {
 	JPEG      []byte
 }
 
-// Round is one earlier agent round on the thread.
-type Round struct {
+// Message is one user or agent turn on the thread.
+type Message struct {
 	ID        uuid.UUID
+	Role      string
+	Body      string
+	CreatedAt time.Time
 	Round     int
 	Trigger   string
 	Outcome   string
@@ -55,6 +58,22 @@ type Round struct {
 	Calls     []Call
 	Plan      *Plan
 	Questions []Question
+}
+
+// Round is one earlier agent round on the thread.
+type Round struct {
+	ID        uuid.UUID
+	MessageID uuid.UUID
+	Round     int
+	Trigger   string
+	Outcome   string
+	Summary   string
+	Tainted   bool
+	CreatedAt time.Time
+	Calls     []Call
+	Plan      *Plan
+	Questions []Question
+	Messages  []Message
 }
 
 // Question is one stored question on a round or thread.

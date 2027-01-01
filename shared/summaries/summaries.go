@@ -87,7 +87,12 @@ func (s *Service) Summarize(ctx context.Context, threadID uuid.UUID, stage strin
 			return nil
 		}
 
-		if !messageReady(cap) {
+		ready, err := s.messageReady(ctx, cap)
+		if err != nil {
+			return err
+		}
+
+		if !ready {
 			return nil
 		}
 
@@ -172,13 +177,6 @@ func (s *Service) RefineDelay(cap threads.Thread) time.Duration {
 func (s *Service) prompt(ctx context.Context, cap threads.Thread) (string, error) {
 	var b strings.Builder
 
-	body := strings.TrimSpace(cap.Body)
-	if body == "" {
-		body = "(no text)"
-	}
-
-	fmt.Fprintf(&b, "Opening message:\n%s\n", body)
-
 	atts, err := s.store.ListAttachmentsByThreadIDs(ctx, []uuid.UUID{cap.ID})
 	if err != nil {
 		return "", err
@@ -198,41 +196,60 @@ func (s *Service) prompt(ctx context.Context, cap threads.Thread) (string, error
 		return "", err
 	}
 
+	byMessage := make(map[uuid.UUID]plans.Round, len(rounds))
 	for _, round := range rounds {
-		if strings.TrimSpace(round.Run.Summary) != "" {
-			fmt.Fprintf(&b, "Agent: %s\n", strings.TrimSpace(round.Run.Summary))
-		}
-
-		for _, question := range round.Questions {
-			fmt.Fprintf(&b, "Question: %s\n", question.Prompt)
-
-			if question.Answer != nil && question.Answer.Text != nil {
-				fmt.Fprintf(&b, "Answer: %s\n", *question.Answer.Text)
-			}
-		}
-
-		for _, call := range round.Calls {
-			label := call.Summary
-			if label == "" {
-				label = call.Server + "." + call.Tool
-			}
-
-			fmt.Fprintf(&b, "Tool: %s\n", label)
-		}
+		byMessage[round.Run.MessageID] = round
 	}
 
-	notes, err := s.questions.ThreadNotes(ctx, cap.ID)
+	messages, err := s.store.ListMessagesByThreadIDs(ctx, []uuid.UUID{cap.ID})
 	if err != nil {
 		return "", err
 	}
 
-	for _, note := range notes {
-		if note.Answer != nil && note.Answer.Text != nil && strings.TrimSpace(*note.Answer.Text) != "" {
-			fmt.Fprintf(&b, "Reply: %s\n", strings.TrimSpace(*note.Answer.Text))
+	for _, msg := range messages {
+		if msg.Role == store.MessageRoleAgent {
+			if strings.TrimSpace(msg.Body) != "" {
+				fmt.Fprintf(&b, "Agent: %s\n", strings.TrimSpace(msg.Body))
+			}
+
+			round, ok := byMessage[msg.ID]
+			if !ok {
+				continue
+			}
+
+			for _, question := range round.Questions {
+				fmt.Fprintf(&b, "Question: %s\n", question.Prompt)
+
+				if question.Answer != nil && question.Answer.Text != nil {
+					fmt.Fprintf(&b, "Answer: %s\n", *question.Answer.Text)
+				}
+			}
+
+			for _, call := range round.Calls {
+				label := call.Summary
+				if label == "" {
+					label = call.Server + "." + call.Tool
+				}
+
+				fmt.Fprintf(&b, "Tool: %s\n", label)
+			}
+
+			continue
 		}
+
+		writeUser(&b, msg.Body)
 	}
 
 	return b.String(), nil
+}
+
+func writeUser(b *strings.Builder, body string) {
+	text := strings.TrimSpace(body)
+	if text == "" {
+		text = "(no text)"
+	}
+
+	fmt.Fprintf(b, "User: %s\n", text)
 }
 
 func (s *Service) chatClient() inference.Chat {
@@ -243,16 +260,23 @@ func (s *Service) chatClient() inference.Chat {
 	return s.chat()
 }
 
-func messageReady(cap threads.Thread) bool {
+func (s *Service) messageReady(ctx context.Context, cap threads.Thread) (bool, error) {
 	if cap.Status == threads.StatusAwaitingTranscript {
-		return false
+		return false, nil
 	}
 
-	if cap.Status == threads.StatusAwaitingAttachments && strings.TrimSpace(cap.Body) == "" {
-		return false
+	if cap.Status == threads.StatusAwaitingAttachments {
+		body, err := s.store.FirstUserMessageBody(ctx, cap.ID)
+		if err != nil {
+			return false, err
+		}
+
+		if strings.TrimSpace(body) == "" {
+			return false, nil
+		}
 	}
 
-	return true
+	return true, nil
 }
 
 func clip(text string) string {

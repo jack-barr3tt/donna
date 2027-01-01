@@ -36,6 +36,16 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 	}
 
 	runID := uuid.New()
+	messageID := uuid.New()
+
+	if err := st.InsertMessage(ctx, store.Message{
+		ID:       messageID,
+		ThreadID: threadID,
+		Role:     store.MessageRoleAgent,
+		Body:     out.Summary,
+	}); err != nil {
+		return err
+	}
 
 	var errJSON []byte
 	if len(out.ValidationErrors) > 0 {
@@ -48,6 +58,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 	if err := st.InsertAgentRun(ctx, store.AgentRun{
 		ID:               runID,
 		ThreadID:         threadID,
+		MessageID:        messageID,
 		Round:            round,
 		Trigger:          out.Trigger,
 		Model:            out.Model,
@@ -82,7 +93,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 			return fmt.Errorf("plans store is not configured")
 		}
 
-		awaiting, err := r.plans.Using(st).StorePlan(ctx, runID, threadID, out.Plan.Summary, proposedCalls(*out.Plan))
+		awaiting, err := r.plans.Using(st).StorePlan(ctx, runID, messageID, threadID, out.Plan.Summary, proposedCalls(*out.Plan))
 		if err != nil {
 			return err
 		}
@@ -99,7 +110,7 @@ func (r *Runner) storeRound(ctx context.Context, st *store.Store, threadID uuid.
 			return fmt.Errorf("questions outcome requires questions")
 		}
 
-		if err := r.questions.Using(st).StoreQuestions(ctx, runID, threadID, proposedQuestions(out.Questions)); err != nil {
+		if err := r.questions.Using(st).StoreQuestions(ctx, runID, messageID, threadID, proposedQuestions(out.Questions)); err != nil {
 			return err
 		}
 

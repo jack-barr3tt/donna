@@ -1,14 +1,8 @@
-import type { AgentRound, Thread, Question } from "../api/generated";
+import type { Message, Thread, Question } from "../api/generated";
 import { openQuestions } from "./questions";
 
-export const replyPrompt = "Reply";
-
-export function isReplyQuestion(question: Question): boolean {
-  return question.prompt === replyPrompt;
-}
-
-export function replyText(question: Question): string {
-  return question.answer?.text?.trim() || "";
+export function firstUserMessage(thread: Thread): Message | undefined {
+  return (thread.messages ?? []).find((message) => message.role === "user");
 }
 
 export function threadBusy(status: string): boolean {
@@ -57,9 +51,9 @@ export function threadStatusLabel(status: string): string {
 }
 
 export function latestOpenQuestions(thread: Thread): Question[] {
-  const rounds = thread.rounds ?? [];
-  for (let i = rounds.length - 1; i >= 0; i -= 1) {
-    const open = openQuestions(rounds[i]?.questions ?? []);
+  const messages = thread.messages ?? [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const open = openQuestions(messages[i]?.questions ?? []);
     if (open.length > 0) {
       return open;
     }
@@ -67,12 +61,12 @@ export function latestOpenQuestions(thread: Thread): Question[] {
   return [];
 }
 
-export function latestAwaitingPlan(thread: Thread): AgentRound | undefined {
-  const rounds = thread.rounds ?? [];
-  for (let i = rounds.length - 1; i >= 0; i -= 1) {
-    const round = rounds[i];
-    if (round?.plan?.status === "awaiting_approval") {
-      return round;
+export function latestAwaitingPlan(thread: Thread): Message | undefined {
+  const messages = thread.messages ?? [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (message?.plan?.status === "awaiting_approval") {
+      return message;
     }
   }
   return undefined;

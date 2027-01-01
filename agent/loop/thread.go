@@ -23,7 +23,7 @@ func threadData(thread Thread, listed []tools.Tool) prompts.ThreadData {
 		Trigger:    thread.Trigger,
 		Tainted:    thread.Tainted,
 		Unattended: threadUnattended(thread),
-		Rounds:     roundData(thread.Rounds, false, listed),
+		Messages:   conversationData(thread, false, listed),
 	}
 
 	if thread.Parent != nil {
@@ -43,6 +43,21 @@ func threadUnattended(thread Thread) bool {
 
 	if threadWatchedByUser(thread.Trigger) {
 		return false
+	}
+
+	userTurns := 0
+
+	for _, message := range thread.Messages {
+		if message.Role == "user" {
+			userTurns++
+			if userTurns > 1 {
+				return false
+			}
+		}
+
+		if threadWatchedByUser(message.Trigger) || len(message.Questions) > 0 {
+			return false
+		}
 	}
 
 	for _, round := range thread.Rounds {
@@ -69,24 +84,20 @@ func threadWatchedInChat(meta map[string]any) bool {
 }
 
 func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.OpeningData {
-	body := thread.Body
-	if body == "" {
-		body = "(no text)"
-	}
-
 	data := prompts.OpeningData{
 		Parent:      parent,
 		Clock:       formatClock(thread.CapturedAt, thread.CapturedTZ),
 		Source:      thread.Source,
 		Trust:       thread.Trust,
-		Body:        body,
 		Untrusted:   thread.Trust == "untrusted",
 		Notes:       metadataNotes(thread.Metadata),
-		Questions:   questionData(thread.Notes),
 		Images:      imageData(thread.Images),
 		Attachments: attachmentData(thread.Attachments),
-		Rounds:      roundData(thread.Rounds, parent, listed),
 	}
+	if parent {
+		data.Messages = conversationData(thread, true, listed)
+	}
+
 	if meta := metadataWithoutNotes(thread.Metadata); len(meta) > 0 {
 		if encoded, err := json.Marshal(meta); err == nil {
 			data.Metadata = string(encoded)
@@ -94,6 +105,39 @@ func openingData(thread Thread, parent bool, listed []tools.Tool) prompts.Openin
 	}
 
 	return data
+}
+
+func conversationData(thread Thread, compactAll bool, listed []tools.Tool) []prompts.MessageData {
+	rounds := roundData(thread.Rounds, compactAll, listed)
+
+	byMessage := make(map[uuid.UUID]prompts.RoundData, len(thread.Rounds))
+	for i, round := range thread.Rounds {
+		if i < len(rounds) {
+			byMessage[round.MessageID] = rounds[i]
+		}
+	}
+
+	out := make([]prompts.MessageData, 0, len(thread.Messages))
+	for _, msg := range thread.Messages {
+		body := strings.TrimSpace(msg.Body)
+		if body == "" {
+			body = "(no text)"
+		}
+
+		item := prompts.MessageData{
+			Role:      msg.Role,
+			Body:      body,
+			Untrusted: thread.Trust == "untrusted" && msg.Role != "agent",
+		}
+		if round, ok := byMessage[msg.ID]; ok {
+			copied := round
+			item.Round = &copied
+		}
+
+		out = append(out, item)
+	}
+
+	return out
 }
 
 func roundData(rounds []Round, compactAll bool, listed []tools.Tool) []prompts.RoundData {

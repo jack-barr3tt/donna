@@ -99,15 +99,13 @@ func TestConcurrentAnswersFirstReceivedWins(t *testing.T) {
 	assert.Equal(t, 2, n)
 }
 
-func TestReplyIsStoredAsSyntheticAnswer(t *testing.T) {
+func TestReplyIsStoredAsMessage(t *testing.T) {
 	env := startClarify(t)
 	id, asked := env.seedRound(t, "free_text")
 	require.NoError(t, env.svc.Reply(context.Background(), id, "look again"))
 
 	notes, err := env.svc.ByThread(context.Background(), id)
 	require.NoError(t, err)
-
-	var found bool
 
 	var superseded bool
 
@@ -118,13 +116,15 @@ func TestReplyIsStoredAsSyntheticAnswer(t *testing.T) {
 			superseded = true
 		}
 
-		if question.Prompt == "Reply" && question.Answer != nil && question.Answer.Text != nil && *question.Answer.Text == "look again" {
-			found = true
-		}
+		assert.NotEqual(t, "Reply", question.Prompt)
 	}
 
-	assert.True(t, found)
 	assert.True(t, superseded)
+
+	messages, err := env.threads.ListMessages(context.Background(), id)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(messages), 2)
+	assert.Equal(t, "look again", messages[len(messages)-1].Body)
 
 	cap, err := env.threads.Get(context.Background(), id)
 	require.NoError(t, err)
@@ -168,10 +168,16 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	require.NoError(t, e.threads.Transition(ctx, id, threads.StatusThinking, nil))
 
 	runID := uuid.New()
+	messageID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome)
-		VALUES ($1, $2, 1, 'thread', 'questions')
-	`, runID, id)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', '', now(), nextval('sync_seq'))
+	`, messageID, id)
+	require.NoError(t, err)
+	_, err = e.pool.Exec(ctx, `
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome)
+		VALUES ($1, $2, $3, 1, 'thread', 'questions')
+	`, runID, id, messageID)
 	require.NoError(t, err)
 
 	question := questions.ProposedQuestion{ID: "q1", Prompt: "When?", Kind: kind}
@@ -183,7 +189,7 @@ func (e *clarifyEnv) seedRound(t *testing.T, kind string) (uuid.UUID, []question
 	}
 
 	err = store.New(e.pool).WithTx(ctx, func(st *store.Store) error {
-		if err := e.svc.Using(st).StoreQuestions(ctx, runID, id, []questions.ProposedQuestion{
+		if err := e.svc.Using(st).StoreQuestions(ctx, runID, messageID, id, []questions.ProposedQuestion{
 			question,
 			{ID: "q2", Prompt: "Anything to add?", Kind: "free_text"},
 		}); err != nil {

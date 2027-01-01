@@ -6,8 +6,8 @@ export type HistoryEvent =
 
 export function historyEvents(thread: Thread): HistoryEvent[] {
   const events: HistoryEvent[] = [];
-  for (const round of thread.rounds) {
-    for (const question of round.questions) {
+  for (const message of thread.messages) {
+    for (const question of message.questions ?? []) {
       events.push({
         kind: "question",
         id: question.id,
@@ -15,7 +15,7 @@ export function historyEvents(thread: Thread): HistoryEvent[] {
         question,
       });
     }
-    for (const call of round.calls ?? []) {
+    for (const call of message.calls ?? []) {
       events.push({
         kind: "call",
         id: call.id,

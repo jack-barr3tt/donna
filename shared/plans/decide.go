@@ -250,7 +250,6 @@ type lockedThread struct {
 	ID     uuid.UUID
 	Status threads.Status
 	Trust  string
-	Body   string
 }
 
 func lockThread(ctx context.Context, st *store.Store, id uuid.UUID) (lockedThread, error) {
@@ -267,6 +266,5 @@ func lockThread(ctx context.Context, st *store.Store, id uuid.UUID) (lockedThrea
 		ID:     row.ID,
 		Status: threads.Status(row.Status),
 		Trust:  row.Trust,
-		Body:   row.Body,
 	}, nil
 }

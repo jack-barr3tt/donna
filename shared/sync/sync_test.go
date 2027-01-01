@@ -101,7 +101,11 @@ func TestPullPaginationIncludesTombstones(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, raw := range page.Records {
-			rec := raw.(syncsvc.ThreadRecord)
+			rec, ok := raw.(syncsvc.ThreadRecord)
+			if !ok {
+				continue
+			}
+
 			_, dup := seen[rec.ID]
 			assert.Falsef(t, dup, "%s", rec.ID)
 			seen[rec.ID] = rec
@@ -135,8 +139,8 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	var seqA int64
 	require.NoError(t, txA.QueryRow(ctx, `
 		INSERT INTO threads (
-			id, source, body, captured_at, captured_tz, trust, status
-		) VALUES ($1, 'text', 'first writer', $2, 'Europe/London', 'trusted', 'queued')
+			id, source, captured_at, captured_tz, trust, status
+		) VALUES ($1, 'text', $2, 'Europe/London', 'trusted', 'queued')
 		RETURNING seq
 	`, idA, time.Now()).Scan(&seqA))
 
@@ -148,8 +152,8 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	var seqB int64
 	require.NoError(t, txB.QueryRow(ctx, `
 		INSERT INTO threads (
-			id, source, body, captured_at, captured_tz, trust, status
-		) VALUES ($1, 'text', 'second writer', $2, 'Europe/London', 'trusted', 'queued')
+			id, source, captured_at, captured_tz, trust, status
+		) VALUES ($1, 'text', $2, 'Europe/London', 'trusted', 'queued')
 		RETURNING seq
 	`, idB, time.Now()).Scan(&seqB))
 	assert.Greater(t, seqB, seqA)
@@ -159,7 +163,11 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, raw := range mid.Records {
-		rec := raw.(syncsvc.ThreadRecord)
+		rec, ok := raw.(syncsvc.ThreadRecord)
+		if !ok {
+			continue
+		}
+
 		assert.NotEqual(t, idB, rec.ID)
 	}
 
@@ -173,7 +181,11 @@ func TestPullDoesNotSkipOutOfOrderCommit(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, raw := range page.Records {
-			rec := raw.(syncsvc.ThreadRecord)
+			rec, ok := raw.(syncsvc.ThreadRecord)
+			if !ok {
+				continue
+			}
+
 			seen[rec.ID] = true
 		}
 
@@ -213,7 +225,11 @@ func TestThreadTranscriptDismissReply(t *testing.T) {
 	cap, err := capSvc.Get(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, threads.StatusQueued, cap.Status)
-	assert.Equal(t, "buy oat milk", cap.Body)
+
+	messages, err := capSvc.ListMessages(ctx, id)
+	require.NoError(t, err)
+	require.NotEmpty(t, messages)
+	assert.Equal(t, "buy oat milk", messages[0].Body)
 
 	results, err = svc.Push(ctx, []syncsvc.Op{{
 		OpID:       uuid.New(),
@@ -251,6 +267,7 @@ func startSync(t *testing.T) (*syncsvc.Service, *threads.Service, *pgxpool.Pool)
 
 	reg := syncsvc.NewRegistry()
 	syncsvc.RegisterThreads(reg, capSvc)
+	syncsvc.RegisterMessages(reg)
 	syncsvc.RegisterAttachments(reg)
 	syncsvc.RegisterAgent(reg)
 	syncsvc.RegisterPlans(reg, planSvc)

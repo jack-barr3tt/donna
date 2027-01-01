@@ -8,6 +8,7 @@ import (
 
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
+	"github.com/jack-barr3tt/donna/shared/store"
 	"github.com/jack-barr3tt/donna/shared/threads"
 )
 
@@ -70,7 +71,6 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 	thread := Thread{
 		ThreadID:   cap.ID,
 		Source:     cap.Source,
-		Body:       cap.Body,
 		CapturedAt: cap.CapturedAt,
 		CapturedTZ: cap.CapturedTZ,
 		Metadata:   cap.Metadata,
@@ -100,14 +100,12 @@ func (r *Runner) assembleThread(ctx context.Context, cap threads.Thread, trigger
 		}
 	}
 
-	if r.questions != nil {
-		notes, err := r.questions.ThreadNotes(ctx, cap.ID)
-		if err != nil {
-			return Thread{}, err
-		}
-
-		thread.Notes = threadQuestions(notes)
+	messages, err := r.threads.ListMessages(ctx, cap.ID)
+	if err != nil {
+		return Thread{}, err
 	}
+
+	thread.Messages = threadMessages(messages, thread.Rounds)
 
 	images, err := r.threadImages(ctx, cap)
 	if err != nil {
@@ -270,11 +268,13 @@ func stringField(m map[string]any, key string) string {
 func threadRound(round plans.Round) Round {
 	item := Round{
 		ID:        round.Run.ID,
+		MessageID: round.Run.MessageID,
 		Round:     round.Run.Round,
 		Trigger:   round.Run.Trigger,
 		Outcome:   round.Run.Outcome,
 		Summary:   round.Run.Summary,
 		Tainted:   round.Run.Tainted,
+		CreatedAt: round.Run.CreatedAt,
 		Questions: threadQuestions(round.Questions),
 	}
 	for _, call := range round.Calls {
@@ -288,6 +288,32 @@ func threadRound(round plans.Round) Round {
 	item.Plan = &Plan{Summary: round.Plan.Summary, Status: round.Plan.Status}
 
 	return item
+}
+
+func threadMessages(rows []store.Message, rounds []Round) []Message {
+	byID := make(map[uuid.UUID]Round, len(rounds))
+	for _, round := range rounds {
+		byID[round.MessageID] = round
+	}
+
+	out := make([]Message, 0, len(rows))
+	for _, row := range rows {
+		item := Message{ID: row.ID, Role: row.Role, Body: row.Body, CreatedAt: row.CreatedAt}
+		if round, ok := byID[row.ID]; ok {
+			item.Round = round.Round
+			item.Trigger = round.Trigger
+			item.Outcome = round.Outcome
+			item.Summary = round.Summary
+			item.Tainted = round.Tainted
+			item.Calls = round.Calls
+			item.Plan = round.Plan
+			item.Questions = round.Questions
+		}
+
+		out = append(out, item)
+	}
+
+	return out
 }
 
 func threadQuestions(questions []questions.Question) []Question {

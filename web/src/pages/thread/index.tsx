@@ -19,7 +19,7 @@ import { chatThreadMetadata } from "../../lib/chatThread";
 import { capturedTimeZone } from "../../lib/inbox";
 import { latestAwaitingPlan, latestOpenQuestions, threadBusy, threadCanStop } from "../../lib/thread";
 import { readSidebarOpen, sidebarOpenByDefault, writeSidebarOpen } from "../../lib/threadList";
-import { ClampedMarkdown } from "../../components/ClampedMarkdown";
+import { ChatMessage } from "./ChatMessage";
 import { ChatActionBar } from "./ChatActionBar";
 import { ChatComposer } from "./ChatComposer";
 import { ChatRound } from "./ChatRound";
@@ -53,7 +53,7 @@ export function Thread() {
   const awaiting = thread ? latestAwaitingPlan(thread) : undefined;
   const pending = awaiting ? proposedCalls(awaiting.calls ?? []) : [];
   const sendDisabled = busy || create.isPending || Boolean(thread && threadBusy(thread.status));
-  const canStop = Boolean(thread && threadCanStop(thread.status));
+  const canStop = Boolean(thread && threadCanStop(thread.status)) && !busy;
   const sendLabel = thread?.status === "paused" ? "Continue" : "Send";
 
   const draftsForOpen: Record<string, AnswerDraft> = {};
@@ -104,9 +104,10 @@ export function Thread() {
     if (!threadId) {
       setBusy(true);
       try {
-        const created = await create.mutateAsync({
+        const createdId = crypto.randomUUID();
+        await create.mutateAsync({
           data: {
-            id: crypto.randomUUID(),
+            id: createdId,
             source: "text",
             body,
             captured_at: new Date().toISOString(),
@@ -116,7 +117,7 @@ export function Thread() {
           },
         });
         setDraft("");
-        await navigate({ to: "/chats/$threadId", params: { threadId: created.id } });
+        await navigate({ to: "/chats/$threadId", params: { threadId: createdId } });
       } catch (err) {
         setError(requestError(err, "Could not start the thread."));
       } finally {
@@ -131,7 +132,6 @@ export function Thread() {
         rejectionMessage,
       );
       setDraft("");
-      setAnswers({});
     } catch {
       return;
     }
@@ -215,38 +215,34 @@ export function Thread() {
           {threadId && !thread && !live.error ? <p>Loading…</p> : null}
           {thread ? (
             <div className="grid min-w-0 gap-4">
-              <article className="min-w-0 border border-[#d7d0c4] bg-[#fffdf8] px-4 py-3">
-                <p className="mt-0 mb-1 text-sm text-[#5c5348]">You</p>
-                {thread.body ? (
-                  <ClampedMarkdown key={thread.id}>{thread.body}</ClampedMarkdown>
+              {(thread.messages ?? []).map((message) =>
+                message.role === "user" ? (
+                  <ChatMessage key={message.id} message={message} />
                 ) : (
-                  <p className="m-0">(no text)</p>
-                )}
-              </article>
-              {(thread.rounds ?? []).map((round) => (
-                <ChatRound
-                  key={round.id}
-                  round={round}
-                  editable={thread.status === "clarifying"}
-                  drafts={draftsForOpen}
-                  onDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
-                  busy={busy}
-                  onApprove={(callId) =>
-                    void pushOps(
-                      [{ type: "call.approve", payload: { id: callId } }],
-                      "Could not save the decision.",
-                      rejectionMessage,
-                    )
-                  }
-                  onReject={(callId, reason) =>
-                    void pushOps(
-                      [{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }],
-                      "Could not save the decision.",
-                      rejectionMessage,
-                    )
-                  }
-                />
-              ))}
+                  <ChatRound
+                    key={message.id}
+                    message={message}
+                    editable={thread.status === "clarifying"}
+                    drafts={draftsForOpen}
+                    onDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
+                    busy={busy}
+                    onApprove={(callId) =>
+                      void pushOps(
+                        [{ type: "call.approve", payload: { id: callId } }],
+                        "Could not save the decision.",
+                        rejectionMessage,
+                      )
+                    }
+                    onReject={(callId, reason) =>
+                      void pushOps(
+                        [{ type: "call.reject", payload: { id: callId, reason: reason || undefined } }],
+                        "Could not save the decision.",
+                        rejectionMessage,
+                      )
+                    }
+                  />
+                ),
+              )}
               {pending.length > 1 ? (
                 <Button
                   type="button"

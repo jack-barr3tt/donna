@@ -1,4 +1,5 @@
 import type { Thread } from "../api/generated";
+import { firstUserMessage } from "./thread";
 
 const fallbackChars = 80;
 
@@ -8,7 +9,8 @@ export function threadListLabel(thread: Thread): string {
     return summary;
   }
 
-  const body = thread.body.trim();
+  const opening = firstUserMessage(thread);
+  const body = opening?.body.trim() ?? "";
   if (!body) {
     return "(no text)";
   }

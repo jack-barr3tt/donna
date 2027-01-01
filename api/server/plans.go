@@ -29,6 +29,7 @@ func (s *Server) ListPlans(c fiber.Ctx) error {
 			ThreadStatus: item.ThreadStatus,
 			CreatedAt:    plan.CreatedAt,
 			Id:           plan.Id,
+			MessageId:    plan.MessageId,
 			RunId:        plan.RunId,
 			Status:       plan.Status,
 			Summary:      plan.Summary,

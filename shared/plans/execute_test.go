@@ -280,17 +280,23 @@ func TestPlannedFileHandleExecutesWithoutLeakingBytes(t *testing.T) {
 	require.NoError(t, err)
 
 	runID := uuid.New()
+	messageID := uuid.New()
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Attach photo')
-	`, runID, threadID)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Attach photo', now(), nextval('sync_seq'))
+	`, messageID, threadID)
+	require.NoError(t, err)
+	_, err = env.pool.Exec(context.Background(), `
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Attach photo')
+	`, runID, threadID, messageID)
 	require.NoError(t, err)
 
 	planID := uuid.New()
 	_, err = env.pool.Exec(context.Background(), `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, 'Attach photo', 'awaiting_approval')
-	`, planID, runID, threadID)
+		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, $4, 'Attach photo', 'awaiting_approval')
+	`, planID, runID, messageID, threadID)
 	require.NoError(t, err)
 
 	callID := uuid.New()
@@ -484,17 +490,23 @@ func (e *planEnv) seedPlan(t *testing.T, n int) (uuid.UUID, []uuid.UUID) {
 	require.NoError(t, err)
 
 	runID := uuid.New()
+	messageID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO agent_runs (id, thread_id, round, trigger, outcome, summary)
-		VALUES ($1, $2, 1, 'thread', 'plan', 'Add ducks')
-	`, runID, threadID)
+		INSERT INTO messages (id, thread_id, role, body, created_at, seq)
+		VALUES ($1, $2, 'agent', 'Add ducks', now(), nextval('sync_seq'))
+	`, messageID, threadID)
+	require.NoError(t, err)
+	_, err = e.pool.Exec(ctx, `
+		INSERT INTO agent_runs (id, thread_id, message_id, round, trigger, outcome, summary)
+		VALUES ($1, $2, $3, 1, 'thread', 'plan', 'Add ducks')
+	`, runID, threadID, messageID)
 	require.NoError(t, err)
 
 	planID := uuid.New()
 	_, err = e.pool.Exec(ctx, `
-		INSERT INTO plans (id, run_id, thread_id, summary, status)
-		VALUES ($1, $2, $3, 'Add ducks', 'awaiting_approval')
-	`, planID, runID, threadID)
+		INSERT INTO plans (id, run_id, message_id, thread_id, summary, status)
+		VALUES ($1, $2, $3, $4, 'Add ducks', 'awaiting_approval')
+	`, planID, runID, messageID, threadID)
 	require.NoError(t, err)
 
 	ids := make([]uuid.UUID, n)

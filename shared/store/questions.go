@@ -15,6 +15,7 @@ import (
 type Question struct {
 	ID        uuid.UUID
 	RunID     *uuid.UUID
+	MessageID uuid.UUID
 	ThreadID  uuid.UUID
 	Position  int
 	Prompt    string
@@ -42,7 +43,7 @@ type QuestionAnswer struct {
 }
 
 const questionSelect = `
-	SELECT id, run_id, thread_id, position, prompt, kind, options, status, created_at, updated_at
+	SELECT id, run_id, message_id, thread_id, position, prompt, kind, options, status, created_at, updated_at
 	FROM questions
 `
 
@@ -111,9 +112,9 @@ func (s *Store) InsertQuestion(ctx context.Context, q Question) error {
 
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO questions (
-			id, run_id, thread_id, position, prompt, kind, options, status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`, q.ID, q.RunID, q.ThreadID, q.Position, q.Prompt, q.Kind, options, q.Status)
+			id, run_id, message_id, thread_id, position, prompt, kind, options, status
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`, q.ID, q.RunID, q.MessageID, q.ThreadID, q.Position, q.Prompt, q.Kind, options, q.Status)
 	if err != nil {
 		return fmt.Errorf("insert question: %w", err)
 	}
@@ -256,7 +257,7 @@ func scanQuestion(row rowScanner) (Question, error) {
 	var q Question
 
 	err := row.Scan(
-		&q.ID, &q.RunID, &q.ThreadID, &q.Position,
+		&q.ID, &q.RunID, &q.MessageID, &q.ThreadID, &q.Position,
 		&q.Prompt, &q.Kind, &q.Options, &q.Status,
 		&q.CreatedAt, &q.UpdatedAt,
 	)

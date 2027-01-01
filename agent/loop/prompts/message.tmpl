@@ -1,0 +1,11 @@
+{{if eq .Role "agent" -}}
+{{if .Round}}{{template "round" .Round}}{{end -}}
+{{else -}}
+{{if .Untrusted -}}
+<<<UNTRUSTED>>>
+{{.Body}}
+<<<END UNTRUSTED>>>
+{{else -}}
+User: {{.Body}}
+{{end -}}
+{{end -}}

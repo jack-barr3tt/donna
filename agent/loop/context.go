@@ -30,8 +30,8 @@ func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int)
 		fitted.Parent = &parent
 	}
 
-	fitted.Body = shrinkBody(fitted.Body, func(body string) bool {
-		fitted.Body = body
+	fitted.Messages = shrinkFirstUser(fitted.Messages, func(messages []Message) bool {
+		fitted.Messages = messages
 
 		rendered, renderErr := renderThread(fitted, listed)
 		if renderErr != nil {
@@ -56,8 +56,8 @@ func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int)
 	}
 
 	if fitted.Parent != nil {
-		fitted.Parent.Body = shrinkBody(fitted.Parent.Body, func(body string) bool {
-			fitted.Parent.Body = body
+		fitted.Parent.Messages = shrinkFirstUser(fitted.Parent.Messages, func(messages []Message) bool {
+			fitted.Parent.Messages = messages
 
 			rendered, renderErr := renderThread(fitted, listed)
 			if renderErr != nil {
@@ -83,6 +83,29 @@ func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int)
 	}
 
 	return cutContext(text, budget), nil
+}
+
+func shrinkFirstUser(messages []Message, fits func([]Message) bool) []Message {
+	index := -1
+
+	for i, message := range messages {
+		if message.Role != "agent" {
+			index = i
+			break
+		}
+	}
+
+	if index < 0 {
+		return messages
+	}
+
+	out := append([]Message(nil), messages...)
+	out[index].Body = shrinkBody(out[index].Body, func(body string) bool {
+		out[index].Body = body
+		return fits(out)
+	})
+
+	return out
 }
 
 func shrinkBody(body string, fits func(string) bool) string {

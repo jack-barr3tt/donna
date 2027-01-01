@@ -111,7 +111,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 		trust = tools.TrustUntrusted
 	}
 
-	cap, err := s.threads.Get(ctx, call.ThreadID)
+	urls, err := s.userMessageURLs(ctx, call.ThreadID)
 	if err != nil {
 		msg := err.Error()
 		return callFailed, nil, &msg, false
@@ -126,7 +126,7 @@ func (s *Service) invoke(ctx context.Context, call Call) (string, *string, *stri
 			CallID:   call.ID.String(),
 			Approved: call.DecidedBy == nil || *call.DecidedBy != decidedByRule,
 			Trust:    trust,
-			URLs:     urlPattern.FindAllString(cap.Body, -1),
+			URLs:     urls,
 		},
 	})
 
@@ -221,4 +221,23 @@ func (s *Service) finishPlan(ctx context.Context, planID, threadID uuid.UUID, fr
 
 func storeCallOutcome(ctx context.Context, st *store.Store, id uuid.UUID, status string, result, execErr *string) error {
 	return st.StoreCallOutcome(ctx, id, status, result, execErr)
+}
+
+func (s *Service) userMessageURLs(ctx context.Context, threadID uuid.UUID) ([]string, error) {
+	messages, err := s.db.ListMessagesByThreadIDs(ctx, []uuid.UUID{threadID})
+	if err != nil {
+		return nil, err
+	}
+
+	var urls []string
+
+	for _, message := range messages {
+		if message.Role != store.MessageRoleUser {
+			continue
+		}
+
+		urls = append(urls, urlPattern.FindAllString(message.Body, -1)...)
+	}
+
+	return urls, nil
 }
