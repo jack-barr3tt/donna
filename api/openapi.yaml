@@ -7,7 +7,7 @@ paths:
     get:
       operationId: getHealth
       summary: Service health
-      description: Returns whether the process is up, whether Postgres is reachable, and whether the chat and embedding URLs are reachable.
+      description: Returns whether the process is up, whether Postgres is reachable, and whether the chat, summary and embedding URLs are reachable.
       security: []
       responses:
         "200":
@@ -409,7 +409,7 @@ paths:
     get:
       operationId: getInference
       summary: Get inference settings
-      description: Returns the chat and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
+      description: Returns the chat, summary and embedding base URLs and models, the vision flag, and whether each endpoint key is stored. The keys themselves are never returned.
       responses:
         "200":
           description: Current inference settings
@@ -422,7 +422,7 @@ paths:
     put:
       operationId: putInference
       summary: Update inference settings
-      description: Updates chat and embedding settings. Chat and embeddings are independent. A non-empty chat_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent or embedding job without a restart.
+      description: Updates chat, summary and embedding settings. Chat, summaries and embeddings are independent. A non-empty chat_api_key, summary_api_key or embedding_api_key replaces that stored key. Changes apply to the next agent, summary or embedding job without a restart.
       requestBody:
         required: true
         content:
@@ -448,7 +448,7 @@ paths:
     get:
       operationId: listInferenceModels
       summary: List inference models
-      description: Lists model IDs from the configured chat and embedding URLs. An unreachable URL yields an empty list for that side.
+      description: Lists model IDs from the configured chat, summary and embedding URLs. An unreachable URL yields an empty list for that side.
       responses:
         "200":
           description: Models from each configured URL

@@ -106,7 +106,7 @@ func (s *Service) Summarize(ctx context.Context, threadID uuid.UUID, stage strin
 func (s *Service) write(ctx context.Context, cap threads.Thread, stage string) error {
 	chat := s.chatClient()
 	if chat == nil {
-		return fmt.Errorf("%w: chat client is not configured", inference.ErrUnavailable)
+		return fmt.Errorf("%w: summary client is not configured", inference.ErrUnavailable)
 	}
 
 	prompt, err := s.prompt(ctx, cap)

@@ -16,7 +16,7 @@ const healthPingTimeout = 2 * time.Second
 
 // GetHealth reports that the process is up and whether Postgres is reachable.
 func (s *Server) GetHealth(c fiber.Ctx) error {
-	health := apitypes.Health{Status: "ok", Database: "ok", Inference: "ok", Embedding: "ok"}
+	health := apitypes.Health{Status: "ok", Database: "ok", Inference: "ok", Summary: "ok", Embedding: "ok"}
 
 	if s.db != nil {
 		ctx, cancel := context.WithTimeout(c.Context(), healthPingTimeout)
@@ -28,6 +28,7 @@ func (s *Server) GetHealth(c fiber.Ctx) error {
 			health.Status = "degraded"
 			health.Database = "unreachable"
 			health.Inference = probeStatus(c, s.inference)
+			health.Summary = probeStatus(c, s.summary)
 			health.Embedding = probeStatus(c, s.embedding)
 
 			return c.Status(http.StatusServiceUnavailable).JSON(health)
@@ -35,9 +36,10 @@ func (s *Server) GetHealth(c fiber.Ctx) error {
 	}
 
 	health.Inference = probeStatus(c, s.inference)
-
+	health.Summary = probeStatus(c, s.summary)
 	health.Embedding = probeStatus(c, s.embedding)
-	if health.Inference != "ok" || health.Embedding != "ok" {
+
+	if health.Inference != "ok" || health.Summary != "ok" || health.Embedding != "ok" {
 		health.Status = "degraded"
 	}
 

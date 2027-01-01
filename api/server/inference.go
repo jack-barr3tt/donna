@@ -12,7 +12,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/secrets"
 )
 
-// GetInference returns the current chat and embedding settings.
+// GetInference returns the current chat, summary and embedding settings.
 func (s *Server) GetInference(c fiber.Ctx) error {
 	if s.runtime == nil {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
@@ -26,7 +26,7 @@ func (s *Server) GetInference(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(toAPIInference(got))
 }
 
-// PutInference updates chat and embedding settings and optionally each endpoint key.
+// PutInference updates chat, summary and embedding settings and optionally each endpoint key.
 func (s *Server) PutInference(c fiber.Ctx) error {
 	if s.runtime == nil {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
@@ -44,6 +44,8 @@ func (s *Server) PutInference(c fiber.Ctx) error {
 			Vision:           req.Vision,
 			EmbeddingBaseURL: strings.TrimSpace(req.EmbeddingBaseUrl),
 			EmbeddingModel:   strings.TrimSpace(req.EmbeddingModel),
+			SummaryBaseURL:   strings.TrimSpace(req.SummaryBaseUrl),
+			SummaryModel:     strings.TrimSpace(req.SummaryModel),
 		},
 	}
 	if req.ChatApiKey != nil {
@@ -52,6 +54,10 @@ func (s *Server) PutInference(c fiber.Ctx) error {
 
 	if req.EmbeddingApiKey != nil {
 		update.EmbeddingAPIKey = strings.TrimSpace(*req.EmbeddingApiKey)
+	}
+
+	if req.SummaryApiKey != nil {
+		update.SummaryAPIKey = strings.TrimSpace(*req.SummaryApiKey)
 	}
 
 	got, err := s.runtime.Update(c.Context(), update)
@@ -70,22 +76,26 @@ func (s *Server) PutInference(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(toAPIInference(got))
 }
 
-// ListInferenceModels lists models from the configured chat and embedding URLs.
+// ListInferenceModels lists models from the configured chat, summary and embedding URLs.
 func (s *Server) ListInferenceModels(c fiber.Ctx) error {
 	if s.runtime == nil {
 		return fiber.NewError(http.StatusInternalServerError, "inference settings are not configured")
 	}
 
-	chat, embedding := s.runtime.Models(c.Context())
+	chat, summary, embedding := s.runtime.Models(c.Context())
 	if chat == nil {
 		chat = []string{}
+	}
+
+	if summary == nil {
+		summary = []string{}
 	}
 
 	if embedding == nil {
 		embedding = []string{}
 	}
 
-	return c.Status(http.StatusOK).JSON(apitypes.InferenceModels{Chat: chat, Embedding: embedding})
+	return c.Status(http.StatusOK).JSON(apitypes.InferenceModels{Chat: chat, Summary: summary, Embedding: embedding})
 }
 
 func toAPIInference(got inference.PublicSettings) apitypes.InferenceSettings {
@@ -95,8 +105,11 @@ func toAPIInference(got inference.PublicSettings) apitypes.InferenceSettings {
 		Vision:           got.Vision,
 		EmbeddingBaseUrl: got.EmbeddingBaseURL,
 		EmbeddingModel:   got.EmbeddingModel,
+		SummaryBaseUrl:   got.SummaryBaseURL,
+		SummaryModel:     got.SummaryModel,
 		ChatKeySet:       got.ChatKeySet,
 		EmbeddingKeySet:  got.EmbeddingKeySet,
+		SummaryKeySet:    got.SummaryKeySet,
 	}
 }
 

@@ -24,9 +24,12 @@ export function SettingsInference() {
     vision: boolean;
     embeddingBaseUrl: string;
     embeddingModel: string;
+    summaryBaseUrl: string;
+    summaryModel: string;
   } | null>(null);
   const [chatAPIKey, setChatAPIKey] = useState("");
   const [embeddingAPIKey, setEmbeddingAPIKey] = useState("");
+  const [summaryAPIKey, setSummaryAPIKey] = useState("");
   const [status, setStatus] = useState("");
   const [ok, setOk] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -36,6 +39,8 @@ export function SettingsInference() {
   const vision = draft?.vision ?? inference.data?.vision ?? false;
   const embeddingBaseUrl = draft?.embeddingBaseUrl ?? inference.data?.embedding_base_url ?? "";
   const embeddingModel = draft?.embeddingModel ?? inference.data?.embedding_model ?? "";
+  const summaryBaseUrl = draft?.summaryBaseUrl ?? inference.data?.summary_base_url ?? "";
+  const summaryModel = draft?.summaryModel ?? inference.data?.summary_model ?? "";
 
   function updateDraft(patch: Partial<NonNullable<typeof draft>>) {
     setDraft({
@@ -44,6 +49,8 @@ export function SettingsInference() {
       vision,
       embeddingBaseUrl,
       embeddingModel,
+      summaryBaseUrl,
+      summaryModel,
       ...patch,
     });
   }
@@ -58,18 +65,24 @@ export function SettingsInference() {
         vision,
         embedding_base_url: embeddingBaseUrl,
         embedding_model: embeddingModel,
+        summary_base_url: summaryBaseUrl,
+        summary_model: summaryModel,
         ...(chatAPIKey.trim() ? { chat_api_key: chatAPIKey.trim() } : {}),
         ...(embeddingAPIKey.trim() ? { embedding_api_key: embeddingAPIKey.trim() } : {}),
+        ...(summaryAPIKey.trim() ? { summary_api_key: summaryAPIKey.trim() } : {}),
       };
       const saved = await save.mutateAsync({ data: body });
       setChatAPIKey("");
       setEmbeddingAPIKey("");
+      setSummaryAPIKey("");
       setDraft({
         chatBaseUrl: saved.chat_base_url,
         chatModel: saved.chat_model,
         vision: saved.vision,
         embeddingBaseUrl: saved.embedding_base_url,
         embeddingModel: saved.embedding_model,
+        summaryBaseUrl: saved.summary_base_url,
+        summaryModel: saved.summary_model,
       });
       await queryClient.invalidateQueries({ queryKey: getGetInferenceQueryKey() });
       await queryClient.invalidateQueries({ queryKey: getListInferenceModelsQueryKey() });
@@ -91,10 +104,11 @@ export function SettingsInference() {
     try {
       const health = await getHealth();
       const chatOk = health.inference === "ok";
+      const summaryOk = health.summary === "ok";
       const embedOk = health.embedding === "ok";
-      setOk(chatOk && embedOk);
+      setOk(chatOk && summaryOk && embedOk);
       setStatus(
-        `Chat URL is ${chatOk ? "reachable" : "unreachable"}. Embedding URL is ${embedOk ? "reachable" : "unreachable"}.`,
+        `Chat URL is ${chatOk ? "reachable" : "unreachable"}. Summary URL is ${summaryOk ? "reachable" : "unreachable"}. Embedding URL is ${embedOk ? "reachable" : "unreachable"}.`,
       );
     } catch (err) {
       setOk(false);
@@ -107,7 +121,7 @@ export function SettingsInference() {
   return (
     <section>
       <p className="mb-4">
-        Chat and embeddings are independent. Point each URL at an
+        Chat, summaries and embeddings are independent. Point each URL at an
         OpenAI-compatible server, or at <code>https://api.openai.com/v1</code>.
         Save a URL first to list its models. Each key is stored encrypted and is
         never shown again.
@@ -150,6 +164,34 @@ export function SettingsInference() {
           checked={vision}
           label="Chat model accepts images"
           onChange={(checked) => updateDraft({ vision: checked })}
+        />
+        <div className="grid gap-1.5">
+          <Label htmlFor="summaryBaseUrl">Summary base URL</Label>
+          <TextInput
+            id="summaryBaseUrl"
+            type="url"
+            value={summaryBaseUrl}
+            onChange={(event) => updateDraft({ summaryBaseUrl: event.target.value })}
+            autoComplete="off"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="summaryAPIKey">Summary API key</Label>
+          <TextInput
+            id="summaryAPIKey"
+            type="password"
+            placeholder={inference.data?.summary_key_set ? "A key is stored" : "No key stored"}
+            value={summaryAPIKey}
+            onChange={(event) => setSummaryAPIKey(event.target.value)}
+            autoComplete="off"
+          />
+        </div>
+        <ModelField
+          id="summaryModel"
+          label="Summary model"
+          value={summaryModel}
+          models={models.data?.summary ?? []}
+          onChange={(value) => updateDraft({ summaryModel: value })}
         />
         <div className="grid gap-1.5">
           <Label htmlFor="embeddingBaseUrl">Embedding base URL</Label>

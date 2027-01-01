@@ -76,7 +76,7 @@ Copy [`config.example.yaml`](../config.example.yaml) to `/opt/donna/config.yaml`
 - `catalogue.url`: Compose sets `DONNA_CATALOGUE_URL=http://donna-api:8094/mcp`
 - `catalogue.listen`: Compose sets `DONNA_CATALOGUE_LISTEN=:8094`
 - `storage.bucket`: `donna`
-- Chat and embedding URLs, keys, models and vision are set on the web Manage screen. Until Manage is saved, inference is unconfigured. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
+- Chat, summary and embedding URLs, keys, models and vision are set on the web Manage screen. Until Manage is saved, inference is unconfigured. `inference.llm.timeout` and `inference.embedding.dimensions` are in `config.yaml`.
 - External MCP servers are added from Manage after login. A service published on this host is `host.docker.internal`, not `127.0.0.1`.
 
 Copy [`deploy/.env.example`](.env.example) to `/opt/donna/.env`. Production does not set `DONNA_DEV_ACCOUNT`. Leave `REGISTRY=ghcr.io/jack-barr3tt` and `IMAGE_TAG=latest` for the first start. Set `POSTGRES_PASSWORD` to the same password as in `DATABASE_URL`, the production RustFS keys, and:

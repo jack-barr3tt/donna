@@ -139,6 +139,8 @@ CREATE TABLE inference_settings (
   vision boolean NOT NULL,
   embedding_base_url text NOT NULL,
   embedding_model text NOT NULL,
+  summary_base_url text NOT NULL,
+  summary_model text NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 

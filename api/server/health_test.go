@@ -32,6 +32,7 @@ func TestGetHealth(t *testing.T) {
 	assert.Equal(t, "ok", health.Status)
 	assert.Equal(t, "ok", health.Database)
 	assert.Equal(t, "ok", health.Inference)
+	assert.Equal(t, "ok", health.Summary)
 	assert.Equal(t, "ok", health.Embedding)
 }
 
@@ -41,13 +42,31 @@ func TestGetHealthInferenceUnavailable(t *testing.T) {
 	db := mocks.NewPinger(t)
 	db.EXPECT().Ping(mock.Anything).Return(nil)
 	srv.SetDatabase(db)
-	srv.SetInference(&inference.FakeChat{ProbeErr: errors.New("down")}, &inference.FakeEmbedding{})
+	srv.SetInference(&inference.FakeChat{ProbeErr: errors.New("down")}, &inference.FakeChat{}, &inference.FakeEmbedding{})
 	api.RegisterHandlers(app, srv)
 
 	health, status := getHealth(t, app)
 	assert.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "degraded", health.Status)
 	assert.Equal(t, "unavailable", health.Inference)
+	assert.Equal(t, "ok", health.Summary)
+	assert.Equal(t, "ok", health.Embedding)
+}
+
+func TestGetHealthSummaryUnavailable(t *testing.T) {
+	app := api.NewApp()
+	srv := api.NewServer(nil, nil, nil, nil)
+	db := mocks.NewPinger(t)
+	db.EXPECT().Ping(mock.Anything).Return(nil)
+	srv.SetDatabase(db)
+	srv.SetInference(&inference.FakeChat{}, &inference.FakeChat{ProbeErr: errors.New("down")}, &inference.FakeEmbedding{})
+	api.RegisterHandlers(app, srv)
+
+	health, status := getHealth(t, app)
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "degraded", health.Status)
+	assert.Equal(t, "ok", health.Inference)
+	assert.Equal(t, "unavailable", health.Summary)
 	assert.Equal(t, "ok", health.Embedding)
 }
 

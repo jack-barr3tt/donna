@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Runtime holds the live chat and embedding clients. Settings changes rebuild
-// those clients so the next probe, agent or embedding job uses them.
+// Runtime holds the live chat, summary and embedding clients. Settings changes
+// rebuild those clients so the next probe, agent, summary or embedding job uses them.
 type Runtime struct {
 	mu sync.RWMutex
 
@@ -22,6 +22,7 @@ type Runtime struct {
 
 	settings Settings
 	chat     Chat
+	summary  Chat
 	embed    Embedder
 	recorder Recorder
 
@@ -128,13 +129,14 @@ func (r *Runtime) Update(ctx context.Context, update Update) (PublicSettings, er
 	return r.store.Public(ctx)
 }
 
-// Models lists chat and embedding models from the current URLs. A failed
-// endpoint yields an empty list for that side.
-func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
+// Models lists chat, summary and embedding models from the current URLs. A
+// failed endpoint yields an empty list for that side.
+func (r *Runtime) Models(ctx context.Context) (chat, summary, embedding []string) {
 	r.mu.RLock()
 	settings := r.settings
 	r.mu.RUnlock()
 	chatKey := r.currentKey(ctx, r.store.ChatKey)
+	summaryKey := r.currentKey(ctx, r.store.SummaryKey)
 	embedKey := r.currentKey(ctx, r.store.EmbeddingKey)
 
 	chatModels, err := ListModels(ctx, settings.ChatBaseURL, chatKey)
@@ -144,6 +146,13 @@ func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
 		chatModels = nil
 	}
 
+	summaryModels, err := ListModels(ctx, settings.SummaryBaseURL, summaryKey)
+	if err != nil {
+		slog.Info("list summary models failed", "err", err)
+
+		summaryModels = nil
+	}
+
 	embedModels, err := ListModels(ctx, settings.EmbeddingBaseURL, embedKey)
 	if err != nil {
 		slog.Info("list embedding models failed", "err", err)
@@ -151,7 +160,7 @@ func (r *Runtime) Models(ctx context.Context) (chat, embedding []string) {
 		embedModels = nil
 	}
 
-	return modelIDs(chatModels), modelIDs(embedModels)
+	return modelIDs(chatModels), modelIDs(summaryModels), modelIDs(embedModels)
 }
 
 // SetRecorder stores usage for later chat, embedding and vision-probe calls.
@@ -168,6 +177,14 @@ func (r *Runtime) Chat() Chat {
 	defer r.mu.RUnlock()
 
 	return wrapChat(r.chat, r.recorder, r.settings.ChatModel)
+}
+
+// Summary returns the current summary client, or nil when summaries are not configured.
+func (r *Runtime) Summary() Chat {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	return wrapChat(r.summary, r.recorder, r.settings.SummaryModel)
 }
 
 // Embedding returns the current embedding client, or nil when embeddings are not configured.
@@ -192,6 +209,14 @@ func (r *Runtime) ChatModel() string {
 	defer r.mu.RUnlock()
 
 	return r.settings.ChatModel
+}
+
+// SummaryModel returns the current summary model name.
+func (r *Runtime) SummaryModel() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	return r.settings.SummaryModel
 }
 
 // EmbeddingModel returns the current embedding model name.
@@ -221,6 +246,16 @@ func (r *Runtime) ProbeChat(ctx context.Context) error {
 	return chat.Probe(ctx)
 }
 
+// ProbeSummary probes the current summary client.
+func (r *Runtime) ProbeSummary(ctx context.Context) error {
+	summary := r.Summary()
+	if summary == nil {
+		return fmt.Errorf("%w: summary client is not configured", ErrUnavailable)
+	}
+
+	return summary.Probe(ctx)
+}
+
 // ProbeEmbedding probes the current embedding client.
 func (r *Runtime) ProbeEmbedding(ctx context.Context) error {
 	embed := r.Embedding()
@@ -234,6 +269,11 @@ func (r *Runtime) ProbeEmbedding(ctx context.Context) error {
 // ChatProbe adapts ProbeChat to the health Availability interface.
 func (r *Runtime) ChatProbe() ProbeFunc {
 	return r.ProbeChat
+}
+
+// SummaryProbe adapts ProbeSummary to the health Availability interface.
+func (r *Runtime) SummaryProbe() ProbeFunc {
+	return r.ProbeSummary
 }
 
 // EmbeddingProbe adapts ProbeEmbedding to the health Availability interface.
@@ -260,6 +300,11 @@ func (r *Runtime) reload(ctx context.Context) error {
 		return err
 	}
 
+	summaryKey, err := r.store.SummaryKey(ctx)
+	if err != nil {
+		return err
+	}
+
 	embedKey, err := r.store.EmbeddingKey(ctx)
 	if err != nil {
 		return err
@@ -281,6 +326,22 @@ func (r *Runtime) reload(ctx context.Context) error {
 		chat = client
 	}
 
+	var summary Chat
+
+	if strings.TrimSpace(settings.SummaryBaseURL) != "" {
+		client, err := NewChat(ChatConfig{
+			BaseURL: settings.SummaryBaseURL,
+			Model:   settings.SummaryModel,
+			Vision:  false,
+			Timeout: r.timeout,
+		}, summaryKey)
+		if err != nil {
+			return err
+		}
+
+		summary = client
+	}
+
 	var embed Embedder
 
 	if strings.TrimSpace(settings.EmbeddingBaseURL) != "" {
@@ -299,6 +360,7 @@ func (r *Runtime) reload(ctx context.Context) error {
 	r.mu.Lock()
 	r.settings = settings
 	r.chat = chat
+	r.summary = summary
 	r.embed = embed
 	r.mu.Unlock()
 
