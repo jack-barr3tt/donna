@@ -155,19 +155,65 @@ func TestListThreadsDateFilter(t *testing.T) {
 	listed := request(t, app, http.MethodGet, "/api/threads?since="+since+"&until="+until, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, listed.StatusCode, listed.Body)
 
-	var got []apitypes.Thread
+	var got apitypes.ThreadList
 	require.NoError(t, json.Unmarshal([]byte(listed.Body), &got))
-	require.Len(t, got, 1)
-	assert.Equal(t, newID, uuid.UUID(got[0].Id))
-	assert.Empty(t, got[0].Rounds)
+	require.Len(t, got.Threads, 1)
+	assert.Equal(t, 1, got.Total)
+	assert.Nil(t, got.Cursor)
+	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
+	assert.Empty(t, got.Threads[0].Rounds)
 
 	all := request(t, app, http.MethodGet, "/api/threads", "Bearer "+key, nil)
 	assert.Equal(t, http.StatusOK, all.StatusCode, all.Body)
 	require.NoError(t, json.Unmarshal([]byte(all.Body), &got))
-	require.Len(t, got, 2)
-	assert.Equal(t, oldID, uuid.UUID(got[0].Id))
-	assert.Equal(t, newID, uuid.UUID(got[1].Id))
-	assert.Empty(t, got[0].Rounds)
+	require.Len(t, got.Threads, 2)
+	assert.Equal(t, 2, got.Total)
+	assert.Nil(t, got.Cursor)
+	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
+	assert.Equal(t, oldID, uuid.UUID(got.Threads[1].Id))
+	assert.Empty(t, got.Threads[0].Rounds)
+
+	paged := request(t, app, http.MethodGet, "/api/threads?limit=1", "Bearer "+key, nil)
+	assert.Equal(t, http.StatusOK, paged.StatusCode, paged.Body)
+	require.NoError(t, json.Unmarshal([]byte(paged.Body), &got))
+	require.Len(t, got.Threads, 1)
+	assert.Equal(t, 2, got.Total)
+	require.NotNil(t, got.Cursor)
+	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
+
+	next := request(t, app, http.MethodGet, "/api/threads?limit=1&cursor="+*got.Cursor, "Bearer "+key, nil)
+	assert.Equal(t, http.StatusOK, next.StatusCode, next.Body)
+
+	got = apitypes.ThreadList{}
+
+	require.NoError(t, json.Unmarshal([]byte(next.Body), &got))
+	require.Len(t, got.Threads, 1)
+	assert.Equal(t, 2, got.Total)
+	assert.Nil(t, got.Cursor)
+	assert.Equal(t, oldID, uuid.UUID(got.Threads[0].Id))
+
+	_, err = pool.Exec(context.Background(), `UPDATE threads SET status = 'clarifying' WHERE id = $1`, newID)
+	require.NoError(t, err)
+
+	clarifying := request(t, app, http.MethodGet, "/api/threads?status=clarifying&limit=1", "Bearer "+key, nil)
+	assert.Equal(t, http.StatusOK, clarifying.StatusCode, clarifying.Body)
+
+	got = apitypes.ThreadList{}
+
+	require.NoError(t, json.Unmarshal([]byte(clarifying.Body), &got))
+	require.Len(t, got.Threads, 1)
+	assert.Equal(t, 1, got.Total)
+	assert.Nil(t, got.Cursor)
+	assert.Equal(t, newID, uuid.UUID(got.Threads[0].Id))
+
+	badLimit := request(t, app, http.MethodGet, "/api/threads?limit=0", "Bearer "+key, nil)
+	assert.Equal(t, http.StatusBadRequest, badLimit.StatusCode, badLimit.Body)
+
+	badCursor := request(t, app, http.MethodGet, "/api/threads?cursor=not-a-cursor", "Bearer "+key, nil)
+	assert.Equal(t, http.StatusBadRequest, badCursor.StatusCode, badCursor.Body)
+
+	badStatus := request(t, app, http.MethodGet, "/api/threads?status=nope", "Bearer "+key, nil)
+	assert.Equal(t, http.StatusBadRequest, badStatus.StatusCode, badStatus.Body)
 
 	bad := request(t, app, http.MethodGet, "/api/threads?since="+until+"&until="+since, "Bearer "+key, nil)
 	assert.Equal(t, http.StatusBadRequest, bad.StatusCode, bad.Body)

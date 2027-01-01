@@ -2,12 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
 import { useState } from "react";
 import {
-  getListFollowupsQueryKey,
-  useListFollowups,
+  getListFollowupsInfiniteQueryKey,
+  useListFollowupsInfinite,
   useSyncPush,
   type Followup,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { LoadMore } from "../../components/LoadMore";
 import { useAuth } from "../../components/useAuth";
 import { FollowupCard } from "../../components/FollowupCard";
 import { followupRejection } from "../../lib/followups";
@@ -16,16 +17,18 @@ export function Followups() {
   const { loggedIn } = useAuth();
   const queryClient = useQueryClient();
   const push = useSyncPush();
-  const followupsQuery = useListFollowups({
+  const followupsQuery = useListFollowupsInfinite(undefined, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) => lastPage.cursor,
     },
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const items = followupsQuery.data ?? [];
+  const items = followupsQuery.data?.pages.flatMap((page) => page.followups) ?? [];
   const pending = items.filter((item) => item.status === "scheduled");
   const rest = items.filter((item) => item.status !== "scheduled");
 
@@ -50,7 +53,7 @@ export function Followups() {
         throw new Error(followupRejection(rejected.reason));
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getListFollowupsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListFollowupsInfiniteQueryKey() }),
         followupsQuery.refetch(),
       ]);
     } catch (err) {
@@ -93,6 +96,11 @@ export function Followups() {
           </ul>
         </section>
       ) : null}
+      <LoadMore
+        hasMore={Boolean(followupsQuery.hasNextPage)}
+        loading={followupsQuery.isFetchingNextPage}
+        onLoadMore={() => void followupsQuery.fetchNextPage()}
+      />
       {error ? (
         <Alert className="mt-4" color="failure" role="status">
           {error}

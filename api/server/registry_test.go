@@ -48,6 +48,7 @@ func TestSearchRegistryServers(t *testing.T) {
 	var listed apitypes.RegistryServerList
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &listed))
 	require.Len(t, listed.Servers, 1)
+	assert.Equal(t, 1, listed.Total)
 	assert.Equal(t, "pond", listed.Servers[0].Name)
 }
 
@@ -69,6 +70,7 @@ func TestGetRegistryCategory(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(got.Body), &category))
 	assert.Equal(t, "Productivity", category.Name)
 	require.Len(t, category.Servers, 1)
+	assert.Equal(t, 1, category.Total)
 	assert.True(t, category.Servers[0].Installable)
 }
 

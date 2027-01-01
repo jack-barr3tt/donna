@@ -20,6 +20,17 @@ export default defineConfig({
           path: "./src/api/mutator.ts",
           name: "customInstance",
         },
+        query: {
+          useInfiniteQueryParam: ["cursor", "offset"],
+        },
+        operations: {
+          listThreads: { query: { useInfinite: true } },
+          listMemories: { query: { useInfinite: true } },
+          listFollowups: { query: { useInfinite: true } },
+          getInferenceUsage: { query: { useInfinite: true } },
+          getRegistryCategory: { query: { useInfinite: true, useInfiniteQueryParam: "offset" } },
+          searchRegistryServers: { query: { useInfinite: true, useInfiniteQueryParam: "offset" } },
+        },
       },
     },
   },

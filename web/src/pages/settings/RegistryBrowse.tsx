@@ -1,14 +1,16 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Alert, Button, Label, TextInput } from "flowbite-react";
 import { useState } from "react";
-import type { RegistryRemote, RegistryServer } from "../../api/generated";
 import {
   getRegistryServer,
-  useGetRegistryCategory,
+  useGetRegistryCategoryInfinite,
   useGetRegistryHome,
-  useSearchRegistryServers,
+  useSearchRegistryServersInfinite,
+  type RegistryRemote,
+  type RegistryServer,
 } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { LoadMore } from "../../components/LoadMore";
 import { RegistryRemoteForm } from "./RegistryRemoteForm";
 import { RegistryResult } from "./RegistryResult";
 
@@ -34,13 +36,28 @@ export function RegistryBrowse({
     null,
   );
   const home = useGetRegistryHome({ query: { enabled: search === "" && category === "" } });
-  const listed = useGetRegistryCategory(category, {
-    query: { enabled: search === "" && category !== "" },
+  const listed = useGetRegistryCategoryInfinite(category, undefined, {
+    query: {
+      enabled: search === "" && category !== "",
+      initialPageParam: 0,
+      getNextPageParam: (lastPage, pages) =>
+        lastPage.has_more ? pages.reduce((offset, page) => offset + page.servers.length, 0) : undefined,
+    },
   });
-  const found = useSearchRegistryServers(
+  const found = useSearchRegistryServersInfinite(
     { q: search },
-    { query: { enabled: search !== "" } },
+    {
+      query: {
+        enabled: search !== "",
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, pages) =>
+          lastPage.has_more ? pages.reduce((offset, page) => offset + page.servers.length, 0) : undefined,
+      },
+    },
   );
+  const listedServers = listed.data?.pages.flatMap((page) => page.servers) ?? [];
+  const foundServers = found.data?.pages.flatMap((page) => page.servers) ?? [];
+  const listedName = listed.data?.pages[0]?.name ?? category;
 
   function onSearch() {
     setSearch(draft.trim());
@@ -143,9 +160,9 @@ export function RegistryBrowse({
       {loading ? <p>Loading registry…</p> : null}
       {search !== "" ? (
         <>
-          {found.data && found.data.servers.length === 0 ? <p>No registry servers matched.</p> : null}
+          {found.isSuccess && foundServers.length === 0 ? <p>No registry servers matched.</p> : null}
           <div className={cardGrid}>
-            {(found.data?.servers ?? []).map((server) => (
+            {foundServers.map((server) => (
               <RegistryResult
                 key={server.name}
                 server={server}
@@ -154,13 +171,18 @@ export function RegistryBrowse({
               />
             ))}
           </div>
+          <LoadMore
+            hasMore={Boolean(found.hasNextPage)}
+            loading={found.isFetchingNextPage}
+            onLoadMore={() => void found.fetchNextPage()}
+          />
         </>
       ) : null}
       {search === "" && category !== "" ? (
         <>
-          <h3 className="mb-3 text-[1.15rem]">{listed.data?.name ?? category}</h3>
+          <h3 className="mb-3 text-[1.15rem]">{listedName}</h3>
           <div className={cardGrid}>
-            {(listed.data?.servers ?? []).map((server) => (
+            {listedServers.map((server) => (
               <RegistryResult
                 key={server.name}
                 server={server}
@@ -169,6 +191,11 @@ export function RegistryBrowse({
               />
             ))}
           </div>
+          <LoadMore
+            hasMore={Boolean(listed.hasNextPage)}
+            loading={listed.isFetchingNextPage}
+            onLoadMore={() => void listed.fetchNextPage()}
+          />
         </>
       ) : null}
       {search === "" && category === ""

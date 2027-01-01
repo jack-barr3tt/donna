@@ -40,6 +40,38 @@ components:
       properties:
         error:
           type: string
+    ThreadList:
+      type: object
+      required:
+        - threads
+        - total
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/Thread"
+        total:
+          type: integer
+          description: Number of threads matching the request, across every page.
+        cursor:
+          type: string
+          description: Pass as cursor to fetch the next page. Omitted when there is no further page.
+    FollowupList:
+      type: object
+      required:
+        - followups
+        - total
+      properties:
+        followups:
+          type: array
+          items:
+            $ref: "#/components/schemas/Followup"
+        total:
+          type: integer
+          description: Number of live follow-ups, across every page.
+        cursor:
+          type: string
+          description: Pass as cursor to fetch the next page. Omitted when there is no further page.
     CreateThreadRequest:
       type: object
       required:
@@ -1340,6 +1372,7 @@ components:
         - by_model
         - series
         - recent
+        - recent_total
       properties:
         from:
           type: string
@@ -1368,6 +1401,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/InferenceUsageCall"
+        recent_total:
+          type: integer
+          description: Number of recent calls in the requested window, across every page.
+        recent_cursor:
+          type: string
+          description: Pass as cursor to fetch the next page of recent calls. Omitted when there is no further page.
     ToolServer:
       type: object
       required:
@@ -1835,11 +1874,18 @@ components:
       type: object
       required:
         - memories
+        - total
       properties:
         memories:
           type: array
           items:
             $ref: "#/components/schemas/Memory"
+        total:
+          type: integer
+          description: Number of matching memories, across every page.
+        cursor:
+          type: string
+          description: Pass as cursor to fetch the next page. Omitted when there is no further page.
     CreateMemoryRequest:
       type: object
       required:
@@ -2096,6 +2142,8 @@ components:
         - slug
         - name
         - servers
+        - has_more
+        - total
       properties:
         slug:
           type: string
@@ -2105,15 +2153,29 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RegistryServer"
+        total:
+          type: integer
+          description: Number of servers in this category, across every page.
+        has_more:
+          type: boolean
+          description: True when another page of servers is available after this one.
     RegistryServerList:
       type: object
       required:
         - servers
+        - has_more
+        - total
       properties:
         servers:
           type: array
           items:
             $ref: "#/components/schemas/RegistryServer"
+        total:
+          type: integer
+          description: Number of matching servers, across every page.
+        has_more:
+          type: boolean
+          description: True when another page is available after this one.
     RegistryServer:
       type: object
       required:

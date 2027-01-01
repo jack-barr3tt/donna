@@ -36,6 +36,17 @@ var AllStatuses = []Status{
 	StatusDismissed,
 }
 
+// ValidStatus reports whether s is a known thread status.
+func ValidStatus(s string) bool {
+	for _, status := range AllStatuses {
+		if string(status) == s {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Final reports whether entering s sets resolved_at.
 func (s Status) Final() bool {
 	switch s {

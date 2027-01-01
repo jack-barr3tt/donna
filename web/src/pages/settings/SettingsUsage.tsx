@@ -1,6 +1,7 @@
 import { Alert } from "flowbite-react";
-import { useGetInferenceUsage } from "../../api/generated";
+import { useGetInferenceUsageInfinite } from "../../api/generated";
 import { requestError } from "../../api/errors";
+import { LoadMore } from "../../components/LoadMore";
 import { UsageChart } from "./UsageChart";
 import { UsageGroupTable } from "./UsageGroupTable";
 
@@ -13,10 +14,16 @@ function formatCount(value: number): string {
 }
 
 export function SettingsUsage() {
-  const usage = useGetInferenceUsage(undefined, {
-    query: { refetchOnMount: "always", refetchOnWindowFocus: true },
+  const usage = useGetInferenceUsageInfinite(undefined, {
+    query: {
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) => lastPage.recent_cursor,
+    },
   });
-  const data = usage.data;
+  const data = usage.data?.pages[0];
+  const recent = usage.data?.pages.flatMap((page) => page.recent) ?? [];
   const empty = (data?.totals.calls ?? 0) === 0;
 
   return (
@@ -55,11 +62,11 @@ export function SettingsUsage() {
           <UsageGroupTable title="By model" rows={data.by_model} />
           <section className="mt-8">
             <h2 className="mb-3 text-lg">Recent calls</h2>
-            {data.recent.length === 0 ? (
+            {recent.length === 0 ? (
               <p className="text-[#5c5348]">No calls in this range.</p>
             ) : (
               <ul className="grid gap-2">
-                {data.recent.map((call) => (
+                {recent.map((call) => (
                   <li key={call.id} className="border-b border-[#e6dfd2] py-2">
                     <p>
                       {purposeLabel(call.purpose)} · {call.model || "unknown model"} ·{" "}
@@ -73,6 +80,11 @@ export function SettingsUsage() {
                 ))}
               </ul>
             )}
+            <LoadMore
+              hasMore={Boolean(usage.hasNextPage)}
+              loading={usage.isFetchingNextPage}
+              onLoadMore={() => void usage.fetchNextPage()}
+            />
           </section>
         </>
       ) : null}

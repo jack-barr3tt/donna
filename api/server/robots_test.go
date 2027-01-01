@@ -110,9 +110,9 @@ func TestRobotAPI(t *testing.T) {
 	inbox := request(t, app, http.MethodGet, "/api/threads", "Bearer "+appJWT, nil)
 	require.Equal(t, http.StatusOK, inbox.StatusCode, inbox.Body)
 
-	var threadsOut []apitypes.Thread
+	var threadsOut apitypes.ThreadList
 	require.NoError(t, json.Unmarshal([]byte(inbox.Body), &threadsOut))
-	require.Len(t, threadsOut, 2)
+	require.Len(t, threadsOut.Threads, 2)
 
 	userCap := request(t, app, http.MethodPost, "/api/threads", "Bearer "+appJWT, map[string]any{
 		"source":      "text",

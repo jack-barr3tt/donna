@@ -25,14 +25,19 @@ func (s *Server) GetRegistryHome(c fiber.Ctx) error {
 		Categories: make([]apitypes.RegistryCategory, 0, len(got.Categories)),
 	}
 	for _, category := range got.Categories {
-		out.Categories = append(out.Categories, toAPIRegistryCategory(category))
+		out.Categories = append(out.Categories, toAPIRegistryCategory(category, false))
 	}
 
 	return c.Status(http.StatusOK).JSON(out)
 }
 
-// GetRegistryCategory returns every server in one mcp.tc category.
-func (s *Server) GetRegistryCategory(c fiber.Ctx, slug string) error {
+// GetRegistryCategory returns servers in one mcp.tc category.
+func (s *Server) GetRegistryCategory(c fiber.Ctx, slug string, params GetRegistryCategoryParams) error {
+	page, err := parseListPage(params.Limit, params.Offset)
+	if err != nil {
+		return err
+	}
+
 	if s.registry == nil {
 		return fiber.NewError(http.StatusInternalServerError, "mcp registry is not configured")
 	}
@@ -42,11 +47,19 @@ func (s *Server) GetRegistryCategory(c fiber.Ctx, slug string) error {
 		return registryError(err)
 	}
 
-	return c.Status(http.StatusOK).JSON(toAPIRegistryCategory(got))
+	servers, hasMore := slicePage(got.Servers, page)
+	got.Servers = servers
+
+	return c.Status(http.StatusOK).JSON(toAPIRegistryCategory(got, hasMore))
 }
 
 // SearchRegistryServers returns matching mcp.tc servers in popularity order.
 func (s *Server) SearchRegistryServers(c fiber.Ctx, params SearchRegistryServersParams) error {
+	page, err := parseListPage(params.Limit, params.Offset)
+	if err != nil {
+		return err
+	}
+
 	if s.registry == nil {
 		return fiber.NewError(http.StatusInternalServerError, "mcp registry is not configured")
 	}
@@ -56,8 +69,13 @@ func (s *Server) SearchRegistryServers(c fiber.Ctx, params SearchRegistryServers
 		return registryError(err)
 	}
 
+	total := len(got)
+	got, hasMore := slicePage(got, page)
+
 	out := apitypes.RegistryServerList{
 		Servers: make([]apitypes.RegistryServer, 0, len(got)),
+		HasMore: hasMore,
+		Total:   total,
 	}
 	for _, server := range got {
 		out.Servers = append(out.Servers, toAPIRegistryServer(server))
@@ -80,11 +98,13 @@ func (s *Server) GetRegistryServer(c fiber.Ctx, slug string) error {
 	return c.Status(http.StatusOK).JSON(toAPIRegistryServer(got))
 }
 
-func toAPIRegistryCategory(in registry.Category) apitypes.RegistryCategory {
+func toAPIRegistryCategory(in registry.Category, hasMore bool) apitypes.RegistryCategory {
 	out := apitypes.RegistryCategory{
 		Slug:    in.Slug,
 		Name:    in.Name,
 		Servers: make([]apitypes.RegistryServer, 0, len(in.Servers)),
+		HasMore: hasMore,
+		Total:   in.Total,
 	}
 	for _, server := range in.Servers {
 		out.Servers = append(out.Servers, toAPIRegistryServer(server))

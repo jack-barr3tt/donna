@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert } from "flowbite-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  getListThreadsInfiniteQueryKey,
   getListThreadsQueryKey,
   getListPlansQueryKey,
-  useListThreads,
   useListPlans,
+  useListThreadsInfinite,
   useListTools,
   useSyncPush,
 } from "../../api/generated";
@@ -20,18 +21,27 @@ import { ReviewActionBar } from "./ReviewActionBar";
 import { ToolOutageReview } from "./ToolOutageReview";
 
 const questionFormId = "question-answers";
+const clarifyingThreads = { status: "clarifying" as const };
 
 export function Review() {
   const { loggedIn } = useAuth();
   const queryClient = useQueryClient();
   const push = useSyncPush();
-  const threadsQuery = useListThreads(undefined, {
+  const threadsQuery = useListThreadsInfinite(clarifyingThreads, {
     query: {
       enabled: loggedIn,
       refetchInterval: 5000,
       refetchOnWindowFocus: true,
+      initialPageParam: undefined,
+      getNextPageParam: (lastPage) => lastPage.cursor,
     },
   });
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = threadsQuery;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
   const plansQuery = useListPlans({
     query: {
       enabled: loggedIn,
@@ -58,8 +68,14 @@ export function Review() {
     setAnswerBusy(state.busy);
   }, []);
 
-  const items = reviewItems(threadsQuery.data ?? [], plansQuery.data ?? [], toolsQuery.data ?? []);
-  const listsReady = threadsQuery.isSuccess && plansQuery.isSuccess && toolsQuery.isSuccess;
+  const threads = threadsQuery.data?.pages.flatMap((page) => page.threads) ?? [];
+  const items = reviewItems(threads, plansQuery.data ?? [], toolsQuery.data ?? []);
+  const listsReady =
+    threadsQuery.isSuccess &&
+    !threadsQuery.hasNextPage &&
+    !threadsQuery.isFetchingNextPage &&
+    plansQuery.isSuccess &&
+    toolsQuery.isSuccess;
   const pinned = pinnedId ? items.find((item) => item.id === pinnedId) : undefined;
   if (listsReady && items.length === 0 && atEnd) {
     setAtEnd(false);
@@ -112,6 +128,7 @@ export function Review() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListPlansQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListThreadsInfiniteQueryKey() }),
         plansQuery.refetch(),
         threadsQuery.refetch(),
       ]);
@@ -124,7 +141,12 @@ export function Review() {
 
   const showBar = Boolean(loggedIn && listsReady && (current || (atEnd && items.length > 0)));
   const pendingApprovals = current?.kind === "approval" ? proposedCalls(current.plan.calls) : [];
-  const loading = threadsQuery.isPending || plansQuery.isPending || toolsQuery.isPending;
+  const loading =
+    threadsQuery.isPending ||
+    threadsQuery.hasNextPage ||
+    threadsQuery.isFetchingNextPage ||
+    plansQuery.isPending ||
+    toolsQuery.isPending;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

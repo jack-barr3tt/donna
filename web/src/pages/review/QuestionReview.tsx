@@ -3,6 +3,7 @@ import { Alert } from "flowbite-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import {
   getGetThreadQueryKey,
+  getListThreadsInfiniteQueryKey,
   getListThreadsQueryKey,
   useGetThread,
   useSyncPush,
@@ -96,6 +97,7 @@ export function QuestionReview({
       setDrafts({});
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getListThreadsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListThreadsInfiniteQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getGetThreadQueryKey(threadId) }),
         threadQuery.refetch(),
       ]);

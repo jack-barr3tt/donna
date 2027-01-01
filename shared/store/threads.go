@@ -77,19 +77,63 @@ func (s *Store) GetThreadForUpdate(ctx context.Context, id uuid.UUID) (Thread, e
 	return scanThread(s.db.QueryRow(ctx, threadSelect+` WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id))
 }
 
-// ListThreads returns threads whose captured_at is in [since, until), oldest first.
-func (s *Store) ListThreads(ctx context.Context, since, until *time.Time) ([]Thread, error) {
-	rows, err := s.db.Query(ctx, threadSelect+`
+// ThreadAfter is the keyset position after the last thread of a page.
+type ThreadAfter struct {
+	CapturedAt time.Time `json:"captured_at"`
+	CreatedAt  time.Time `json:"created_at"`
+	ID         uuid.UUID `json:"id"`
+}
+
+// ListThreads returns threads whose captured_at is in [since, until), newest first.
+// A nil status keeps every status. A limit of 0 or less returns every matching thread. after continues from that thread.
+func (s *Store) ListThreads(ctx context.Context, since, until *time.Time, status *string, limit int, after *ThreadAfter) ([]Thread, error) {
+	query := threadSelect + `
 		WHERE deleted_at IS NULL
 		  AND ($1::timestamptz IS NULL OR captured_at >= $1)
 		  AND ($2::timestamptz IS NULL OR captured_at < $2)
-		ORDER BY captured_at ASC, created_at ASC, id ASC
-	`, since, until)
+		  AND ($3::text IS NULL OR status = $3)
+	`
+	args := []any{since, until, status}
+
+	if after != nil {
+		query += ` AND (captured_at, created_at, id) < ($4, $5, $6)`
+
+		args = append(args, after.CapturedAt, after.CreatedAt, after.ID)
+	}
+
+	query += ` ORDER BY captured_at DESC, created_at DESC, id DESC`
+
+	if limit > 0 {
+		query += fmt.Sprintf(` LIMIT $%d`, len(args)+1)
+
+		args = append(args, limit)
+	}
+
+	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list threads: %w", err)
 	}
 
 	return collect(rows, "list threads", scanThread)
+}
+
+// CountThreads returns how many live threads match the same filters as ListThreads.
+func (s *Store) CountThreads(ctx context.Context, since, until *time.Time, status *string) (int, error) {
+	var n int
+
+	err := s.db.QueryRow(ctx, `
+		SELECT count(*)::int
+		FROM threads
+		WHERE deleted_at IS NULL
+		  AND ($1::timestamptz IS NULL OR captured_at >= $1)
+		  AND ($2::timestamptz IS NULL OR captured_at < $2)
+		  AND ($3::text IS NULL OR status = $3)
+	`, since, until, status).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count threads: %w", err)
+	}
+
+	return n, nil
 }
 
 // InsertThread inserts a thread row.

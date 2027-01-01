@@ -106,7 +106,7 @@ func TestRuntimeRecordsChatAndEmbeddingUsage(t *testing.T) {
 	assert.Equal(t, 2, totals.CachedTokens)
 	assert.Equal(t, 1, totals.ReasoningTokens)
 
-	recent, err := st.ListRecentInferenceCalls(context.Background(), from, to)
+	recent, err := st.ListRecentInferenceCalls(context.Background(), from, to, 50, nil)
 	require.NoError(t, err)
 	require.Len(t, recent, 2)
 

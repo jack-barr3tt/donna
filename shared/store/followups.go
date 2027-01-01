@@ -63,19 +63,73 @@ func (s *Store) GetFollowupByThreadID(ctx context.Context, threadID uuid.UUID) (
 	return scanFollowup(s.db.QueryRow(ctx, followupSelect+` WHERE thread_id = $1 AND deleted_at IS NULL`, threadID))
 }
 
+// FollowupAfter is the keyset position after the last follow-up of a page.
+type FollowupAfter struct {
+	Scheduled bool      `json:"scheduled"`
+	RunAt     time.Time `json:"run_at"`
+	ID        uuid.UUID `json:"id"`
+}
+
 // ListFollowups returns live follow-ups, scheduled first by run_at, then the rest newest first.
-func (s *Store) ListFollowups(ctx context.Context) ([]Followup, error) {
-	rows, err := s.db.Query(ctx, followupSelect+`
+// A limit of 0 or less returns every live follow-up. after continues from that follow-up.
+func (s *Store) ListFollowups(ctx context.Context, limit int, after *FollowupAfter) ([]Followup, error) {
+	query := followupSelect + `
 		WHERE deleted_at IS NULL
+	`
+	args := []any{}
+
+	if after != nil {
+		if after.Scheduled {
+			query += `
+				AND (
+					(status = 'scheduled' AND (run_at, id) > ($1, $2))
+					OR status <> 'scheduled'
+				)
+			`
+		} else {
+			query += `
+				AND status <> 'scheduled'
+				AND (run_at < $1 OR (run_at = $1 AND id > $2))
+			`
+		}
+
+		args = append(args, after.RunAt, after.ID)
+	}
+
+	query += `
 		ORDER BY CASE WHEN status = 'scheduled' THEN 0 ELSE 1 END,
 		         CASE WHEN status = 'scheduled' THEN run_at END ASC,
 		         run_at DESC, id ASC
-	`)
+	`
+
+	if limit > 0 {
+		query += fmt.Sprintf(` LIMIT $%d`, len(args)+1)
+
+		args = append(args, limit)
+	}
+
+	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list followups: %w", err)
 	}
 
 	return collect(rows, "list followups", scanFollowup)
+}
+
+// CountFollowups returns how many live follow-ups exist.
+func (s *Store) CountFollowups(ctx context.Context) (int, error) {
+	var n int
+
+	err := s.db.QueryRow(ctx, `
+		SELECT count(*)::int
+		FROM followups
+		WHERE deleted_at IS NULL
+	`).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count followups: %w", err)
+	}
+
+	return n, nil
 }
 
 // ListFollowupsByParent returns live follow-ups scheduled from a thread, by run_at.

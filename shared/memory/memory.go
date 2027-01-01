@@ -53,9 +53,11 @@ type Hit struct {
 // Query is a search or list request. Touch records agent retrieval on matching
 // memories; Memory-screen queries leave it unset.
 type Query struct {
-	Text  string
-	Limit int
-	Touch bool
+	Text   string
+	Limit  int
+	Offset int
+	After  *store.MemoryAfter
+	Touch  bool
 }
 
 // CreateInput is a new memory. SourceThreadID comes from the caller, not from the model.

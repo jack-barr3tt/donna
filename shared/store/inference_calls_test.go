@@ -46,7 +46,7 @@ func TestInferenceUsageAggregatesRange(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, series)
 
-	recent, err := st.ListRecentInferenceCalls(ctx, from, to)
+	recent, err := st.ListRecentInferenceCalls(ctx, from, to, 50, nil)
 	require.NoError(t, err)
 	require.Len(t, recent, 2)
 	purposes := []string{recent[0].Purpose, recent[1].Purpose}
