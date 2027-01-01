@@ -28,7 +28,7 @@ func MCP(reader tools.Reader) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        catserver.ToolDescribe,
-		Description: "Return the description, note, access, trust and input schema for one or more listed tools. Call this before planning those tools.",
+		Description: "Return the description, note, access, trust and input schema for one or more listed tools. Call this when the required argument names are not enough to plan those tools.",
 	}, h.describe)
 
 	return server

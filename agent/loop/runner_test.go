@@ -3,6 +3,7 @@ package agent_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -46,8 +47,27 @@ func TestAgentPromptListsToolNamesOnly(t *testing.T) {
 	system := env.chat.Requests[0].Messages[0].Text
 	assert.Contains(t, system, "- pond.ducks_search (pure, trusted)")
 	assert.Contains(t, system, "catalogue.describe")
+	assert.Contains(t, system, "required argument names")
 	assert.NotContains(t, system, "Look up a rubber duck by name.")
 	assert.NotContains(t, system, "Toy MCP server for a pond of rubber ducks.")
+
+	for _, tool := range env.cat.Reader().List() {
+		var schema struct {
+			Required []string `json:"required"`
+		}
+		require.NoError(t, json.Unmarshal(tool.InputSchema, &schema))
+
+		if len(schema.Required) == 0 {
+			continue
+		}
+
+		assert.Contains(t, system, "- "+tool.Server+"."+tool.Name+" (")
+		assert.Contains(t, system, "required:")
+
+		for _, name := range schema.Required {
+			assert.Contains(t, system, name)
+		}
+	}
 }
 
 func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
@@ -755,12 +775,14 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxRounds int, startJobs b
 	t.Cleanup(httpSrv.Close)
 
 	cat := tools.New(tools.Options{ResultMaxTokens: 2000, ReconnectEvery: 50 * time.Millisecond})
+	allow := ownAllow(testserver.AllowList())
+	allow[testserver.ToolPhoto] = tools.Allow{Access: "impure", Approval: "manual"}
 	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
 		Name:  testserver.ServerName,
 		URL:   httpSrv.URL,
 		Trust: "trusted",
 		Note:  testserver.ServerNote,
-		Tools: ownAllow(testserver.AllowList()),
+		Tools: allow,
 	}))
 	require.NoError(t, cat.Start(ctx))
 	t.Cleanup(func() { require.NoError(t, cat.Close()) })

@@ -5,7 +5,7 @@ const (
 	// ServerName is the catalogue name of the tool-lookup MCP server.
 	ServerName = "catalogue"
 	// ServerNote tells the agent how to use the server.
-	ServerNote = "Looks up descriptions and input schemas for listed tools. Call describe before planning a tool, unless an earlier round already returned that tool's schema."
+	ServerNote = "Looks up descriptions and input schemas for listed tools. Call describe when a tool's required argument names are not enough to plan it, unless an earlier round already returned that tool's schema."
 	// ToolDescribe returns descriptions and schemas for listed tools.
 	ToolDescribe = "describe"
 	// DefaultURL is the local streamable HTTP endpoint.
