@@ -230,6 +230,26 @@ func TestQuestionsKeepLatestCallResult(t *testing.T) {
 	assert.NotContains(t, prompt, "[earlier result cut]")
 }
 
+func TestContextLimitCutsThreadBody(t *testing.T) {
+	env := startAgent(t, agent.Limits{ContextMaxTokens: 4000}, 10)
+	tail := "BODY_TAIL_SHOULD_DROP"
+	id := env.createThread(t, strings.Repeat("mail ", 8000)+tail)
+	env.insertDoneCall(t, id, 1, testserver.ToolCount, `{}`, "3 ducks")
+
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Read the shortened mail.")},
+	}
+	env.run(t, id, "plan_finished")
+
+	require.NotEmpty(t, env.chat.Requests)
+	system := env.chat.Requests[0].Messages[0].Text
+	prompt := env.chat.Requests[0].Messages[1].Text
+	assert.LessOrEqual(t, inference.TokenCount(system)+inference.TokenCount(prompt), 4000)
+	assert.Contains(t, prompt, "[cut to the context token limit]")
+	assert.Contains(t, prompt, "3 ducks")
+	assert.NotContains(t, prompt, tail)
+}
+
 func TestDescribeResultStaysOnLaterRounds(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	id := env.createThread(t, "look up a duck")

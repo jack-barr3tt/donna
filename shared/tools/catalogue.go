@@ -15,8 +15,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	catserver "github.com/jack-barr3tt/donna/shared/servers/catalogue"
 )
 
 const (
@@ -1207,10 +1205,7 @@ func (c *Catalogue) invoke(ctx context.Context, call Call, want Access) (Result,
 		secrets = append(secrets, uploadSecrets...)
 	}
 
-	text := redactFileResult(resultText(res), secrets)
-	if call.Server != catserver.ServerName || call.Tool != catserver.ToolDescribe {
-		text = cutTokens(text, c.opt.ResultMaxTokens)
-	}
+	text := cutTokens(redactFileResult(resultText(res), secrets), c.opt.ResultMaxTokens)
 
 	out := Result{
 		Text:    text,

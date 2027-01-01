@@ -120,13 +120,6 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 	started := time.Now()
 	listed := r.listTools()
 
-	threadText, err := renderThread(thread, listed)
-	if err != nil {
-		return err
-	}
-
-	messages := []inference.Message{threadMessage(threadText, thread)}
-
 	tainted := thread.Tainted
 
 	var lastRaw, lastReasoning, promptName, promptVersion string
@@ -148,6 +141,12 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 		promptName = promptNameAgent
 		promptVersion = version
 
+		fitted, err := fitThread(thread, listed, system, r.limits.ContextMaxTokens)
+		if err != nil {
+			return err
+		}
+
+		messages := []inference.Message{threadMessage(fitted, thread)}
 		turnMessages := append([]inference.Message{{Role: "system", Text: system}}, messages...)
 
 		call, err := callModel(inference.WithCall(ctx, inference.PurposeAgentTurn, threadID, uuid.Nil), chat, turnMessages, schema)

@@ -16,13 +16,29 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools/testserver"
 )
 
-func TestDescribeReturnsSchemaWithoutCutting(t *testing.T) {
+func TestDescribeReturnsSchema(t *testing.T) {
+	res := describeDuckSearch(t, 2000)
+	assert.False(t, res.IsError)
+	assert.Contains(t, res.Text, "Look up a rubber duck by name.")
+	assert.Contains(t, res.Text, `"name"`)
+	assert.NotContains(t, res.Text, "cut to the tool result token limit")
+}
+
+func TestDescribeResultIsCapped(t *testing.T) {
+	res := describeDuckSearch(t, 20)
+	assert.False(t, res.IsError)
+	assert.Contains(t, res.Text, "cut to the tool result token limit")
+}
+
+func describeDuckSearch(t *testing.T, resultMaxTokens int) tools.Result {
+	t.Helper()
+
 	ctx := context.Background()
 	pond := testserver.New()
 	pondHTTP := httptest.NewServer(pond.Handler())
 	t.Cleanup(pondHTTP.Close)
 
-	cat := tools.New(tools.Options{ResultMaxTokens: 20, ReconnectEvery: time.Hour})
+	cat := tools.New(tools.Options{ResultMaxTokens: resultMaxTokens, ReconnectEvery: time.Hour})
 	require.NoError(t, cat.RegisterHTTP(tools.OwnHTTPServer{
 		Name:  testserver.ServerName,
 		URL:   pondHTTP.URL,
@@ -51,10 +67,8 @@ func TestDescribeReturnsSchemaWithoutCutting(t *testing.T) {
 		Arguments: json.RawMessage(`{"tools":[{"server":"pond","tool":"ducks_search"}]}`),
 	})
 	require.NoError(t, err)
-	assert.False(t, res.IsError)
-	assert.Contains(t, res.Text, "Look up a rubber duck by name.")
-	assert.Contains(t, res.Text, `"name"`)
-	assert.NotContains(t, res.Text, "cut to the tool result token limit")
+
+	return res
 }
 
 func ownAllow(in map[string]testserver.Allow) map[string]tools.Allow {
