@@ -47,6 +47,10 @@ followups:
   listen: "127.0.0.1:8093"
   url: http://127.0.0.1:8093/mcp
 
+catalogue:
+  listen: "127.0.0.1:8094"
+  url: http://127.0.0.1:8094/mcp
+
 retention:
   audio_after_resolved: 168h
   images_after_resolved: 0    # 0 keeps them

@@ -14,6 +14,7 @@ type Config struct {
 	Memory    Memory    `mapstructure:"memory"`
 	JS        JS        `mapstructure:"js"`
 	Followups Followups `mapstructure:"followups"`
+	Catalogue Catalogue `mapstructure:"catalogue"`
 	Retention Retention `mapstructure:"retention"`
 	Registry  Registry  `mapstructure:"registry"`
 	Threads   Threads   `mapstructure:"threads"`
@@ -92,6 +93,12 @@ type Followups struct {
 	MaxDelay      time.Duration `mapstructure:"max_delay"`
 	Listen        string        `mapstructure:"listen"`
 	URL           string        `mapstructure:"url"`
+}
+
+// Catalogue holds the tool-lookup MCP listen address and URL.
+type Catalogue struct {
+	Listen string `mapstructure:"listen"`
+	URL    string `mapstructure:"url"`
 }
 
 // Retention holds attachment retention periods. Zero keeps files.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jack-barr3tt/donna/shared/config"
+	catserver "github.com/jack-barr3tt/donna/shared/servers/catalogue"
 	"github.com/jack-barr3tt/donna/shared/servers/followups"
 	"github.com/jack-barr3tt/donna/shared/servers/js"
 	"github.com/jack-barr3tt/donna/shared/servers/memory"
@@ -23,6 +24,10 @@ func RegisterOwn(catalogue *tools.Catalogue, cfg *config.Config) error {
 
 	if err := register(catalogue, followups.ServerName, cfg.Followups.URL, followups.ServerNote, followups.Allow()); err != nil {
 		return fmt.Errorf("register followups: %w", err)
+	}
+
+	if err := register(catalogue, catserver.ServerName, cfg.Catalogue.URL, catserver.ServerNote, catserver.Allow()); err != nil {
+		return fmt.Errorf("register catalogue: %w", err)
 	}
 
 	return nil

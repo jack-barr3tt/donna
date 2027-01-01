@@ -72,10 +72,11 @@ linters:
             - "!**/tools/**"
             - "!**/shared/memory/**"
             - "!**/shared/followups/**"
+            - "!**/shared/catalogue/**"
             - "!**/shared/servers/**"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/servers/
-              desc: only main.go, tools wiring, memory MCP and servers may import servers
+              desc: only main.go, tools wiring, memory MCP, follow-ups MCP, catalogue MCP and servers may import servers
         memory-boundary:
           list-mode: lax
           files:

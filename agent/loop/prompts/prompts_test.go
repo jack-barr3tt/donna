@@ -21,13 +21,10 @@ func TestRenderGolden(t *testing.T) {
 	agentText, _, err := prompts.Render("agent", prompts.AgentData{
 		Schema: `{"type":"object"}`,
 		Tools: []prompts.Tool{{
-			Server:      "pond",
-			Name:        "ducks_search",
-			Access:      "pure",
-			Trust:       "trusted",
-			Description: "Look up a rubber duck by name.",
-			Note:        "Toy MCP server for a pond of rubber ducks.",
-			Schema:      `{"type":"object"}`,
+			Server: "pond",
+			Name:   "ducks_search",
+			Access: "pure",
+			Trust:  "trusted",
 		}},
 	})
 	require.NoError(t, err)
