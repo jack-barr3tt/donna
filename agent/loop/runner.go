@@ -4,6 +4,7 @@ package agent
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"time"
 
@@ -24,7 +25,12 @@ const (
 	outcomePlan      = "plan"
 	outcomeQuestions = "questions"
 	outcomeInvalid   = "invalid"
+
+	contextLimitReason = "This thread is too long to continue. The prompt is over the context token limit."
 )
+
+// ErrContextLimit is returned when the rendered thread prompt is over the token budget.
+var ErrContextLimit = errors.New("thread exceeds the context token limit")
 
 // Limits are the agent.* caps the loop enforces.
 type Limits struct {
@@ -143,6 +149,15 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 
 		fitted, err := fitThread(thread, listed, system, r.limits.ContextMaxTokens)
 		if err != nil {
+			if errors.Is(err, ErrContextLimit) {
+				reason := contextLimitReason
+				if transErr := r.threads.Transition(ctx, threadID, threads.StatusFailed, &reason); transErr != nil {
+					return transErr
+				}
+
+				return nil
+			}
+
 			return err
 		}
 
@@ -357,4 +372,22 @@ func triggerOr(thread Thread, trigger string) string {
 	}
 
 	return thread.Trigger
+}
+
+func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int) (string, error) {
+	text, err := renderThread(thread, listed)
+	if err != nil {
+		return "", err
+	}
+
+	budget := maxTokens - inference.TokenCount(system)
+	if budget < 1 {
+		budget = 1
+	}
+
+	if inference.TokenCount(text) <= budget {
+		return text, nil
+	}
+
+	return "", fmt.Errorf("%w: %d tokens, limit %d", ErrContextLimit, inference.TokenCount(system)+inference.TokenCount(text), maxTokens)
 }

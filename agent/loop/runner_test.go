@@ -262,24 +262,20 @@ func TestQuestionsKeepLatestCallResult(t *testing.T) {
 	assert.NotContains(t, prompt, "[earlier result cut]")
 }
 
-func TestContextLimitCutsThreadBody(t *testing.T) {
+func TestContextLimitStopsThread(t *testing.T) {
 	env := startAgent(t, agent.Limits{ContextMaxTokens: 4000}, 10)
-	tail := "BODY_TAIL_SHOULD_DROP"
-	id := env.createThread(t, strings.Repeat("mail ", 8000)+tail)
-	env.insertDoneCall(t, id, 1, testserver.ToolCount, `{}`, "3 ducks")
-
+	id := env.createThread(t, strings.Repeat("mail ", 8000))
 	env.chat.Responses = []inference.ChatResponse{
-		{Raw: doneTurn("Read the shortened mail.")},
+		{Raw: doneTurn("Should not run.")},
 	}
-	env.run(t, id, "plan_finished")
+	env.run(t, id, "thread")
 
-	require.NotEmpty(t, env.chat.Requests)
-	system := env.chat.Requests[0].Messages[0].Text
-	prompt := env.chat.Requests[0].Messages[1].Text
-	assert.LessOrEqual(t, inference.TokenCount(system)+inference.TokenCount(prompt), 4000)
-	assert.Contains(t, prompt, "[cut to the context token limit]")
-	assert.Contains(t, prompt, "3 ducks")
-	assert.NotContains(t, prompt, tail)
+	env.assertStatus(t, id, threads.StatusFailed)
+	cap, err := env.threads.Get(context.Background(), id)
+	require.NoError(t, err)
+	require.NotNil(t, cap.StatusReason)
+	assert.Equal(t, "This thread is too long to continue. The prompt is over the context token limit.", *cap.StatusReason)
+	assert.Empty(t, env.chat.Requests)
 }
 
 func TestDescribeResultStaysOnLaterRounds(t *testing.T) {

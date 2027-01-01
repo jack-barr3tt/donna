@@ -207,6 +207,11 @@ export function Thread() {
         <div className="mx-auto min-w-0 max-w-6xl">
           <h1 className="mb-3 text-[1.6rem]">Chats</h1>
           {threadId ? <ChatStatus status={thread?.status} connected={live.connected} /> : null}
+          {thread && (thread.status === "failed" || thread.status === "paused") && thread.status_reason ? (
+            <Alert className="mb-3" color={thread.status === "failed" ? "failure" : "warning"} role="status">
+              {thread.status_reason}
+            </Alert>
+          ) : null}
           {live.error ? (
             <Alert className="mb-3" color="failure" role="status">
               {live.error}
