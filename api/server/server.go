@@ -103,7 +103,7 @@ func (s *Server) SetInferenceRuntime(runtime *inference.Runtime) {
 	s.runtime = runtime
 }
 
-// SetUsage sets the store used by GET /inference/usage.
+// SetUsage sets the store used by GET /inference/usage and GET /tools/usage.
 func (s *Server) SetUsage(usage *store.Store) {
 	s.usage = usage
 }

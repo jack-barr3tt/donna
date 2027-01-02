@@ -863,6 +863,49 @@ export interface InferenceUsage {
   recent_cursor?: string;
 }
 
+export interface ToolUsageTotals {
+  calls: number;
+  failed: number;
+}
+
+export interface ToolUsageGroup {
+  name: string;
+  calls: number;
+  failed: number;
+}
+
+export interface ToolUsageTool {
+  server: string;
+  tool: string;
+  calls: number;
+  failed: number;
+}
+
+export interface ToolUsageSeriesPoint {
+  start: string;
+  server: string;
+  tool: string;
+  calls: number;
+}
+
+export type ToolUsageBucket = typeof ToolUsageBucket[keyof typeof ToolUsageBucket];
+
+
+export const ToolUsageBucket = {
+  hour: 'hour',
+  day: 'day',
+} as const;
+
+export interface ToolUsage {
+  from: string;
+  to: string;
+  bucket: ToolUsageBucket;
+  totals: ToolUsageTotals;
+  by_server: ToolUsageGroup[];
+  by_tool: ToolUsageTool[];
+  series: ToolUsageSeriesPoint[];
+}
+
 export type ToolServerTrust = typeof ToolServerTrust[keyof typeof ToolServerTrust];
 
 
@@ -1489,6 +1532,11 @@ export type ListMemoriesParams = {
   limit?: LimitParameter;
   /** Opaque cursor from the previous page. Omit for the first page. */
   cursor?: CursorParameter;
+};
+
+export type GetToolUsageParams = {
+  from?: string;
+  to?: string;
 };
 
 export type SearchRegistryServersParams = {
@@ -3904,6 +3952,114 @@ export function useListTools<TData = Awaited<ReturnType<typeof listTools>>, TErr
   const queryOptions = getListToolsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTools>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Returns recorded MCP server and tool call counts. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero calls. Series is split by server and tool. Counts include every call that started execution. by_server and by_tool include every stored server and tool, with zero counts when they had no executed calls in the range. Calls for a server or tool that is no longer stored are still included.
+ * @summary Get tool usage
+ */
+export const getToolUsage = (
+    params?: GetToolUsageParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<ToolUsage>(
+      {url: `/api/tools/usage`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetToolUsageQueryKey = (params?: GetToolUsageParams,) => {
+    const queryKey = [
+    `/api/tools/usage`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getToolUsage>>, ErrorType<Error | UnauthorizedResponse>>;
+    }
+
+
+export const getGetToolUsageQueryOptions = <TData = Awaited<ReturnType<typeof getToolUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(params?: GetToolUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetToolUsageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getToolUsage>>> = ({ signal }) => getToolUsage(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getToolUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolUsage>>, TError> }
+}
+
+export type GetToolUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getToolUsage>>>
+export type GetToolUsageQueryError = ErrorType<Error | UnauthorizedResponse>
+
+
+/**
+ * Returns recorded MCP server and tool call counts. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero calls. Series is split by server and tool. Counts include every call that started execution. by_server and by_tool include every stored server and tool, with zero counts when they had no executed calls in the range. Calls for a server or tool that is no longer stored are still included.
+ * @summary Get tool usage
+ */
+export function useGetToolUsage<TData = Awaited<ReturnType<typeof getToolUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params: undefined |  GetToolUsageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getToolUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getToolUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolUsage>>, TError> }
+/**
+ * Returns recorded MCP server and tool call counts. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero calls. Series is split by server and tool. Counts include every call that started execution. by_server and by_tool include every stored server and tool, with zero counts when they had no executed calls in the range. Calls for a server or tool that is no longer stored are still included.
+ * @summary Get tool usage
+ */
+export function useGetToolUsage<TData = Awaited<ReturnType<typeof getToolUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetToolUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getToolUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getToolUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolUsage>>, TError> }
+/**
+ * Returns recorded MCP server and tool call counts. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero calls. Series is split by server and tool. Counts include every call that started execution. by_server and by_tool include every stored server and tool, with zero counts when they had no executed calls in the range. Calls for a server or tool that is no longer stored are still included.
+ * @summary Get tool usage
+ */
+export function useGetToolUsage<TData = Awaited<ReturnType<typeof getToolUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetToolUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolUsage>>, TError> }
+/**
+ * Returns recorded MCP server and tool call counts. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero calls. Series is split by server and tool. Counts include every call that started execution. by_server and by_tool include every stored server and tool, with zero counts when they had no executed calls in the range. Calls for a server or tool that is no longer stored are still included.
+ * @summary Get tool usage
+ */
+export function useGetToolUsage<TData = Awaited<ReturnType<typeof getToolUsage>>, TError = ErrorType<Error | UnauthorizedResponse>>(
+ params?: GetToolUsageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToolUsage>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolUsage>>, TError> } {
+
+  const queryOptions = getGetToolUsageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getToolUsage>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

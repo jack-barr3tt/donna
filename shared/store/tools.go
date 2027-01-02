@@ -122,6 +122,28 @@ func (s *Store) DeleteToolServer(ctx context.Context, name string) (int64, error
 	return tag.RowsAffected(), nil
 }
 
+// ToolServerToolName is one stored server and tool.
+type ToolServerToolName struct {
+	Server string
+	Tool   string
+}
+
+// ListAllToolServerTools returns every stored server tool, ordered by server and tool.
+func (s *Store) ListAllToolServerTools(ctx context.Context) ([]ToolServerToolName, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT server, tool
+		FROM tool_server_tools
+		ORDER BY server, tool
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list tool server tools: %w", err)
+	}
+
+	return collectScan(rows, "list tool server tools", func(item *ToolServerToolName) []any {
+		return []any{&item.Server, &item.Tool}
+	}, nil)
+}
+
 // ListToolServerTools returns stored tools for a server.
 func (s *Store) ListToolServerTools(ctx context.Context, server string) ([]ToolServerTool, error) {
 	rows, err := s.db.Query(ctx, `
