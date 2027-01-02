@@ -70,6 +70,60 @@ func TestAgentPromptListsToolNamesOnly(t *testing.T) {
 	}
 }
 
+func TestAgentPromptRecommendsMatchingTools(t *testing.T) {
+	env := startAgent(t, agent.Limits{}, 10)
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Nothing to do.")},
+	}
+
+	id := env.createThread(t, "look up a rubber duck by name")
+	env.run(t, id, "thread")
+
+	require.NotEmpty(t, env.chat.Requests)
+	system := env.chat.Requests[0].Messages[0].Text
+	assert.Contains(t, system, "- pond.ducks_search (pure, trusted)")
+	assert.Contains(t, system, "- pond.duck_add (impure, trusted)")
+	assert.Contains(t, system, "These tools may match this thread.")
+	assert.Contains(t, system, "### pond.ducks_search")
+	assert.Contains(t, system, "Look up a rubber duck by name.")
+	assert.Contains(t, system, "Schema:")
+}
+
+func TestAgentPromptIncludesMemoryHints(t *testing.T) {
+	env := startAgentHints(t, func(context.Context, string) ([]string, error) {
+		return []string{"shop", "tesco"}, nil
+	})
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Nothing to do.")},
+	}
+
+	id := env.createThread(t, "need to buy milk")
+	env.run(t, id, "thread")
+
+	require.NotEmpty(t, env.chat.Requests)
+	prompt := env.chat.Requests[0].Messages[1].Text
+	assert.Contains(t, prompt, "## Memory hints")
+	assert.Contains(t, prompt, "shop, tesco")
+	assert.Contains(t, prompt, "These hints may miss relevant memories.")
+}
+
+func TestAgentPromptOmitsMemoryHintsOnError(t *testing.T) {
+	env := startAgentHints(t, func(context.Context, string) ([]string, error) {
+		return nil, fmt.Errorf("hints unavailable")
+	})
+	env.chat.Responses = []inference.ChatResponse{
+		{Raw: doneTurn("Nothing to do.")},
+	}
+
+	id := env.createThread(t, "need to buy milk")
+	env.run(t, id, "thread")
+
+	require.NotEmpty(t, env.chat.Requests)
+	prompt := env.chat.Requests[0].Messages[1].Text
+	assert.NotContains(t, prompt, "## Memory hints")
+	env.assertStatus(t, id, threads.StatusNoAction)
+}
+
 func TestLoadThreadIncludesParentCallsAndResults(t *testing.T) {
 	env := startAgent(t, agent.Limits{}, 10)
 	ctx := context.Background()
@@ -751,15 +805,20 @@ func (e *agentEnv) approveAll(t *testing.T, calls []plans.Call) {
 
 func startAgent(t *testing.T, limits agent.Limits, maxTurns int) *agentEnv {
 	t.Helper()
-	return startAgentEnv(t, limits, maxTurns, false)
+	return startAgentEnv(t, limits, maxTurns, false, nil)
 }
 
 func startAgentJobs(t *testing.T, limits agent.Limits, maxTurns int) *agentEnv {
 	t.Helper()
-	return startAgentEnv(t, limits, maxTurns, true)
+	return startAgentEnv(t, limits, maxTurns, true, nil)
 }
 
-func startAgentEnv(t *testing.T, limits agent.Limits, maxTurns int, startJobs bool) *agentEnv {
+func startAgentHints(t *testing.T, hints agent.HintsFunc) *agentEnv {
+	t.Helper()
+	return startAgentEnv(t, agent.Limits{}, 10, false, hints)
+}
+
+func startAgentEnv(t *testing.T, limits agent.Limits, maxTurns int, startJobs bool, hints agent.HintsFunc) *agentEnv {
 	t.Helper()
 	pool := testdb.Open(t)
 	ctx := context.Background()
@@ -808,6 +867,7 @@ func startAgentEnv(t *testing.T, limits agent.Limits, maxTurns int, startJobs bo
 		Reader:      cat.Reader(),
 		Chat:        func() inference.Chat { return chat },
 		Model:       func() string { return "fake-model" },
+		Hints:       hints,
 		Limits:      limits,
 		MaxTurns:    maxTurns,
 	})
