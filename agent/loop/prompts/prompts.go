@@ -26,10 +26,22 @@ type Tool struct {
 	Required string
 }
 
+// RecommendedTool is one tool whose schema is included in the agent prompt.
+type RecommendedTool struct {
+	Server      string
+	Name        string
+	Access      string
+	Trust       string
+	Description string
+	Note        string
+	Schema      string
+}
+
 // AgentData is the typed input for agent.tmpl.
 type AgentData struct {
-	Schema string
-	Tools  []Tool
+	Schema      string
+	Tools       []Tool
+	Recommended []RecommendedTool
 }
 
 // RepairData is the typed input for repair.tmpl.
@@ -41,10 +53,11 @@ type RepairData struct {
 // ThreadData is the typed input for thread.tmpl.
 type ThreadData struct {
 	ThreadView
-	Parent     *ThreadView
-	Trigger    string
-	Tainted    bool
-	Unattended bool
+	Parent      *ThreadView
+	Trigger     string
+	Tainted     bool
+	Unattended  bool
+	MemoryHints []string
 }
 
 // ThreadView is one thread's metadata and messages.

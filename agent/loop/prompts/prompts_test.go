@@ -102,9 +102,10 @@ func TestRenderGolden(t *testing.T) {
 				},
 			}},
 		},
-		Trigger:    "followup",
-		Tainted:    true,
-		Unattended: true,
+		Trigger:     "followup",
+		Tainted:     true,
+		Unattended:  true,
+		MemoryHints: []string{"shop", "tesco"},
 	})
 	require.NoError(t, err)
 	assertGolden(t, "thread.golden", threadText)

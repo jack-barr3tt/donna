@@ -12,12 +12,13 @@ import (
 	"github.com/jack-barr3tt/donna/shared/tools"
 )
 
-func threadData(thread Thread, listed []tools.Tool) prompts.ThreadData {
+func threadData(thread Thread, listed []tools.Tool, memoryHints []string) prompts.ThreadData {
 	data := prompts.ThreadData{
-		ThreadView: threadView(thread, false, listed),
-		Trigger:    thread.Trigger,
-		Tainted:    thread.Tainted,
-		Unattended: threadUnattended(thread),
+		ThreadView:  threadView(thread, false, listed),
+		Trigger:     thread.Trigger,
+		Tainted:     thread.Tainted,
+		Unattended:  threadUnattended(thread),
+		MemoryHints: memoryHints,
 	}
 
 	if thread.Parent != nil {

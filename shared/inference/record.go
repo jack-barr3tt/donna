@@ -28,6 +28,8 @@ const (
 	PurposeMemoryReembed = "memory_reembed"
 	// PurposeMemoryQueryEmbed embeds a search or close-match query.
 	PurposeMemoryQueryEmbed = "memory_query_embed"
+	// PurposeMemoryHintEmbed embeds a query used to hint relevant memories.
+	PurposeMemoryHintEmbed = "memory_hint_embed"
 	// PurposeVisionProbe is the settings check that sends a tiny image.
 	PurposeVisionProbe = "vision_probe"
 

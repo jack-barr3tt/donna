@@ -20,6 +20,7 @@ import (
 	"github.com/jack-barr3tt/donna/shared/inference"
 	"github.com/jack-barr3tt/donna/shared/jobs"
 	"github.com/jack-barr3tt/donna/shared/media"
+	"github.com/jack-barr3tt/donna/shared/memory"
 	"github.com/jack-barr3tt/donna/shared/plans"
 	"github.com/jack-barr3tt/donna/shared/questions"
 	secretstore "github.com/jack-barr3tt/donna/shared/secrets"
@@ -132,6 +133,12 @@ func run() error {
 
 	runtime.SetRecorder(inference.NewStoreRecorder(store.New(pool)))
 
+	memSvc := memory.New(pool, memory.Options{
+		TopK:   cfg.Memory.RetrievalTopK,
+		Search: cfg.Memory.Search,
+	})
+	memSvc.SetEmbedder(func() inference.Embedder { return runtime.Embedding() }, runtime.EmbeddingModel)
+
 	planSvc := plans.New(pool, svc)
 	questionsSvc := questions.New(pool, svc)
 	planSvc.SetQuestions(questionsSvc)
@@ -149,6 +156,7 @@ func run() error {
 		Reader:      catalogue.Reader(),
 		Chat:        func() inference.Chat { return runtime.Chat() },
 		Model:       runtime.ChatModel,
+		Hints:       memSvc.Hints,
 		MaxTurns:    cfg.Agent.MaxTurns,
 		Limits: agent.Limits{
 			MaxCallsPerPlan:     cfg.Agent.MaxCallsPerPlan,

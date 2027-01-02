@@ -39,7 +39,7 @@ func callModel(ctx context.Context, chat inference.Chat, messages []inference.Me
 	return modelCall{raw: raw, reasoning: reasoning, latency: time.Since(start)}, nil
 }
 
-func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, version string, err error) {
+func renderAgentPrompt(schema map[string]any, listed, recommended []tools.Tool) (text, version string, err error) {
 	toolsData := make([]prompts.Tool, 0, len(listed))
 	for _, tool := range listed {
 		toolsData = append(toolsData, prompts.Tool{
@@ -51,9 +51,23 @@ func renderAgentPrompt(schema map[string]any, listed []tools.Tool) (text, versio
 		})
 	}
 
+	recommendedData := make([]prompts.RecommendedTool, 0, len(recommended))
+	for _, tool := range recommended {
+		recommendedData = append(recommendedData, prompts.RecommendedTool{
+			Server:      tool.Server,
+			Name:        tool.Name,
+			Access:      string(tool.Access),
+			Trust:       string(tool.Trust),
+			Description: tool.Description,
+			Note:        tool.Note,
+			Schema:      compactSchema(tool.InputSchema),
+		})
+	}
+
 	text, _, err = prompts.Render("agent", prompts.AgentData{
-		Schema: schemaJSONValue(schema),
-		Tools:  toolsData,
+		Schema:      schemaJSONValue(schema),
+		Tools:       toolsData,
+		Recommended: recommendedData,
 	})
 	if err != nil {
 		return "", "", err
@@ -92,6 +106,24 @@ func renderRepairPrompt(errors []string, previous string) (text, version string,
 	}
 
 	return text, version, nil
+}
+
+func compactSchema(schema json.RawMessage) string {
+	if len(schema) == 0 {
+		return "{}"
+	}
+
+	var doc any
+	if err := json.Unmarshal(schema, &doc); err != nil {
+		return string(schema)
+	}
+
+	encoded, err := json.Marshal(doc)
+	if err != nil {
+		return string(schema)
+	}
+
+	return string(encoded)
 }
 
 func requiredArgNames(schema json.RawMessage) string {

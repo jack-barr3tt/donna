@@ -52,6 +52,7 @@ type Runner struct {
 	reader      tools.Reader
 	chat        ChatFunc
 	model       func() string
+	hints       HintsFunc
 	limits      Limits
 	maxTurns    int
 }
@@ -68,6 +69,7 @@ type Options struct {
 	Reader      tools.Reader
 	Chat        ChatFunc
 	Model       func() string
+	Hints       HintsFunc
 	Limits      Limits
 	MaxTurns    int
 }
@@ -103,6 +105,7 @@ func New(opt Options) *Runner {
 		reader:      opt.Reader,
 		chat:        opt.Chat,
 		model:       opt.Model,
+		hints:       opt.Hints,
 		limits:      limits,
 		maxTurns:    maxTurns,
 	}
@@ -126,6 +129,9 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 
 	started := time.Now()
 	listed := r.listTools()
+	query := hintQuery(thread)
+	memoryHints := r.memoryHints(ctx, query)
+	recommended := recommendedTools(query, listed)
 
 	tainted := thread.Tainted
 
@@ -140,7 +146,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 			tools:        listed,
 		})
 
-		system, version, err := renderAgentPrompt(schema, listed)
+		system, version, err := renderAgentPrompt(schema, listed, recommended)
 		if err != nil {
 			return err
 		}
@@ -148,7 +154,7 @@ func (r *Runner) Run(ctx context.Context, threadID uuid.UUID, trigger string) er
 		promptName = promptNameAgent
 		promptVersion = version
 
-		fitted, err := fitThread(thread, listed, system, r.limits.ContextMaxTokens)
+		fitted, err := fitThread(thread, listed, system, r.limits.ContextMaxTokens, memoryHints)
 		if err != nil {
 			if errors.Is(err, ErrContextLimit) {
 				reason := contextLimitReason
@@ -382,8 +388,8 @@ func triggerOr(thread Thread, trigger string) string {
 	return thread.Trigger
 }
 
-func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int) (string, error) {
-	text, _, err := prompts.Render("thread", threadData(thread, listed))
+func fitThread(thread Thread, listed []tools.Tool, system string, maxTokens int, memoryHints []string) (string, error) {
+	text, _, err := prompts.Render("thread", threadData(thread, listed, memoryHints))
 	if err != nil {
 		return "", err
 	}

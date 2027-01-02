@@ -34,7 +34,7 @@ func (s *Service) searchMemories(ctx context.Context, q Query) ([]Hit, error) {
 		return s.fullTextSearch(ctx, q)
 	}
 
-	vec, err := s.embedQuery(ctx, text)
+	vec, err := s.embedQuery(ctx, text, inference.PurposeMemoryQueryEmbed)
 	if err != nil || len(vec) == 0 {
 		return s.fullTextSearch(ctx, q)
 	}
@@ -128,7 +128,7 @@ func (s *Service) CloseMatches(ctx context.Context, content string, tags []strin
 	var vec []float32
 
 	if s.useHybrid() {
-		embedded, err := s.embedQuery(ctx, text)
+		embedded, err := s.embedQuery(ctx, text, inference.PurposeMemoryQueryEmbed)
 		if err == nil {
 			vec = embedded
 		}
@@ -165,13 +165,13 @@ func (s *Service) CloseMatches(ctx context.Context, content string, tags []strin
 	return found, nil
 }
 
-func (s *Service) embedQuery(ctx context.Context, text string) ([]float32, error) {
+func (s *Service) embedQuery(ctx context.Context, text, purpose string) ([]float32, error) {
 	embedder := s.currentEmbedder()
 	if embedder == nil {
 		return nil, nil
 	}
 
-	vecs, _, err := embedder.Embed(inference.WithCall(ctx, inference.PurposeMemoryQueryEmbed, uuid.Nil, uuid.Nil), []string{text}, inference.KindQuery)
+	vecs, _, err := embedder.Embed(inference.WithCall(ctx, purpose, uuid.Nil, uuid.Nil), []string{text}, inference.KindQuery)
 	if err != nil {
 		return nil, err
 	}

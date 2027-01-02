@@ -84,7 +84,7 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/jack-barr3tt/donna/shared/
-              desc: memory may import only memory, inference, jobs, store and servers/memory
+              desc: memory may import only memory, inference, jobs, store, servers/memory and words
           allow:
             - github.com/jack-barr3tt/donna/shared/memory$
             - github.com/jack-barr3tt/donna/shared/memory/
@@ -96,6 +96,8 @@ linters:
             - github.com/jack-barr3tt/donna/shared/store/
             - github.com/jack-barr3tt/donna/shared/servers/memory$
             - github.com/jack-barr3tt/donna/shared/servers/memory/
+            - github.com/jack-barr3tt/donna/shared/words$
+            - github.com/jack-barr3tt/donna/shared/words/
 
 formatters:
   enable:
