@@ -601,6 +601,37 @@ paths:
                   $ref: "schemas.yaml#/components/schemas/ToolServer"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/tools/usage:
+    get:
+      operationId: getToolUsage
+      summary: Get tool usage
+      description: Returns recorded MCP server and tool call counts. Omit from and to to use the last seven days. Buckets are hours when the range is 48 hours or less, otherwise days. Empty buckets are included with zero calls. Series is split by server and tool. Counts include every call that started execution. by_server and by_tool include every stored server and tool, with zero counts when they had no executed calls in the range. Calls for a server or tool that is no longer stored are still included.
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Usage totals, groups and series
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/ToolUsage"
+        "400":
+          description: Invalid range
+          content:
+            application/json:
+              schema:
+                $ref: "schemas.yaml#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/tools/registry:
     get:
       operationId: getRegistryHome

@@ -14,6 +14,8 @@ import { Scratchpad } from "./pages/scratchpad";
 import { Settings } from "./pages/settings";
 import { SettingsInference } from "./pages/settings/SettingsInference";
 import { SettingsUsage } from "./pages/settings/SettingsUsage";
+import { TokenUsage } from "./pages/settings/TokenUsage";
+import { ToolUsage } from "./pages/settings/ToolUsage";
 import { SettingsRobots } from "./pages/settings/SettingsRobots";
 import { SettingsRegistry } from "./pages/settings/SettingsRegistry";
 import { SettingsTools } from "./pages/settings/SettingsTools";
@@ -133,6 +135,18 @@ const settingsUsageRoute = createRoute({
   component: SettingsUsage,
 });
 
+const settingsUsageIndexRoute = createRoute({
+  getParentRoute: () => settingsUsageRoute,
+  path: "/",
+  component: TokenUsage,
+});
+
+const settingsUsageToolsRoute = createRoute({
+  getParentRoute: () => settingsUsageRoute,
+  path: "/tools",
+  component: ToolUsage,
+});
+
 const settingsMemoryRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/memory",
@@ -192,7 +206,7 @@ const routeTree = rootRoute.addChildren([
     settingsRegistryCategoryRoute,
     settingsRobotsRoute,
     settingsInferenceRoute,
-    settingsUsageRoute,
+    settingsUsageRoute.addChildren([settingsUsageIndexRoute, settingsUsageToolsRoute]),
     settingsMemoryRoute,
     settingsFollowupsRoute,
   ]),

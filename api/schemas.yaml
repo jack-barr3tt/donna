@@ -1393,6 +1393,96 @@ components:
         recent_cursor:
           type: string
           description: Pass as cursor to fetch the next page of recent calls. Omitted when there is no further page.
+    ToolUsageTotals:
+      type: object
+      required:
+        - calls
+        - failed
+      properties:
+        calls:
+          type: integer
+        failed:
+          type: integer
+    ToolUsageGroup:
+      type: object
+      required:
+        - name
+        - calls
+        - failed
+      properties:
+        name:
+          type: string
+        calls:
+          type: integer
+        failed:
+          type: integer
+    ToolUsageTool:
+      type: object
+      required:
+        - server
+        - tool
+        - calls
+        - failed
+      properties:
+        server:
+          type: string
+        tool:
+          type: string
+        calls:
+          type: integer
+        failed:
+          type: integer
+    ToolUsageSeriesPoint:
+      type: object
+      required:
+        - start
+        - server
+        - tool
+        - calls
+      properties:
+        start:
+          type: string
+          format: date-time
+        server:
+          type: string
+        tool:
+          type: string
+        calls:
+          type: integer
+    ToolUsage:
+      type: object
+      required:
+        - from
+        - to
+        - bucket
+        - totals
+        - by_server
+        - by_tool
+        - series
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        bucket:
+          type: string
+          enum: [hour, day]
+        totals:
+          $ref: "#/components/schemas/ToolUsageTotals"
+        by_server:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolUsageGroup"
+        by_tool:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolUsageTool"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolUsageSeriesPoint"
     ToolServer:
       type: object
       required:

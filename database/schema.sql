@@ -319,6 +319,8 @@ CREATE TRIGGER tool_calls_set_sync_seq
 CREATE INDEX tool_calls_seq_idx ON tool_calls (seq);
 CREATE INDEX tool_calls_thread_id_idx ON tool_calls (thread_id);
 CREATE INDEX tool_calls_plan_id_idx ON tool_calls (plan_id);
+CREATE INDEX tool_calls_executed_at_idx ON tool_calls (executed_at)
+  WHERE executed_at IS NOT NULL;
 
 CREATE TABLE questions (
   id uuid PRIMARY KEY,

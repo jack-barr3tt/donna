@@ -7,22 +7,29 @@ import {
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
-import type { InferenceUsageBucket, InferenceUsageSeriesPoint } from "../../api/generated";
 
 echarts.use([BarChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 const palette = ["#1c1915", "#5c5348", "#8a7d6b", "#b7aa98", "#3f4a3c", "#6b5344", "#2f3d4a", "#7a4e3a"];
 
-type UsageChartProps = {
-  series: InferenceUsageSeriesPoint[];
-  bucket: InferenceUsageBucket;
+export type UsageChartPoint = {
+  start: string;
+  group: string;
+  value: number;
 };
 
-function purposeLabel(purpose: string): string {
-  return purpose.replaceAll("_", " ");
+type UsageChartProps = {
+  series: UsageChartPoint[];
+  bucket: "hour" | "day";
+  valueName: string;
+  ariaLabel: string;
+};
+
+function groupLabel(group: string): string {
+  return group.replaceAll("_", " ");
 }
 
-function bucketLabel(start: string, bucket: InferenceUsageBucket): string {
+function bucketLabel(start: string, bucket: "hour" | "day"): string {
   const date = new Date(start);
   if (bucket === "hour") {
     return date.toLocaleString(undefined, {
@@ -38,7 +45,7 @@ function bucketLabel(start: string, bucket: InferenceUsageBucket): string {
   });
 }
 
-export function UsageChart({ series, bucket }: UsageChartProps) {
+export function UsageChart({ series, bucket, valueName, ariaLabel }: UsageChartProps) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,8 +56,8 @@ export function UsageChart({ series, bucket }: UsageChartProps) {
 
     const chart = echarts.init(el);
     const starts = [...new Set(series.map((point) => point.start))];
-    const purposes = [...new Set(series.map((point) => point.purpose))];
-    const tokens = new Map(series.map((point) => [`${point.start}\0${point.purpose}`, point.total_tokens]));
+    const groups = [...new Set(series.map((point) => point.group))];
+    const values = new Map(series.map((point) => [`${point.start}\0${point.group}`, point.value]));
 
     chart.setOption({
       color: palette,
@@ -67,18 +74,18 @@ export function UsageChart({ series, bucket }: UsageChartProps) {
       },
       yAxis: {
         type: "value",
-        name: "tokens",
+        name: valueName,
         minInterval: 1,
         axisLine: { lineStyle: { color: "#c4bbae" } },
         splitLine: { lineStyle: { color: "#e6dfd2" } },
         axisLabel: { color: "#5c5348" },
       },
-      series: purposes.map((purpose) => ({
-        name: purposeLabel(purpose),
+      series: groups.map((group) => ({
+        name: groupLabel(group),
         type: "bar",
-        stack: "tokens",
+        stack: valueName,
         emphasis: { focus: "series" },
-        data: starts.map((start) => tokens.get(`${start}\0${purpose}`) ?? 0),
+        data: starts.map((start) => values.get(`${start}\0${group}`) ?? 0),
       })),
     });
 
@@ -94,7 +101,7 @@ export function UsageChart({ series, bucket }: UsageChartProps) {
       window.removeEventListener("resize", resize);
       chart.dispose();
     };
-  }, [series, bucket]);
+  }, [series, bucket, valueName]);
 
-  return <div ref={host} className="h-80 w-full" role="img" aria-label="Token usage over time by purpose" />;
+  return <div ref={host} className="h-80 w-full" role="img" aria-label={ariaLabel} />;
 }
